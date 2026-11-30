@@ -33,7 +33,7 @@ export function ownerInputs(env) {
   if ((env.MAIL_PROVIDER !== 'sendgrid' && env.SENDGRID_EVENT_PUBLIC_KEY) || (env.MAIL_PROVIDER !== 'resend' && env.RESEND_WEBHOOK_SECRET)) throw new Error('conflicting-mail-provider')
   if (eventCredential && env[eventCredential] !== undefined && (!env[eventCredential].trim() || /[\r\n\0]/.test(env[eventCredential]))) throw new Error('invalid-mail-event-credential')
   if (env.PENNY_EXPECTED_ORIGIN && !fields.APP_ORIGIN.valid(env.PENNY_EXPECTED_ORIGIN)) throw new Error('invalid-expected-owner-origin')
-  return { email: env.OPERATOR_EMAIL.toLowerCase(), timezone, provider: env.MAIL_PROVIDER, from: env.MAIL_FROM, relayUrl: env.MAIL_RELAY_URL, credential, eventCredential, expectedOrigin: env.PENNY_EXPECTED_ORIGIN }
+  return { email: env.OPERATOR_EMAIL.toLowerCase(), timezone, provider: env.MAIL_PROVIDER, mailless, from: env.MAIL_FROM, relayUrl: env.MAIL_RELAY_URL, credential, eventCredential, expectedOrigin: env.PENNY_EXPECTED_ORIGIN }
 }
 
 // Missing first-run inputs are refused without creating private storage. An
@@ -75,7 +75,10 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   }))
   const values = { ...saved.values, ...generated,...optional, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
   if (saved.text !== undefined) {
-    for (const key of ['MAIL_PROVIDER', 'WORKSPACE_TIMEZONE', 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
+    // Turning mail on after an install with mail off (or set up later) is a settings change: the saved installation
+    // holds no sender or key, and this run supplies the provider's. Every other saved setting still has to match.
+    const mailOn = ['none', 'later'].includes(saved.values.MAIL_PROVIDER) && !input.mailless
+    for (const key of [...(mailOn ? [] : ['MAIL_PROVIDER']), 'WORKSPACE_TIMEZONE', 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
   }
   store?.addSecrets([optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
   if (readOnly && saved.text === undefined) throw new Error('missing-owner-credential-file')

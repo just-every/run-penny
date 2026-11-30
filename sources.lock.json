@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "04654e6826c756689f00ee61f90f957d1a827a6b51be271e0ada7bbe74b98462",
+      "sha256": "aadbaba78ae85594c1cb03e9a4bc53ee9af431662fb1724d68782a71ab9076b6",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4582,7 +4582,7 @@
       "executable": false
     },
     "scripts/installer/owner-settings.mjs": {
-      "sha256": "275053d8c8bd53fc9134b879e1131c14b75fe8ac293782d1896f0e76dd541559",
+      "sha256": "5357d03c51d5521c3e1cdf59a36749f7019874c9c18d910a44678e15533e6c97",
       "executable": false
     },
     "scripts/installer/placement.mjs": {
