@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9dce7678822686339faf15c0f5b244d363bdaf575b9a30b50cb5b8e007a90003",
+      "sha256": "9177b041a4472b141f3ad8d312062f6814b390b956655a7b451618124829139d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3734,7 +3734,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "83ef3f2f2bb5c74cbd4a6c99fdff100074b33ae6aecffd911aaeae47d76f99fe",
+      "sha256": "d810052632fe8b326987152db9a0d9ae4890109dbdc63aee217cf6a6031496b2",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
