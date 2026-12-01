@@ -21,7 +21,7 @@ export const keptRequestWords = (row: Row): string[] => ownWords.map(column => r
 export const keptAuthor = (request: Row, selected: Record<string, Row[]>): boolean => request.author_requester_id !== null && (selected.requesters ?? []).some(person => person.id === request.author_requester_id)
 
 // Records an operator wrote and can open in the app.
-const choices = new Set(['release_labels', 'penny_release_plans', 'penny_priority_views', 'penny_roadmap_views', 'penny_products', 'penny_components', 'penny_features', 'requests', 'request_comments', 'request_notes', 'request_status_updates', 'candidate_bets', 'roadmap_items', 'roadmap_publications', 'roadmap_transitions', 'decisions', 'decision_revisions', 'decision_reviews', 'evidence_items', 'evidence_versions', 'accounts', 'release_versions', 'releases', 'boards', 'tags'])
+const choices = new Set(['release_labels', 'penny_release_plans', 'penny_priority_views', 'penny_roadmap_views', 'penny_roadmap_themes', 'penny_products', 'penny_components', 'penny_features', 'requests', 'request_comments', 'request_notes', 'request_status_updates', 'candidate_bets', 'roadmap_items', 'roadmap_publications', 'roadmap_transitions', 'decisions', 'decision_revisions', 'decision_reviews', 'evidence_items', 'evidence_versions', 'accounts', 'release_versions', 'releases', 'boards', 'tags'])
 // Penny's copies of wording made when something was committed, approved, published or sent.
 const copies = new Set(['penny_ai_answers','decision_bet_snapshots', 'release_targets', 'release_draft_mappings', 'roadmap_update_versions', 'roadmap_update_contexts', 'roadmap_update_histories', 'release_recipient_contexts', 'release_target_snapshots', 'notification_events', 'notification_outbox', 'notification_intents', 'notification_batches', 'request_moderation_events', 'native_moderation_events', 'roadmap_mapping_history', 'request_merges'])
 
@@ -37,8 +37,9 @@ export function redact(text: string, literals: string[]): string {
  return text
 }
 
-const roadmapSearchFields = ['q', 'tag'] as const
+const roadmapSearchFields = ['q', 'tag', 'theme'] as const
 const roadmapDefinition = savedRoadmapInput.shape.definition
+const roadmapThemeName = roadmapDefinition.shape.theme.unwrap()
 
 /** Saved filters can repeat private search text. Layouts, stages and opaque IDs are structured values. */
 export function roadmapSearchWords(value: Cell): string[] {
@@ -47,6 +48,10 @@ export function roadmapSearchWords(value: Cell): string[] {
 }
 
 function redactCopy(table: string, column: string, text: string, literals: string[]): string {
+ if (table === 'penny_roadmap_themes') {
+  const result = roadmapThemeName.safeParse(redact(text, literals))
+  return result.success ? result.data : MARK
+ }
  if (table !== 'penny_roadmap_views') return redact(text, literals)
  if (column === 'name') {
   const result = savedRoadmapInput.shape.name.safeParse(redact(text, literals))
@@ -88,8 +93,9 @@ export function checkCopyResolutions(blocked: BlockedCopy[], resolutions: CopyRe
   const values = chosen[0].values ?? {}
   if ([...Object.keys(values)].sort().join() !== [...copy.columns].sort().join() || Object.values(values).some(text => !text.trim())) fail('erasure_ambiguous_copies')
   const words = Object.entries(values).flatMap(([column, text]) => {
-   if (copy.table !== 'penny_roadmap_views') return [text]
    try {
+    if (copy.table === 'penny_roadmap_themes') return [roadmapThemeName.parse(text)]
+    if (copy.table !== 'penny_roadmap_views') return [text]
     if (column === 'definition_json') return roadmapSearchWords(text)
     return [savedRoadmapInput.shape.name.parse(text)]
    } catch {

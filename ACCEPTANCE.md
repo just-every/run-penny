@@ -2745,7 +2745,7 @@ Core · target · **done**
 1. A browser journey switches the three views with the same filters and gets the same items.
 2. Moving an item records a ROAD-001 transition.
 
-**Evidence.** `tests/browser/release-planning.mjs`; `tests/browser/saved-roadmap.mjs`; `tests/base/remote-portability.test.ts`
+**Evidence.** `tests/browser/release-planning.mjs`; `tests/browser/saved-roadmap.mjs`; `tests/base/remote-portability.test.ts`; `tests/base/upgrade.test.ts`
 **Gap.** None.
 
 #### ROAD-010 — Several and audience roadmaps

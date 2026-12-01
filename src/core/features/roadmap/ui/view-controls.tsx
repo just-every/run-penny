@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { LoopForm, controlClass } from '@/core/app/ui/loop-form'
 import { useHydrated } from '@/core/app/ui/hydrated'
@@ -16,6 +16,10 @@ const facets = Object.entries(roadmapFacets) as [RoadmapFacet, string][]
 export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
  const location = useLocation()
  const [options, reload] = useOperatorResource<RoadmapViewOptions>(roadmapViewsPath)
+ useEffect(() => {
+  window.addEventListener('penny:loop-saved', reload)
+  return () => window.removeEventListener('penny:loop-saved', reload)
+ }, [reload])
  const { definition, saved } = data
  const layout = definition.layout ?? 'status'
  const { search } = new URL(roadmapHref(definition, location.searchStr), 'https://document.invalid')
@@ -32,7 +36,7 @@ export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
    </div>
    <ListControls page={data} entity="roadmap" formSearch={search} clearHref={roadmapHref({ layout }, location.searchStr)}>
     <input type="hidden" name="layout" value={layout} />
-    {facets.map(([key, label]) => {
+    {facets.filter(([key]) => key !== 'linkedTag' || definition.linkedTag).map(([key, label]) => {
      const choices = options.data.facets[key], value = definition[key] ?? ''
      return (
       <label key={key} className={fieldLabelClass}>
@@ -62,7 +66,7 @@ export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
        </ul>
       </nav>
      ) : <p className="text-sm text-penny-muted">No saved views yet.</p>}
-     <LoopForm title="Save roadmap view" action={roadmapViewsPath} submit="Save view" reset onSaved={reload}
+     <LoopForm title="Save roadmap view" action={roadmapViewsPath} submit="Save view" reset
       transform={form => ({ name: form.get('name'), definition })}>
       <label className={fieldLabelClass}>
        View name

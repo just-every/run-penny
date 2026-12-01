@@ -38,13 +38,13 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
  const { id: segment } = await json('/api/operator/segments', {
   name: 'Harbor accounts', rule: { attribute: 'internalOwnerId', operator: 'equals', value: ownerId },
  }, operator, 'POST', 201)
- const theme = '01J00000000000000000000001'
- await runtime.db.prepare("INSERT INTO tags(id,name,created_at,updated_at) VALUES(?,'Finance theme',?,?)").bind(theme, now, now).run()
+ const tag = '01J00000000000000000000001', theme = 'Finance delivery theme'
+ await runtime.db.prepare("INSERT INTO tags(id,name,created_at,updated_at) VALUES(?,'Finance tag',?,?)").bind(tag, now, now).run()
  async function evidence(accountId, tagged) {
   const id = (await json('/api/operator/evidence', {
    accountId, sourceType: 'interview', wording: 'Customers need predictable reporting.', observedAt: now,
   }, operator, 'POST', 201)).id
-  if (tagged) await runtime.db.prepare('INSERT INTO evidence_tag_assignments(evidence_id,tag_id,created_at) VALUES(?,?,?)').bind(id, theme, now).run()
+  if (tagged) await runtime.db.prepare('INSERT INTO evidence_tag_assignments(evidence_id,tag_id,created_at) VALUES(?,?,?)').bind(id, tag, now).run()
   return id
  }
  const taggedEvidence = await evidence(account.id, true)
@@ -53,12 +53,12 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
 
  const expectedTitles = ['Reports this quarter', 'Exports in a release plan', 'Reporting later', 'Reporting with no date']
  const fixtures = [
-  [expectedTitles[0], date(0).slice(0, 7), ownerId, feature, taggedEvidence],
+  [expectedTitles[0], date(0).slice(0, 7), ownerId, feature, untaggedEvidence],
   [expectedTitles[1], null, ownerId, feature, taggedEvidence],
   [expectedTitles[2], date(6).slice(0, 4) + '-Q' + Math.ceil(Number(date(6).slice(5, 7)) / 3), ownerId, feature, taggedEvidence],
   [expectedTitles[3], 'After customer interviews', ownerId, feature, taggedEvidence],
   ['Other operator item', date(0), peerId, feature, taggedEvidence],
-  ['Other theme item', date(0), ownerId, feature, untaggedEvidence],
+  ['Other theme item', date(0), ownerId, feature, taggedEvidence],
   ['Other segment item', date(0), ownerId, feature, outsideEvidence],
   ['Other component item', date(0), ownerId, otherFeature, taggedEvidence],
   ['Other product item', date(0), ownerId, outsideFeature, taggedEvidence],
@@ -72,20 +72,15 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
    runtime.db.prepare('INSERT INTO roadmap_evidence_links(roadmap_item_id,evidence_id,created_at,updated_at) VALUES(?,?,?,?)').bind(id, linkedEvidence, now, now),
   ])
   await json(`/api/operator/hierarchy/feature/${linkedFeature}/link`, { kind: 'roadmap', targetId: id, linked: true }, operator, 'PUT')
+  if (index !== 0) await json(`${roadmapPath}/${id}`, {
+   title, summary: 'Private delivery context', ownerOperatorId: owner, targetWindow: target,
+   theme: index === 5 ? 'Another delivery theme' : theme, evidenceIds: [linkedEvidence],
+   deliveryNotes: null, confidence: null, accountImpact: null, decisionId: null, candidateBetId: null, publicTitle: null, publicSummary: null,
+  }, operator, 'PATCH')
  }
  const plan = await json('/api/operator/release-planning', {
   name: 'Finance release plan', releaseDate: date(3), itemIds: [ids[1]],
  }, operator, 'POST', 201)
-
- const filters = { product, component, owner: ownerId, theme, segment }
- const sorted = values => [...values].sort()
- const selected = await json(`${roadmapPath}?${new URLSearchParams(filters)}`, undefined, operator)
- assert.deepEqual(sorted(selected.items.map(item => item.id)), sorted(ids.slice(0, 4)))
- for (const [key, index] of Object.entries({ product: 8, component: 7, owner: 4, theme: 5, segment: 6 })) {
-  const page = await json(`${roadmapPath}?${new URLSearchParams({ [key]: filters[key] })}`, undefined, operator)
-  assert.ok(page.items.some(item => item.id === ids[0]), `${key} includes the matching item`)
-  assert.ok(!page.items.some(item => item.id === ids[index]), `${key} excludes its distinct control item`)
- }
 
  const owner = await pageFor({ cookie: operator.Cookie })
  const load = href => owner.goto(origin + href, { waitUntil: 'networkidle' })
@@ -97,6 +92,26 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
  await owner.waitForURL(url => url.searchParams.get('item') === ids[1])
  await owner.getByRole('region', { name: 'Roadmap items', exact: true }).locator(`#roadmap-item-${ids[1]}`).waitFor()
  await load('/app/roadmap')
+ const firstCard = owner.locator(`#roadmap-item-${ids[0]}`)
+ await firstCard.getByText('Edit, approve or move', { exact: true }).click()
+ const edit = firstCard.getByRole('form', { name: 'Edit internal record', exact: true })
+ await edit.getByRole('textbox', { name: 'Roadmap theme', exact: true }).fill(theme)
+ await edit.getByRole('button', { name: 'Save', exact: true }).click()
+ await firstCard.getByText(theme, { exact: true }).waitFor()
+
+ const filters = { product, component, owner: ownerId, theme, segment }
+ const sorted = values => [...values].sort()
+ const selected = await json(`${roadmapPath}?${new URLSearchParams(filters)}`, undefined, operator)
+ assert.deepEqual(sorted(selected.items.map(item => item.id)), sorted(ids.slice(0, 4)))
+ for (const [key, index] of Object.entries({ product: 8, component: 7, owner: 4, theme: 5, segment: 6 })) {
+  const page = await json(`${roadmapPath}?${new URLSearchParams({ [key]: filters[key] })}`, undefined, operator)
+  assert.ok(page.items.some(item => item.id === ids[0]), `${key} includes the matching item`)
+  assert.ok(!page.items.some(item => item.id === ids[index]), `${key} excludes its distinct control item`)
+ }
+ const tagged = await json(`${roadmapPath}?linkedTag=${tag}`, undefined, operator)
+ assert.ok(tagged.items.some(item => item.id === ids[5]))
+ assert.ok(!tagged.items.some(item => item.id === ids[0]))
+
  const filterForm = owner.locator('form').filter({ has: owner.getByRole('button', { name: 'Apply filters', exact: true }) })
  for (const [label, value] of Object.entries({ Product: product, Component: component, 'Roadmap owner': ownerId, Theme: theme, Segment: segment })) {
   await filterForm.getByRole('combobox', { name: label, exact: true }).selectOption(value)
@@ -186,6 +201,6 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
  await send(viewsPath, { name: 'Unsigned save', definition: {} }, {}, 'POST', 401)
  for (const path of ['/api/public/roadmap', '/portal/roadmap']) {
   const content = await (await fetch(origin + path)).text()
-  for (const marker of [savedName, theme, segment, expectedTitles[0], 'Private delivery context']) assert.ok(!content.includes(marker))
+  for (const marker of [savedName, theme, tag, segment, expectedTitles[0], 'Private delivery context']) assert.ok(!content.includes(marker))
  }
 }

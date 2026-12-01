@@ -668,6 +668,12 @@
       "name": "0114_saved_roadmap_views.sql",
       "sha256": "c5cc0ff0e70a10c3955e5abfb212039a2bc3684043906e35b4f020b9e4b96679",
       "sql": "CREATE TABLE penny_roadmap_views (\n id TEXT PRIMARY KEY NOT NULL,\n name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 160),\n definition_json TEXT NOT NULL CHECK(json_valid(definition_json) AND json_type(definition_json)='object'),\n created_at TEXT NOT NULL,\n UNIQUE(name,definition_json)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_roadmap_themes.sql",
+      "sha256": "ae7ec415043cca848c78b0cea43815ea4fa1955fa938f0a0093aa0f4371930e0",
+      "sql": "CREATE TABLE penny_roadmap_themes (\n roadmap_item_id TEXT PRIMARY KEY NOT NULL REFERENCES roadmap_items(id) ON DELETE CASCADE,\n name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 160)\n);\nCREATE INDEX penny_roadmap_themes_name ON penny_roadmap_themes(name);\n\n-- Earlier saved views called linked tags themes. Keep the exact tag filter.\nUPDATE penny_roadmap_views\nSET definition_json = json_remove(json_set(definition_json, '$.linkedTag', json_extract(definition_json, '$.theme')), '$.theme')\nWHERE json_type(definition_json, '$.theme') = 'text';\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

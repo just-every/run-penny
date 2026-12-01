@@ -154,7 +154,7 @@ Throughout the loop, the public sees only the wording you approved. Accounts, ev
 
 ## Saved internal roadmap views
 
-In **Roadmap**, switch between **Status board**, **Now / Next / Later**, **Month timeline** and **Quarter timeline**. Apply any combination of product, component, roadmap owner, theme and segment filters. Themes use the tags on linked evidence and mapped requests. Segments follow the current membership of linked accounts, including accounts attached through bets, evidence or connected requests.
+In **Roadmap**, switch between **Status board**, **Now / Next / Later**, **Month timeline** and **Quarter timeline**. Apply any combination of product, component, roadmap owner, theme and segment filters. To give an item a private theme, open **Edit, approve or move**, enter its **Roadmap theme** and save the internal record. Items with the same theme appear together when you select it. Use **Tag** to filter on feedback tags. Segments follow the current membership of linked accounts, including accounts attached through bets, evidence or connected requests.
 
 The schedule uses the earlier of the target window’s end and the first linked release date. Now includes work in progress and dates through the current quarter in your workspace timezone. Next covers the following quarter. Later includes later dates and items without a schedule. The timeline groups work without a recognized target or release date under **Unscheduled**.
 

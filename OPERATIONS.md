@@ -381,7 +381,7 @@ Apply additive migration `0084_release_planning.sql` through `rer setup` or the 
 
 ## Saved roadmap views
 
-Apply additive migration `0114_saved_roadmap_views.sql` through the normal migration runner. Saved view names and filter definitions travel in the product archive. Retain the schema on source rollback. No new configuration is required.
+Apply migrations `0114_saved_roadmap_views.sql` and `0115_roadmap_themes.sql` through the normal migration runner. The second migration adds private item themes and keeps earlier tag-based selections under **Linked tag**, using the same saved links. Saved view names, filter definitions and item themes travel in the product archive. Retain the schema on source rollback. No new configuration is required.
 
 ## Rich changelog upgrade
 

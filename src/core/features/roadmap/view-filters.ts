@@ -38,7 +38,8 @@ export function roadmapPredicate(filters: RoadmapDefinition) {
   [filters.product, `EXISTS(${hierarchy} AND c.product_id=?)`],
   [filters.component, `EXISTS(${hierarchy} AND c.id=?)`],
   [filters.owner, "EXISTS(SELECT 1 FROM operators p WHERE p.id=x.owner_operator_id AND p.id=? AND p.email NOT LIKE '%@erased.invalid')"],
-  [filters.theme, `? IN (${roadmapTags('x.id')})`],
+  [filters.theme, 'EXISTS(SELECT 1 FROM penny_roadmap_themes t WHERE t.roadmap_item_id=x.id AND t.name=?)'],
+  [filters.linkedTag, `? IN (${roadmapTags('x.id')})`],
   [filters.segment, `EXISTS(${segmentDemand})`],
  ] as const
  const clauses = terms.flatMap(([value, sql]) => value ? [{ sql, value }] : [])
@@ -51,9 +52,10 @@ export async function roadmapFacetChoices(db: D1Database): Promise<Record<Roadma
   db.prepare(`SELECT c.id,p.name || ' / ' || c.name AS label FROM penny_components c
     JOIN penny_products p ON p.id=c.product_id ORDER BY p.name,c.name,c.id`),
   db.prepare("SELECT id,display_name AS label FROM operators WHERE email NOT LIKE '%@erased.invalid' ORDER BY display_name,id"),
-  db.prepare('SELECT id,name AS label FROM tags ORDER BY name,id'),
+  db.prepare('SELECT DISTINCT name AS id,name AS label FROM penny_roadmap_themes ORDER BY name COLLATE NOCASE,name'),
   db.prepare('SELECT id,name AS label FROM penny_segments ORDER BY name,id'),
+  db.prepare('SELECT id,name AS label FROM tags ORDER BY name,id'),
  ])
- const [product, component, owner, theme, segment] = choices.map(result => result.results)
- return { product, component, owner, theme, segment }
+ const [product, component, owner, theme, segment, linkedTag] = choices.map(result => result.results)
+ return { product, component, owner, theme, segment, linkedTag }
 }

@@ -3,11 +3,11 @@ import {useRef} from 'react'
 import {useHydrated} from '@/core/app/ui/hydrated'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorOptionsState } from '@/core/app/ui/operator-options-state'
-import { Field,LoopForm,nullableForm,useLoopOptions } from '@/core/app/ui/loop-form'
+import { Field,LoopForm,controlClass,nullableForm,useLoopOptions } from '@/core/app/ui/loop-form'
 import type { OperatorRoadmapCard } from '@/core/shared/api/operator'
 import { fieldLabelClass } from '@/core/ui/app/classes'
 interface RoadmapContext {
- item:{title:string;summary:string;owner_operator_id:string|null;target_window:string|null;delivery_notes:string|null;confidence:string|null;account_impact:string|null;decision_id:string|null;candidate_bet_id:string|null;public_title_draft:string|null;public_summary_draft:string|null}
+ item:{title:string;summary:string;owner_operator_id:string|null;target_window:string|null;theme:string|null;delivery_notes:string|null;confidence:string|null;account_impact:string|null;decision_id:string|null;candidate_bet_id:string|null;public_title_draft:string|null;public_summary_draft:string|null}
  proposed:{id:string;title:string}[]; mappings:{request_id:string;withdrawn_at:string|null}[]
  publication:{id:string;publicEta:string|null;publicTitle:string;publicSummary:string;boardSlug:string|null;withdrawnAt:string|null}|null
  evidenceIds:string[];transitions:{id:string;from_status:string|null;to_status:string;reason:string;created_at:string}[]
@@ -27,6 +27,7 @@ export function RoadmapActions({item,onSaved}:{item:OperatorRoadmapCard;onSaved:
  <fieldset disabled={!hydrated} className="min-w-0 space-y-5">
  <Field name="title" label="Internal title" value={record.title} required/><Field name="summary" label="Internal summary" value={record.summary} type="textarea"/>
  <Field name="ownerOperatorId" label="Owner" choices={choices.operators} value={record.owner_operator_id}/><Field name="targetWindow" label="Target window" value={record.target_window}/>
+ <label className={fieldLabelClass}>Roadmap theme<input className={controlClass} name="theme" defaultValue={record.theme??''} maxLength={160}/></label>
  <Field name="decisionId" label="Linked decision" choices={choices.decisions} value={record.decision_id}/><Field name="candidateBetId" label="Linked bet" choices={choices.bets} value={record.candidate_bet_id}/>
  {picker}
  <Field name="accountImpact" label="Account impact" value={record.account_impact} type="textarea"/><Field name="confidence" label="Confidence" value={record.confidence} choices={['low','medium','high'].map(id=>({id,label:id}))}/><Field name="deliveryNotes" label="Delivery notes" value={record.delivery_notes} type="textarea"/>

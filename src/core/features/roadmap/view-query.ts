@@ -16,6 +16,7 @@ export const roadmapFacets = {
  owner: 'Roadmap owner',
  theme: 'Theme',
  segment: 'Segment',
+ linkedTag: 'Linked tag',
 } as const
 
 const viewShape = z.object({
@@ -25,6 +26,7 @@ const viewShape = z.object({
  owner: id.optional(),
  theme: id.optional(),
  segment: id.optional(),
+ linkedTag: id.optional(),
  q: z.string().trim().min(1).max(200).optional(),
  tag: id.optional(),
  sort: z.enum(['recent', 'age', 'name']).optional(),
