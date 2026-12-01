@@ -1,3 +1,4 @@
+import { publicLandingConfig } from '@/ext/config'
 import type {WidgetContext} from '../../requests/native-submission'
 import { requesterMutation } from '../../requests/ui/requester-client'
 import type { PublicMutationResult } from '../../requests/lifecycle-types'
@@ -19,16 +20,18 @@ import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from './public-resource'
 const h2Class='text-xl font-bold tracking-[-0.02em] text-penny-ink'
 export function SubmitFeedbackPage({content}:{readonly content:PublicPortalContent}){
-  return <PublicPortalLayout content={content}><SubmitFeedbackForm /></PublicPortalLayout>
+  return <PublicPortalLayout content={content}><SubmitFeedbackForm submissionGuidance={content.submissionGuidance} /></PublicPortalLayout>
 }
 
-export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBrowse:()=>void;onOpen:(slug:string)=>void}}){
+export function SubmitFeedbackForm({widget,submissionGuidance=publicLandingConfig.submissionGuidance}:{submissionGuidance?:string;widget?:{context:WidgetContext;onBrowse:()=>void;onOpen:(slug:string)=>void}}){
   const [capabilities]=usePublicResource<{transport:string;testCustomers?:boolean}>('/api/auth/capabilities')
   const ready=capabilities.kind==='ready'&&capabilities.data.transport!=='unavailable'
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
   const [identity,setIdentity]=useState<{token:string;displayName:string}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[submitted,setSubmitted]=useState<PublicMutationResult|null>(null),[selected,setSelected]=useState<{slug:string;title:string;action:'vote'|'follow'}|null>(null)
   const [title,setTitle]=useState(''),[boardSlug,setBoardSlug]=useState('')
   const postingBoards=boards.kind==='ready'?boards.data.filter(b=>b.postingPolicy==='requesters'):[]
+  const postingClosed=boards.kind==='ready'&&postingBoards.length===0
+  const showGuidance=Boolean(submissionGuidance)&&!selected&&!submitted&&!postingClosed&&(!widget||Boolean(identity))
   const selectedBoard=postingBoards.find(b=>b.slug===boardSlug)||(postingBoards.length===1?postingBoards[0]:undefined)
   const form=selectedBoard?.submissionForm
   const activeCategories=selectedBoard?.categories.filter(c=>!c.archived&&!selectedBoard.categories.find(p=>p.id===c.parentId)?.archived)??[]
@@ -39,6 +42,7 @@ export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBr
   useEffect(()=>{const changed=()=>{const name=hostRequesterName();setIdentity(name?{token:'',displayName:name}:null)};changed();window.addEventListener('penny-requester-changed',changed);return ()=>window.removeEventListener('penny-requester-changed',changed)},[])
   return <div className="mx-auto max-w-2xl py-2 sm:py-6">
     {widget?<h2 id="submit-heading" className={h2Class}>Submit feedback</h2>:<PageTitle id="submit-heading" eyebrow="Feedback">Submit feedback</PageTitle>}
+    {showGuidance ? <p id="submission-guidance" className="mt-4 break-words text-base leading-7 text-penny-ink">{submissionGuidance}</p> : null}
     {!ready&&!hostOnly?<p role="status" className="mt-5 text-sm text-penny-ink">{identity?'Email delivery is not configured. You can submit feedback with your verified session.':'Email verification is temporarily unavailable. You can browse published feedback; new visitors need verification before submitting.'}</p>:null}
     <PublicCard className="mt-8 p-5 sm:p-7">
       {selected?<><h2 className={h2Class}>{selected.action==='vote'?'Vote saved':'Following feedback'}</h2><p className="mt-3 leading-7 text-penny-ink">{selected.action==='vote'?'Your vote was added to':'You are following'} {selected.title}. No new feedback was submitted.</p>{widget?<button type="button" className={`${textLinkClass} mt-4 block min-h-11`} onClick={()=>widget.onOpen(selected.slug)}>View existing feedback</button>:<Link to="/portal/feedback/$requestSlug" params={{requestSlug:selected.slug}} className={`${textLinkClass} mt-4 flex min-h-11 w-fit items-center`}>View existing feedback</Link>}<button type="button" className={`${buttonClass} mt-2`} onClick={()=>{setSelected(null);setMessage('')}}>Start a new request</button></>:submitted?<><h2 className={h2Class}>{submitted.moderationState==='approved'?'Feedback is published':'Feedback is awaiting review'}</h2>
@@ -46,9 +50,9 @@ export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBr
           <p className="mt-3 leading-7 text-penny-ink">Your feedback and its original evidence were saved. An operator must approve customer-safe wording before it appears publicly.</p>
           {widget?<button type="button" className={`${textLinkClass} mt-4 block min-h-11`} onClick={widget.onBrowse}>Browse feedback</button>:<Link to="/portal/feedback/activity" className={`${textLinkClass} mt-4 flex min-h-11 w-fit items-center`}>Your feedback</Link>}
         </>}
-        <button className={`${buttonClass} mt-2`} onClick={()=>{setSubmitted(null);setTitle('');setKey(crypto.randomUUID());setMessage('')}}>Submit another request</button></>:boards.kind==='ready'&&postingBoards.length===0?<><h2 className={h2Class}>Posting is closed</h2><p className="mt-3 leading-7 text-penny-ink">These boards accept posts from operators. You can vote on and follow published feedback, and comment where allowed.</p></>:identity?<>
+        <button className={`${buttonClass} mt-2`} onClick={()=>{setSubmitted(null);setTitle('');setKey(crypto.randomUUID());setMessage('')}}>Submit another request</button></>:postingClosed?<><h2 className={h2Class}>Posting is closed</h2><p className="mt-3 leading-7 text-penny-ink">These boards accept posts from operators. You can vote on and follow published feedback, and comment where allowed.</p></>:identity?<>
         <p className="text-sm text-penny-muted">Verified as {identity.displayName}. Your vote is recorded when you submit.</p>
-        <form className="mt-5 space-y-5" onSubmit={async event=>{
+        <form aria-describedby={showGuidance?'submission-guidance':undefined} className="mt-5 space-y-5" onSubmit={async event=>{
           event.preventDefault()
           const data=new FormData(event.currentTarget)
           const submission={title:data.get('title'),description:data.get('description'),boardSlug:data.get('board'),

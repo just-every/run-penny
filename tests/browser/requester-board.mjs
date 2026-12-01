@@ -5,6 +5,8 @@ import { proveKeyboardJourney } from './keyboard-journey.mjs'
 import { shot,manifest,openRequestControls } from './requester-evidence.mjs'
 import { requesterAuth } from './requester-auth.mjs'
 import { proveCommentThreads } from './comment-threads.mjs'
+const guidance=branding.submissionGuidance?.trim()
+const guidanceOn=page=>guidance?page.getByText(guidance,{exact:true}):page.locator('#submission-guidance')
 const browser=await chromium.launch(browserOptions())
 let runtime
 const errors=[]
@@ -12,6 +14,9 @@ try{
  const harness=await requesterAuth(browser);runtime=harness.runtime
  const {origin,api,explicitConsentBoard}=harness,unique=Date.now().toString(36),board=`capture-${unique}`
  const setup=await harness.operator(1440)
+ await setup.page.goto(origin+'/portal/feedback/new')
+ await setup.page.getByRole('heading',{name:'Posting is closed',exact:true}).waitFor()
+ await expect(guidanceOn(setup.page)).toHaveCount(0)
  await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public',moderationMode:'hold'},setup.page.request)
  const assignedCategory=await (await api(`/api/operator/boards/${board}/categories`,{name:'Reporting'},setup.page.request)).json()
  const emptyCategory=await (await api(`/api/operator/boards/${board}/categories`,{name:'Documentation'},setup.page.request)).json()
@@ -22,9 +27,15 @@ try{
   const {context:operator,page:review}=await harness.operator(width)
   for(const p of [page,review])p.on('pageerror',e=>errors.push(e.message))
   await page.goto(origin+'/portal/feedback/new')
+  const form=page.locator('form').filter({has:page.getByRole('button',{name:'Send for review',exact:true})})
+  if(guidance){
+   await expect(guidanceOn(page)).toBeVisible()
+   await expect(form).toHaveAccessibleDescription(guidance)
+  }else await expect(guidanceOn(page)).toHaveCount(0)
   await page.getByLabel('Title',{exact:true}).fill(`Scheduled exports ${width} ${unique}`)
   await page.getByLabel('Problem description',{exact:true}).fill('We need a scheduled export for the monthly accountant handoff.')
   await page.locator('select[name=board]').selectOption(board)
+  await shot(page,'submission-form',width)
   const intakeCategory=page.getByRole('combobox',{name:'Category',exact:true})
   await expect(intakeCategory).toHaveJSProperty('required',true)
   await expect(intakeCategory).toHaveValue('')
@@ -33,6 +44,7 @@ try{
   await intakeCategory.selectOption(assignedCategory.id)
   await page.getByRole('button',{name:'Send for review',exact:true}).click()
   await page.getByRole('heading',{name:'Feedback is awaiting review'}).waitFor()
+  await expect(guidanceOn(page)).toHaveCount(0)
   await shot(page,'submitted',width)
   const activity=await (await api('/api/public/requester/activity',undefined,{Authorization:`Bearer ${token}`})).json()
   const slug=activity.requests[0].slug

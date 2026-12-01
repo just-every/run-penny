@@ -50,7 +50,7 @@ delivery.
 
 ## Run it on your computer
 
-With Node 22 or newer and npm, this one line fetches `rer`, the Run Edit Run command,
+With Git, Node 22 or newer and npm, this one line fetches `rer`, the Run Edit Run command,
 clones Penny's `main` branch (which can be ahead of the latest release) and starts it.
 To start again from that checkout, run `cd run-penny && npx -y @runeditrun/rer dev`.
 `rer` normally downloads the exact Node (22.20.0) and pnpm (10.12.4) this checkout
@@ -87,7 +87,9 @@ npx -y @runeditrun/rer dev
 
 `setup` builds, applies every migration, saves private settings (mode 0600),
 claims the owner and exits; a repeat keeps the owner, the data, the saved origin
-and the private settings. Its `--port` (first run only) picks the address.
+and the private settings. Wait for `RER_SETUP_READY` and a successful exit
+before starting `dev`. The owner claim uses a temporary local server.
+The first run's `--port` picks the address.
 If setup or start is interrupted, repeat the same command from this folder.
 If automatic downloads fail and npm registry access works, the pinned tools can
 be made available to this shell. This works from a fresh clone and requires no
@@ -111,7 +113,13 @@ Use an init process for the container. If one is already available as
 `/usr/local/bin/docker-init -s -- bash`. Run setup, dev and stop under that shell.
 For an agent run, pass the whole local command sequence to that shell.
 
-`rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
+If setup claims the owner but fails at shutdown inside a Linux container, check
+whether a stopped `workerd` child was left as a zombie under PID 1.
+[Local container guidance](OPERATIONS.md#local-containers) covers retrying
+under an init that reaps children while preserving the saved installation.
+
+`rer dev` serves Penny on the saved loopback address. A first run without an
+explicit port selects a free port starting at 8787. Dev prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
 checkout's private dev key in its `#` fragment. In a terminal it stays in the
 foreground (Ctrl-C stops it); started from a script or an agent it returns once
@@ -120,7 +128,9 @@ Penny is ready and keeps running in the background until `rer dev --stop`
 the application and `RER_SITE`, when printed, identifies its separate help and
 marketing preview. Open `RER_OPEN` privately in your browser. It trades the key
 for a local cookie and lands on `/setup`, the owner's
-first-run setup: enter your company and postal address, choose the workspace timezone and requester quiet hours, then press **Finish setup** to open the app.
+first-run setup. Enter your company and postal address, choose the workspace
+timezone and requester quiet hours, tick the owner and address confirmation, and
+press **Finish setup** to open the app.
 Until you do, every `/app` page sends the owner back to `/setup`; afterwards
 `/setup` opens the app. Keep `RER_OPEN` to yourself: anyone holding the key can
 sign in to this local copy. To act as a dev teammate (`teammate@dev.localhost`,
@@ -172,6 +182,15 @@ Use the [adaptation guide](docs/ADAPTING.md) to change the public name, colour a
 wording, define board categories and set the customer intake rules. The
 [Atlas Robotics example](examples/atlas-robotics/README.md) walks through all
 three with a warehouse-robotics feedback board.
+
+Start with [Make it yours](docs/CUSTOMISE.md). Edit `src/branding.json` for
+your name, accent and portal wording. Use **Feedback settings → Boards** for
+a public category customers can pick and search by. Use **Workspace time and
+customer email** to set when requester messages can go out.
+
+The [Brightpath Physio example](examples/brightpath-physio/README.md) shows
+these three changes for a four-clinic business, from a fresh checkout through
+submission, moderation, category search and CSV export.
 
 ## Connect your product and tools
 
@@ -378,11 +397,15 @@ All operator reads and writes require the same valid D1 session, and every write
 rer verify
 ```
 
-The gate runs the structural command check, source and Base custody checks,
-TypeScript and lint, the Worker trust-boundary, read-route and Start
-session/SSR/privacy tests, the native Base suites, the data and installer
-suites, and the Worker/Vite production build, and ends with the literal README
-journey in a fresh clone. The browser scripts (they need Node and pnpm on your PATH) `pnpm test:browser`,
+The gate runs the push and nightly checks in [verification.json](verification.json),
+including source and Base custody, typecheck, lint, Worker suites, builds,
+browser journeys and a fresh-clone run of the README commands. For a focused
+run, set `SEED_VERIFY_SHARD` to a shard name from that file. For browser checks,
+install the pinned headless browser with `pnpm exec playwright install chromium`
+or, on Linux with system Chromium at `/usr/bin/chromium`, set
+`PENNY_BROWSER_EXECUTABLE=/usr/bin/chromium` for checks that use the shared
+browser launcher. Some journeys launch the pinned browser directly. The browser scripts
+(they need Node and pnpm on your PATH) `pnpm test:browser`,
 `pnpm test:browser:routes`, `pnpm test:browser:no-mail`,
 `pnpm test:browser:operator-pages` exercise
 local Worker and interface behavior at 1440×900 and 390×844, including the
@@ -446,14 +469,10 @@ generated server functions, and the native Hono API. `/health` checks D1 through
 Drizzle plus the required R2 and Queue bindings. The public portal reads only
 customer-safe boards, published requests, approved roadmap projections, and
 published releases. The operator app reads the D1 workspace only after the Worker
-validates an allow-listed operator session. Buyer-owned public identity lives in
-`src/ext/config.ts`; native admission and server-only settings live in
-`src/ext/config.server.ts`. Public configuration supplies the visible workspace
-name, feedback heading, portal description, footer-credit toggle, browser title
-and generic not-found branding
-without exposing the server-only operator or origin configuration to the browser
-bundle. Private research and copied competitor/prototype assets are excluded from
-publication.
+validates an allow-listed operator session. Shared brand defaults live in
+`src/branding.json`, and the portal consumes them through `src/ext/config.ts`.
+The portal reads the feedback heading and optional submission guidance from those defaults. Server-only defaults live in `src/ext/config.server.ts`. Private research
+and copied competitor/prototype assets are excluded from publication.
 
 Read [the author guide](docs/AUTHORING.md) for source changes, `CONTRACT.md` for
 the intended product guarantees, `docs/read-spine.md` for the route and

@@ -3,5 +3,6 @@
   "logo": "penny-mark",
   "accent": "#ad4a1f",
   "description": "Share feedback, follow the roadmap, and see published customer updates.",
-  "feedbackHeading": "What should we improve?"
+  "feedbackHeading": "What should we improve?",
+  "submissionGuidance": ""
 }

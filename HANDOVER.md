@@ -9,13 +9,12 @@ BASELINE.md and ACCEPTANCE.md retain the wider unmet obligations.
 
 ## Running and checking it
 
-README.md has the commands: `rer install`, `setup`, `dev`, then
-`verify`, `reset`, `export`/`import` and `deploy`. Setup claims the first owner,
-and the owner finishes first-run setup at `/setup` after the outbox sign-in. The
-unit of verification is `rer verify` (the same run CI makes on
-every push); it ends with the literal README journey in a fresh clone at 1440×900
-and 390×844. The other browser scripts (`test:browser`, `:routes`, `:no-mail`,
-`:operator-pages`, `:decision-loop`, `:feedback-import`, `:host-identity`,
+README.md covers local setup, verification and data commands. Setup claims the
+first owner, and the private `RER_OPEN` link from `rer dev` signs them in to
+finish first-run setup at `/setup`. Local mail is suppressed. `rer verify` runs
+the push and nightly shards in `verification.json`, including the desktop
+fresh-clone README journey. The other browser scripts (`test:browser`,
+`:routes`, `:no-mail`, `:operator-pages`, `:feedback-import`, `:host-identity`,
 `:editor`, `:integration-api`, `:integrations`) exercise their flows at both
 widths against a local server; they prove local Worker and interface behavior,
 not hosted mail, Cron delivery, a deployment or a public release.
@@ -28,8 +27,8 @@ transport with all product migrations.
 
 ## Source and custody
 
-Penny runs the published `@runeditrun/rer` 0.2.24 in package mode: `package.json`
-pins it exactly and the checkout carries no vendored CLI or onboarding copy.
+Penny runs the published `@runeditrun/rer` in package mode. `package.json`
+and the lockfile pin the CLI, and the checkout carries no vendored CLI or onboarding copy.
 Penny's state-placement refusal and credential-free install live in its seed
 adapter (`scripts/installer/placement.mjs`), which `rer` loads before any verb
 acts. The retained Base copies (native modules under `base/`, the delivery

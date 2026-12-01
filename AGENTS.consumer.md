@@ -26,6 +26,10 @@ controller uses the separate artifact commands. Native fixture composition does
 not establish hosted success.
 Dependencies/builds must not receive provider credentials.
 
+For common adaptations, follow [Make it yours](docs/CUSTOMISE.md). The
+[Brightpath example](examples/brightpath-physio/README.md) shows which source
+branding and workspace settings to change and how to try them locally.
+
 The Worker uses D1, R2, a producer Queue and Cron. Native operator admission,
 requester verification, same-origin writes, moderation and public/private
 projection are independent boundaries. Do not replace them with client checks,
