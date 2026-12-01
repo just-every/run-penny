@@ -1,3 +1,4 @@
+import { captureFeedbackBoard, routeCapturedFeedback } from '../triage/feedback-routing'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import { submissionBoard, submissionBoardAdmission } from '../categories/category-policy'
 import {boardConsent,consentScope,grantRequestPermission} from './subscription-consent'
@@ -39,6 +40,8 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
       db.prepare('INSERT INTO request_vote_contributions(request_id,requester_id,created_at,updated_at) VALUES(?,?,?,?)').bind(requestId,identity.id,now,now),
       ...(input.emailUpdates?grantRequestPermission(db,requestId,{requesterId:identity.id,verifiedEmail:identity.email,displayName:identity.displayName},identity.addressId,'submission','explicit',now):[]),
       ...(consent.enabled?grantRequestPermission(db,requestId,{requesterId:identity.id,verifiedEmail:identity.email,displayName:identity.displayName},identity.addressId,'submission','author_subscription',now,consent):[]),
+      ...captureFeedbackBoard(db,evidenceId,input.boardSlug),
+      ...routeCapturedFeedback(db,evidenceId,requestId,now),
       ...projectContributions(database,[requestId]),
       db.prepare("INSERT INTO audit_entries(id,actor_type,action,entity_type,entity_id,occurred_at,created_at,updated_at) VALUES(?,'system','request.submitted','request',?,?,?,?)").bind(createUlid(),requestId,now,now,now),
     ],{sql:`(${submissionBoardAdmission}) AND (${scope.sql})`,values:[board.id,input.categoryId??null,input.categoryId??null,input.categoryId??null,...scope.values]})

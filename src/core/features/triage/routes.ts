@@ -8,10 +8,12 @@ import { NativeError } from '../auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
 import { agingSummary } from './reminders'
 import { snoozeEvidence } from './snooze'
+import { registerFeedbackRuleRoutes } from './feedback-rule-routes'
 const days=z.number().int().min(1).max(3650)
 const settings=z.object({inbox_days:days,comment_days:days,response_days:days,under_review_days:days,planned_days:days,in_progress_days:days}).strict()
 export type AgingPolicy=z.infer<typeof settings>
 export function registerTriageRoutes(app:Hono<OperatorMutationEnvironment>){
+ registerFeedbackRuleRoutes(app)
  app.get('/api/operator/triage',c=>admitted(c,async(db,actor)=>c.json(await agingSummary(db,actor))))
  app.get('/api/operator/triage/settings',c=>admitted(c,async(db,_actor,canConfigure)=>c.json({...await db.prepare('SELECT * FROM penny_triage_settings WHERE singleton=1').first(),canConfigure})))
  app.patch('/api/operator/triage/settings',c=>admitted(c,async(db,actor)=>{

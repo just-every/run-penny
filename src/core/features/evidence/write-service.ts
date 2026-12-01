@@ -1,3 +1,4 @@
+import { captureFeedbackBoard, routeCapturedFeedback } from '../triage/feedback-routing'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import { MutationError } from '@/core/app/operator-mutations'
 import { capturedEvidenceOwner, captureOwnerFailure } from '../ownership/capture'
@@ -24,6 +25,7 @@ export async function recordEvidence(db:D1Database,input:RecordEvidence,actor:st
   db.prepare(`INSERT INTO evidence_items(id,source_type,source_label,named_speaker,account_id,requester_id,recorded_by_operator_id,observed_at,release_id,review_state,created_at,updated_at,admitted_sender) VALUES(?,?,?,?,?,NULL,?,?,?,'unreviewed',?,?,?)`).bind(id,input.sourceType,input.sourceLabel??null,input.namedSpeaker??null,input.accountId??null,actor,input.observedAt,input.releaseId??null,now,now,admittedSender??null),
   ...capturedEvidenceOwner(db,id,input.boardSlug,now),
   db.prepare(`INSERT INTO evidence_versions(id,evidence_id,version_number,wording,edited_by_operator_id,created_at,updated_at) VALUES(?,?,1,?,?,?,?)`).bind(versionId,id,input.wording,actor,now,now),
+  ...captureFeedbackBoard(db,id,input.boardSlug),
   ...(custody?.statements(id,versionId)??[]),
   ...(input.requestLinks??[]).flatMap(link=>[
    db.prepare('INSERT INTO request_evidence_links(request_id,evidence_id,stance,created_at) VALUES(?,?,?,?)').bind(link.id,id,link.stance,now),
@@ -32,6 +34,7 @@ export async function recordEvidence(db:D1Database,input:RecordEvidence,actor:st
   ...(input.betLinks??[]).flatMap(link=>[
    db.prepare('INSERT INTO candidate_bet_evidence_links(candidate_bet_id,evidence_id,stance,created_at) VALUES(?,?,?,?)').bind(link.id,id,link.stance,now),refreshReadiness(db,link.id,true),
   ]),
+  ...routeCapturedFeedback(db,id,null,now),
   actor?audit(db,actor,'evidence',id,'evidence.recorded',now):db.prepare("INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at) VALUES(?,'system',?,'evidence.recorded','evidence',?,?,?,?)").bind(createUlid(),custody?.systemActor??'email-capture',id,now,now,now),
  ]) } catch(error) { captureOwnerFailure(error) }
  return {id,versionId}

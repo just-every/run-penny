@@ -3734,7 +3734,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "83ef3f2f2bb5c74cbd4a6c99fdff100074b33ae6aecffd911aaeae47d76f99fe",
+      "sha256": "23e62b68c3c7c11fcc4a3b38098a63ff3782cc726775f9033479374b4861b88f",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
@@ -4167,6 +4167,10 @@
     },
     "migrations/core/0113_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0114_feedback_routing.sql": {
+      "sha256": "974e502d73b2a372921d76d4be5990af9acedb4c91c3f2539b586d7f47b77fa1",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -5442,7 +5446,7 @@
       "executable": false
     },
     "src/core/features/data/erasure-dependencies.ts": {
-      "sha256": "8a094693f8c9b18dec14475400613b94d2068bd62ac43b8e2f99f137d8d68a94",
+      "sha256": "7816ab49cefbdc337a9ad6c753613a5907b8740aac0448886425703d851803fd",
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
@@ -5530,7 +5534,7 @@
       "executable": false
     },
     "src/core/features/data/schema-inventory.json": {
-      "sha256": "1d5d16b11c2f2daece8714f2cf6272d2f0ef5fea3bfc0b165297f8a669a13cf5",
+      "sha256": "82d439e3369db621e15edb0ed77126fcd23c8da0324426b2e66c8bb14ab3a05b",
       "executable": false
     },
     "src/core/features/data/ui/audit-copy-choices.tsx": {
@@ -5982,7 +5986,7 @@
       "executable": false
     },
     "src/core/features/evidence/write-service.ts": {
-      "sha256": "c3227c046eb6b767ac29c6be2017bbccd6e43fa26cebd259a0157b92489a185d",
+      "sha256": "6b1a6ae6f0bce3adb8f1d264c271661a7ae965b02c2a86e9e237840c9c474596",
       "executable": false
     },
     "src/core/features/health/repository.ts": {
@@ -6890,7 +6894,7 @@
       "executable": false
     },
     "src/core/features/ownership/repository.ts": {
-      "sha256": "14a6651457d2e75e38f21e2f6efaa54ea2cc4b0bd0de15c97a0608795b256236",
+      "sha256": "d46167271626411a39666de979824216c9948fa30d79c85c1adabeb1c373c781",
       "executable": false
     },
     "src/core/features/ownership/routes.ts": {
@@ -7318,7 +7322,7 @@
       "executable": false
     },
     "src/core/features/requests/native-submission.ts": {
-      "sha256": "81cad336e3387efa67b8fe09ddd2f7be55e13a4e1431aaadc3bb7472a70331a1",
+      "sha256": "cad935a998c4ca5bac1394217aebd1367510b51c43e15018d3551b26a3ea8ad3",
       "executable": false
     },
     "src/core/features/requests/operator-availability.ts": {
@@ -7414,7 +7418,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/board-settings.tsx": {
-      "sha256": "51415d048f9f6b780bc52b21e26949a0f6d81a40ee6b08e552a3dd84df0a9d30",
+      "sha256": "6d16acbdaddcdbb7e03fd433a3d7fc6131ac54058dbe6e08a10b0036fc0459a4",
       "executable": false
     },
     "src/core/features/requests/ui/delivery-review.tsx": {
@@ -7857,12 +7861,32 @@
       "sha256": "ec64ba3fbf273ee42ba8d0ce73e5f28d524c4fbefcded64cf5326670d22c45e7",
       "executable": false
     },
+    "src/core/features/triage/feedback-routing.ts": {
+      "sha256": "901940d75fa516df0fd45ce7d7aa4e733b16b7ee70495ad0bc674f04e501ba51",
+      "executable": false
+    },
+    "src/core/features/triage/feedback-rule-editor.tsx": {
+      "sha256": "065637588b91f3605e6fce2854bff271d8987132a58fe308ab66222e022a4a9c",
+      "executable": false
+    },
+    "src/core/features/triage/feedback-rule-input.ts": {
+      "sha256": "c033a1ffda3279fe1ee5c926624141109e839a734e950a5b577b050b531ee70b",
+      "executable": false
+    },
+    "src/core/features/triage/feedback-rule-routes.ts": {
+      "sha256": "43a307a2d88ea69aacdf8c0b1511b1a31070226b5d4e8f714042588151e6a3cf",
+      "executable": false
+    },
+    "src/core/features/triage/feedback-rule-settings.ts": {
+      "sha256": "42963a4153334d9fcf086adae088c773034ac1416bf2731219753333cb56e669",
+      "executable": false
+    },
     "src/core/features/triage/reminders.ts": {
       "sha256": "5a3ec4e1ee86058e04291943aedecb5a1577556263777a6734e0f60b81d8be25",
       "executable": false
     },
     "src/core/features/triage/routes.ts": {
-      "sha256": "a428d16cd37686190c01102f78f3500a3e10fa25c1315ffa6091658820d0781e",
+      "sha256": "06c82d0be7015d21f6f850e0cb326a4b2c828eef85ada2af78f183a76d8b4b2f",
       "executable": false
     },
     "src/core/features/triage/snooze.ts": {
@@ -8515,6 +8539,10 @@
     },
     "tests/base/feedback-import.test.ts": {
       "sha256": "0369475885db8ae8bd8a2d30765bb82fdccadc5c1482fbec56705541990809ee",
+      "executable": false
+    },
+    "tests/base/feedback-routing.test.ts": {
+      "sha256": "151b030e001f449f5d8441f6912ca361860c4a3c10ca2b92f0896a491f7c5a70",
       "executable": false
     },
     "tests/base/feedback-volume-report.test.ts": {

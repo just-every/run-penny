@@ -7,7 +7,8 @@ const entities = {
  evidence: { table: 'penny_evidence_owners', key: 'evidence_id', source: 'evidence_items', lookup: 'id', kind: 'evidence' },
  boards: { table: 'penny_board_owners', key: 'board_id', source: 'boards', lookup: 'slug', kind: 'board' },
 } as const
-export const activeOwner = `EXISTS(SELECT 1 FROM operators p JOIN oa_operators n ON n.email=p.email WHERE p.id=? AND n.status='active')`
+export const activeOwnerSql = (id: string) => `EXISTS(SELECT 1 FROM operators p JOIN oa_operators n ON n.email=p.email WHERE p.id=${id} AND n.status='active')`
+export const activeOwner = activeOwnerSql('?')
 const ownerColumns = `p.id,p.display_name AS displayName,EXISTS(SELECT 1 FROM oa_operators n WHERE n.email=p.email AND n.status='active') AS active`
 const selectableOwners = "SELECT p.id,p.display_name AS displayName FROM operators p JOIN oa_operators n ON n.email=p.email WHERE n.status='active' ORDER BY p.display_name,p.id"
 
