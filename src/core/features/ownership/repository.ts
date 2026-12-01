@@ -9,7 +9,7 @@ const entities = {
 } as const
 export const activeOwner = `EXISTS(SELECT 1 FROM operators p JOIN oa_operators n ON n.email=p.email WHERE p.id=? AND n.status='active')`
 const ownerColumns = `p.id,p.display_name AS displayName,EXISTS(SELECT 1 FROM oa_operators n WHERE n.email=p.email AND n.status='active') AS active`
-const selectableOwners = "SELECT p.id,p.display_name AS displayName FROM operators p JOIN oa_operators n ON n.email=p.email WHERE n.status='active' ORDER BY p.display_name,p.id"
+export const selectableOwners = "SELECT p.id,p.display_name AS displayName FROM operators p JOIN oa_operators n ON n.email=p.email WHERE n.status='active' ORDER BY p.display_name,p.id"
 
 export async function ownershipCatalog(db: D1Database): Promise<OwnershipCatalog> {
  const [operators, boards] = await db.batch([

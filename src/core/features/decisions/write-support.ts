@@ -1,8 +1,8 @@
 import { MutationError } from '@/core/app/operator-mutations'
 import { createUlid } from '@/core/shared/ulid'
 
-export function audit(db:D1Database, actor:string, entity:string, id:string, action:string, now:string, details:unknown=null) {
-  return db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at) VALUES(?,'operator',?,?,?,?,?,?,?,?)`).bind(createUlid(),actor,action,entity,id,details===null?null:JSON.stringify(details),now,now,now)
+export function audit(db:D1Database, actor:string, entity:string, id:string, action:string, now:string, details:unknown=null, {afterChange=false}: {afterChange?:boolean} = {}) {
+  return db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at) SELECT ?,'operator',?,?,?,?,?,?,?,?${afterChange ? ' WHERE changes()>0' : ''}`).bind(createUlid(),actor,action,entity,id,details===null?null:JSON.stringify(details),now,now,now)
 }
 export async function exists(db:D1Database, table:'operators'|'accounts'|'evidence_items'|'requests'|'candidate_bets'|'decisions', id:string|null|undefined) {
   if(id !== null && id !== undefined && (!id.trim() || !await db.prepare(`SELECT id FROM ${table} WHERE id=?`).bind(id).first())) throw new MutationError(422,`${table.replaceAll('_',' ')} not found.`)

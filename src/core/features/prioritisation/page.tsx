@@ -4,31 +4,46 @@ import {FoldOpenWhenEmpty} from '@/core/app/ui/fold-open-when-empty'
 import {OperatorPageHeader} from '@/core/app/ui/operator-page-header'
 import {useOperatorResource} from '@/core/app/ui/operator-resource'
 import {OperatorResourceFailure,OperatorResourceLoading,OperatorResourceNotFound,OperatorSessionExpired} from '@/core/app/ui/operator-resource-state'
-import {WorkspaceLink} from '@/core/features/workspace/ui/workspace-link'
-import {paperCardClass,disclosureSummaryClass,textLinkClass} from '@/core/ui/app/classes'
+import {WorkspaceLink,useWorkspaceForm} from '@/core/features/workspace/ui/workspace-link'
+import {fieldLabelClass,inputClass,paperCardClass,primaryButtonClass,disclosureSummaryClass,textLinkClass} from '@/core/ui/app/classes'
 import {ViewEditor} from './view-editor'
 import type {SavedView,ViewResult} from './repository'
 import type {EvaluatedRow,ViewInput} from './formulas'
 import {inputLabels} from './labels'
+import type {ObjectiveOption} from '../hierarchy/objectives/repository'
 export function PrioritisationPage(){
- const selected=new URLSearchParams(useLocation().searchStr).get('view')
+ const params=new URLSearchParams(useLocation().searchStr)
+ const selected=params.get('view'), objective=params.get('objective')
  const [views,reload]=useOperatorResource<SavedView[]>('/api/operator/prioritisation')
  return <><OperatorPageHeader eyebrow="Prioritisation" title="Compare demand with every input in view." art={null}>Save a private or shared comparison of requests and features. A formula sorts this view only; decisions and public statuses stay separate.</OperatorPageHeader>
  <div className="space-y-6"><section className={`${paperCardClass} p-5`} aria-label="Saved comparisons"><h2 className="text-xl font-bold">Saved comparisons</h2>{views.kind==='loading'?<OperatorResourceLoading label="Loading comparisons…"/>:views.kind==='session_expired'?<OperatorSessionExpired/>:views.kind!=='ready'?<OperatorResourceFailure title="Could not load comparisons." onRetry={reload}/>:<><ul className="mt-4 space-y-3">{views.data.map(saved=><li key={saved.id} className="break-words"><WorkspaceLink className={textLinkClass} href={`/app/prioritisation?view=${saved.id}`}>{saved.view.name}</WorkspaceLink><span className="ml-2 text-sm text-penny-muted">{saved.view.shared?'Shared':'Private'}{saved.owned?' · Yours':''}</span></li>)}</ul></>}
  <FoldOpenWhenEmpty empty={views.kind==='ready'&&!views.data.length} className="group mt-5" summary={<summary className={disclosureSummaryClass}>Create comparison</summary>}><div className="mt-3"><ViewEditor onSaved={reload}/></div></FoldOpenWhenEmpty></section>
- {selected?<SelectedView key={selected} id={selected} onSaved={reload}/>:null}</div></>
+ {selected?<SelectedView key={params.toString()} id={selected} objective={objective} onSaved={reload}/>:null}</div></>
 }
-function SelectedView({id,onSaved}:{id:string;onSaved:()=>void}){
- const [result,reload]=useOperatorResource<ViewResult>(`/api/operator/prioritisation/${id}`),[limit,setLimit]=useState(25)
+function SelectedView({id,objective,onSaved}:{id:string;objective:string|null;onSaved:()=>void}){
+ const query = new URLSearchParams({view:id,...(objective ? {objective} : {})})
+ const filter = objective ? `?${new URLSearchParams({objective})}` : ''
+ const [result,reload]=useOperatorResource<ViewResult>(`/api/operator/prioritisation/${encodeURIComponent(id)}${filter}`),[limit,setLimit]=useState(25)
+ const [objectives]=useOperatorResource<ObjectiveOption[]>('/api/operator/objectives')
+ const submitFilter=useWorkspaceForm()
  if(result.kind==='loading')return <OperatorResourceLoading label="Loading comparison…"/>
  if(result.kind==='session_expired')return <OperatorSessionExpired/>
  if(result.kind==='not_found')return <OperatorResourceNotFound title="Comparison unavailable">This view does not exist or is private to another operator.</OperatorResourceNotFound>
  if(result.kind!=='ready')return <OperatorResourceFailure title="Could not load this comparison." onRetry={reload}/>
  const saved=result.data
- return <section className={`${paperCardClass} p-5`} aria-label={saved.view.name}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="break-words text-2xl font-bold">{saved.view.name}</h2><p className="mt-2 text-sm text-penny-muted">{saved.view.entity==='features'?'Features':'Requests'} · {saved.view.formula.replaceAll('_',' ')} · {saved.view.shared?'Shared with operators':'Private'}</p></div><WorkspaceLink className={textLinkClass} href={`/app/prioritisation?view=${id}`}>Open saved view</WorkspaceLink></div>
+ return <section className={`${paperCardClass} p-5`} aria-label={saved.view.name}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="break-words text-2xl font-bold">{saved.view.name}</h2><p className="mt-2 text-sm text-penny-muted">{saved.view.entity==='features'?'Features':'Requests'} · {saved.view.formula.replaceAll('_',' ')} · {saved.view.shared?'Shared with operators':'Private'}</p></div><WorkspaceLink className={textLinkClass} href={`/app/prioritisation?${query}`}>Open saved view</WorkspaceLink></div>
  {saved.owned?<details className="group mt-4"><summary className={disclosureSummaryClass}>Edit comparison</summary><div className="mt-3"><ViewEditor key={`${saved.id}:${saved.revision}`} saved={saved} onSaved={()=>{reload();onSaved()}}/></div></details>:<p className="mt-4 text-sm text-penny-muted">Shared read-only view. Its creator manages the inputs and sharing.</p>}
+ {objectives.kind === 'ready' && (objectives.data.length || objective) ? <form aria-label="Filter comparison" className="mt-5 flex flex-wrap items-end gap-3" action="/app/prioritisation" method="get" onSubmit={submitFilter}>
+  <input type="hidden" name="view" value={id}/>
+  <label className={fieldLabelClass}>Objective<select name="objective" aria-label="Objective" className={inputClass} defaultValue={objective ?? ''}>
+   <option value="">All objectives</option>
+   {objective && !objectives.data.some(option=>option.id===objective) ? <option value={objective}>Unavailable objective</option> : null}
+   {objectives.data.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}
+  </select></label>
+  <button className={primaryButtonClass}>Apply objective filter</button>
+ </form> : null}
  <p className="mt-5 text-sm text-penny-muted">Voters, accounts and evidence are separate native counts. Feature importance counts request-level vote choices, so one person can have choices on several requests. Unknown formula inputs leave the row unscored.</p>
- <ol className="mt-5 space-y-4" aria-label="Ranked comparison">{saved.rows.slice(0,limit).map((row,index)=><ComparisonRow key={row.id} row={row} rank={index+1} formula={saved.view.formula}/>)}</ol>{!saved.rows.length?<p className="mt-4 text-penny-muted">No {saved.view.entity} to compare yet.</p>:null}{limit<saved.rows.length?<button type="button" className="mt-4 min-h-11 underline" onClick={()=>setLimit(n=>n+25)}>Show more results</button>:null}</section>
+ <ol className="mt-5 space-y-4" aria-label="Ranked comparison">{saved.rows.slice(0,limit).map((row,index)=><ComparisonRow key={row.id} row={row} rank={index+1} formula={saved.view.formula}/>)}</ol>{!saved.rows.length?<p className="mt-4 text-penny-muted">{objective ? `No ${saved.view.entity} match this objective.` : `No ${saved.view.entity} to compare yet.`}</p>:null}{limit<saved.rows.length?<button type="button" className="mt-4 min-h-11 underline" onClick={()=>setLimit(n=>n+25)}>Show more results</button>:null}</section>
 }
 function ComparisonRow({row,rank,formula}:{row:EvaluatedRow;rank:number;formula:ViewInput['formula']}){
  const value=(key:keyof typeof row.inputs)=>row.inputs[key]??'Unknown'

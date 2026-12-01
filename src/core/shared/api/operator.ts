@@ -66,6 +66,7 @@ export interface OperatorDecisionListItem {
 }
 
 export interface OperatorRoadmapCard {
+  readonly objectiveIds?: readonly string[]
   readonly id: string
   readonly slug: string
   readonly title: string

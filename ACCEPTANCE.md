@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2721,7 +2721,7 @@ Core · target · **missing**
 
 #### PRIO-006 — Objectives
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Operators define objectives with an owner, a timeframe and optional key results with a target, and link features, roadmap items and decisions to them. Prioritization views (PRIO-003) and roadmaps (ROAD-009) filter and group by objective, and a key result can read its current value from a measurement source (MEAS-001–MEAS-003). Objectives are operator-only unless shown on a public roadmap's approved wording (ROAD-004). Productboard objectives migrate here (MIG-002).
 
@@ -2730,8 +2730,8 @@ Core · target · **missing**
 2. A key result reads its value from an Amplitude fixture.
 3. A Productboard fixture's objectives land with their feature links.
 
-**Evidence.** None.
-**Gap.** Features linked to an objective appear grouped under it on a roadmap view and filter a prioritization view; a key result reads its value from an Amplitude fixture; a Productboard fixture's objectives land with their feature links.
+**Evidence.** `tests/base/product-objectives.test.ts`; `tests/browser/product-objectives.mjs`
+**Gap.** Operators edit owned, dated objectives and manual key-result targets, link features, decisions and delivery items, filter comparisons and filter or group the internal roadmap. Linked records and key results stay private. Remaining work covers grouping prioritization results by objective, measurement-backed current values and Productboard import.
 
 ### Target: Roadmap
 

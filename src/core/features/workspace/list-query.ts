@@ -1,7 +1,7 @@
 export class ListQueryError extends Error {}
 export const PAGE_SIZE = 25
 export type ListEntity = 'requests' | 'evidence' | 'decisions' | 'roadmap' | 'releases' | 'accounts' | 'requesters' | 'products' | 'components' | 'features'
-export interface ListQuery { updatesQ?:string; updatesTag?:string; updatesSort?:string; updatesPage?:number; entity?: ListEntity; directory?: 'requesters'; q?: string; tag?: string; sort?: string; page?: number; moderation?: string; board?: string; status?: string; decision?: string; account?: string; item?: string; unreviewed?: true; attention?: true; active?: true }
+export interface ListQuery { updatesQ?:string; updatesTag?:string; updatesSort?:string; updatesPage?:number; entity?: ListEntity; directory?: 'requesters'; q?: string; tag?: string; sort?: string; page?: number; moderation?: string; board?: string; status?: string; decision?: string; account?: string; item?: string; objective?: string; group?: 'objective'; unreviewed?: true; attention?: true; active?: true }
 export interface OperatorPage<T> { items: readonly T[]; total: number; page: number; pageSize: number }
 const enums: Record<string, readonly string[]> = { moderation: ['awaiting_review','approved','rejected'], status: ['unpublished','open','under_review','planned','in_progress','shipped','declined','withdrawn','exploring','dropped','draft','published','ready','committed','review_due','unreviewed','reviewed','pending'], sort: ['name','recent','age','votes','observed'] }
 export function validateListSearch(input: Record<string, unknown>): ListQuery {
@@ -17,6 +17,14 @@ export function validateListSearch(input: Record<string, unknown>): ListQuery {
   if(value === undefined || value === '') continue
   if(typeof value !== 'string' || value.length > (key === 'q' ? 200 : 160) || (enums[key] && !enums[key].includes(value))) throw new ListQueryError(`Invalid ${key} filter`)
   result[key] = value.trim()
+ }
+ if(input.objective!==undefined&&input.objective!==''){
+  if(typeof input.objective!=='string'||!/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/.test(input.objective))throw new ListQueryError('Invalid objective filter')
+  result.objective=input.objective
+ }
+ if(input.group!==undefined&&input.group!==''){
+  if(input.group!=='objective')throw new ListQueryError('Invalid roadmap grouping')
+  result.group=input.group
  }
  if(input.page !== undefined) { const page = Number(input.page); if(!Number.isSafeInteger(page) || page < 1 || page > 10000) throw new ListQueryError('Invalid page'); result.page=page }
  for(const key of ['unreviewed','attention','active']) if(input[key] === true || input[key] === 'true') result[key]=true

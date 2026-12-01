@@ -11,11 +11,19 @@ export async function listViews(db:D1Database,actor:string):Promise<SavedView[]>
  return rows.results.map(row=>decode(row,actor))
 }
 function decode(row:Stored,actor:string):SavedView{return {id:row.id,ownerId:row.owner_id,owned:row.owner_id===actor,revision:row.revision,view:viewInput.parse(JSON.parse(row.definition_json))}}
-export async function readView(db:D1Database,id:string,actor:string):Promise<ViewResult>{
+export async function readView(db:D1Database,id:string,actor:string,objectiveId?:string):Promise<ViewResult>{
  const row=await db.prepare('SELECT id,owner_id,revision,definition_json FROM penny_priority_views WHERE id=? AND (owner_id=? OR shared=1)').bind(id,actor).first<Stored>()
  if(!row)throw new MutationError(404,'View not found.')
  const saved=decode(row,actor)
- return {...saved,rows:sortRows(await comparisonRows(db,saved.view.entity),saved.view)}
+ const rows = await comparisonRows(db, saved.view.entity)
+ if (!objectiveId) return {...saved, rows: sortRows(rows, saved.view)}
+ const sql = saved.view.entity === 'features'
+  ? 'SELECT feature_id AS id FROM penny_objective_features WHERE objective_id=?'
+  : `SELECT r.request_id AS id FROM penny_objective_features o
+     JOIN penny_feature_requests r ON r.feature_id=o.feature_id WHERE o.objective_id=?`
+ const matches = await db.prepare(sql).bind(objectiveId).all<{id: string}>()
+ const ids = new Set(matches.results.map(row => row.id))
+ return {...saved, rows: sortRows(rows.filter(row => ids.has(row.id)), saved.view)}
 }
 export async function saveView(db:D1Database,id:string|null,view:ViewInput,actor:string,now:string,revision?:number){
  const key=id??createUlid()

@@ -9,7 +9,7 @@ export function useOperatorList<T>(base:string):readonly [OperatorResourceState<
  const [state,retry]=useOperatorResource<OperatorPage<T>>(path)
  return [state.kind==='ready'?{kind:'ready',data:state.data.items}:state,retry,state.kind==='ready'?state.data:null]
 }
-export function ListControls({page,entity,hideForm=false,prefix=''}:{prefix?:string;hideForm?:boolean;page:{page:number;pageSize:number;total:number}|null;entity:ListEntity|'search'|'overview'|'updates'}) {
+export function ListControls({page,entity,hideForm=false,prefix='',roadmapObjectives}:{roadmapObjectives?:readonly {id:string;name:string}[];prefix?:string;hideForm?:boolean;page:{page:number;pageSize:number;total:number}|null;entity:ListEntity|'search'|'overview'|'updates'}) {
  const submitFilters=useWorkspaceForm()
  const location=useLocation(), params=new URLSearchParams(location.searchStr),request=entity==='requests'
  const keyName=(key:string)=>prefix?`${prefix}${key[0].toUpperCase()}${key.slice(1)}`:key
@@ -29,6 +29,16 @@ export function ListControls({page,entity,hideForm=false,prefix=''}:{prefix?:str
  {entity==='evidence'?<>{options('status','Review state',['unreviewed','reviewed'])}{input('account','Account')}</>:null}
  {entity==='decisions'?<>{options('status','State',['draft','ready','committed','review_due'])}{input('account','Account')}</>:null}{entity==='requesters'?input('account','Account'):null}
  {entity==='roadmap'?options('status','Stage',['exploring','planned','in_progress','shipped','dropped']):null}
+ {entity==='roadmap' && (roadmapObjectives?.length || value('objective') || value('group')) ? <>
+  <label className={fieldLabelClass}>Objective<select name="objective" aria-label="Objective" defaultValue={value('objective')??''} className={fieldClass}>
+   <option value="">All objectives</option>
+   {value('objective') && !roadmapObjectives?.some(option=>option.id===value('objective')) ? <option value={value('objective')!}>Unavailable objective</option> : null}
+   {roadmapObjectives?.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}
+  </select></label>
+  <label className={fieldLabelClass}>Group by<select name="group" aria-label="Group by" defaultValue={value('group')??''} className={fieldClass}>
+   <option value="">Stage</option><option value="objective">Objective</option>
+  </select></label>
+ </> : null}
  {entity==='releases'?options('status','State',['draft','published']):null}
  <div className="flex flex-wrap items-end gap-3 xl:col-span-4"><button className={`${primaryButtonClass} shrink-0`}>{entity==='search'?'Search':entity==='updates'?'Apply status filters':'Apply filters'}</button><WorkspaceLink className={`${secondaryButtonClass} shrink-0`} href={prefix?`${location.pathname}${clearQuery.size?`?${clearQuery}`:''}`:`${location.pathname}${params.get('directory')?'?directory=requesters':''}`}>Clear</WorkspaceLink></div>
  </form>:null}{page?<nav aria-label="List pages" className="mt-4 flex flex-wrap items-center gap-4 border-t border-penny-line pt-4"><p role="status" className="text-sm text-penny-muted">{page.total} {page.total === 1 ? 'result' : 'results'} · Page {page.page} of {Math.max(1,Math.ceil(page.total/page.pageSize))}</p>{page.page>1?<WorkspaceLink className={secondaryButtonClass} href={pageHref(page.page-1)}>Previous page</WorkspaceLink>:null}{page.page*page.pageSize<page.total?<WorkspaceLink className={secondaryButtonClass} href={pageHref(page.page+1)}>Next page</WorkspaceLink>:null}</nav>:null}</div>

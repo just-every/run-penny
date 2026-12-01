@@ -1,4 +1,4 @@
-import {useEffect} from 'react'
+import {useEffect,useState} from 'react'
 import {useLocation} from '@tanstack/react-router'
 import {useOperatorResource} from '@/core/app/ui/operator-resource'
 import {FoldOpenWhenEmpty} from '@/core/app/ui/fold-open-when-empty'
@@ -8,17 +8,21 @@ import {Field,LoopForm} from '@/core/app/ui/loop-form'
 import {disclosureSummaryClass,paperCardClass,textLinkClass} from '@/core/ui/app/classes'
 import {WorkspaceLink} from '@/core/features/workspace/ui/workspace-link'
 import type {Hierarchy,Feature,Named} from './types'
+import {ObjectivesPanel} from './objectives/panel'
 
 export function HierarchyPage(){
  const {hash}=useLocation()
- const [resource,reload]=useOperatorResource<Hierarchy>('/api/operator/hierarchy')
+ const [resource,retry]=useOperatorResource<Hierarchy>('/api/operator/hierarchy')
+ const [generation,setGeneration]=useState(0)
+ const reload=()=>{retry();setGeneration(value=>value+1)}
  useEffect(()=>{
   if(resource.kind!=='ready')return
   const target=document.getElementById(hash.replace(/^#/,''))
   if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true})}
  },[hash,resource])
  return <><OperatorPageHeader eyebrow="Product hierarchy" title="Bring related requests into one feature." art={null}>Keep products, components and features connected to their customer demand. All hierarchy and value figures stay private.</OperatorPageHeader>
- {resource.kind==='loading'?<OperatorResourceLoading label="Loading product hierarchy…"/>:resource.kind==='session_expired'?<OperatorSessionExpired/>:resource.kind!=='ready'?<OperatorResourceFailure title="Could not load the hierarchy." onRetry={reload}/>:<HierarchyBody data={resource.data} reload={reload}/>}</>
+ <div className="mb-5"><WorkspaceLink href="/app/features#product-objectives" className={textLinkClass}>Product objectives</WorkspaceLink></div>
+ {resource.kind==='loading'?<OperatorResourceLoading label="Loading product hierarchy…"/>:resource.kind==='session_expired'?<OperatorSessionExpired/>:resource.kind!=='ready'?<OperatorResourceFailure title="Could not load the hierarchy." onRetry={reload}/>:<HierarchyBody data={resource.data} reload={reload}/>}<div className="mt-6"><ObjectivesPanel generation={generation}/></div></>
 }
 function Editor({kind,record,parents,reload,empty}:{kind:'product'|'component'|'feature';record?:Named&{parentId?:string};parents?:Named[];reload:()=>void;empty?:boolean}){
  const title=record?`Edit ${kind}: ${record.name}`:`Create ${kind}`

@@ -434,3 +434,19 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+
+## Product objectives upgrade
+
+Apply additive migration `0114_product_objectives.sql` through `rer setup` or
+the existing hosted deployment path before running this source. Keep the
+expanded schema on source rollback. No provider or account setup is required.
+
+On **Features → Product objectives**, choose a current operator, enter start
+and end dates, and add any manual key-result targets. Use **Manage objective
+links** to attach features, decisions or roadmap items. An internal delivery
+item can also inherit objectives from its linked feature or decision. The
+objective filter in **Prioritisation** applies to the open comparison and
+persists in its URL. **Roadmap** can filter to one objective or group by
+objective. Archives carry the objectives and their links. Public roadmap
+responses use the separately approved customer wording.

@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 20 | 70 | 75 | 165 |
+| All | 79 | 126 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3471,7 +3471,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `PRIO-003` | Prioritization views and formulas | target | partial | `tests/base/prioritisation.test.ts`; `tests/browser/prioritisation.mjs` | Saved private/shared request and feature views show native voters, accounts, evidence and importance inputs; RICE, value/effort, manual segment demand and weighted sums sort only the view. Missing inputs stay unscored. Remaining: SEG-007 commercial/segment/date columns, custom-field columns, PRIO-004 scorecard inputs and PRIO-005 delivery-sourced effort. |
 | `PRIO-004` | Scorecards | target | missing |  | Two operators' inputs are both visible on a card; the weighted rank is computed; changing the criteria keeps earlier scores readable. |
 | `PRIO-005` | Effort from delivery | target | missing |  | A Linear, a ClickUp and an Asana fixture estimate each appear as effort on the linked feature with their source; a manual override is marked as such. |
-| `PRIO-006` | Objectives | target | missing |  | Features linked to an objective appear grouped under it on a roadmap view and filter a prioritization view; a key result reads its value from an Amplitude fixture; a Productboard fixture's objectives land with their feature links. |
+| `PRIO-006` | Objectives | target | partial | `tests/base/product-objectives.test.ts`; `tests/browser/product-objectives.mjs` | Operators edit owned, dated objectives and manual key-result targets, link features, decisions and delivery items, filter comparisons and filter or group the internal roadmap. Linked records and key results stay private. Remaining work covers grouping prioritization results by objective, measurement-backed current values and Productboard import. |
 | `ROAD-009` | Roadmap views | target | missing |  | A browser journey switches the three views with the same filters and gets the same items; moving an item records a ROAD-001 transition. |
 | `ROAD-010` | Several and audience roadmaps | target | missing |  | Two public roadmaps each show only their own approved items; an audience roadmap answers 404 to non-members. |
 | `ROAD-011` | Release planning and dependencies | target | done | `tests/base/release-planning.test.ts`; `tests/browser/release-planning.mjs` |  |
