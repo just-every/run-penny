@@ -30,7 +30,7 @@ Replace the example email with yours. Repeat the same command if setup or start 
 A few things to know about setup:
 
 - It writes `.dev.vars` with fresh secrets and never prints them. Running setup again keeps the owner, your data, the saved address and those private settings exactly as they are.
-- To choose the port, add `--port 8788` to `rer dev` (or to the first `rer setup`) and use the URLs it prints.
+- To choose the port, add `--port 8788` to the first `rer setup`. Subsequent commands use the saved address.
 - Your local data lives in `.wrangler/state` inside your project folder. A second copy kept in a sibling `.penny-local-state-` folder is refused before anything changes; Penny never moves or deletes it.
 
 ### Sign in locally
@@ -47,19 +47,10 @@ To start over, stop the app and run `rer reset --yes`. It lists what it removes,
 
 ## Make it yours
 
-Two small files hold the choices most people change first.
-
-In `src/ext/config.ts`, set the name customers see, the one-line description in the portal footer, and whether the footer credit shows:
-
-```ts
-export const publicLandingConfig = {
-  ownerName: 'Penny',
-  portalDescription: 'Share feedback, follow the roadmap, and see published customer updates.',
-  showPoweredByCredit: true,
-} as const
-```
-
-`ownerName` is also the browser tab title. In `src/ext/config.server.ts`, which never reaches the browser, you can change the fallback workspace timezone (the owner records the actual choice at first-run setup), the operator allow-list and the origins you permit. See [Make it yours](/docs/customise) for more, including the one extra step that checking your changes needs.
+Set your name, accent, footer description and optional feedback guidance in
+`src/branding.json`. Set board categories and requester quiet hours through
+**Feedback settings**. [Make it yours](/docs/customise) shows which settings
+are public, how to try them locally and how to update the source lock.
 
 ## Email
 

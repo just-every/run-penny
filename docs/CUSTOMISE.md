@@ -6,15 +6,22 @@ This page shows where the common things live and how to keep your changes safe w
 
 ## Start with configuration
 
-Two small files hold the settings most owners change first.
+Start with **`src/branding.json`** for the shared business brand.
 
-**`src/ext/config.ts`** is what your customers see.
-
-| Setting | What it changes |
+| Setting | What customers see |
 |---|---|
-| `ownerName` | The name in the portal header and footer, and the browser tab title. |
-| `portalDescription` | The one-line description in the portal footer. |
-| `showPoweredByCredit` | Whether the "Powered by" credit shows in the portal footer. |
+| `name` | The portal name, browser title and sign-in name. |
+| `accent` | The brand accent as a six-digit hex colour. Check readability on the public screens. |
+| `description` | The one-line description in the portal footer. |
+| `submissionGuidance` | Optional text above the public feedback form. Use it to say which feedback belongs here and which details to leave out. Omit it or use an empty string to hide it. |
+
+`src/ext/config.ts` reads those defaults and controls the footer credit.
+The owner can also change the portal description, accent and mark visibility in
+**Feedback settings → Portal branding**. A previously saved portal appearance
+takes precedence over source defaults on the portal. The company name and postal
+address entered at **Finish setup** supply the business identity in customer
+email. Base's setup and confirmation pages use the separate
+[`rer-theme.css`](../public/rer-theme.css) palette.
 
 **`src/ext/config.server.ts`** holds server-only choices. It is kept out of the browser, so it can hold addresses safely.
 
@@ -33,9 +40,13 @@ You do not need code for these. They live in the operator app, under **Feedback 
 - **Operators:** invite people by email, cancel invitations and remove operators.
 - **Portal embedding:** save exact allowed parent origins.
 - **Private custom fields:** create and edit definitions for accounts, requesters, evidence, requests, decisions, roadmap items and releases; edit typed values on their operator views.
-- **Boards:** create, rename, reorder, archive, and set each one public or internal.
+- **Boards and public categories:** create a board, open **Public categories** on its card and add the names customers can see. Set **Category on submission** to **Optional** or **Required**, then save the board. Customers choose it when submitting. Moderators confirm it before publishing, published cards display it, and the portal's **Category** search filter finds matching requests. **Export requests with categories (CSV)** under **Boards** includes the board, parent category and category for up to 2,000 requests. The full product archive also carries category data. Use private custom fields for operator-only values.
 - **Tags:** create, rename, merge and delete private tags. A release needs at least one of these tags; like every tag, it stays inside the app and never appears on the public updates page or in emails.
-- **Custom fields:** add private fields to requests, of type text, number, boolean or date. They are never shown to the public.
+- **Quiet hours:** choose a timezone and a quiet period for requester messages at **Finish setup** or under **Workspace time and customer email**. This governs the next eligible send and follows daylight-saving changes. Open the settings again to verify the saved values.
+
+The [Brightpath Physio example](../examples/brightpath-physio/README.md) applies
+these options for a four-clinic feedback portal and walks through submission,
+search and export with synthetic data.
 
 ## Things you change in code
 
@@ -43,8 +54,7 @@ These are all in the source, so they are a short conversation with your agent.
 
 - **Status labels.** The public status names (Open, Under review, Planned, In progress, Shipped, Declined) are set in `src/core/features/portal/ui/public-primitives.tsx`. Renaming a label is simple. Adding a status touches the database and the rules behind it, so it also needs a new forward migration.
 - **Email wording.** Penny's emails are plain text assembled in code, not template files. Request updates are built in `src/core/features/notifications/delivery.ts`, release emails in `src/core/features/releases/delivery.ts`, and the requester verification message in `src/core/features/auth/native-service.ts`. Operator sign-in emails come from the bundled mail module under `base/modules/`.
-- **Theme.** Penny's palette (paper, ink, copper, sand) and its type, Inter Tight, are set once in `src/core/ui/brand/tokens.css` and shared by the landing, the docs, the portal and the operator app. `src/index.css` turns them into the `--color-penny-*` Tailwind tokens the app's screens use, and the shared buttons, fields, cards and status chips live in `src/core/ui/app/`. Change a token and every page follows.
-- **Quiet hours and batching.** Change requester quiet hours in **Feedback settings → Workspace time and customer email**: off, or a start/end hour in the workspace timezone, defaulting to 20:00–08:00. The one-minute batching window remains fixed.
+- **Theme.** Change the brand accent in `src/branding.json`. The wider Penny palette (paper, ink, copper, sand) and Inter Tight type stack live in `src/core/ui/brand/tokens.css`. `src/index.css` exposes them as Tailwind tokens. Shared controls live in `src/core/ui/app/`.
 - **Anything else.** Pages are TanStack Start routes in `src/routes/`. Features, each with its own routes, services and screens, live in `src/core/features/`. The database is D1 with SQL migrations in `migrations/core/`.
 
 ## Rules for changing Penny safely
@@ -57,15 +67,20 @@ Your agent is working with these in mind, and it helps to ask for them by name:
 - **Remove what you replace.** Delete old code rather than hiding it, and keep files small.
 - **Write down what you want to keep.** If there are rules of your own, such as "committing a decision must never publish anything", put them in `.seed/intent.md` if you like. Penny's agent guidance tells your agent to read that file and treat it as binding.
 
-Then check your work. Try the change locally with `pnpm dev` and walk through the real screens. Penny records a fingerprint of its source in `sources.lock.json`, and `pnpm verify` starts by checking it, so after any edit under `src/`, `scripts/`, `migrations/` or the deploy files it fails until you refresh the lock:
+Try the change locally with `rer dev` and walk through the real screens.
+Stop it with `rer dev --stop` before verification. Penny fingerprints tracked
+files, including documentation, in `sources.lock.json`. Stage new files and
+intended edits before refreshing the lock.
 
 ```bash
 pnpm source:changes   # see what differs from the lock, and confirm it is only your edits
 pnpm source:lock      # accept your edits into the lock
-pnpm verify           # type, lint, migration and test checks
+pnpm source:check     # verify the refreshed lock
+rer verify            # run the repository verification plan
 ```
 
-Commit your changes together with the updated `sources.lock.json` before you deploy. A new file must be added to git first, because the lock covers tracked files only. See [Install and deploy](/docs/install).
+Commit your changes together with the updated `sources.lock.json`. The
+fresh-clone checks read the committed source. See [Install and deploy](/docs/install).
 
 ## How updates arrive
 

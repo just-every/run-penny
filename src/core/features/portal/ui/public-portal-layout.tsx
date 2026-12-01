@@ -12,6 +12,7 @@ import { CopperStroke } from '@/core/ui/brand/collage/Stroke'
 export interface PublicPortalContent {
   readonly ownerName: string
   readonly portalDescription: string
+  readonly submissionGuidance?: string
   readonly showPoweredByCredit: boolean
 }
 

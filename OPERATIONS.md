@@ -49,6 +49,19 @@ doctor describe check` are exactly `rer VERB`;
 `deps` is `install` and `rer` is the bare dispatcher. Use `pnpm run VERB --
 FLAGS`.
 
+## Local containers
+
+Run local lifecycle commands in a container with an init that reaps orphaned
+children, for example Docker's `--init`. A long-running command as PID 1 can
+leave the temporary setup Worker as a zombie. In that case `rer setup` may
+claim the owner and then fail its teardown check with exit 1, even after the
+loopback server has stopped. Check the private installer diagnostics and the
+process state. If Tini is installed in an existing Linux container, use it as
+a subreaper with `tini -s -- rer setup --owner-email you@example.com` or
+prefix the equivalent npm recovery command. Repeat setup with the same owner.
+Wait for `RER_SETUP_READY` and exit 0 before launching dev. Use the same init
+for verification, which starts and stops local Workers.
+
 ## Local state
 
 Terminal setup uses `http://127.0.0.1:8787`; an initial `--port` changes it.

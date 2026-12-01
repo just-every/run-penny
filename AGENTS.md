@@ -71,6 +71,11 @@ https://github.com/just-every/run-penny. Version 0.2.2 is prepared for a later
 native release; listing pre-flight creates no tag. Keep source
 custody records truthful and preserve all repository history and existing tags.
 
+For business adaptations, start with [Make it yours](docs/CUSTOMISE.md) and
+the [Brightpath example](examples/brightpath-physio/README.md). Prefer
+`src/branding.json` and native workspace settings for branding, categories
+and requester quiet hours. Keep example values under `examples/`.
+
 ## Runtime and trust boundaries
 
 One Cloudflare Worker serves Hono APIs and TanStack Start documents/server
