@@ -8922,7 +8922,7 @@
       "executable": false
     },
     "tests/browser/comment-threads.mjs": {
-      "sha256": "e44a14ac0938d764e29bfdc4e34b5f83f0dd26fbd039369747d9156f8082c99f",
+      "sha256": "9f7c3b626fe0a7dda765cf6ad3b80165a6650114edf60546e70b65ef690df948",
       "executable": false
     },
     "tests/browser/data-lock-reads.mjs": {
@@ -9355,6 +9355,10 @@
     },
     "tests/fixtures/discord/gateway-edge.mjs": {
       "sha256": "66532a8a18685c518ac68444f852d3764691ca4f69f8ac96898b96da0940fb14",
+      "executable": false
+    },
+    "tests/fixtures/export-preview.gif": {
+      "sha256": "4769ce7a6c170790bc756dc8057b7218e37857edcf5995d824f017e9ed213909",
       "executable": false
     },
     "tests/fixtures/helpscout/edge.mjs": {

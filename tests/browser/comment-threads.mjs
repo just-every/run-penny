@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { openRequestControls, shot } from './requester-evidence.mjs'
 
-const image={name:'export-preview.gif',mimeType:'image/gif',buffer:Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64')}
+const imageName='export-preview.gif'
+const image=fileURLToPath(new URL(`../fixtures/${imageName}`,import.meta.url))
 
 export async function proveCommentThreads({harness,page,review,card,slug,width,token,clientAddress}) {
   const {origin,api}=harness,path=`/api/public/requests/${slug}`
@@ -29,7 +31,7 @@ export async function proveCommentThreads({harness,page,review,card,slug,width,t
   await openRequestControls(card)
   const held=card.locator('form').filter({has:review.getByRole('heading',{name:'Reply',exact:true})})
   await expect(held.getByText(parentText,{exact:true})).toBeVisible()
-  const imageLink=held.getByRole('link',{name:image.name})
+  const imageLink=held.getByRole('link',{name:imageName})
   const attachmentPath='/api/public/attachments/'+(await imageLink.getAttribute('href')).split('/').at(-1)
   assert.equal((await fetch(origin+attachmentPath)).status,404)
   await held.getByRole('button',{name:'Approve reply',exact:true}).click()
@@ -37,7 +39,7 @@ export async function proveCommentThreads({harness,page,review,card,slug,width,t
   await page.reload()
   const replies=thread.getByRole('list',{name:'Replies',exact:true})
   await expect(replies.getByText(requesterReply,{exact:true})).toBeVisible()
-  const rendered=replies.getByRole('img',{name:image.name,exact:true})
+  const rendered=replies.getByRole('img',{name:imageName,exact:true})
   await expect(rendered).toBeVisible()
   await expect.poll(()=>rendered.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0)
   await expect(discussion.getByRole('article',{name:'Monthly scheduling would remove a repeated manual step.',exact:true}).getByRole('list')).toHaveCount(0)
