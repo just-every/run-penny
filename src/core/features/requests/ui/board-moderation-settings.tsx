@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fieldClass } from '@/core/features/auth/client-mutations'
 import { disclosureSummaryClass, fieldLabelClass, primaryButtonClass } from '@/core/ui/app/classes'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
+import { useHydrated } from '@/core/app/ui/hydrated'
 import { operatorMutation } from './operator-client'
 import type { ModerationMode } from '../moderation-policy'
 
@@ -15,6 +16,8 @@ export function BoardModerationSettings({ slug }: { slug: string }) {
   const path = `/api/operator/boards/${slug}/moderation`
   const [resource, refresh] = useOperatorResource<{ mode: ModerationMode; canConfigure: boolean }>(path)
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
+  const hydrated = useHydrated()
+  if (!hydrated) return null
   return <details className="mt-5 border-t border-penny-line">
     <summary className={disclosureSummaryClass}>Feedback moderation</summary>
     {resource.kind === 'ready' ? <form className="space-y-3" onSubmit={async event => {

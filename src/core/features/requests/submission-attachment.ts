@@ -43,7 +43,7 @@ export function finishedInitialUpload(db: D1Database, id: string) {
 
 export async function publishCompletedImage(database: DatabaseConnection, identity: RequesterReference, id: string, now: string) {
   const db = database.binding
-  const name = publicRequesterName(identity.displayName, identity.verifiedEmail)
+  const name = publicRequesterName(identity.displayName)
   const contentHold = `CASE
     WHEN a.public_state='rejected' THEN 'attachment_rejected'
     WHEN EXISTS(SELECT 1 FROM request_content_submissions s WHERE s.request_id=r.id AND s.is_initial=0) THEN 'edited_during_upload'

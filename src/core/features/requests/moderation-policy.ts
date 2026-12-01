@@ -25,6 +25,9 @@ export function moderationHold(board: string, contentHold = 'NULL') {
 
 export const moderationState = "CASE WHEN reason IS NULL THEN 'approved' ELSE 'awaiting_review' END"
 
-export function publicRequesterName(displayName: string, verifiedEmail: string) {
-  return displayName.toLowerCase().includes(verifiedEmail.toLowerCase()) ? 'Customer' : displayName
+export const initialUploadFinished = `NOT EXISTS(SELECT 1 FROM request_attachment_uploads WHERE id=r.id AND request_id=r.id)`
+
+export function publicRequesterName(displayName: string) {
+  // The display name may have been copied from a different verified address.
+  return /[^\s@]+@[^\s@]+/u.test(displayName) ? 'Customer' : displayName
 }

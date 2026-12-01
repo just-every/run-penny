@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "309e6bfc8e74ea3cc83f3816e0a4e8fd94c71fef57b12a5d9241d9bf688d7dbf",
+      "sha256": "7426c5dd64c447e3e2949d6c791cfc4367c30bc7c00bfe7a117c19bafd120f4b",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a541eaa413da80d548ee47dfd17c4c852b3fe4f4be159077292b865ef33dbd30",
+      "sha256": "f8140a86e8c29e84197ae8ec07e59e34d50eb913435e64806a2f3dfde6b2fcd9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "682edc71c2eff0e3e1c503886f0cc911d37c14a6edf52a2b2645a3cea32b1747",
+      "sha256": "640b31c216ac7fa27198c74994e29e1b5b66e886757a750d5bb48edf0670ebe1",
       "executable": false
     },
     "DEMO.md": {
@@ -7290,7 +7290,7 @@
       "executable": false
     },
     "src/core/features/requests/lifecycle-types.ts": {
-      "sha256": "de0fcc40e0597978ae8b81c9c93f864a4ac18fbb8031aa52e5738e9a60929c42",
+      "sha256": "3d0ba2196f63ebd8ca1b4980ca7dbff3b1f3731d4e6df1e0532d22db6f2e31fb",
       "executable": false
     },
     "src/core/features/requests/merge-notices.ts": {
@@ -7306,11 +7306,11 @@
       "executable": false
     },
     "src/core/features/requests/moderation-policy.ts": {
-      "sha256": "862ed5d9d4089f925e48932223b5afdbfcff7838b7d3d30b6e6f624364582987",
+      "sha256": "d56c79956f56bf4667067153c62ea4ee9b9d2038b32ee348c8c55c42f5d196b8",
       "executable": false
     },
     "src/core/features/requests/moderation-repository.ts": {
-      "sha256": "eec3e35f5c91e640a0f4b81bfeb708147ee8cb932abbc32c4feb4f9283d11eb2",
+      "sha256": "2127d0ee8eaf07accad21a47236699b7ae182902429c58ce2cfde71d04385c80",
       "executable": false
     },
     "src/core/features/requests/moderation-settings.ts": {
@@ -7322,7 +7322,7 @@
       "executable": false
     },
     "src/core/features/requests/native-moderation.ts": {
-      "sha256": "5c70aaa30a7de1fca8e1c2ea605d83d6f0aa2daedb44802828abcf396f3bc7ee",
+      "sha256": "ed2c3c3adde064e3d01d8e905d6d5669ec197498ab5c5c6cb16fd01782ef3c8d",
       "executable": false
     },
     "src/core/features/requests/native-routes.ts": {
@@ -7330,7 +7330,7 @@
       "executable": false
     },
     "src/core/features/requests/native-submission.ts": {
-      "sha256": "22ec5ae1f36adce8fbfc1d9f62f97d01ab810b73d71c177ae119217f2548ba53",
+      "sha256": "ed46caadfa6d24f953058ffdeb5b7a18a12f452fd364d03c6d6ec1ef9b2e143a",
       "executable": false
     },
     "src/core/features/requests/operator-availability.ts": {
@@ -7366,11 +7366,11 @@
       "executable": false
     },
     "src/core/features/requests/public-read-repository.ts": {
-      "sha256": "e40cc77c8610c3b0afb9db79b67f9fc7226e20abf74c0d4809ef0d991ca62fd7",
+      "sha256": "0062b64976b74d794dc8ffb16184341c27117cd93331c1205d1e283b9cdafedd",
       "executable": false
     },
     "src/core/features/requests/public-routes.ts": {
-      "sha256": "274abc290fbe5355b57d64c53383c5ade116623be20049dd844b5dc10ab95f7f",
+      "sha256": "cd7f4d7eb3343076cb1f86d0299c12273b0477714371a11a4c671acbc7e43d27",
       "executable": false
     },
     "src/core/features/requests/publication-predicate.ts": {
@@ -7414,7 +7414,7 @@
       "executable": false
     },
     "src/core/features/requests/submission-attachment.ts": {
-      "sha256": "9959d419fcd03408097eaccb3e91310afa263f9f6ad1768c0c0fa56253a1c335",
+      "sha256": "a65fed1e6764344ed51a02b66a22075c9460af0e35f44f1bdb65022b9bb74dce",
       "executable": false
     },
     "src/core/features/requests/subscription-consent.ts": {
@@ -7430,7 +7430,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/board-moderation-settings.tsx": {
-      "sha256": "9726a75e648fa5540acfb3b991e847dab574538a2a843180e6776b9280d02638",
+      "sha256": "1394076abba6ef814cbbba20ddca3eea0fd53a057bf96dbe2e2d4bf101fe736c",
       "executable": false
     },
     "src/core/features/requests/ui/board-settings.tsx": {
@@ -7558,7 +7558,7 @@
       "executable": false
     },
     "src/core/features/requests/write-repository.ts": {
-      "sha256": "74488d4eb66d1fc5398e6865b5abb38ffd54c8dbaee108954d28bd58c762bb97",
+      "sha256": "e3d93816331665c88612b23942e575260c0c033dab4a5889492d6fe53a1ff98d",
       "executable": false
     },
     "src/core/features/roadmap/index.ts": {
@@ -8542,7 +8542,7 @@
       "executable": false
     },
     "tests/base/feedback-moderation.test.ts": {
-      "sha256": "b4746b1e5f33a05e3acc2d014c517f4a40b82632e978f97e96715018be99e34b",
+      "sha256": "d9474be1681028c4fb98dc9478b6c11a4104d08989d4149db44ae120f18e9f05",
       "executable": false
     },
     "tests/base/feedback-volume-report.test.ts": {
@@ -8662,7 +8662,7 @@
       "executable": false
     },
     "tests/base/no-mail-identity.test.ts": {
-      "sha256": "7e423e8f2f894f57d4744c01629a7ce8678b300d8a6dffea53614aefdb928d0d",
+      "sha256": "53d6759532cdba3841553d49a8183470da54eba8f07c62cf1e57ae1b1f97eb66",
       "executable": false
     },
     "tests/base/notification-custody-fixture.ts": {
@@ -8966,7 +8966,7 @@
       "executable": false
     },
     "tests/browser/feedback-moderation.mjs": {
-      "sha256": "c621c2a9487817851cdff6794172494775d6ab5f7f8d458fab1fb26ce5cf6f5b",
+      "sha256": "cf1faf8b8025b74b845b59a2f809e7857e79971e9081113b8eb649a4c9973839",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {

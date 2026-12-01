@@ -39,7 +39,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
   const consent=await boardConsent(db,board.id,input.subscriptionVersion),scope=consentScope(consent)
   const requestId=createUlid(),evidenceId=createUlid(),slug=`feedback-${requestId.toLowerCase()}`
   const upload=attachment?initialUploadRecord(requestId,attachment,now):undefined
-  const name=publicRequesterName(identity.displayName,identity.email)
+  const name=publicRequesterName(identity.displayName)
   const policy=moderationHold('b',attachment&&!attachment.image?"'non_image_attachment'":'NULL')
   const reason=attachment?.image?`COALESCE(${policy},'image_pending')`:policy
   // Each statement and the key reservation are one atomic D1 batch. A concurrent

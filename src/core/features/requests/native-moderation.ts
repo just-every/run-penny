@@ -1,6 +1,7 @@
 import { validateCategory } from '../categories/category-policy'
 import { rejectionNotice } from './rejection-notice'
 import { activeModerationAuthor, lastModeration } from './moderation-claim'
+import { initialUploadFinished } from './moderation-policy'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
@@ -19,8 +20,7 @@ export async function moderateNativeRequest(runtime:PennyRuntime,operatorId:stri
       SELECT ?,r.id,?,?,?,?,? FROM requests r
       WHERE r.id=? AND r.moderation_state='awaiting_review' AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL
       AND r.board_id IS ? AND r.category_id IS ? AND r.author_requester_id IS ? AND ${lastModeration('request','r.id')} IS ? AND ${activeModerationAuthor('r.author_requester_id')}
-      AND (?=0 OR (NOT EXISTS(SELECT 1 FROM request_attachment_uploads WHERE id=r.id AND request_id=r.id)
-        AND EXISTS(SELECT 1 FROM boards WHERE id=? AND visibility='public' AND archived_at IS NULL))) RETURNING 1 AS affected`)
+      AND (?=0 OR (${initialUploadFinished} AND EXISTS(SELECT 1 FROM boards WHERE id=? AND visibility='public' AND archived_at IS NULL))) RETURNING 1 AS affected`)
       .bind(eventId,operatorId,input.verdict,input.reason??null,now,now,row.id,row.boardId,row.categoryId,row.authorId,row.lastVerdict,approved?1:0,board?.id??null),
     db.prepare(`UPDATE requests SET moderation_state=?,public_state=CASE WHEN ?='approved' AND public_state='unpublished' THEN 'open' ELSE public_state END,public_title=?,public_description=?,approved_author_name=?,public_author_display_name=?,board_id=COALESCE(?,board_id),category_id=?,published_at=?,updated_at=?
       WHERE id=? AND EXISTS(SELECT 1 FROM native_moderation_events WHERE id=?)`)

@@ -4,6 +4,7 @@ import { afterEach, expect, inject, it, vi } from 'vitest'
 import { call, env, mockMail, origin, owner, requester } from './support'
 import { good, peer } from './ownership-fixture'
 import { explicitConsentBoard } from './explicit-consent-board'
+import type { Archive, ErasureJournal } from '@/core/features/data/archive'
 import type { PublicMutationResult } from '@/core/features/requests/lifecycle-types'
 import type { PublicRequestDetail } from '@/core/shared/api/public'
 
@@ -44,7 +45,7 @@ it('[REQ-033] upgrades populated boards and applies current policy to verified f
 
   const submission = (boardSlug: string, title: string) => ({ boardSlug, title, description: 'Requester wording', idempotencyKey: crypto.randomUUID() })
   const submit = (input: ReturnType<typeof submission>) => good<PublicMutationResult>('/api/public/requests',input,person,'POST',201)
-  const input = submission('feedback','A public request')
+  const input = { ...submission('feedback','A public request'), proposedSolution:'Keep the proposed solution', impactStatement:'Keep the impact statement' }
   expect((await call('/api/public/requests',input)).status).toBe(401)
   const published = await submit(input)
   expect(published.moderationState).toBe('approved')
@@ -62,6 +63,9 @@ it('[REQ-033] upgrades populated boards and applies current policy to verified f
   expect((await detail()).comments).toMatchObject([{body:'A public comment',author:{displayName:'Public requester'}}])
   expect(await env.DB.prepare("SELECT count(*) AS n FROM notification_events WHERE kind='comment' AND subject_id=?").bind(comment.id).first('n')).toBe(1)
   expect(await good(path,{title:'Edited request',description:'Edited request wording'},person,'PATCH')).toMatchObject({moderationState:'approved'})
+  expect(await good('/api/public/requester/activity',undefined,person)).toMatchObject({requests:[{
+    proposedSolution:input.proposedSolution, impactStatement:input.impactStatement,
+  }]})
   expect(await good(`/api/public/comments/${comment.id}`,{body:'Edited comment'},person,'PATCH')).toMatchObject({moderationState:'approved'})
   expect(await detail()).toMatchObject({title:'Edited request',comments:[{body:'Edited comment'}]})
   expect(await good(operatorPath,undefined,operator)).toMatchObject({
@@ -81,6 +85,18 @@ it('[REQ-033] upgrades populated boards and applies current policy to verified f
   expect(await good(operatorPath,undefined,operator)).toMatchObject({
     edits:[{not_screened:1},{hold_reason:'screening_unavailable',moderation_state:'awaiting_review'}],
   })
+  const {edits}=await good<{edits:{id:string;moderation_state:string}[]}>(operatorPath,undefined,operator)
+  const editPath=(id:string)=>`/api/operator/requests/edits/${id}/moderate`
+  await good(editPath(edits[1].id),{verdict:'rejected',reason:'Please keep the public description'},operator)
+  expect(await detail()).toMatchObject({title:'Edited request'})
+  expect(await good(path,{title:'Reviewed request edit',description:'Reviewed request wording',proposedSolution:null},person,'PATCH'))
+    .toMatchObject({moderationState:'awaiting_review'})
+  const pending=await good<{edits:{id:string;moderation_state:string}[]}>(operatorPath,undefined,operator)
+  await good(editPath(pending.edits.find(edit=>edit.moderation_state==='awaiting_review')!.id),{verdict:'approved'},operator)
+  expect(await detail()).toMatchObject({title:'Reviewed request edit'})
+  expect(await good('/api/public/requester/activity',undefined,person)).toMatchObject({requests:expect.arrayContaining([
+    expect.objectContaining({slug:published.slug,proposedSolution:null,impactStatement:input.impactStatement}),
+  ])})
   await good(settings('feedback'),{mode:'hold'},operator,'PUT')
   const heldComment = await good(path+'/comments',{body:'A private comment'},person,'POST',201)
   expect(heldComment).toMatchObject({moderationState:'awaiting_review'})
@@ -89,9 +105,19 @@ it('[REQ-033] upgrades populated boards and applies current policy to verified f
     expect.objectContaining({slug:previous.slug,holdReason:'board_review'}),
     expect.objectContaining({slug:screened.slug,holdReason:'screening_unavailable'}),
   ])})
-  const {archive}=await good<{archive:{tables:Record<string,unknown[]>}}>('/api/operator/data/export',undefined,operator)
+  const bundle=await good<{archive:Archive;journal:ErasureJournal}>('/api/operator/data/export',undefined,operator)
+  const {archive}=bundle
   expect(archive.tables.boards).toEqual(expect.arrayContaining([expect.objectContaining({slug:'feedback',moderation_mode:'hold'})]))
   expect(archive.tables.request_content_submissions).toEqual(expect.arrayContaining([expect.objectContaining({previous_title:input.title,not_screened:1})]))
+  await reset()
+  await applyD1Migrations(env.DB,migrations)
+  const destination=await owner()
+  await good('/api/operator/data/import',bundle,destination,'POST',200)
+  const restored=await good<{archive:Archive}>('/api/operator/data/export',undefined,destination)
+  for(const table of ['boards','requests','request_comments','request_content_submissions','request_comment_edits']) {
+    expect(restored.archive.tables[table]).toEqual(archive.tables[table])
+  }
+  expect(await detail()).toMatchObject({title:'Reviewed request edit',comments:[{body:'Edited comment'}]})
 })
 
 it('[REQ-033] keeps a PDF submission and its original bytes private, including on retry', async () => {
@@ -122,8 +148,54 @@ it('[REQ-033] keeps a PDF submission and its original bytes private, including o
   expect(context.attachments).toMatchObject([{public_state:'operator_only'}])
   const [file]=context.attachments
   expect((await call(`/api/public/attachments/${file.id}`)).status).toBe(404)
-  expect(await (await call(`/api/operator/attachments/${file.id}`,undefined,operator)).text()).toBe(original)
+  expect(new TextDecoder().decode(await (await call(`/api/operator/attachments/${file.id}`,undefined,operator)).arrayBuffer())).toBe(original)
   expect(await good('/api/operator/moderation',undefined,operator)).toMatchObject({items:expect.arrayContaining([
     expect.objectContaining({slug:result.slug,holdReason:'non_image_attachment'}),
   ])})
+
+  const bundle=await good<{archive:Archive;journal:ErasureJournal}>('/api/operator/data/export',undefined,operator)
+  await reset()
+  await applyD1Migrations(env.DB,inject('migrations'))
+  const destination=await owner()
+  await good('/api/operator/data/import',bundle,destination,'POST',200)
+  expect(new TextDecoder().decode(await (await call(`/api/operator/attachments/${file.id}`,undefined,destination)).arrayBuffer())).toBe(original)
+  expect((await call(`/api/public/attachments/${file.id}`)).status).toBe(404)
+  expect((await call(publicPath(result.slug))).status).toBe(404)
+})
+
+it('[REQ-033] refuses publication through either moderation route while the original file is reserved', async () => {
+  await reset()
+  await applyD1Migrations(env.DB,inject('migrations'))
+  mockMail()
+  const operator=await owner(), person=await requester()
+  await good(createPath,{slug:'feedback',name:'Feedback',visibility:'public',moderationMode:'hold'},operator,'POST',201)
+  await explicitConsentBoard('feedback',(path,method,body)=>call(path,body,operator,method))
+  const {slug}=await good<PublicMutationResult>('/api/public/requests',{
+    boardSlug:'feedback',title:'Original upload waits',description:'Attached original',idempotencyKey:crypto.randomUUID(),
+  },person,'POST',201)
+  // Model the persisted reservation while the initial R2 writer is in flight.
+  await env.DB.prepare(`INSERT INTO request_attachment_uploads(id,request_id,storage_key,original_filename,content_type,byte_size,sha256,created_at,updated_at,writing)
+    SELECT id,id,'requests/'||id||'/'||id,'original.png','image/png',100,?,created_at,updated_at,1 FROM requests WHERE slug=?`)
+    .bind('a'.repeat(64),slug).run()
+  const verdict={verdict:'approved',title:'Original upload waits',description:'Attached original',boardSlug:'feedback'}
+  expect((await call(`/api/operator/moderation/${slug}`,{...verdict,displayName:'Customer'},operator)).status).toBe(409)
+  expect((await call(`/api/operator/requests/${slug}/moderate`,{...verdict,publicAuthorDisplayName:'Customer'},operator)).status).toBe(409)
+  expect((await call(publicPath(slug))).status).toBe(404)
+})
+
+it('[REQ-002 REQ-033] keeps email-like requester names out of published authors and voters', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  mockMail()
+  const operator = await owner(), displayName = 'Reports (first-address@example.test)', person = await requester(displayName)
+  await good(createPath,{slug:'feedback',name:'Feedback',visibility:'public'},operator,'POST',201)
+  await explicitConsentBoard('feedback',(path,method,body)=>call(path,body,operator,method))
+  await good(`${createPath}/feedback`,{showVoters:true},operator,'PATCH')
+  const {slug} = await good<PublicMutationResult>('/api/public/requests',{
+    boardSlug:'feedback', title:'Show my feedback', description:'Details', idempotencyKey:crypto.randomUUID(),
+  },person,'POST',201)
+  await good(`${publicPath(slug)}/comments`,{body:'My follow-up'},person,'POST',201)
+  const detail = await good<PublicRequestDetail>(publicPath(slug))
+  expect(detail).toMatchObject({authorDisplayName:'Customer',voters:[{displayName:'Customer'}],comments:[{author:{displayName:'Customer'}}]})
+  expect(JSON.stringify(detail)).not.toContain('first-address@example.test')
 })

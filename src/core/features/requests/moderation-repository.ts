@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@/core/platform/database'
 import { RequestLifecycleError } from './lifecycle-types'
 import { rejectionNotice } from './rejection-notice'
 import { activeModerationAuthor, commitModeration, currentModerationRequest, lastModeration, moderationClaim, requireRejectionReason, type VerdictInput } from './moderation-claim'
+import { initialUploadFinished } from './moderation-policy'
 
 export async function moderateRequest(db: DatabaseConnection, input: VerdictInput & {
   readonly slug: string; readonly title?: string; readonly description?: string
@@ -24,7 +25,7 @@ export async function moderateRequest(db: DatabaseConnection, input: VerdictInpu
   const approved=input.verdict==='approved', name=input.publicAuthorDisplayName??request.publicAuthorDisplayName
   if (approved && request.requesterId!==null && !name) throw new RequestLifecycleError(400,'public_author_name_required','Approving a requester submission requires an approved public author name.')
   // Recheck the selected board as well as the full subject snapshot in the claim.
-  const claimQuery = `${query} AND (? IS NULL OR EXISTS(SELECT 1 FROM boards WHERE id=? AND slug=?))`
+  const claimQuery = `${query} AND (? IS NULL OR EXISTS(SELECT 1 FROM boards WHERE id=? AND slug=?))${approved ? ` AND ${initialUploadFinished}` : ''}`
   const claim = moderationClaim(db,'request',claimQuery,[input.slug,board?.id??null,board?.id??null,input.boardSlug??null],request,input)
   await commitModeration(db,claim,input,[
     db.binding.prepare(`UPDATE requests SET board_id=COALESCE(?,board_id),category_id=?,public_title=?,public_description=?,

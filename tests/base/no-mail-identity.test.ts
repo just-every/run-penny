@@ -17,8 +17,9 @@ async function host(email='host-verified@example.test',issuedAt=new Date().toISO
 }
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));const stamp=new Date().toISOString();await env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('board','feedback','Feedback','public',0,?,?)").bind(stamp,stamp).run()})
 afterEach(()=>vi.restoreAllMocks())
-it('[G.3 REQ-002 REQ-003 REQ-031 DATA-002] valid host identities may submit without outbound mail and retain private commercial claims',async()=>{
+it('[G.3 REQ-002 REQ-003 REQ-031 REQ-033 DATA-002] valid host identities may publish without outbound mail and retain private commercial claims',async()=>{
  const headers=await host()
+ await env.DB.prepare("UPDATE boards SET moderation_mode='auto_publish' WHERE slug='feedback'").run()
  expect((await call('/api/public/requests',payload('Provider configured control'),headers)).status).toBe(201)
  expect((await call('/api/public/requests',payload('Same identity without mail'),headers,noMail())).status).toBe(201)
  for(const invalid of [await host('host-verified@example.test',new Date().toISOString(),'different-authority'),await host('host-verified@example.test',new Date(Date.now()-25*3600000).toISOString())])expect((await call('/api/public/requests',payload('Invalid existing identity'),invalid,noMail())).status).toBe(503)
@@ -28,6 +29,10 @@ it('[G.3 REQ-002 REQ-003 REQ-031 DATA-002] valid host identities may submit with
  expect(await env.DB.prepare('SELECT count(*) n FROM requester_addresses').first('n')).toBe(1)
  expect(await env.DB.prepare('SELECT count(*) n FROM requester_update_permissions').first('n')).toBe(0)
  const published=await app.fetch(new Request(origin+'/api/public/requests'),noMail())
+ expect(await published.clone().json()).toEqual(expect.arrayContaining([
+  expect.objectContaining({title:'Provider configured control',status:'open'}),
+  expect.objectContaining({title:'Same identity without mail',status:'open'}),
+ ]))
  const text=await published.text();for(const privateValue of ['host-verified@example.test','private-account','Private host account','revenueCents','123456'])expect(text).not.toContain(privateValue)
 })
 it('[G.3 REQ-023 REQ-003] delivered verification consumes once and replays its held submission after outbound mail is removed',async()=>{

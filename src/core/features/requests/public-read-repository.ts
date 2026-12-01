@@ -1,4 +1,5 @@
 import { nativeProxyPredicate } from './proxy-votes'
+import { publicRequesterName } from './moderation-policy'
 import { publicBoards } from '../categories/public-boards'
 import { publicRequestPredicate } from './publication-predicate'
 import { requestStatusExpression, requestStatusLabelExpression } from './status-sql'
@@ -176,7 +177,7 @@ export class PublicRequestsReadRepository {
     if(!row)return null
     return {
       ...mapRequest(row),authorDisplayName:row.authorDisplayName,commentsAllowed:!!row.commentsAllowed,showVoters:!!row.showVoters,
-      ...(row.showVoters?{voters:voters.results as {displayName:string}[]}:{}),
+      ...(row.showVoters?{voters:(voters.results as {displayName:string}[]).map(({displayName})=>({displayName:publicRequesterName(displayName)}))}:{}),
       statusUpdates:statusUpdates.results as {id:string;status:PublicRequestStatus|'withdrawn';body:string;pinned:number;publishedAt:string}[],
       attachments:attachments.results as {id:string;filename:string;contentType:string}[],
       comments:(comments.results as (PublicRequestComment & {displayName:string;kind:'requester'|'operator'})[]).map(comment=>({

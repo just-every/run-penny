@@ -132,7 +132,7 @@ export class RequestWriteRepository {
       SELECT ?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN ? END,'requester',
         CASE WHEN reason IS NULL THEN ? END,?,? FROM decision RETURNING moderation_state AS moderationState
     `).bind(request.id, id, request.id, identity.requesterId, captured.input.body,
-      publicRequesterName(identity.displayName, identity.verifiedEmail), now, now, now), fence.after], {
+      publicRequesterName(identity.displayName), now, now, now), fence.after], {
       sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined')`,
       values:[request.id,request.id,request.id],
     })
@@ -153,15 +153,17 @@ export class RequestWriteRepository {
       fence.before,
       db.prepare(`WITH decision AS (
         SELECT ${moderationHold('b',`CASE WHEN NOT (${publicRequestPredicate}) THEN COALESCE(r.hold_reason,'unpublished_original') END`)} AS reason,
-          r.public_title,r.public_description
+          r.public_title,r.public_description,r.proposed_solution,r.impact_statement
         FROM requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id WHERE r.id=?
       )
       INSERT INTO request_content_submissions (id,request_id,requester_id,title,description,proposed_solution,impact_statement,
         moderation_state,hold_reason,not_screened,previous_title,previous_description,approved_at,created_at,updated_at)
-      SELECT ?,?,?,?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN public_title END,
+      SELECT ?,?,?,?,?,CASE WHEN ? THEN ? ELSE proposed_solution END,CASE WHEN ? THEN ? ELSE impact_statement END,
+        ${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN public_title END,
         CASE WHEN reason IS NULL THEN public_description END,CASE WHEN reason IS NULL THEN ? END,?,? FROM decision
       RETURNING moderation_state AS moderationState`).bind(request.id,contentId,request.id,identity.requesterId,
-        wording.title,wording.description,wording.proposedSolution,wording.impactStatement,now,now,now),
+        wording.title,wording.description,Number(wording.proposedSolution!==undefined),wording.proposedSolution??null,
+        Number(wording.impactStatement!==undefined),wording.impactStatement??null,now,now,now),
       db.prepare(`UPDATE requests SET title=edit.title,description=edit.description,proposed_solution=edit.proposed_solution,
         impact_statement=edit.impact_statement,
         public_title=CASE WHEN edit.not_screened=1 THEN edit.title ELSE public_title END,
