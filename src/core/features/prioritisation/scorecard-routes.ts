@@ -25,11 +25,12 @@ export function registerScorecardRoutes(app: Hono<OperatorMutationEnvironment>) 
   if (!id.success || !value) return c.json({ error: 'validation_failed' }, 400)
   return c.json(await reviseScorecard(db, id.data, value, actor, now))
  }))
- app.put(`${scorecardPath}/:id/ideas/:ideaId`, c => evidenceMutation(c, async (actor, now, db) => {
+ app.on('PUT', [`${scorecardPath}/:id/ideas`, `${scorecardPath}/:id/ideas/:ideaId`], c => evidenceMutation(c, async (actor, now, db) => {
   const id = scorecardId.safeParse(c.req.param('id'))
-  const idea = scorecardId.safeParse(c.req.param('ideaId'))
+  // Restored idea IDs are opaque and may contain path separators.
+  const ideaId = c.req.param('ideaId') ?? c.req.query('idea')
   const value = await parseMutationBody(c, scoreInput)
-  if (!id.success || !idea.success || !value) return c.json({ error: 'validation_failed' }, 400)
-  return c.json(await saveScore(db, id.data, idea.data, value, actor, now))
+  if (!id.success || !ideaId || !value) return c.json({ error: 'validation_failed' }, 400)
+  return c.json(await saveScore(db, id.data, ideaId, value, actor, now))
  }))
 }

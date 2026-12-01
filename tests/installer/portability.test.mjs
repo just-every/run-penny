@@ -50,6 +50,12 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
     await db.prepare("INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) VALUES(1,'source-claim',1)").run()
     await db.prepare("INSERT INTO boards(id,name,slug,visibility,position,created_at,updated_at) VALUES('b','Private retained board','board','internal',0,'2026-10-10','2026-10-10')").run()
     await db.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES('r','retained-request','b','Retained','Original wording','awaiting_review','unpublished','2026-10-10','2026-10-10')").run()
+    const card = '00000000000000000000000001', revision = '00000000000000000000000002', rating = '00000000000000000000000003'
+    await db.batch([
+      db.prepare("INSERT INTO penny_scorecards(id,entity) VALUES(?,'requests')").bind(card),
+      db.prepare("INSERT INTO penny_scorecard_versions(id,scorecard_id,revision,name,criteria_json,created_at) VALUES(?,?,1,'Priorities',?,'2026-10-10')").bind(revision,card,JSON.stringify([{name:'Impact',scale:5,weight:2}])),
+      db.prepare("INSERT INTO penny_scorecard_scores(id,version_id,request_id,operator_id,ratings_json,updated_at) VALUES(?,?,'r','source-owner','[4]','2026-10-10')").bind(rating,revision),
+    ])
     await db.prepare("INSERT INTO attachments(id,request_id,storage_key,original_filename,content_type,byte_size,public_state,created_at,updated_at) VALUES('a','r','original','original.txt','text/plain',14,'operator_only','2026-10-10','2026-10-10')").run()
     await files.put('original','original bytes',{httpMetadata:{contentType:'text/plain'}})
     await db.prepare("INSERT INTO penny_integration_events(id,event,request_id,created_at,held) VALUES('event','request.created','r',1,0)").run()
@@ -61,7 +67,7 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
   const first=(await readFile(join(root,'exports/first.rer'),'utf8')).trim().split('\n').map(JSON.parse)
   assert.equal(first[0].objects.length,2)
   const records=archiveRows(first)
-  const expectedCounts={evidence_versions:2,attachments:2,decision_revisions:2,decision_evidence_snapshots:2,decision_bet_snapshots:3,release_versions:2,release_outcomes:2,decision_reviews:1,decision_review_notifications:1,requester_update_permissions:2}
+  const expectedCounts={evidence_versions:2,attachments:2,decision_revisions:2,decision_evidence_snapshots:2,decision_bet_snapshots:3,release_versions:2,release_outcomes:2,decision_reviews:1,decision_review_notifications:1,requester_update_permissions:2,penny_scorecards:1,penny_scorecard_versions:1,penny_scorecard_scores:1}
   for(const [table,count] of Object.entries(expectedCounts))assert.equal(records.filter(item=>item.table===table).length,count,`${table} is included with complete history`)
   const notification=records.find(item=>item.table==='decision_review_notifications').row
   assert.equal(notification.state,'held','pending owner review mail is held in the archive')

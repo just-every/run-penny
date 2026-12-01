@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Refuse scorecard archives with unreachable IDs or invalid version definitions before restore. The native round-trip test compares every scorecard field after export, import and re-export.
+- Refuse scorecard archives with unreachable IDs or invalid version definitions before restore. Native and local archive round trips check that every scorecard field survives. Operators can rate requests carried forward with older IDs, and request erasure removes their ratings from the archive and ranking.
 
 - Add PRIO-004 scorecards under Prioritisation. Operators rate requests or features independently against shared weighted criteria on 1–5 or 1–10 scales. Rankings average operators’ normalized weighted results and filter by live saved account-owner segments. Revising criteria starts a new scoring round and leaves previous criteria and ratings readable on each idea. The two-operator browser journey checks ranking, filtering, privacy and revision history at desktop and phone widths. Native route checks cover validation, concurrent revisions and archive restore. Apply additive migration 0114 before starting this revision and keep its tables on source rollback.
 

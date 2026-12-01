@@ -31,7 +31,7 @@ export function ScorecardIdea({ card, idea, rank, onSaved }: { card: ScorecardRa
    <details className="group mt-3">
     <summary className={disclosureSummaryClass}>{yours ? 'Edit your ratings' : 'Add your ratings'}</summary>
     <div className="mt-3">
-     <LoopForm title={`Rate ${idea.title}`} frame="hidden" action={`${scorecardPath}/${card.id}/ideas/${idea.id}`} method="PUT"
+     <LoopForm title={`Rate ${idea.title}`} frame="hidden" action={`${scorecardPath}/${card.id}/ideas?${new URLSearchParams({ idea: idea.id })}`} method="PUT"
       submit="Save ratings" onSaved={onSaved} transform={data => ({ versionId: card.current.id, ratings: card.current.criteria.map((_, index) => Number(data.get(`rating.${index}`))) })}>
       <div className="grid gap-3 sm:grid-cols-2">
        {card.current.criteria.map((item, index) => <label key={index} className={`${fieldLabelClass} break-words`}>

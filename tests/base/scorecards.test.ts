@@ -95,3 +95,40 @@ it('[PRIO-004] validates scores and revisions through native routes and restores
  }
  expect((await call(ratingPath, input, fixture.operator, 'PUT')).status).toBe(401)
 })
+
+it('[PRIO-004 DATA-003] scores requests carried forward from the previous schema and erases their ratings with the request', async () => {
+ await reset()
+ const migrations = inject('migrations')
+ await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < '0114'))
+ const operator = await owner()
+ await call('/api/operator/boards', { name: 'Internal ideas', slug: 'internal-ideas', visibility: 'internal' }, operator)
+ const requestId = 'legacy/request #1'
+ const now = new Date().toISOString()
+ await env.DB.prepare(`INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at)
+  SELECT ?,'prior-request',id,'Previous idea','Earlier data','awaiting_review','unpublished',?,? FROM boards WHERE slug='internal-ideas'`)
+  .bind(requestId, now, now).run()
+ await applyD1Migrations(env.DB, migrations)
+
+ const created = await call(path, definition, operator, 'POST')
+ expect(created.status).toBe(201)
+ const { id } = await created.json() as { id: string }
+ const rankingPath = `${path}/${id}`
+ const ranking = await (await call(rankingPath, undefined, operator)).json() as ScorecardRanking
+ expect(ranking.rows).toEqual([expect.objectContaining({ id: requestId, weighted: null })])
+ const rated = await call(`${rankingPath}/ideas?${new URLSearchParams({ idea: requestId })}`, { versionId: ranking.current.id, ratings: [3] }, operator, 'PUT')
+ expect(rated.status, await rated.clone().text()).toBe(200)
+ const saved = await (await call(rankingPath, undefined, operator)).json() as ScorecardRanking
+ expect(saved.rows).toEqual([expect.objectContaining({ id: requestId, weighted: 60 })])
+
+ const root = { table: 'requests', id: requestId }
+ const preview = await call('/api/operator/data/erasure/preview', root, operator)
+ expect(preview.status).toBe(200)
+ const { planHash, counts } = await preview.json() as { planHash: string; counts: Record<string, number> }
+ expect(counts.penny_scorecard_scores).toBe(1)
+ const erased = await call('/api/operator/data/erasure', { ...root, planHash }, operator)
+ expect(erased.status, await erased.clone().text()).toBe(200)
+ const exported = await (await call('/api/operator/data/export', undefined, operator)).json() as { archive: Archive; journal: ErasureJournal }
+ expect(exported.archive.tables.penny_scorecard_scores).toEqual([])
+ expect(exported.archive.tables.penny_scorecard_versions).toHaveLength(1)
+ expect(exported.journal.tombstones.some(row => row.table_name === 'penny_scorecard_scores')).toBe(true)
+})
