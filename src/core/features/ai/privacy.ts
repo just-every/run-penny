@@ -2,6 +2,7 @@ import type {Capability} from './configuration'
 import {privateLearningInput} from './learning-policy'
 import {settings} from './configuration'
 import {NativeError} from '../auth/native-tokens'
+import {recurringRevenueDollars} from '@/core/shared/money'
 export interface PrivateValue {value:string;field:string;wholeAmount?:boolean}
 
 export function privateValuePattern({value,wholeAmount}:PrivateValue,flags:string){
@@ -19,17 +20,27 @@ export async function privateValues(db:D1Database,{flexibleRevenue=false}={}):Pr
  if(accounts.results.length>10000||notes.results.length>10000)throw new NativeError('ai_privacy_scope_limit',413,'AI cannot safely inspect all private context within this call. Manual work remains available.')
  const fixed=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
  const flexible=new Intl.NumberFormat('en-US',{maximumFractionDigits:2})
- const revenue=(cents:number|null,wholeAmount=false)=>{
+ const revenue=(cents:number|null)=>{
   if(cents===null)return []
-  if(cents===0&&wholeAmount)return [{value:'$0.00',field:'Revenue',wholeAmount}]
   const dollars=cents/100
   const literals=[String(cents),dollars.toFixed(2),fixed.format(dollars)]
   if(flexibleRevenue)literals.push(String(dollars),flexible.format(dollars))
-  return [...new Set(literals)].map(value=>({value,field:'Revenue',wholeAmount}))
+  return [...new Set(literals)].map(value=>({value,field:'Revenue'}))
+ }
+ const recurringRevenue=(cents:number|null)=>{
+  if(cents===null)return []
+  const dollars=recurringRevenueDollars(cents)
+  const grouped=fixed.format(dollars)
+  const short=dollars.replace(/0+$/,'').replace(/\.$/,'')
+  const shortGrouped=flexible.format(dollars)
+  const literals=[`$${dollars}`,`$${grouped}`,`$${short}`,`$${shortGrouped}`]
+  if(cents!==0)literals.push(String(cents),dollars,grouped)
+  if(cents!==0&&(flexibleRevenue||cents%100!==0))literals.push(short,shortGrouped)
+  return [...new Set(literals)].map(value=>({value,field:'Revenue',wholeAmount:true}))
  }
  return [...accounts.results.flatMap(a=>[
   {value:a.name,field:'Account name'},{value:a.renewal_date??'',field:'Renewal date'},{value:a.health??'',field:'Account health'},
-  ...revenue(a.revenue_cents),...revenue(a.arr_cents,true),...revenue(a.mrr_cents,true),
+  ...revenue(a.revenue_cents),...recurringRevenue(a.arr_cents),...recurringRevenue(a.mrr_cents),
  ]),...notes.results.map(n=>({value:n.body,field:'Internal note'}))].filter(v=>v.value.length>0).sort((a,b)=>b.value.length-a.value.length)
 }
 /** Apply policy before serialization. This switch never grants read permission. */

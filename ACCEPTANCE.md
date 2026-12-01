@@ -2386,7 +2386,7 @@ Core · target · **partial**
 3. Each figure filters by segment and date range, for requests, features and themes.
 4. None of them appears publicly.
 
-**Evidence.** `tests/base/request-demand.test.ts`; `tests/browser/request-demand.mjs`; `tests/base/upgrade.test.ts`
+**Evidence.** `tests/base/request-demand.test.ts`; `tests/browser/request-demand.mjs`; `tests/base/proxy-votes.test.ts`; `tests/base/penny-evidence.test.ts`; `tests/base/remote-portability.test.ts`; `tests/base/upgrade.test.ts`
 **Gap.** Operators enter private USD ARR and MRR on accounts. Request demand shows separate ARR and MRR totals beside votes, linked evidence and distinct accounts. Each account linked by a current voter or by evidence contributes once. Missing amounts show as unknown when nothing is recorded, and subtotals show how many accounts contributed. Native routes and rendered portal pages exclude the figures. PRIO-001 ships private feature demand with generic account revenue and evidence. ARR/MRR rollups for features and themes, opportunity and churn figures, and segment/date filtering remain required.
 
 ### Target: Requests and portal

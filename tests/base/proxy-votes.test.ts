@@ -3,6 +3,7 @@ import { beforeEach,afterAll,expect,inject,it,vi } from 'vitest'
 import { call,env,messages,owner } from './support'
 import { graph } from './notification-regression-fixture'
 import { reconcileVoteCsv } from './csv-vote-reconciliation'
+import type { RequestContext } from '@/core/features/requests/request-context-read'
 beforeEach(async()=>{vi.restoreAllMocks();await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 afterAll(()=>vi.restoreAllMocks())
 const json=async<T>(path:string,body:unknown,headers:Record<string,string>,status=200):Promise<T>=>{const response=await call(path,body,headers);expect(response.status,await response.clone().text()).toBe(status);return response.json() as Promise<T>}
@@ -39,8 +40,9 @@ it('[CAP-014 REQ-026 REQ-010 DATA-005] records inbox-sourced customer demand onc
  const proxyOnly=await json<{requesterId:string}>(`/api/operator/requests/${g.requests[3].slug}/proxy-votes`,{contact:{displayName:'synthetic-penny-5'},source:'Customer interview'},g.operator)
  const actor=await env.DB.prepare('SELECT id,display_name FROM operators').first<{id:string;display_name:string}>()
  const accountIds:string[]=[]
+ const arrCents=Number.MAX_SAFE_INTEGER
  for(const name of ['synthetic-penny-1','synthetic-penny-2']){
-  const account=await json<{id:string}>('/api/operator/accounts',{name,internalOwnerId:actor!.id},g.operator,201)
+  const account=await json<{id:string}>('/api/operator/accounts',{name,internalOwnerId:actor!.id,arrCents},g.operator,201)
   accountIds.push(account.id)
   await env.DB.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) VALUES(?,?,?)').bind(g.recipient.requesterId,account.id,new Date().toISOString()).run()
   await env.DB.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) VALUES(?,?,?)').bind(proxyOnly.requesterId,account.id,new Date().toISOString()).run()
@@ -61,9 +63,12 @@ it('[CAP-014 REQ-026 REQ-010 DATA-005] records inbox-sourced customer demand onc
  const joined=await json<{voters:{id:string;accountId:string}[];demand:{voteCount:number}}>(`/api/operator/requests/${r.slug}/context`,undefined,g.operator)
  expect(joined.voters.filter(person=>person.id===g.recipient.requesterId)).toHaveLength(4)
  expect([...new Set(joined.voters.filter(person=>person.id===g.recipient.requesterId).map(person=>person.accountId))].sort()).toEqual(accountIds.sort())
- const proxyJoined=await json<typeof joined>(`/api/operator/requests/${g.requests[3].slug}/context`,undefined,g.operator)
+ const proxyJoined=await json<RequestContext>(`/api/operator/requests/${g.requests[3].slug}/context`,undefined,g.operator)
  expect(proxyJoined.voters.filter(person=>person.id===proxyOnly.requesterId)).toHaveLength(2)
  expect(proxyJoined.demand.voteCount).toBe(1)
+ expect(proxyJoined.recurringRevenue.arr).toEqual({cents:String(2n*BigInt(arrCents)),accountCount:2})
+ const unlinked=await json<RequestContext>(`/api/operator/requests/${g.requests[2].slug}/context`,undefined,g.operator)
+ expect(unlinked.recurringRevenue.arr).toEqual({cents:null,accountCount:0})
  // Export the current participation after removal and an idempotent repeat vote.
  const directVoters=expected[1].voters
  expect((await call(`/api/public/requests/${g.requests[1].slug}/vote`,undefined,g.person,'DELETE')).status).toBe(204)
@@ -103,6 +108,11 @@ it('[CAP-014 REQ-035 REQ-008 REQ-009 DATA-001] retains native source attribution
  expect(merged.demand.voteCount).toBe(2);expect(JSON.parse(merged.voters.find(v=>v.id===contact.requesterId)!.proxyAttributionsJson)).toHaveLength(2)
  await json(`/api/operator/requests/${a.slug}/unmerge`,{},g.operator)
  expect((await json<typeof merged>(`/api/operator/requests/${a.slug}/context`,undefined,g.operator)).demand.voteCount).toBe(2)
+ const internalOwnerId=await env.DB.prepare('SELECT id FROM operators').first('id')
+ const account=await json<{id:string}>('/api/operator/accounts',{name:'Revenue account',internalOwnerId,revenueCents:7654321,arrCents:3024150,mrrCents:0},g.operator,201)
+ const accountRow=()=>env.DB.prepare('SELECT * FROM accounts WHERE id=?').bind(account.id).first()
+ const accountBefore=await accountRow()
+ expect(accountBefore).toMatchObject({revenue_cents:7654321,arr_cents:3024150,mrr_cents:0})
  const exported=await json<{archive:{tables:{penny_proxy_votes:unknown[];penny_vote_importance:{importance:number}[];penny_vote_importance_settings:{enabled:number;labels_json:string}[]}}}>('/api/operator/data/export',undefined,g.operator)
  expect(exported.archive.tables.penny_proxy_votes).toHaveLength(2)
  expect(exported.archive.tables.penny_vote_importance.map(row=>row.importance).sort()).toEqual([2,3])
@@ -115,6 +125,7 @@ it('[CAP-014 REQ-035 REQ-008 REQ-009 DATA-001] retains native source attribution
  let restored=await imported.json() as {operationId:string;status:string}
  for(let step=0;step<100&&restored.status!=='complete';step++)restored=await json(`/api/operator/data/operations/${restored.operationId}/resume`,{},operator)
  expect(restored.status).toBe('complete');expect(await total('penny_proxy_votes')).toBe(2)
+ expect(await accountRow()).toEqual(accountBefore)
  expect((await env.DB.prepare('SELECT * FROM penny_vote_importance ORDER BY request_id').all()).results).toEqual(importanceBefore)
  expect((await env.DB.prepare('SELECT * FROM penny_vote_importance_settings').all()).results).toEqual(settingsBefore)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

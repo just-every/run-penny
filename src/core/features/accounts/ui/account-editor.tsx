@@ -1,13 +1,15 @@
 import { Field, LoopForm, controlClass, useLoopOptions } from '@/core/app/ui/loop-form'
-import { recurringRevenueDollars } from '@/core/app/ui/operator-format'
 import type { OperatorAccountDetail } from '@/core/shared/api/operator'
+import { recurringRevenueDollars } from '@/core/shared/money'
 import { disclosureSummaryClass, fieldLabelClass } from '@/core/ui/app/classes'
 
-function recurringCents(data: FormData, field: string) {
+function recurringCents(data: FormData, field: string, label: string) {
   const value = String(data.get(field) ?? '')
   if (!value) return null
   const [dollars, cents = ''] = value.split('.')
-  return Number(dollars + cents.padEnd(2, '0'))
+  const amount = Number(dollars + cents.padEnd(2, '0'))
+  if (!Number.isSafeInteger(amount)) throw new Error(`${label} is too large.`)
+  return amount
 }
 
 function RecurringRevenueField({ name, label, cents }: { name: string; label: string; cents?: number | null }) {
@@ -28,8 +30,8 @@ export function AccountEditor({ account, onSaved }: { account?: OperatorAccountD
           name: data.get('name'),
           internalOwnerId: data.get('internalOwnerId'),
           revenueCents: data.get('revenueDollars') ? Math.round(Number(data.get('revenueDollars')) * 100) : null,
-          arrCents: recurringCents(data, 'arrDollars'),
-          mrrCents: recurringCents(data, 'mrrDollars'),
+          arrCents: recurringCents(data, 'arrDollars', 'Annual recurring revenue'),
+          mrrCents: recurringCents(data, 'mrrDollars', 'Monthly recurring revenue'),
           renewalDate: data.get('renewalDate') || null,
           health: data.get('health') || null,
         })}>

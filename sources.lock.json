@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9599f62be350d6365c72dc70a0275be4866897c9f1a3f251405ac987df40e5cf",
+      "sha256": "0c9e948ae4a3057ecfec8c7d2725b079b5aea067033a2a4c63e3a70a792afb20",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "426d4dbcff11b4dbeeae12eaad31c380002f68e56d76e57466a641f4f921e8ea",
+      "sha256": "92f0367762f9866b75b091f2437a2d12fb4b72a0296a04c5e5f73dfed4bfa4e7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b33246099a154acb1e1e952d25f01ba9dc46048fefa30f6867083bed07fa1c00",
+      "sha256": "49adc6f4ea75a99032c1fef41c11459691e0ee23eb25377d7267a46db69060cd",
       "executable": false
     },
     "DEMO.md": {
@@ -4962,7 +4962,7 @@
       "executable": false
     },
     "src/core/app/ui/operator-format.ts": {
-      "sha256": "a3d06ad17c50e84ceebf5e8456e35282b08befd7e5adfa751d0a4168855ba743",
+      "sha256": "cdcd84f4289a9819b46dbdc9bee28d8f2907c8237e48a8fd383c13c043139b98",
       "executable": false
     },
     "src/core/app/ui/operator-options-state.tsx": {
@@ -5034,7 +5034,7 @@
       "executable": false
     },
     "src/core/features/accounts/ui/account-editor.tsx": {
-      "sha256": "55cacd65a324cea286c269f2d2009cbb7d5361085a2051360116d60c582d9122",
+      "sha256": "7dc63cce3d5c374239857ba58eb6b035d7b6a4983221eb4fd206ce990220eaef",
       "executable": false
     },
     "src/core/features/accounts/ui/account-evidence-timeline.tsx": {
@@ -5134,7 +5134,7 @@
       "executable": false
     },
     "src/core/features/ai/drafts.ts": {
-      "sha256": "369b8156c2ccbd56067f42947f1f7f0ee31d1294120090f57a24065b10c2fa2f",
+      "sha256": "1dd48d4348567bab9d0e5233f861f2f3ac49d1a28948be089feb339ada41265b",
       "executable": false
     },
     "src/core/features/ai/learning-policy.ts": {
@@ -5146,7 +5146,7 @@
       "executable": false
     },
     "src/core/features/ai/privacy.ts": {
-      "sha256": "06078e1cd1620d89b392821b4e86b13455a566262fce9d78b8b121cc90ae2154",
+      "sha256": "aa296d7004a50798119d870e10f0f8a9672f311e1f6ecbe2b8ee77c80fb95529",
       "executable": false
     },
     "src/core/features/ai/provider-schema.ts": {
@@ -7985,6 +7985,10 @@
       "sha256": "b5427a2d1e5b531f8fb8a83622447aaa9a5f1f12dfd304af364aa49532d7f2bf",
       "executable": false
     },
+    "src/core/shared/money.ts": {
+      "sha256": "a1380079f97eb332507e9aa2c467c5cb0a46311580b1022b903a0973c982ee1d",
+      "executable": false
+    },
     "src/core/shared/schema.ts": {
       "sha256": "bb6707f02ef73926a8ba52741c30bc00995302e153e606bad921ca896ae8916e",
       "executable": false
@@ -8682,7 +8686,7 @@
       "executable": false
     },
     "tests/base/penny-evidence.test.ts": {
-      "sha256": "36763a0acd1be6a349f1b52434e17750ef483d96667256648135a24616f08bc9",
+      "sha256": "f934cf1911981f915a211dd0e9867477692993032c955291e8935241e0e50e9d",
       "executable": false
     },
     "tests/base/penny-releases.test.ts": {
@@ -8710,7 +8714,7 @@
       "executable": false
     },
     "tests/base/proxy-votes.test.ts": {
-      "sha256": "2f0958fdf085b653e2d46d67077f9ed8ec4cdc8b73cbe11ff7d0e310c8a60022",
+      "sha256": "802b3ebb8ab9cd5da0ad6c58cb60387d62864bc9614ef7897f635a2b02a3120a",
       "executable": false
     },
     "tests/base/redaction-copy-doors.ts": {
@@ -8762,7 +8766,7 @@
       "executable": false
     },
     "tests/base/remote-portability.test.ts": {
-      "sha256": "c402bf8678a22fadfef8c1e113b26994c543129c92decf1a5254cb98d432ca64",
+      "sha256": "40e0ffa408fa5d5b98f8fcc7994dbf1a44f5b057161eb4b285f8c8a13f04314a",
       "executable": false
     },
     "tests/base/request-batch-custody.ts": {
@@ -9186,7 +9190,7 @@
       "executable": false
     },
     "tests/browser/request-demand.mjs": {
-      "sha256": "df916d01ec64f7aa985a4c5fbcb5bbfa5396daf7f79782be7887aee32eec8f3f",
+      "sha256": "806bfa91ee1e3ca3c79b01f109e5b8dc7970feccac8d925db88cbea212abedef",
       "executable": false
     },
     "tests/browser/request-withdrawal.mjs": {

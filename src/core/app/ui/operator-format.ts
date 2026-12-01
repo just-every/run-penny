@@ -1,4 +1,5 @@
 import type { OperatorDecisionState, OperatorRoadmapStatus } from '@/core/shared/api/operator'
+import { recurringRevenueDollars } from '@/core/shared/money'
 
 export function formatOperatorDate(value: string | null): string {
   if (!value) return 'Not scheduled'
@@ -26,11 +27,6 @@ export function formatRevenue(value: number | null): string {
     currency: 'USD',
     maximumFractionDigits: 0,
   }).format(value / 100)
-}
-
-export function recurringRevenueDollars(value: number | string): `${number}` {
-  const cents = BigInt(value)
-  return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}` as `${number}`
 }
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })

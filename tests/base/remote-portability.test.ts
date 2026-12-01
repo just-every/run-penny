@@ -31,6 +31,13 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%'").all()).results).toHaveLength(0)
  await env.FILES.delete('untracked-original')
  expect((await call('/api/operator/settings/ai',{monthlyBudgetMicros:12345000,includePrivate:false,choices:[]},cookie,bindings,'PUT')).status).toBe(200)
+ const internalOwnerId = await env.DB.prepare('SELECT id FROM operators').first('id')
+ const accountRows = async () => (await env.DB.prepare('SELECT * FROM accounts ORDER BY id').all()).results
+ for (const amounts of [{ revenueCents: 123456, arrCents: 64712893, mrrCents: 5392741 }, { arrCents: null, mrrCents: 0 }]) {
+  const account = await call('/api/operator/accounts', { name: 'Account with recurring revenue', internalOwnerId, ...amounts }, cookie)
+  expect(account.status).toBe(201)
+ }
+ const originalAccounts = await accountRows()
  await env.DB.batch([
   env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('remote-board','remote-board','Remote records','public',0,?,?)").bind(stamp, stamp),
   env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES('remote-request','remote-request','remote-board','Hosted marker','Private original','awaiting_review','open',?,?)").bind(stamp, stamp),
@@ -76,6 +83,7 @@ it('exports the hosted Base archive and matching journal, restores the same orig
   else closing = record
  }
  expect((await service.imports.finalize(imported!, { contentHash: closing!.contentHash, archiveHash: closing!.archiveHash })).phase).toBe('complete')
+ expect(await accountRows()).toEqual(originalAccounts)
  expect(await env.DB.prepare('SELECT monthly_budget_micros,include_private FROM penny_ai_settings WHERE singleton=1').first()).toEqual({monthly_budget_micros:12345000,include_private:0})
  expect(await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()).toEqual(expected)
  const original = await env.FILES.get('remote-original')
