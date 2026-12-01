@@ -449,6 +449,8 @@ current matching records. Applying filters again opens an ad hoc list.
 
 Owner-only product backups retain the view definitions and creator references. A restored
 view still requires current operator authority, and a private view still
-requires its creator. Reviewed operator erasure removes that operator's private
-views and records tombstones. Shared views keep anonymous creator attribution
-after erasure. No provider configuration is required.
+requires its creator. The previous JSON backup schema restores with an empty
+saved views table. Reviewed erasure removes saved definitions that copy the
+erased data and records tombstones. Operator erasure also removes that
+operator's private views. Other shared views keep anonymous creator
+attribution after erasure. No provider configuration is required.

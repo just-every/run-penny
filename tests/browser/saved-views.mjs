@@ -53,24 +53,25 @@ async function seedQueues(owner, origin) {
     ['A separate customer interview', '2026-10-13T16:00:00Z'],
   ]) {
     const response = await post(owner, origin, '/api/operator/evidence', { sourceType: 'interview', wording, observedAt })
-    evidence.push(`evidence-${(await response.json()).id}`)
+    evidence.push(await response.json())
   }
   const requests = []
   for (const title of ['Saved view A request', 'Saved view Z request', 'Unrelated request']) {
     const response = await post(owner, origin, '/api/operator/requests', {
       title, description: 'Details from the customer feedback fixture.', boardSlug: 'saved-views',
     })
-    requests.push(`request-${(await response.json()).slug}`)
+    requests.push(await response.json())
   }
   return [
-    { path: '/app/feedback', selector: 'section[id^="evidence-"]', ordered: evidence.slice(0, 2), sort: 'observed', api: '/api/operator/evidence', entity: 'evidence' },
-    { path: '/app/moderation', selector: 'article[id^="request-"]', ordered: requests.slice(0, 2), sort: 'name', api: '/api/operator/moderation', entity: 'requests' },
+    { path: '/app/feedback', selector: 'section[id^="evidence-"]', ordered: evidence.slice(0, 2).map(row => `evidence-${row.id}`), item: evidence[0].id, sort: 'observed', api: '/api/operator/evidence', entity: 'evidence' },
+    { path: '/app/moderation', selector: 'article[id^="request-"]', ordered: requests.slice(0, 2).map(row => `request-${row.slug}`), item: requests[0].id, sort: 'name', api: '/api/operator/moderation', entity: 'requests' },
   ]
 }
 
 async function proveQueue(ownerPage, peerPage, origin, queue, width) {
   const { path, selector, ordered, sort, api, entity } = queue
-  await ownerPage.goto(origin + path)
+  const queueDocument = await ownerPage.goto(origin + path)
+  assert.match(queueDocument.headers()['cache-control'] ?? '', /\bno-store\b/)
   await expect(ownerPage.getByRole('navigation', { name: 'List pages' })).toContainText('3 results')
   const filters = listFilters(ownerPage)
   await filters.getByLabel('Search', { exact: true }).fill('Saved view')
@@ -109,6 +110,15 @@ async function proveQueue(ownerPage, peerPage, origin, queue, width) {
 
   await peerViews.getByRole('link', { name: sharedName + ' · shared' }).click()
   await assertOrder(peerPage.locator(selector), ordered)
+
+  await ownerPage.goto(origin + path + '?item=' + encodeURIComponent(queue.item))
+  await assertOrder(ownerPage.locator(selector), ordered.slice(0, 1))
+  const focusedLink = await saveView(ownerPage, `Focused ${entity}`, 'private')
+  await ownerPage.goto(origin + focusedLink)
+  await assertOrder(ownerPage.locator(selector), ordered.slice(0, 1))
+
+  const invalid = await peerPage.goto(origin + path + '?view=invalid')
+  assert.equal(invalid.status(), 400)
 }
 
 try {

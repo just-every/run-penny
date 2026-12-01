@@ -1,10 +1,11 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
-import type { Archive, ErasureJournal } from '@/core/features/data/archive'
+import { hash, schema, type Archive, type ErasureJournal } from '@/core/features/data/archive'
 import { call, env, messages, mockMail, owner, requester } from './support'
 
 const views = '/api/operator/views/requests'
 const openView = (id: string) => `/api/operator/moderation?view=${id}`
+const archivePath = '/api/operator/data/export'
 type Headers = Record<string, string>
 
 async function json<T>(path: string, headers: Headers, body?: unknown, status = 200): Promise<T> {
@@ -25,8 +26,8 @@ async function invite(owner: Headers) {
   return { peer, nativeId, actor: operator.id }
 }
 
-async function save(actor: Headers, name: string, visibility: 'private' | 'shared') {
-  return (await json<{ id: string }>(views, actor, { name, visibility, filters: { q: 'Roadmap', sort: 'name' } }, 201)).id
+async function save(actor: Headers, name: string, visibility: 'private' | 'shared', filters: Record<string, string> = { q: 'Roadmap', sort: 'name' }) {
+  return (await json<{ id: string }>(views, actor, { name, visibility, filters }, 201)).id
 }
 
 beforeEach(async () => {
@@ -79,7 +80,7 @@ it('[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid nativ
   for (const invalid of [
     { ...valid, name: '  ' }, { ...valid, visibility: 'public' }, { ...valid, creator: 'claimed-operator' },
     { ...valid, filters: { status: 'reviewed' } }, { ...valid, filters: { sort: 'observed' } },
-    { ...valid, filters: { page: 2 } }, { ...valid, filters: { item: request.id } },
+    { ...valid, filters: { page: 2 } }, { ...valid, filters: { item: 123 } },
   ]) expect((await call(views, invalid, session)).status).toBe(400)
   expect((await call('/api/operator/moderation?view=bad', undefined, peer)).status).toBe(400)
   expect((await call(views, valid, { ...session, Origin: 'https://other.example' })).status).toBe(403)
@@ -102,14 +103,17 @@ it('[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure r
   const ownerView = await save(session, 'Owner-only view', 'private')
   const shared = await save(peer, 'Team board', 'shared')
   const privateId = await save(peer, 'saved-views-operator@example.test follow-up', 'private')
-  const archivePath = '/api/operator/data/export'
+  const copied = await save(session, 'Look up the former operator', 'private', { q: 'saved-views-operator@EXAMPLE.TEST' })
   const source = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
-  expect(source.archive.tables.penny_saved_views.map(row => row.id).sort()).toEqual([ownerView, shared, privateId].sort())
+  expect(source.archive.tables.penny_saved_views.map(row => row.id).sort()).toEqual([ownerView, shared, privateId, copied].sort())
 
   await reset()
   await applyD1Migrations(env.DB, inject('migrations'))
   const destination = await owner()
+  expect(await json(openView(shared), destination, undefined, 404)).toEqual({ error: 'not_found' })
   await json('/api/operator/data/import', destination, source)
+  const roundTrip = await json<{ archive: Archive }>(archivePath, destination)
+  expect(roundTrip.archive.tables.penny_saved_views).toEqual(source.archive.tables.penny_saved_views)
   expect(await json(openView(ownerView), destination)).toMatchObject({ savedView: { id: ownerView } })
   expect(await json(openView(shared), destination)).toMatchObject({ savedView: { id: shared } })
   expect(await json(openView(privateId), destination, undefined, 404)).toEqual({ error: 'not_found' })
@@ -119,7 +123,7 @@ it('[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure r
   const preview = await json<{ planHash: string; counts: Record<string, number>; blockedCopies: unknown[] }>(
     '/api/operator/data/erasure/preview', destination, target,
   )
-  expect(preview.counts.penny_saved_views).toBe(1)
+  expect(preview.counts.penny_saved_views).toBe(2)
   expect(preview.blockedCopies).toEqual([])
   expect(await json('/api/operator/data/erasure', destination, { ...target, planHash: preview.planHash })).toMatchObject({ status: 'complete' })
   const updated = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, destination)
@@ -127,4 +131,59 @@ it('[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure r
   expect(updated.journal.tombstones.some(row => row.table_name === 'penny_saved_views')).toBe(true)
   expect(await json(openView(shared), destination)).toMatchObject({ savedView: { id: shared } })
   expect((await call('/api/operator/data/import', { archive: source.archive, journal: updated.journal }, destination)).status).toBe(409)
+})
+
+it('[DATA-003] erases saved definitions that repeat the erased evidence without listing them in the preview', async () => {
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const session = await owner()
+  const { peer } = await invite(session)
+  const wording = 'Private evidence about the Horizon account renewal'
+  const evidence = await json<{ id: string }>('/api/operator/evidence', session, {
+    sourceType: 'interview', wording, observedAt: '2026-10-15T16:00:00Z',
+  }, 201)
+  const matching = (await json<{ id: string }>('/api/operator/views/evidence', session, {
+    name: 'Confidential evidence lookup', visibility: 'private', filters: { q: wording },
+  }, 201)).id
+  const unrelated = (await json<{ id: string }>('/api/operator/views/evidence', session, {
+    name: 'Confidential evidence lookup', visibility: 'shared', filters: { sort: 'observed' },
+  }, 201)).id
+  const target = { table: 'evidence_items', id: evidence.id }
+  const preview = await json<{ planHash: string; counts: Record<string, number>; blockedCopies: unknown[] }>(
+    '/api/operator/data/erasure/preview', peer, target,
+  )
+  expect(preview.counts.penny_saved_views).toBe(1)
+  expect(preview.blockedCopies).toEqual([])
+  expect(JSON.stringify(preview)).not.toContain(matching)
+  expect(await json('/api/operator/data/erasure', peer, { ...target, planHash: preview.planHash })).toMatchObject({ status: 'complete' })
+  const after = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
+  expect(after.archive.tables.penny_saved_views.map(row => row.id)).toEqual([unrelated])
+  expect(after.journal.tombstones).toContainEqual(expect.objectContaining({ table_name: 'penny_saved_views' }))
+  expect(after.archive.tables.audit_entries.some(row => row.entity_id === matching)).toBe(false)
+})
+
+it('[DATA-001] restores the previous JSON backup schema and refuses unrelated omissions', async () => {
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const session = await owner()
+  await json('/api/operator/boards', session, { slug: 'prior', name: 'Prior work', visibility: 'public' }, 201)
+  const prior = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
+  const sql = (await schema(env.DB)).filter(table => table.name !== 'penny_saved_views').map(({ name, sql }) => ({ name, sql }))
+  const { sha256, ...body } = prior.archive
+  expect(sha256).toBe(await hash(body))
+  body.schemaHash = await hash(sql)
+  delete body.tables.penny_saved_views
+
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const destination = await owner()
+  const incomplete = { ...body, tables: { ...body.tables } }
+  delete incomplete.tables.boards
+  expect(await json('/api/operator/data/import', destination, {
+    archive: { ...incomplete, sha256: await hash(incomplete) }, journal: prior.journal,
+  }, 409)).toEqual({ error: 'unsupported_archive_schema' })
+  expect(await json('/api/operator/data/import', destination, {
+    archive: { ...body, sha256: await hash(body) }, journal: prior.journal,
+  })).toMatchObject({ status: 'complete' })
+  const restored = await json<{ archive: Archive }>(archivePath, destination)
+  expect(restored.archive.tables.boards).toEqual(body.tables.boards)
+  expect(restored.archive.tables.penny_saved_views).toEqual([])
 })

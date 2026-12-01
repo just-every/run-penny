@@ -1663,7 +1663,7 @@ Core · target · **partial**
 2. A private view is not listed for them.
 
 **Evidence.** `tests/browser/saved-views.mjs` — two native operators save and reopen evidence and customer feedback views at desktop and mobile widths; `tests/base/saved-views.test.ts` — upgrade, validation, authority, archive and erasure
-**Gap.** The Evidence inbox and Customer feedback queue save the applied filters and sort as named private or shared views. A second operator opens a shared link and sees the same records in the same order. Other operators cannot list or open a creator’s private views. Full backups that include the definitions require the installation owner. Remaining scope includes other operator lists, selectable columns, and broader field and filter coverage.
+**Gap.** The Evidence inbox and Customer feedback queue save the applied filters and sort as named private or shared views. A second operator opens a shared link and sees the same records in the same order. Other operators cannot list or open a creator’s private views. Owner-only full backups restore every saved definition, and the preceding JSON schema restores with no saved definitions. Reviewed erasure removes definitions that copy the erased data and fences archive replay. Remaining scope includes other operator lists, selectable columns, and broader field and filter coverage.
 
 #### OPS-007 — Person view
 

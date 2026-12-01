@@ -1,8 +1,8 @@
 import { ListQueryError, validateListSearch, type ListQuery } from './list-query'
 
 const filterKeys = {
-  evidence: ['q', 'tag', 'sort', 'status', 'account', 'unreviewed'],
-  requests: ['q', 'tag', 'sort', 'status', 'account', 'moderation', 'board', 'decision'],
+  evidence: ['q', 'tag', 'sort', 'status', 'account', 'unreviewed', 'item'],
+  requests: ['q', 'tag', 'sort', 'status', 'account', 'moderation', 'board', 'decision', 'item'],
 } as const
 
 export const savedViewId = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/

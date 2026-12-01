@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
+import { useHydrated } from '@/core/app/ui/hydrated'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { fieldClass, postJson } from '@/core/features/auth/client-mutations'
 import { disclosureSummaryClass, fieldLabelClass, secondaryButtonClass, textLinkClass } from '@/core/ui/app/classes'
@@ -21,6 +22,7 @@ export function SavedListViews({ entity, pathname, filters, canSave, current, un
   const router = useRouter()
   const endpoint = savedViewsEndpoint(entity)
   const [views, reload] = useOperatorResource<SavedViewSummary[]>(endpoint)
+  const hydrated = useHydrated()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const viewHref = (id: string) => `${pathname}?view=${id}`
@@ -72,18 +74,20 @@ export function SavedListViews({ entity, pathname, filters, canSave, current, un
       {canSave ? (
         <details>
           <summary className={disclosureSummaryClass}>Save current view</summary>
-          <form aria-label="Save current view" onSubmit={save} className="mt-3 flex flex-wrap items-end gap-3">
-            <label className={`${fieldLabelClass} min-w-0 basis-52`}>
-              View name<input className={fieldClass} name="name" required maxLength={120} />
-            </label>
-            <label className={fieldLabelClass}>
-              Visibility
-              <select className={fieldClass} name="visibility" defaultValue="private">
-                <option value="private">Private</option>
-                <option value="shared">Shared with operators</option>
-              </select>
-            </label>
-            <button className={secondaryButtonClass} disabled={busy}>{busy ? 'Saving…' : 'Save view'}</button>
+          <form aria-label="Save current view" method="post" onSubmit={save} className="mt-3">
+            <fieldset disabled={!hydrated || busy} className="flex min-w-0 flex-wrap items-end gap-3">
+              <label className={`${fieldLabelClass} min-w-0 basis-52`}>
+                View name<input className={fieldClass} name="name" required maxLength={120} />
+              </label>
+              <label className={fieldLabelClass}>
+                Visibility
+                <select className={fieldClass} name="visibility" defaultValue="private">
+                  <option value="private">Private</option>
+                  <option value="shared">Shared with operators</option>
+                </select>
+              </label>
+              <button className={secondaryButtonClass}>{busy ? 'Saving…' : 'Save view'}</button>
+            </fieldset>
           </form>
           {error ? <p role="alert" className="mt-2 text-sm">{error}</p> : null}
         </details>
