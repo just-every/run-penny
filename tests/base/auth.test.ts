@@ -194,18 +194,34 @@ it('[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an 
  expect(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind('raced@example.test').first()).toBeNull()
 })
 
-it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the owner signs in once with the grant `rer signin` writes',async()=>{
- const claimed=await owner(),off={...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined} as typeof env
- const app=createPennyApi(),send=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.7',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),off)
+it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations can bootstrap without mail and refuse development mail',async()=>{
+ const app=createPennyApi()
  for(const PENNY_ENVIRONMENT of ['preview','production']){
-  const deployed={...off,PENNY_ENVIRONMENT,MAIL_PROVIDER:undefined}
+  if(PENNY_ENVIRONMENT==='production'){await reset();await applyD1Migrations(env.DB,inject('migrations'))}
+  const deployed={...env,PENNY_ENVIRONMENT,MAIL_PROVIDER:undefined,MAIL_FROM:undefined,MAIL_API_KEY:undefined}
   for(const path of ['/__dev/outbox','/__dev/outbox?message=anything']){
    expect((await app.fetch(new Request(origin+path),deployed)).status).toBe(404)
   }
   const capabilities=await app.fetch(new Request(origin+'/api/auth/capabilities'),deployed)
   expect(capabilities.status).toBe(200)
   expect(await capabilities.json()).toMatchObject({transport:'unavailable'})
+  const post=(path:string,body:unknown)=>new Request(origin+path,{method:'POST',redirect:'manual',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.27'},body:JSON.stringify(body)})
+  const bootstrap=await app.fetch(post('/auth/bootstrap',{token:env.SETUP_TOKEN,displayName:'Owner'}),deployed)
+  expect(bootstrap.status).toBe(303)
+  const headers={Cookie:bootstrap.headers.get('Set-Cookie')!.split(';')[0]}
+  const session=await app.fetch(new Request(origin+'/api/auth/session',{headers}),deployed)
+  expect(session.status).toBe(200)
+  expect(await session.json()).toMatchObject({authenticated:true})
+  expect((await app.fetch(new Request(origin+'/api/operator/moderation',{headers}),deployed)).status).toBe(200)
+  const invalid={...deployed,MAIL_PROVIDER:'development',MAIL_FROM:'auth@localhost.test'}
+  expect((await app.fetch(post('/api/auth/magic-link',{email:'owner@penny.invalid'}),invalid)).status).toBe(503)
+  expect(await env.DB.prepare('SELECT count(*) n FROM rer_mail_development_outbox').first('n')).toBe(0)
  }
+})
+
+it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the owner signs in once with the grant `rer signin` writes',async()=>{
+ const claimed=await owner(),off={...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined} as typeof env
+ const app=createPennyApi(),send=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.7',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),off)
  messages.length=0
  expect((await send('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
  expect((await send('/api/public/identity/email',{email:'visitor@example.test',displayName:'Visitor'})).status).toBe(503)

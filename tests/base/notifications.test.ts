@@ -17,6 +17,7 @@ import type { AppBindings } from '@/core/shared/bindings'
 import type { PublicRequestDetail } from '@/core/shared/api/public'
 import {explicitConsentBoard} from './explicit-consent-board'
 import {proveWeeklySummary} from './weekly-summary-flow'
+import {barrier} from './review-race-storage'
 const start=Date.parse('2026-10-07T09:00:00.000Z'),time=(offset=0)=>new Date(start+offset).toISOString()
 const source={operatorAllowlist:['owner@penny.invalid'],workspaceTimezone:'UTC',publicOriginAllowlist:['https://penny.test']}
 const runtime=(provider='sendgrid')=>createPennyRuntime({...env,WORKSPACE_TIMEZONE:source.workspaceTimezone,MAIL_PROVIDER:provider,...(provider==='resend'?{MAIL_API_KEY:'synthetic-resend-key'}:{})},source)
@@ -257,9 +258,14 @@ it('[NOTIFY-002] overlapping Queue and Cron wakes claim once before HTTP and nev
  // All day timezone configurations are tested above; force current clock into a
  // daylight hour for the compiled Worker, whose buyer timezone is Brisbane.
  const fixed=start+60000,clock=vi.spyOn(Date,'now').mockReturnValue(start+30000)
+ const providerEntered=barrier(),providerRelease=barrier()
  let sends=0
  vi.mocked(fetch).mockImplementation(async()=>{
   sends++
+  if(sends===1){
+   providerEntered.release()
+   await providerRelease.promise
+  }
   expect(await env.DB.prepare("SELECT state,attempt_count FROM notification_batches").first()).toMatchObject({state:'sending',attempt_count:1})
   expect(await env.DB.prepare('SELECT state FROM notification_attempts').first()).toMatchObject({state:'sending'})
   return new Response(null,{status:202})
@@ -268,10 +274,19 @@ it('[NOTIFY-002] overlapping Queue and Cron wakes claim once before HTTP and nev
  await wake('early-wakeup',start+30000)
  expect(sends).toBe(0)
  clock.mockReturnValue(fixed)
- await Promise.all([wake('first-wakeup',fixed),wake('concurrent-wakeup',fixed)])
- expect(sends).toBe(1)
+ const first=wake('first-wakeup',fixed)
+ const cron=()=>runNotificationSchedule(createScheduledController({scheduledTime:fixed,cron:'* * * * *'}),env)
+ try{
+  await Promise.race([providerEntered.promise,first])
+  expect(sends).toBe(1)
+  await Promise.all([wake('concurrent-wakeup',fixed),cron()])
+  expect(sends).toBe(1)
+ }finally{
+  providerRelease.release()
+  await first
+ }
  await wake('duplicate-wakeup',fixed)
- await runNotificationSchedule(createScheduledController({scheduledTime:fixed,cron:'* * * * *'}),env)
+ await cron()
  expect(sends).toBe(1);expect(await batches()).toMatchObject([{state:'accepted',provider_message_id:null}])
  await drainNotifications(runtime(),()=>start+7200000)
  expect(sends).toBe(1)

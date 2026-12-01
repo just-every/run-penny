@@ -1,6 +1,6 @@
 {
   "cap": 200,
   "maxTests": 200,
-  "count": 199,
+  "count": 200,
   "reason": "Same-flow cases share registrations. The count includes standalone journeys in Verify and package scripts."
 }
