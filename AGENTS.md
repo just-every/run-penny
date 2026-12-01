@@ -33,17 +33,16 @@ Then, from the same root:
 
 ```bash
 rer verify
-rer reset --yes
 rer export --output exports/penny.rer
 rer import --input exports/penny.rer --yes
 rer deploy --dry-run
 rer describe
 ```
 
-`verify` is the full verification (stop dev first with `dev --stop`). `reset`
-lists and removes only the local data, owner, generated settings and installer
-state, keeps source, exports and `.rer/deploy` receipts, and refuses while
-anything is running. `export` writes an archive and its erasure journal;
+`verify` is the full verification (stop dev first with `dev --stop`).
+Use `rer reset --yes` only to intentionally clear local data after checking
+your backup. It removes the local data, owner, generated settings and installer
+state and keeps source, exports and `.rer/deploy` receipts. `export` writes an archive and its erasure journal;
 `import` restores both into an empty installation, which then needs `setup`.
 `deploy` is the owner-account deployment described in OPERATIONS.md; without
 `--dry-run` it changes the Cloudflare account its inputs name. `describe` lists

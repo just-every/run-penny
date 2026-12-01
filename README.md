@@ -110,11 +110,10 @@ sign-in and anything made in a dev session answer 404 or are refused, even
 through a tunnel or proxy; `reset --yes` makes a new key and the old one stops
 working.
 
-Verify, reset and move data from the same root:
+Verify and move data from the same root:
 
 ```bash
 rer verify
-rer reset --yes
 rer export --output exports/penny.rer
 rer import --input exports/penny.rer --yes
 rer deploy --dry-run
@@ -123,14 +122,14 @@ rer describe
 
 Stop dev first with `rer dev --stop`: `verify`, `reset`, `export`, `import` and
 `deploy` (even `--dry-run`) refuse while dev owns the local state, and say so.
-`verify` is the bounded full check. `reset`
-prints its contained inventory, refuses active operations, removes only local
-data, owner, generated settings and installer state, and keeps exports, source
-and deployment receipts. `export` produces a private archive and
+`verify` is the bounded full check. To intentionally clear a local workspace,
+first make and verify a backup, then use `rer reset --yes`. It removes local data,
+owner, generated settings and installer state and keeps exports, source and
+deployment receipts. `export` produces a private archive and
 `penny.rer.erasure-journal.json` beside it. `import` restores both into an
-empty installation (run `setup` afterwards for a fresh owner). An archive
-generated before an erasure is refused as stale, even with the latest journal:
-generate a new archive and journal together. Unknown or pending effects stay
+empty installation (run `setup` afterwards for a fresh owner). If the latest journal records an
+erasure after the archive, restore refuses it. Take a new archive and journal
+together after erasure. Unknown or pending effects stay
 held, and source operator authority, first-run state, outbox and provider
 credentials never transfer. `describe` lists every command, flag and effect.
 With Node and pnpm on your PATH, `pnpm run VERB -- FLAGS` is the same dispatcher; use `pnpm run deploy` and
@@ -176,6 +175,8 @@ release, rehearse migrations against a copy of your data and resolve source
 custody conflicts. Use [backup and restore](docs/data-ownership.md#choose-a-format)
 to choose a feedback CSV, a browser backup or a streaming archive. See
 [operator access](docs/operator-access.md) before inviting a teammate.
+The [Fernleaf example](examples/fernleaf-field-services/README.md) uses these
+steps for a Portland grounds-maintenance company.
 
 ## Upgrade from 0.0.0
 

@@ -682,7 +682,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5cfca6df1ffce5772ca0c1c4fbec94eaa47c8bcc8a04d904b259bdacc39ec968",
+      "sha256": "99c282275352758fc9099d46bd47d7a27be86c97c1be408fa8dea3fc4b725090",
       "executable": false
     },
     "base-copies.json": {
@@ -4258,7 +4258,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "5fabdbef460f2add3669d5171cb1511ced62beba87e2bd3d77eb69c932722953",
+      "sha256": "e4265c93c08e3907400a1b50b373aba9eb35a8dbd33b14490d52c6295bdda4a9",
       "executable": false
     },
     "release-history/0.2.1.json": {
