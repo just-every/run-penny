@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wait for the evidence snooze form to hydrate before opening it in the triage aging browser journey. The journey still checks saving the snooze and returning the item to the inbox at both widths.
+
 - Append feedback routing, inbox suggestions and portal branding as migrations 0130–0132, preserving earlier migration bytes. The preceding supported JSON backup still restores with the added tables empty and existing branding carried forward. Group related test cases and reuse the signed-in Feedback settings browser journey to stay within the 200-test cap.
 - Share and export the applied roadmap filters and page, including saved view facets. The signed-in share and CSV keep the same title, summary and stage projection.
 

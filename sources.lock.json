@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8684de1bc168fa7d413ef28f3b9a6d739dd5981d4293235c4078fdb1d31dbb46",
+      "sha256": "fed7cd4c9193319961b3ba03eb6a97c8280c40f2a2036f565ac050f00b4508be",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9858,7 +9858,7 @@
       "executable": false
     },
     "tests/browser/triage-aging.mjs": {
-      "sha256": "59db5b5a94c5aeac094bf0ac4f248a09e0932660253592c2b90e57172280a3d1",
+      "sha256": "e232c40f06d5e8399e74cf233f4315b67224939868e975726c134edc0c673654",
       "executable": false
     },
     "tests/browser/triage-bulk.mjs": {
