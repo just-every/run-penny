@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 21 | 69 | 75 | 165 |
+| All | 80 | 125 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3424,7 +3424,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `WIDGET-002` | SSO identify | target | partial | `src/core/features/auth/host-identity.ts`; `tests/base/host-identity.test.ts` | REQ-031 host identity ships for the portal today, by `postMessage` from an allow-listed parent frame only. Host-identity tests extended to JWT and to the widget origin: a valid token identifies the user and links the account with private attributes; expired, future-dated and forged tokens are refused and change nothing. |
 | `WIDGET-003` | Changelog widget and announcements | target | missing |  | A browser test: the unread count falls after viewing; a segment-targeted announcement shows only to matching identified users; an unpublished release never appears. |
 | `WIDGET-004` | Mobile SDKs | target | missing |  | SDK sample apps run XCTest and Espresso UI tests against a test installation: identified submit, vote and changelog read, and a queued offline submission sent once on reconnect. |
-| `WIDGET-005` | Moment capture | target | missing |  | A fixture host triggers two moments; their answers arrive as evidence tagged with the moment; the widget sends nothing to Penny until a call is made. |
+| `WIDGET-005` | Moment capture | target | done | `integrations/widget/index.js`; `src/core/features/evidence/moment-routes.ts`; `tests/browser/widget-moments.mjs` checks cancellation and failed search at desktop and phone widths, private labeled inbox evidence, and zero Penny requests before capture. |  |
 | `WIDGET-006` | Portal domain and audiences | target | missing |  | A browser test: a segment member sees the restricted board while a non-member and a signed-out visitor get 404 and no count; on an SSO-required portal, a signed-out request to a request page, the board, the public API, the feed and an attachment returns no request content (WIDGET-008's redirect or the sign-in page for documents, 401 for the rest), and REQ-023's link and REQ-039's buttons are absent; a custom hostname configured through the deployment path serves the portal (its TLS receipt is R-7). |
 | `WIDGET-007` | Localized portal and widget | target | missing |  | A browser test renders the portal and widget in Spanish once through Accept-Language and once through an identify locale, with no English interface string left; a catalog missing a key fails the build; a status email to a requester identified with `es` arrives in Spanish. |
 | `WIDGET-008` | SSO sign-in redirect | target | missing |  | Today host identity reaches the portal only by `postMessage` from an allow-listed parent frame (`src/core/features/auth/ui/host-identity-bridge.tsx`); there is no login URL, redirect or state. At both widths against a fixture host: a signed-out visitor to `/portal/feedback/<request>` on an SSO-required portal is redirected to the login URL; with SSO required and no token the request page response carries no request content. |

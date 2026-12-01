@@ -39,6 +39,7 @@ import {registerTrackerRoutes} from '@/core/features/integrations/tracker-routes
 import {registerBrandingRoutes} from '@/core/features/settings/branding'
 import {registerEditorRoutes} from '@/core/features/editor/routes'
 import { registerEvidenceRoutes } from '@/core/features/evidence/routes'
+import { registerMomentRoutes } from '@/core/features/evidence/moment-routes'
 import { registerFeedbackImportRoutes } from '@/core/features/imports/routes'
 import { registerDecisionRoutes } from '@/core/features/decisions/routes'
 import { registerRoadmapRoutes } from '@/core/features/roadmap/routes'
@@ -147,6 +148,7 @@ export function createPennyApi(options: PennyAppOptions = {}) {
   registerTrackerRoutes(app)
   registerEditorRoutes(app)
   registerEvidenceRoutes(app)
+  registerMomentRoutes(app)
   registerFeedbackImportRoutes(app)
   registerDecisionRoutes(app)
   registerRoadmapRoutes(app)

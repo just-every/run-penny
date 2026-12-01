@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 80 | 109 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 80 | 125 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2026,7 +2026,7 @@ Core · target · **missing** · Register R-17
 
 #### WIDGET-005 — Moment capture
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** The host product opens a short Penny prompt at a deliberate moment (`penny.capture({moment: 'cancellation'})`: cancellation, downgrade, failed search, feature-flag exit), and the answer becomes evidence tagged with that moment. There is no passive tracking, session replay or keystroke capture.
 
@@ -2035,8 +2035,8 @@ Core · target · **missing**
 2. Their answers arrive as evidence tagged with the moment.
 3. The widget sends nothing to Penny until a call is made.
 
-**Evidence.** None.
-**Gap.** A fixture host triggers two moments; their answers arrive as evidence tagged with the moment; the widget sends nothing to Penny until a call is made.
+**Evidence.** `integrations/widget/index.js`; `src/core/features/evidence/moment-routes.ts`; `tests/browser/widget-moments.mjs` checks cancellation and failed search at desktop and phone widths, private labeled inbox evidence, and zero Penny requests before capture.
+**Gap.** None.
 
 #### WIDGET-006 — Portal domain and audiences
 

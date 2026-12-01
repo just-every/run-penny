@@ -96,6 +96,8 @@ If you were included when a release was first published, its page lets you answe
 
 In **Feedback settings → Portal embedding**, save one exact HTTPS parent origin per line. The saved `publicOriginAllowlist` controls the next portal response’s `frame-ancestors` policy; an empty list permits only Penny’s own origin. Local/test installations also accept explicit loopback HTTP origins. Operator, setup and sign-in pages remain protected. Before a list is saved, the server-only `publicOriginAllowlist` is the initial policy.
 
+Approved host apps can also open a [short feedback prompt](../integrations/widget/README.md) after a cancellation, downgrade, failed search or feature flag exit. Submitted answers appear privately in the operator inbox, labeled with the moment.
+
 ## Customer-safe by design
 
 Only approved fields reach any portal page or the public API: a request's approved title and description, a display name, approved comments, and the customer-safe wording on roadmap items and releases. Requester email addresses, accounts, evidence, internal notes, internal boards and operator-only fields never appear there, including in fields the page does not display.

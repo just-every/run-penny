@@ -1,5 +1,6 @@
 import {releaseVideoOrigins} from '../releases/rich-content'
 import {hostFrameOrigins} from '../auth/host-frames'
+import {momentPromptPath} from '../evidence/moment-prompt'
 import {editorConfiguration} from './config'
 import type {PennyRuntime} from '@/core/app/runtime'
 export async function editorDocumentHeaders(response:Response,runtime:PennyRuntime,pathname:string):Promise<Response> {
@@ -13,7 +14,7 @@ export async function editorDocumentHeaders(response:Response,runtime:PennyRunti
   if(frame<0)directives.push("frame-src 'self' "+releaseVideoOrigins.join(' '))
   else directives[frame]+=' '+releaseVideoOrigins.join(' ')
  }
- const ancestors=["'self'",...((pathname==='/'||pathname==='/portal'||pathname.startsWith('/portal/'))?await hostFrameOrigins(runtime):[])].join(' ')
+ const ancestors=["'self'",...((pathname==='/'||pathname==='/portal'||pathname.startsWith('/portal/')||pathname===momentPromptPath)?await hostFrameOrigins(runtime):[])].join(' ')
  const helpScoutPanel=pathname==='/api/integrations/helpscout/panel'
  const frameIndex=directives.findIndex(value=>/^frame-ancestors(?:\s|$)/.test(value))
  if(frameIndex<0)directives.push('frame-ancestors '+(helpScoutPanel?"'self' https://secure.helpscout.net https://*.helpscout.com":ancestors));else directives[frameIndex]='frame-ancestors '+(helpScoutPanel?"'self' https://secure.helpscout.net https://*.helpscout.com":ancestors)

@@ -8,7 +8,7 @@ import {SectionCard} from '@/core/ui/app/SectionCard'
 export function FrameSettings(){
  const [resource,reload]=useOperatorResource<{publicOriginAllowlist:string[]}>('/api/operator/settings/frames')
  const [message,setMessage]=useState(''),[saving,setSaving]=useState(false)
- return <SectionCard id="frame-settings-heading" icon="settings" title="Portal embedding" description="Allow these websites to embed your public portal. Enter one exact HTTPS origin per line, with no path. Leave empty to prevent other websites embedding it.">
+ return <SectionCard id="frame-settings-heading" icon="settings" title="Portal embedding" description="Allow these websites to embed your public portal or open feedback prompts. Enter one exact HTTPS origin per line, with no path.">
   {resource.kind==='ready'?<form aria-label="Portal embedding" className="space-y-5" onSubmit={event=>{
    event.preventDefault();const values=new FormData(event.currentTarget)
    const publicOriginAllowlist=String(values.get('origins')??'').split(/\r?\n/).map(value=>value.trim()).filter(Boolean)

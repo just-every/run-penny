@@ -153,6 +153,7 @@
         "paths": [
           "src",
           "public",
+          "integrations/widget",
           "scripts/data",
           "scripts/data-command.mjs",
           "scripts/feedback",

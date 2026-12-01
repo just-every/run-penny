@@ -507,6 +507,7 @@
       "/api/integrations/discord/interactions",
       "/api/integrations/discord/gateway",
       "/api/integrations/surveys/",
+      "/api/integrations/widget/prompt",
       "/api/integrations/helpscout/sidebar",
       "/api/integrations/helpscout/webhook",
       "/api/integrations/helpscout/action",
