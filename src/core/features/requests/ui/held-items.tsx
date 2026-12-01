@@ -30,6 +30,7 @@ export function HeldItemForm({ item, path, label, act, canReview }: { item: Mode
   if (!canReview) return <article className={`${subformClass} space-y-3`}>
     <h3 className="font-bold text-penny-ink">{label}</h3>
     <p className="break-words whitespace-pre-wrap text-penny-ink">{item.title} {item.body ?? item.description ?? item.original_filename}</p>
+    <CommentReviewContext item={item}/>
     {label === 'Attachment' ? <a className="underline" href={`/api/operator/attachments/${item.id}`}>Download private attachment</a> : null}
     <p className="text-sm text-penny-muted">Retained as history. This request is not eligible for moderation.</p>
   </article>
@@ -39,7 +40,7 @@ export function HeldItemForm({ item, path, label, act, canReview }: { item: Mode
 function HeldItemReview({ item, path, label, act }: { item: ModeratedItem; path: string; label: string; act: Act }) {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), hydrated = useHydrated()
   // Only a comment carries a public author name; edits keep the name already approved.
-  const named = label === 'Comment'
+  const named = label === 'Comment' || label === 'Reply'
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const d = new FormData(e.currentTarget), verdict = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'approved'
@@ -53,6 +54,7 @@ function HeldItemReview({ item, path, label, act }: { item: ModeratedItem; path:
     <form className={`${subformClass} space-y-3`} onSubmit={(e) => void submit(e)} aria-busy={busy}>
       <h3 className="font-bold text-penny-ink">{label}</h3>
       <p className="break-words whitespace-pre-wrap text-penny-ink">{item.title} {item.body ?? item.description ?? item.original_filename}</p>
+      <CommentReviewContext item={item}/>
       {label === 'Attachment' ? <a className="inline-flex min-h-11 items-center font-semibold break-words text-penny-ink underline decoration-penny-ink/40 underline-offset-4 hover:decoration-penny-copper" href={`/api/operator/attachments/${item.id}`}>Download for review</a> : null}
       {named ? <label className={fieldLabelClass}>Approved display name<input name="displayName" defaultValue={item.public_author_display_name ?? item.requester_display_name ?? 'Customer'} className={fieldClass} maxLength={160} aria-describedby={`held-${item.id}-error`} /></label> : null}
       <label className={fieldLabelClass}>Rejection reason<input name="reason" className={fieldClass} /></label>
@@ -61,4 +63,11 @@ function HeldItemReview({ item, path, label, act }: { item: ModeratedItem; path:
       <div className="flex flex-wrap items-center gap-3"><button className={primaryButtonClass} value="approved" disabled={busy || !hydrated}>Approve {label.toLowerCase()}</button><button className={quietButtonClass} value="rejected" disabled={busy || !hydrated}>Reject</button></div>
     </form>
   )
+}
+
+function CommentReviewContext({item}:{item:ModeratedItem}) {
+  return <>
+    {item.parentBody ? <blockquote className="break-words border-l-2 border-penny-line pl-3 text-sm text-penny-muted">{item.parentBody}</blockquote> : null}
+    {item.images?.map(image=><a key={image.id} className="block break-words text-sm font-semibold underline" href={`/api/operator/attachments/${image.id}`}>{image.original_filename}</a>)}
+  </>
 }

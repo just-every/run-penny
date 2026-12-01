@@ -2,6 +2,7 @@ import { validateCategory } from '../categories/category-policy'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { RequestLifecycleError } from './lifecycle-types'
 import { rejectionNotice } from './rejection-notice'
+import { publishedCommentParent } from './comment-visibility'
 import { activeModerationAuthor, commitModeration, currentModerationRequest, lastModeration, moderationClaim, requireRejectionReason, type VerdictInput } from './moderation-claim'
 
 export async function moderateRequest(db: DatabaseConnection, input: VerdictInput & {
@@ -44,20 +45,23 @@ export async function moderateComment(db: DatabaseConnection, input: VerdictInpu
     comment.public_author_display_name AS publicAuthorDisplayName,comment.moderation_state AS moderationState,comment.body,comment.historical_private AS historicalPrivate,
     r.author_requester_id AS requestAuthorId,${lastModeration('comment','comment.id')} AS lastVerdict
     FROM request_comments comment JOIN requests r ON r.id=comment.request_id
-    WHERE comment.id=? AND ${currentModerationRequest('r')} AND ${activeModerationAuthor('comment.requester_id')}`
-  const comment = await db.binding.prepare(query).bind(input.commentId).first<{id:string;requestId:string;requesterId:string|null;operatorId:string|null;publicAuthorDisplayName:string|null;moderationState:string;body:string;requestAuthorId:string|null;lastVerdict:string|null;historicalPrivate:number}>()
+    WHERE comment.id=? AND ${currentModerationRequest('r')} AND ${activeModerationAuthor('comment.requester_id')}
+    AND (?='rejected' OR comment.parent_comment_id IS NULL OR EXISTS(${publishedCommentParent('comment.parent_comment_id','comment.request_id')}))`
+  const comment = await db.binding.prepare(query).bind(input.commentId,input.verdict).first<{id:string;requestId:string;requesterId:string|null;operatorId:string|null;publicAuthorDisplayName:string|null;moderationState:string;body:string;requestAuthorId:string|null;lastVerdict:string|null;historicalPrivate:number}>()
   if (!comment) throw new RequestLifecycleError(404,'not_found','The comment does not exist.')
   if(input.verdict==='approved'&&comment.historicalPrivate)throw new RequestLifecycleError(409,'historical_comment_private','This imported internal or private comment cannot be published.')
   requireRejectionReason(input)
   if (comment.moderationState===input.verdict) throw new RequestLifecycleError(409,'moderation_conflict','This verdict has already been recorded.')
   const name=input.publicAuthorDisplayName??comment.publicAuthorDisplayName
   if(input.verdict==='approved'&&!name) throw new RequestLifecycleError(400,'public_author_name_required','Approving a comment requires an approved public author name.')
-  const claim = moderationClaim(db,'comment',query,[input.commentId],comment,input)
+  const claim = moderationClaim(db,'comment',query,[input.commentId,input.verdict],comment,input)
   await commitModeration(db,claim,input,[
     db.binding.prepare(`UPDATE request_comments SET body=COALESCE(?,body),moderation_state=?,rejection_reason=?,published_at=?,
       public_author_display_name=CASE WHEN ?='approved' THEN ? ELSE public_author_display_name END,
       public_author_kind=CASE WHEN ?='approved' THEN ? ELSE public_author_kind END,updated_at=? WHERE id=? AND ${claim.gate}`)
       .bind(input.body??null,input.verdict,input.verdict==='rejected'?input.reason:null,input.verdict==='approved'?input.now:null,input.verdict,name,input.verdict,comment.requesterId===null?'operator':'requester',input.now,comment.id,claim.id),
+    db.binding.prepare(`UPDATE attachments SET public_state=?,rejection_reason=?,updated_at=? WHERE comment_id=? AND ${claim.gate}`)
+      .bind(input.verdict==='approved'?'published':'rejected',input.verdict==='rejected'?input.reason:null,input.now,comment.id,claim.id),
     ...rejectionNotice(db,input,'comment',comment.id,comment.requesterId,claim.id),
   ])
 }
@@ -66,7 +70,7 @@ export async function moderateAttachment(db: DatabaseConnection, input: VerdictI
   requireRejectionReason(input)
   const query = `SELECT attachment.id,attachment.request_id AS requestId,attachment.public_state AS publicState,
     r.author_requester_id AS requesterId,${lastModeration('attachment','attachment.id')} AS lastVerdict
-    FROM attachments attachment JOIN requests r ON r.id=attachment.request_id WHERE attachment.id=? AND ${currentModerationRequest('r')}`
+    FROM attachments attachment JOIN requests r ON r.id=attachment.request_id WHERE attachment.id=? AND attachment.comment_id IS NULL AND ${currentModerationRequest('r')}`
   const attachment = await db.binding.prepare(query).bind(input.attachmentId).first<{id:string;requestId:string;publicState:string;requesterId:string|null;lastVerdict:string|null}>()
   if (!attachment) throw new RequestLifecycleError(404,'not_found','The request attachment does not exist.')
   const state=input.verdict==='approved'?'published':'rejected'

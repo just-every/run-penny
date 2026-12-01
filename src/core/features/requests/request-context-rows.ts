@@ -1,5 +1,6 @@
 import { voteImportanceSql } from './vote-importance'
 import { nativeProxyPredicate } from './proxy-votes'
+import { publishedComment } from './comment-visibility'
 // A UserVoice proxy vote stays visibly proxy; a supporter with any unmarked
 // origin vote is shown unmarked. Native and Canny votes have no source type.
 const supporterOrigins = (type: string) => `EXISTS(SELECT 1 FROM request_vote_supporter_types t JOIN request_canonical_roots root ON root.origin_id = t.request_id WHERE root.canonical_id = v.request_id AND t.requester_id = v.requester_id AND t.supporter_type = '${type}')`
@@ -23,7 +24,8 @@ export function requestContextRowsSql(requestIdsSql: string) {
       LEFT JOIN operators o ON o.id=n.operator_id LEFT JOIN penny_integration_receipts r ON r.note_id=n.id
       LEFT JOIN penny_integration_destinations d ON r.namespace='penny-inbound:'||d.id
       WHERE n.request_id IN (${requestIdsSql}) ORDER BY n.created_at,n.id`,
-    comments: `SELECT comment.request_id AS contextRequestId,comment.*,requester.display_name AS requester_display_name
+    comments: `SELECT comment.request_id AS contextRequestId,comment.*,requester.display_name AS requester_display_name,
+      CASE WHEN comment.parent_comment_id IS NULL AND ${publishedComment('comment')} THEN 1 ELSE 0 END AS can_reply
       FROM request_comments comment LEFT JOIN requesters requester ON requester.id=comment.requester_id
       WHERE comment.request_id IN (${requestIdsSql}) ORDER BY comment.created_at,comment.id`,
     edits: `SELECT request_id AS contextRequestId,* FROM request_content_submissions WHERE is_initial=0 AND request_id IN (${requestIdsSql}) ORDER BY created_at,id`,

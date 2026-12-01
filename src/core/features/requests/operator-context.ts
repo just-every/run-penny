@@ -3,6 +3,9 @@ import { MutationError } from '@/core/app/operator-mutations'
 import { createUlid } from '@/core/shared/ulid'
 import { createRequestSlug } from './lifecycle-ids'
 import { requestContexts } from './request-context-read'
+import { commentOrigin, commentParentScope, prepareCommentImage, type CommentOptions } from './comment-write'
+import { publicRequestPredicate } from './publication-predicate'
+import { publishedAdmission } from './write-admission'
 export { requestContexts, type RequestContext } from './request-context-read'
 
 export async function requestContext(database: DatabaseConnection, slug: string) {
@@ -27,11 +30,21 @@ export async function createOperatorRequest(database: DatabaseConnection, input:
   return { id, slug }
 }
 
-export async function postOperatorComment(database:DatabaseConnection,slug:string,body:string,operator:{id:string;displayName:string}){
+export async function postOperatorComment(database:DatabaseConnection,slug:string,body:string,operator:{id:string;displayName:string},options:CommentOptions={}){
  const db=database.binding
- const request=await db.prepare("SELECT r.id FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.slug=? AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL").bind(slug).first<{id:string}>()
+ const request=await db.prepare(`SELECT r.id FROM requests r JOIN boards b ON b.id=r.board_id
+   LEFT JOIN requesters author ON author.id=r.author_requester_id WHERE r.slug=? AND ${publicRequestPredicate}`).bind(slug).first<{id:string}>()
  if(!request)throw new MutationError(404,'Published request not found.')
- const id=createUlid();const now=new Date().toISOString()
- await db.prepare("INSERT INTO request_comments (id,request_id,operator_id,requester_id,body,moderation_state,published_at,public_author_display_name,public_author_kind,created_at,updated_at) VALUES (?,?,?,NULL,?,'approved',?,?,'operator',?,?)").bind(id,request.id,operator.id,body,now,operator.displayName,now,now).run()
+ const id=createUlid(),now=new Date().toISOString()
+ const parent=await commentParentScope(db,request.id,options.parentId)
+ const scope={sql:`${publishedAdmission} AND ${parent.sql}`,values:[request.id,...parent.values]}
+ const image=await prepareCommentImage(database,request.id,id,now,options,scope,true)
+ const [inserted]=await db.batch([
+   db.prepare(`INSERT INTO request_comments (id,request_id,operator_id,body,moderation_state,published_at,public_author_display_name,public_author_kind,created_at,updated_at,parent_comment_id,origin_request_id)
+     SELECT ?,?,?,?,'approved',?,?,'operator',?,?,?,${commentOrigin} WHERE ${scope.sql} AND ${image.sql} RETURNING id`)
+     .bind(id,request.id,operator.id,body,now,operator.displayName,now,now,options.parentId??null,options.parentId??null,request.id,...scope.values,...image.values),
+   ...image.statements,
+ ])
+ if(!inserted.results.length)throw new MutationError(409,'The request or parent comment changed. Refresh before replying.')
  return {id}
 }

@@ -27,7 +27,8 @@
       "rejection_reason",
       "created_at",
       "updated_at",
-      "origin_request_id"
+      "origin_request_id",
+      "comment_id"
     ]
   },
   "audit_entries": {
@@ -1853,7 +1854,8 @@
       "sha256",
       "created_at",
       "updated_at",
-      "writing"
+      "writing",
+      "comment_id"
     ]
   },
   "request_comment_edits": {
@@ -1888,7 +1890,8 @@
       "public_author_kind",
       "origin_request_id",
       "historical_private",
-      "historical_parent_id"
+      "historical_parent_id",
+      "parent_comment_id"
     ]
   },
   "request_content_submissions": {

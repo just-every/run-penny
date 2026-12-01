@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2458,7 +2458,7 @@ Core · target · **partial**
 
 #### REQ-037 — Comment replies and images
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Portal comments take one level of threaded replies: a verified requester or an operator replies to a published top-level comment, and replies show under it in time order. A requester's reply is moderated like any comment (REQ-007, REQ-030, REQ-033); an operator's reply is a public reply under NOTIFY-001, and a requester's reply, once public, notifies the parent comment's author once when they hold a permission for the request. Comments and replies can carry images within `seed.json` upload limits: on a holding board each image is approved with its comment under REQ-011, and on an auto-publish board an unheld comment's images publish with it (REQ-033). A held, rejected or removed (REQ-041) parent hides its replies from the portal, and a reply to it is refused. Imported replies and comment images (MIG-009, MIG-004, MIG-005) land in the same thread with their original dates under the import's publication choice (IMP-002); Canny internal comments land as internal notes (REQ-032).
 
@@ -2469,8 +2469,8 @@ Core · target · **missing**
 4. A reply to a rejected comment is refused.
 5. A Canny fixture reply lands under its parent with its image.
 
-**Evidence.** None.
-**Gap.** At both widths: a requester's reply to an operator comment is held, then shown under its parent once approved; an operator's reply is public at once and notifies followers once; a comment image on a holding board stays hidden until approved and on an auto-publish board publishes with the comment; a reply to a rejected comment is refused; a Canny fixture reply lands under its parent with its image.
+**Evidence.** `tests/base/board.test.ts`; `tests/browser/comment-threads.mjs` through `tests/browser/requester-board.mjs`
+**Gap.** Native one-level threads, image approval on holding boards, immediate operator replies, permission-bound notification intent and rejected-parent concealment are covered through routes and at 1440 and 390 pixels. Auto-publish (REQ-033), the dedicated remove and restore actions (REQ-041), and imported replies, images and internal notes remain open.
 
 #### REQ-038 — Edit published wording
 

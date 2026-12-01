@@ -115,11 +115,27 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const previousHead=migrations.filter(m=>!m.name.endsWith('_comment_threads.sql'))
+ await applyD1Migrations(env.DB,previousHead)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,previousHead)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ // Keep every retained column and row on the populated predecessor of the
+ // comment-thread migration. Existing flat comments and request files keep
+ // their association and receive no parent or comment link.
+ const threadTables=await Promise.all(['request_comments','attachments','request_attachment_uploads'].map(async table=>({
+  table,columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const threadSnapshot=async()=>(await env.DB.batch(threadTables.map(({table,columns})=>env.DB.prepare(
+  `SELECT ${columns.map(quote).join(',')} FROM ${quote(table)} ORDER BY rowid`)))).map(result=>result.results)
+ const threadBefore=await threadSnapshot()
+ expect(threadBefore[0].length).toBeGreaterThan(0)
+ await applyD1Migrations(env.DB,migrations)
+ expect(await threadSnapshot()).toEqual(threadBefore)
+ expect(await env.DB.prepare('SELECT id FROM request_comments WHERE parent_comment_id IS NOT NULL').first()).toBeNull()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await threadSnapshot()).toEqual(threadBefore)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

@@ -11,14 +11,19 @@ export async function fileDigest(bytes:ArrayBuffer):Promise<string> {
 }
 
 export async function finishAttachment(database:DatabaseConnection,upload:UploadRecord):Promise<void> {
-  const db=database.binding
-  const results=await db.batch([
-    db.prepare(`INSERT INTO attachments(id,request_id,evidence_id,storage_key,original_filename,content_type,byte_size,public_state,rejection_reason,created_at,updated_at)
-      SELECT id,request_id,NULL,storage_key,original_filename,content_type,byte_size,'operator_only',NULL,created_at,updated_at
-      FROM request_attachment_uploads WHERE id=? AND writing=0 ON CONFLICT(id) DO NOTHING`).bind(upload.id),
-    db.prepare('DELETE FROM request_attachment_uploads WHERE id=? AND writing=0 AND EXISTS(SELECT 1 FROM attachments WHERE id=? AND storage_key=?) RETURNING 1 AS affected').bind(upload.id,upload.id,upload.storage_key),
-  ])
+  const results=await database.binding.batch(finishAttachmentStatements(database.binding,upload.id,upload.storage_key))
   if(results[1].results.length!==1)throw new RequestLifecycleError(409,'upload_custody_changed','The upload could not be finalized from its reservation.')
+}
+
+export function finishAttachmentStatements(db:D1Database,id:string,storageKey:string,commentState?:'published'|'operator_only') {
+  return [
+    db.prepare(`INSERT INTO attachments(id,request_id,evidence_id,storage_key,original_filename,content_type,byte_size,public_state,rejection_reason,created_at,updated_at,comment_id,origin_request_id)
+      SELECT u.id,u.request_id,NULL,u.storage_key,u.original_filename,u.content_type,u.byte_size,?,NULL,u.created_at,u.updated_at,u.comment_id,c.origin_request_id
+      FROM request_attachment_uploads u LEFT JOIN request_comments c ON c.id=u.comment_id
+      WHERE u.id=? AND u.writing=0 AND (?=0 OR c.id IS NOT NULL) ON CONFLICT(id) DO NOTHING`)
+      .bind(commentState??'operator_only',id,Number(commentState!==undefined)),
+    db.prepare('DELETE FROM request_attachment_uploads WHERE id=? AND writing=0 AND EXISTS(SELECT 1 FROM attachments WHERE id=? AND storage_key=?) RETURNING 1 AS affected').bind(id,id,storageKey),
+  ]
 }
 
 export async function recoverAttachment(database:DatabaseConnection,blobs:BlobStore,id:string,original?:File):Promise<void> {

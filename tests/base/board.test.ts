@@ -18,6 +18,68 @@ async function graph(){
  async function approve(slug:string,title:string){expect((await call(`/api/operator/moderation/${slug}`,{verdict:'approved',title,description:'Approved public wording',boardSlug:'product',displayName:'Public requester'},operator)).status).toBe(200)}
  return {operator,person,submit,approve}
 }
+
+it('[REQ-037] public comment routes keep reply scope, original image custody and the notification audience',async()=>{
+ const g=await graph(),slug=await g.submit('Thread'),other=await g.submit('Other thread')
+ await g.approve(slug,'Thread');await g.approve(other,'Other thread')
+ const commenter=await requester('Reply writer'),follower=await requester('Another follower')
+ const detail=async()=>(await (await call(`/api/public/requests/${slug}`)).json()) as PublicRequestDetail
+ const publicPath=`/api/public/requests/${slug}/comments`,operatorPath=`/api/operator/requests/${slug}/comments`
+ async function create(response:Promise<Response>){
+  const posted=await response
+  expect(posted.status,await posted.clone().text()).toBe(201)
+  return (await posted.json() as {id:string}).id
+ }
+ for(const person of [g.person,follower])expect((await call(`/api/public/requests/${slug}/follow`,{},person)).status).toBe(204)
+ const parentId=await create(call(publicPath,{body:'The original comment'},g.person))
+ const reply={parentId,body:'A reply with an image'}
+ expect((await call(publicPath,reply,commenter)).status).toBe(404)
+ const approve=(id:string)=>call(`/api/operator/comments/${id}/moderate`,{verdict:'approved',publicAuthorDisplayName:'Approved requester'},g.operator)
+ expect((await approve(parentId)).status).toBe(200)
+ expect((await call(publicPath,reply)).status).toBe(401)
+ expect((await call(`/api/public/requests/${other}/comments`,reply,commenter)).status).toBe(404)
+ expect((await call(`/api/operator/requests/${other}/comments`,reply,g.operator)).status).toBe(404)
+ const bytes=new Uint8Array([137,80,78,71,42])
+ const upload=(type:string,requestOrigin=origin)=>{
+  const body=new FormData()
+  body.set('body',reply.body);body.set('parentId',parentId);body.set('file',new File([bytes],'preview.png',{type}))
+  return exports.default.fetch(new Request(origin+publicPath,{method:'POST',headers:{Origin:requestOrigin,...commenter},body}))
+ }
+ expect((await upload('application/pdf')).status).toBe(400)
+ expect((await upload('image/png','https://other.example')).status).toBe(403)
+ const replyId=await create(upload('image/png'))
+ const context=await (await call(`/api/operator/requests/${slug}/context`,undefined,g.operator)).json() as RequestContext
+ const image=context.attachments.find(file=>file.comment_id===replyId)!
+ const imagePath=`/api/public/attachments/${image.id}`
+ expect(image).toMatchObject({original_filename:'preview.png',public_state:'operator_only'})
+ expect(await detail()).toMatchObject({commentCount:1,attachments:[],comments:[{id:parentId}]})
+ expect((await call(imagePath)).status).toBe(404)
+ expect((await call(`/api/operator/attachments/${image.id}/moderate`,{verdict:'approved'},g.operator)).status).toBe(404)
+
+ const intents=async(id:string)=>(await env.DB.prepare('SELECT requester_id FROM notification_intents WHERE event_id=? ORDER BY requester_id').bind(id).all<string>()).results
+ expect(await intents(replyId)).toEqual([])
+ expect((await approve(replyId)).status).toBe(200)
+ expect((await approve(replyId)).status).toBe(409)
+ const parent=(await env.DB.prepare('SELECT requester_id FROM request_comments WHERE id=?').bind(parentId).first())!
+ expect(await intents(replyId)).toEqual([parent])
+ const live=await call(imagePath)
+ expect(live.headers.get('Content-Type')).toBe('image/png')
+ expect(live.headers.get('Content-Disposition')).toContain('inline;')
+ expect(new Uint8Array(await live.arrayBuffer())).toEqual(bytes)
+ expect((await call(publicPath,{...reply,parentId:replyId},commenter)).status).toBe(404)
+ const operatorId=await create(call(operatorPath,{parentId,body:'An immediate operator reply'},g.operator))
+ expect(await intents(operatorId)).toHaveLength(2)
+ expect(await detail()).toMatchObject({commentCount:3,attachments:[],comments:[{id:parentId,replies:[
+  {id:replyId,images:[{id:image.id,filename:'preview.png'}]},
+  {id:operatorId,body:'An immediate operator reply'},
+ ]}]})
+ expect((await call(`/api/operator/comments/${parentId}/moderate`,{verdict:'rejected',reason:'Hide this thread'},g.operator)).status).toBe(200)
+ expect(await detail()).toMatchObject({commentCount:0,attachments:[],comments:[]})
+ expect((await call(imagePath)).status).toBe(404)
+ expect((await call(publicPath,reply,commenter)).status).toBe(404)
+ expect((await call(operatorPath,reply,g.operator)).status).toBe(404)
+})
+
 it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts, comments, status and merge reversal with real requester mail',async()=>{
  const g=await graph(),a=await g.submit('Private source'),b=await g.submit('Private target')
  expect((await call(`/api/public/requests/${a}`)).status).toBe(404)

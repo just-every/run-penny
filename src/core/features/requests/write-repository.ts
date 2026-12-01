@@ -1,12 +1,13 @@
 import { checkImportance,importanceAdmission,importanceStatements } from './vote-importance'
 import { requesterCommentAdmission, commentsAllowedAdmission } from '../categories/comment-policy'
+import { commentOrigin, commentParentScope, prepareCommentImage, type CommentOptions } from './comment-write'
 import {boardConsent,consentScope,grantRequestPermission} from './subscription-consent'
 import { requestStatusExpression } from './status-sql'
 import { requestSuggestions } from './suggestions'
 import { resumeRequestEmailStatement } from '@/core/features/notifications/link-epochs'
 import { readRequesterActivity } from './activity-repository'
 import { publicRequestPredicate } from './publication-predicate'
-import { requesterWrite, publishedAdmission, votingAdmission, ownRequestAdmission } from './write-admission'
+import { requesterAdmission, requesterWrite, publishedAdmission, votingAdmission, ownRequestAdmission } from './write-admission'
 import { projectContributions, contributionScope } from './contributions'
 import { submitNativeRequest } from './native-submission'
 import type { DatabaseConnection } from '@/core/platform/database'
@@ -115,16 +116,26 @@ export class RequestWriteRepository {
     ])
   }
 
-  async comment(identity: RequesterReference, slug: string, body: string, now: string): Promise<{ readonly id: string; readonly moderationState: 'awaiting_review' }> {
+  async comment(identity: RequesterReference, slug: string, body: string, now: string, options:CommentOptions={}): Promise<{ readonly id: string; readonly moderationState: 'awaiting_review' }> {
     const request = await this.findVotableRequest(slug)
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The published request does not exist.')
     if (request.status === 'declined') throw new RequestLifecycleError(409, 'comments_closed', 'Comments are closed for this request.')
     await requesterCommentAdmission(this.connection,slug)
     const id = createRequestId()
-    await requesterWrite(this.connection,identity,[this.connection.binding.prepare(`
-      INSERT INTO request_comments (id, request_id, requester_id, operator_id, body, moderation_state, published_at, created_at, updated_at)
-      VALUES (?, ?, ?, NULL, ?, 'awaiting_review', NULL, ?, ?)
-    `).bind(id, request.id, identity.requesterId, body, now, now)],{sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined')`,values:[request.id,request.id,request.id]})
+    const parent=await commentParentScope(this.connection.binding,request.id,options.parentId)
+    const scope={
+      sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined') AND ${parent.sql}`,
+      values:[request.id,request.id,request.id,...parent.values],
+    }
+    const actor=requesterAdmission(identity)
+    const image=await prepareCommentImage(this.connection,request.id,id,now,options,{sql:`${actor.sql} AND ${scope.sql}`,values:[...actor.values,...scope.values]})
+    await requesterWrite(this.connection,identity,[
+      this.connection.binding.prepare(`
+        INSERT INTO request_comments (id,request_id,requester_id,body,moderation_state,created_at,updated_at,parent_comment_id,origin_request_id)
+        VALUES (?,?,?,?,'awaiting_review',?,?,?,${commentOrigin})
+      `).bind(id,request.id,identity.requesterId,body,now,now,options.parentId??null,options.parentId??null,request.id),
+      ...image.statements,
+    ],{sql:`${scope.sql} AND ${image.sql}`,values:[...scope.values,...image.values]})
     return { id, moderationState: 'awaiting_review' }
   }
 

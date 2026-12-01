@@ -1,3 +1,5 @@
+import { visibleComment } from '../requests/comment-visibility'
+
 /** Aliases: batch n, request r, board b, request author author, address a. */
 export const eligibleRecipient = `a.requester_id=n.requester_id AND a.verified_at IS NOT NULL AND a.suppressed_at IS NULL
  AND EXISTS(SELECT 1 FROM requesters person WHERE person.id=n.requester_id AND person.blocked_at IS NULL)
@@ -17,10 +19,9 @@ export const visibleEvent = `(e.kind='merge' AND EXISTS(SELECT 1 FROM request_me
  WHERE merge_row.id=e.subject_id AND merge_row.unmerged_at IS NULL AND root.canonical_id=e.request_id
  AND recipient.requester_id=n.requester_id AND recipient.address_id=n.address_id)) OR (e.kind='status' AND e.id='publication:'||e.request_id AND e.subject_id=e.request_id AND EXISTS(SELECT 1 FROM requests published_request WHERE published_request.id=e.request_id AND published_request.author_requester_id=n.requester_id))
  OR (e.kind='status' AND EXISTS(SELECT 1 FROM request_status_updates s WHERE s.id=e.subject_id AND s.request_id=e.request_id))
- OR (e.kind='comment' AND EXISTS(SELECT 1 FROM request_comments c LEFT JOIN requesters person ON person.id=c.requester_id
-   WHERE c.id=e.subject_id AND c.request_id=e.request_id AND c.moderation_state='approved' AND c.published_at IS NOT NULL
-   AND c.requester_id IS NOT n.requester_id
-   AND (c.requester_id IS NULL OR person.blocked_at IS NULL)))`
+ OR (e.kind='comment' AND EXISTS(SELECT 1 FROM request_comments c
+   WHERE c.id=e.subject_id AND c.request_id=e.request_id AND c.requester_id IS NOT n.requester_id
+   AND ${visibleComment('c')}))`
 
 /** Identity merges can bring two address-specific queues together. A terminal
  * delivery fact keeps custody of its event; moving an identity never resends it. */

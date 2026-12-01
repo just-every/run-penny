@@ -7,6 +7,8 @@ const messages: Record<string, string> = {
   idempotency_conflict: 'This action has changed since it was saved. Refresh the page and try again.',
   attachment_original_missing: 'Choose the original file, then try recovery again.',
   attachment_original_mismatch: 'This file does not match the original upload. Choose the original file and try again.',
+  comment_parent_unavailable: 'This comment is no longer available for replies. Refresh the discussion.',
+  attachment_invalid: 'Choose a supported file within the upload limits.',
 }
 
 /** API codes describe the wire protocol; only sentences belong in the interface. */

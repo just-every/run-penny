@@ -6,6 +6,7 @@ import { CategoriesRepository } from '../categories/repository'
 import { statusPublicationSchema } from './status-schema'
 import {integrationOperator} from '../integrations/destinations'
 import { readAttachment } from './mutation-boundaries'
+import { readComment } from './comment-input'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { recoverAttachment,releaseInterruptedAttachmentWriter } from './attachment-upload'
 import { reviewAppeal } from './appeal-review'
@@ -81,10 +82,14 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
     return operatorMutation(context,async operator=>{await reviewAppeal(context.get('runtime').database,context.req.param('id'),operator.id,input.resolution,input.reason,now());return context.json({ok:true})})
   })
   app.post('/api/operator/requests/:slug/comments' ,async context=>{
-    const input=await parseMutationBody(context,noteSchema.extend({aiDraft:z.literal(true).optional()}));if(!input)return invalid(context)
     return operatorMutation(context,async operator=>{
-      if(input.aiDraft&&(await publicationFlags(context.get('runtime').database.binding,input.body)).length)return context.json({error:'ai_private_draft',message:'This draft contains a private account value or internal note. Edit it before publishing.'},422)
-      return context.json(await postOperatorComment(context.get('runtime').database,context.req.param('slug'),input.body,operator),201)
+      const input=await readComment(context.req.raw,true)
+      if(!input)return invalid(context)
+      const runtime=context.get('runtime')
+      if(input.aiDraft&&(await publicationFlags(runtime.database.binding,input.body)).length)return context.json({error:'ai_private_draft',message:'This draft contains a private account value or internal note. Edit it before publishing.'},422)
+      return context.json(await postOperatorComment(runtime.database,context.req.param('slug'),input.body,operator,{
+        parentId:input.parentId,image:input.file?{file:input.file,blobs:runtime.blobs}:undefined,
+      }),201)
     })
   })
   app.get('/api/operator/requests/:slug/context' , async context => operatorMutation(context, async () => context.json(await requestContext(context.get('runtime').database, context.req.param('slug')))))

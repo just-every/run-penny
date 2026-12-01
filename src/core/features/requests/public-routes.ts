@@ -13,6 +13,7 @@ import { holdPendingRequesterAction, type PendingRequesterAction } from './pendi
 import { RequestAttachmentService } from './attachment-service'
 import { RequestLifecycleError } from './lifecycle-types'
 import { RequestWriteRepository } from './write-repository'
+import { readComment } from './comment-input'
 
 interface PublicRequestRouteEnvironment {
   Bindings: AppBindings
@@ -114,10 +115,15 @@ export function registerPublicRequestMutationRoutes(app: Hono<PublicRequestRoute
   }))
 
   app.post('/api/public/requests/:slug/comments', async (context) => {
-    const input = await parse(context.req.raw, commentSchema)
+    const input = await readComment(context.req.raw)
     const requestSlug = slug.safeParse(context.req.param('slug'))
     if (!input || !requestSlug.success) return context.json({ error: 'validation_failed', message: 'The comment is invalid.' }, 400)
     await requesterCommentAdmission(context.get('runtime').database,requestSlug.data)
+    const runtime=context.get('runtime')
+    if (input.parentId || input.file) return withIdentity(context, async identity => context.json(
+      await new RequestWriteRepository(runtime.database).comment(identity,requestSlug.data,input.body,now(),{
+        parentId:input.parentId,image:input.file?{file:input.file,blobs:runtime.blobs}:undefined,
+      }),201))
     const action: PendingRequesterAction = { type: 'comment', slug: requestSlug.data, body: input.body }
     const identity = await identityOrHold(context, action)
     if (identity instanceof Response) return identity

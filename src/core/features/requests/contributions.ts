@@ -32,7 +32,8 @@ export function projectContributions(database: DatabaseConnection, roots: readon
     // Private originals stay at their origin. Once transferred, custody follows
     // reversals even when the file is subsequently rejected.
     db.prepare(`UPDATE attachments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
-      WHERE (public_state='published' OR request_id!=origin_request_id) AND origin_request_id IN (${origins})`).bind(...roots),
+      WHERE (public_state='published' OR request_id!=origin_request_id OR EXISTS(SELECT 1 FROM request_comments c WHERE c.id=comment_id))
+      AND origin_request_id IN (${origins})`).bind(...roots),
   ]
 }
 
