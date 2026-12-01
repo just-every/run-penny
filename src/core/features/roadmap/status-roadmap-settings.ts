@@ -26,29 +26,38 @@ export interface OperatorRoadmapSettings {
  boards: { slug: string; name: string }[]
  owner: boolean
 }
-const defaultColumns: RoadmapColumn[] = [
+export const defaultColumns: RoadmapColumn[] = [
  { status: 'under_review', label: 'Under review', visible: true },
  { status: 'planned', label: 'Planned', visible: true },
  { status: 'in_progress', label: 'In progress', visible: true },
  { status: 'shipped', label: 'Shipped', visible: true },
 ]
-const settingsInput = z.object({
+export const settingsInput = z.object({
  source: z.enum(['approved_items', 'request_statuses']),
  boardSlugs: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(128)).max(100).refine(values => new Set(values).size === values.length),
  columns: z.array(z.object({ status: z.enum(roadmapStatuses), label: z.string().trim().min(1).max(80), visible: z.boolean() }).strict()).length(4).refine(columns => new Set(columns.map(column => column.status)).size === 4),
  shippedDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
 }).strict()
 
-export async function readStatusRoadmapSettings(db: D1Database): Promise<StatusRoadmapSettings> {
- const row = await db.prepare('SELECT source,board_slugs_json AS boards,columns_json AS columns,shipped_days AS shippedDays FROM penny_status_roadmap_settings WHERE singleton=1').first<{ source: string; boards: string; columns: string; shippedDays: number | null }>()
- if (!row) throw new NativeError('roadmap_settings_unavailable', 503)
+export interface StoredRoadmapSettings { source: string; boards: string; columns: string; shippedDays: number | null }
+
+export function decodeRoadmapSettings(row: StoredRoadmapSettings): StatusRoadmapSettings {
  return settingsInput.parse({ source: row.source, boardSlugs: JSON.parse(row.boards), columns: JSON.parse(row.columns), shippedDays: row.shippedDays })
 }
 
-export async function publicRoadmapSettings(db: D1Database): Promise<PublicRoadmapSettings> {
- const settings = await readStatusRoadmapSettings(db)
+export async function readStatusRoadmapSettings(db: D1Database): Promise<StatusRoadmapSettings> {
+ const row = await db.prepare('SELECT source,board_slugs_json AS boards,columns_json AS columns,shipped_days AS shippedDays FROM penny_status_roadmap_settings WHERE singleton=1').first<StoredRoadmapSettings>()
+ if (!row) throw new NativeError('roadmap_settings_unavailable', 503)
+ return decodeRoadmapSettings(row)
+}
+
+export function projectRoadmapSettings(settings: StatusRoadmapSettings): PublicRoadmapSettings {
  const columns = settings.source === 'approved_items' ? defaultColumns : settings.columns
  return { source: settings.source, columns: columns.filter(column => column.visible).map(({ status, label }) => ({ status, label })) }
+}
+
+export async function publicRoadmapSettings(db: D1Database): Promise<PublicRoadmapSettings> {
+ return projectRoadmapSettings(await readStatusRoadmapSettings(db))
 }
 
 export async function getOperatorRoadmapSettings(c: Context<OperatorMutationEnvironment>) {

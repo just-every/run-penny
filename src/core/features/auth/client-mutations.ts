@@ -16,3 +16,13 @@ export function requesterHeaders():Record<string,string> {
  const token=localStorage.getItem(requesterStorageKey)
  return token?{Authorization:`Bearer ${token}`}:{ }
 }
+
+/** Exchange verified requester authority for direct audience-roadmap reads. */
+export async function prepareRoadmapSession(token: string): Promise<void> {
+ try {
+  const response = await fetch('/api/public/roadmaps/session', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  if (response.status === 200) window.dispatchEvent(new Event('penny-roadmap-session-ready'))
+ } catch {
+  // A later portal visit retries the separate roadmap session exchange.
+ }
+}

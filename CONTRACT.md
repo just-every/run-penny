@@ -577,7 +577,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 **Requirement.** A requester verifies an email address by following a single-use link sent to it; the link expires 30 minutes after it is sent and fails after one use.
 
 **Acceptance.**
-1. The verified session is a browser-local token created at the requester's first interaction and expiring after 30 days without use, so no portal surface sets a cookie.
+1. The verified session is a browser-local token created at the requester's first interaction and expires after 30 days without use. Anonymous portal reads set no cookies. A signed-in member can receive a read-only session cookie for ROAD-010 audience roadmaps.
 2. An identity-required action attempted before verification is held for 24 hours, applied on the first verification of that address, and otherwise discarded, and it creates no vote, public record, or notification while held.
 
 #### REQ-024 — Requester identity merge
@@ -3256,7 +3256,7 @@ Penny does the whole feedback-to-roadmap job; these neighboring jobs stay in the
 | 15 | Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. | EVID-006, DATA-002 |
 | 16 | Customer-safe wording you approve | REQ-005, ROAD-004 |
 | 17 | Internal boards and notes | REQ-019, REQ-032 |
-| 18 | No tracking, no cookies on public pages | REQ-023, HOME-002 |
+| 18 | No tracking on public pages | REQ-023, HOME-002 |
 | 19 | Download an archive of your business data from the operator app | DATA-001 |
 | 20 | Change anything with your own coding agent | EDIT-001 |
 | 21 | Customers see only what you publish. | REQ-003, REQ-005, EVID-006 |
@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 21 | 69 | 75 | 165 |
+| All | 80 | 125 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3473,7 +3473,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `PRIO-005` | Effort from delivery | target | missing |  | A Linear, a ClickUp and an Asana fixture estimate each appear as effort on the linked feature with their source; a manual override is marked as such. |
 | `PRIO-006` | Objectives | target | missing |  | Features linked to an objective appear grouped under it on a roadmap view and filter a prioritization view; a key result reads its value from an Amplitude fixture; a Productboard fixture's objectives land with their feature links. |
 | `ROAD-009` | Roadmap views | target | missing |  | A browser journey switches the three views with the same filters and gets the same items; moving an item records a ROAD-001 transition. |
-| `ROAD-010` | Several and audience roadmaps | target | missing |  | Two public roadmaps each show only their own approved items; an audience roadmap answers 404 to non-members. |
+| `ROAD-010` | Several and audience roadmaps | target | done | `tests/browser/named-roadmaps.mjs`; `tests/base/named-roadmaps.test.ts` |  |
 | `ROAD-011` | Release planning and dependencies | target | done | `tests/base/release-planning.test.ts`; `tests/browser/release-planning.mjs` |  |
 | `ROAD-012` | Public ETA | target | done | `tests/base/roadmap-public-eta.test.ts`; `tests/browser/roadmap-public-eta.mjs` |  |
 | `ROAD-013` | Roadmap sharing and export | target | missing |  | An export contains only fields the exporter's role may see; the shared link refuses a signed-out visitor. |

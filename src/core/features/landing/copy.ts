@@ -46,7 +46,7 @@ export const copy = {
     title: 'What’s private stays private.',
     key: 'stays private.',
     body: 'Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. Customers see only what you publish.',
-    points: ['Customer-safe wording you approve', 'Internal boards and notes', 'No tracking, no cookies on public pages'],
+    points: ['Customer-safe wording you approve', 'Internal boards and notes', 'No tracking on public pages'],
   },
   yours: {
     eyebrow: 'Yours',

@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 80 | 109 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 80 | 125 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -580,7 +580,7 @@ Core · published · **partial**
 **Requirement.** A requester verifies an email address by following a single-use link sent to it; the link expires 30 minutes after it is sent and fails after one use.
 
 **Acceptance.**
-1. The verified session is a browser-local token created at the requester's first interaction and expiring after 30 days without use, so no portal surface sets a cookie.
+1. The verified session is a browser-local token created at the requester's first interaction and expires after 30 days without use. Anonymous portal reads set no cookies. A signed-in member can receive a read-only session cookie for ROAD-010 audience roadmaps.
 2. An identity-required action attempted before verification is held for 24 hours, applied on the first verification of that address, and otherwise discarded, and it creates no vote, public record, or notification while held.
 
 **Evidence.** `tests/base/auth.test.ts`; `tests/browser/no-mail-journey.mjs`
@@ -2750,7 +2750,7 @@ Core · target · **missing**
 
 #### ROAD-010 — Several and audience roadmaps
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** Owners publish more than one public roadmap (by product or audience) and can restrict one to a WIDGET-006 audience; each projects only approved items (ROAD-004).
 
@@ -2758,8 +2758,8 @@ Core · target · **missing**
 1. Two public roadmaps each show only their own approved items.
 2. An audience roadmap answers 404 to non-members.
 
-**Evidence.** None.
-**Gap.** Two public roadmaps each show only their own approved items; an audience roadmap answers 404 to non-members.
+**Evidence.** `tests/browser/named-roadmaps.mjs`; `tests/base/named-roadmaps.test.ts`
+**Gap.** None.
 
 #### ROAD-011 — Release planning and dependencies
 

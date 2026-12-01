@@ -1,6 +1,6 @@
 import { RoadmapReleases } from './public-roadmap-releases'
 import { HydrationUnit } from '@/base/hydration/unit'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import type { PublicRoadmapItem } from '@/core/shared/api/public'
 import { PortalBackLink } from '@/core/features/portal/ui/portal-back-link'
 import { PageTitle } from '@/core/ui/app/PageTitle'
@@ -9,13 +9,15 @@ import { PublicCard, PublicStatus, ResourceFailure, ResourceLoading } from '@/co
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { dataLabelClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 
-export function PublicRoadmapDetail({ content }: { content: PublicPortalContent }) {
-  const { roadmapSlug } = useParams({ from: '/portal/roadmap/$roadmapSlug' })
-  const [resource, retry] = usePublicResource<PublicRoadmapItem>(`/api/public/roadmap/${encodeURIComponent(roadmapSlug)}`)
+export function PublicRoadmapDetail({ content, slug, roadmapSlug }: { content: PublicPortalContent; slug: string; roadmapSlug?: string }) {
+  const path = roadmapSlug ? `/api/public/roadmaps/${encodeURIComponent(roadmapSlug)}/items/` : '/api/public/roadmap/'
+  const [resource, retry] = usePublicResource<PublicRoadmapItem>(path + encodeURIComponent(slug))
   return (
     <PublicPortalLayout content={content}>
       <div className="mx-auto max-w-3xl">
-        <PortalBackLink to="/portal/roadmap">All roadmap items</PortalBackLink>
+        {roadmapSlug
+          ? <PortalBackLink to="/portal/roadmaps/$namedRoadmapSlug" params={{ namedRoadmapSlug: roadmapSlug }}>Back to roadmap</PortalBackLink>
+          : <PortalBackLink to="/portal/roadmap">All roadmap items</PortalBackLink>}
         {resource.kind === 'loading' ? <div className="mt-5"><ResourceLoading label="Loading roadmap item…" /></div> : resource.kind === 'ready' ? (
           <HydrationUnit><article className="mt-3">
             <PublicStatus status={resource.data.status} />

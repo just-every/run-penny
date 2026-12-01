@@ -1,6 +1,8 @@
 import type { PublicCategoryReference } from '@/core/shared/api/public'
 import type { PublicRoadmapItem } from '@/core/shared/api/public'
 import type { DatabaseConnection } from '@/core/platform/database'
+import { audienceAccess } from './audience'
+import { decodeRoadmapSettings, projectRoadmapSettings, type PublicRoadmapSettings, type StoredRoadmapSettings } from './status-roadmap-settings'
 import { requestStatusExpression, requestStatusChangedAtExpression } from '../requests/status-sql'
 
 interface RoadmapRow {
@@ -9,15 +11,58 @@ interface RoadmapRow {
  category:string|null; source: 'requests' | null; voteCount: number | null; publicEta: string | null; statusLabel: string | null
 }
 
+export interface PublicRoadmapReference { slug: string; name: string }
+export interface PublicNamedRoadmap extends PublicRoadmapReference, PublicRoadmapSettings {
+ items: readonly PublicRoadmapItem[]
+}
+
+type NamedSettings = StoredRoadmapSettings & PublicRoadmapReference
+
 export class PublicRoadmapReadRepository {
- private readonly connection:DatabaseConnection
- constructor(connection:DatabaseConnection){this.connection=connection}
- async list():Promise<readonly PublicRoadmapItem[]>{
+ private readonly connection: DatabaseConnection
+ constructor(connection: DatabaseConnection) { this.connection = connection }
+
+ async directory(sessionHash: string | null) {
+  const rows = await this.connection.binding.prepare(`SELECT n.slug,n.name FROM penny_named_roadmaps n WHERE ${audienceAccess} ORDER BY n.name,n.slug`)
+   .bind(sessionHash, new Date().toISOString()).all<PublicRoadmapReference>()
+  return rows.results
+ }
+
+ async hasNamed(slug: string, sessionHash: string | null) {
+  return Boolean(await this.connection.binding.prepare(`SELECT 1 FROM penny_named_roadmaps n WHERE n.slug=? AND ${audienceAccess}`)
+   .bind(slug, sessionHash, new Date().toISOString()).first())
+ }
+
+ async named(slug: string, sessionHash: string | null): Promise<PublicNamedRoadmap | null> {
+  const db = this.connection.binding, now = new Date().toISOString()
+  const [settings, cards] = await db.batch([
+   db.prepare(`SELECT n.slug,n.name,n.source,n.board_slugs_json AS boards,n.columns_json AS columns,n.shipped_days AS shippedDays
+    FROM penny_named_roadmaps n WHERE n.slug=? AND ${audienceAccess}`).bind(slug, sessionHash, now),
+   this.cards(slug, sessionHash, now, null),
+  ])
+  const row = settings.results[0] as unknown as NamedSettings | undefined
+  return row ? { slug: row.slug, name: row.name, ...projectRoadmapSettings(decodeRoadmapSettings(row)), items: (cards.results as unknown as RoadmapRow[]).map(projectCard) } : null
+ }
+
+ async list(): Promise<readonly PublicRoadmapItem[]> {
+  return (await this.cards(null, null, new Date().toISOString(), null).all<RoadmapRow>()).results.map(projectCard)
+ }
+
+ async find(slug: string, roadmap: string | null = null, sessionHash: string | null = null) {
+  const row = await this.cards(roadmap, sessionHash, new Date().toISOString(), slug).first<RoadmapRow>()
+  return row ? projectCard(row) : null
+ }
+
+ private cards(roadmap: string | null, sessionHash: string | null, now: string, itemSlug: string | null) {
   // Source, admission, status, headings and counts share one SQLite snapshot.
   // Request mappings are correlated inside the effective status expression,
   // so a mapped request still contributes exactly one card.
-  const rows=await this.connection.binding.prepare(`WITH settings AS (
-   SELECT * FROM penny_status_roadmap_settings WHERE singleton=1
+  return this.connection.binding.prepare(`WITH scope(slug) AS (VALUES (?)), settings AS (
+   SELECT NULL AS roadmap_slug,source,board_slugs_json,columns_json,shipped_days
+    FROM penny_status_roadmap_settings CROSS JOIN scope WHERE singleton=1 AND scope.slug IS NULL
+   UNION ALL
+   SELECT n.slug,n.source,n.board_slugs_json,n.columns_json,n.shipped_days
+    FROM penny_named_roadmaps n JOIN scope ON scope.slug=n.slug WHERE ${audienceAccess}
   ), status_requests AS (
    SELECT r.slug,r.public_title AS title,r.public_description AS summary,
     ${requestStatusExpression} AS status,${requestStatusChangedAtExpression} AS statusChangedAt,
@@ -55,6 +100,14 @@ export class PublicRoadmapReadRepository {
    WHERE s.source='approved_items' AND rp.approved_at IS NOT NULL AND rp.withdrawn_at IS NULL AND rp.public_slug IS NOT NULL
     AND (rp.board_id IS NULL OR (b.visibility='public' AND b.archived_at IS NULL))
     AND ri.status IN ('exploring','planned','in_progress','shipped')
+    AND (
+     (s.roadmap_slug IS NULL AND NOT EXISTS (
+      SELECT 1 FROM penny_named_roadmap_items placement WHERE placement.roadmap_item_id=ri.id
+     )) OR EXISTS (
+      SELECT 1 FROM penny_named_roadmap_items placement WHERE placement.roadmap_slug=s.roadmap_slug
+       AND placement.roadmap_item_id=ri.id AND placement.listed=1
+     )
+    )
    UNION ALL
    SELECT r.slug,r.title,r.summary,r.status,r.boardSlug,r.boardName,
     json_array(json_object('slug',r.slug,'title',r.title)) AS requests,'[]' AS releases,r.category,'requests' AS source,r.voteCount,r.publicEta,
@@ -63,12 +116,15 @@ export class PublicRoadmapReadRepository {
     ON json_extract(col.value,'$.status')=r.status AND json_extract(col.value,'$.visible')=1
    WHERE r.status IN ('under_review','planned','in_progress','shipped')
     AND (r.status<>'shipped' OR s.shipped_days IS NULL OR julianday(r.statusChangedAt)>=julianday('now')-s.shipped_days)
-  ) SELECT * FROM cards
-   ORDER BY CASE status WHEN 'under_review' THEN 1 WHEN 'planned' THEN 2 WHEN 'in_progress' THEN 3 ELSE 4 END,slug`).all<RoadmapRow>()
-  return rows.results.map(({requests,releases,boardSlug,boardName,source,voteCount,publicEta,statusLabel,category,...safe})=>({
-   ...safe,publicEta,...(boardSlug?{board:{slug:boardSlug,name:boardName!}}:{}),requests:JSON.parse(requests),releases:JSON.parse(releases),
-   ...(source==='requests'?{source,category:category?JSON.parse(category) as PublicCategoryReference:null,...(voteCount===null?{}:{voteCount:Number(voteCount)}),publicEta,...(statusLabel?{statusLabel}:{})}:{}),
-  }))
+  ) SELECT * FROM cards WHERE (? IS NULL OR slug=?)
+   ORDER BY CASE status WHEN 'under_review' THEN 1 WHEN 'planned' THEN 2 WHEN 'in_progress' THEN 3 ELSE 4 END,slug`)
+   .bind(roadmap, sessionHash, now, itemSlug, itemSlug)
  }
- async find(slug:string){return (await this.list()).find(item=>item.slug===slug)??null}
+}
+
+function projectCard({requests,releases,boardSlug,boardName,source,voteCount,publicEta,statusLabel,category,...safe}: RoadmapRow): PublicRoadmapItem {
+ return {
+  ...safe,publicEta,...(boardSlug?{board:{slug:boardSlug,name:boardName!}}:{}),requests:JSON.parse(requests),releases:JSON.parse(releases),
+  ...(source==='requests'?{source,category:category?JSON.parse(category) as PublicCategoryReference:null,...(voteCount===null?{}:{voteCount:Number(voteCount)}),...(statusLabel?{statusLabel}:{})}:{}),
+ }
 }

@@ -4,6 +4,10 @@ import { z } from 'zod'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
 import { portalReadService } from './service'
+import { clearRoadmapSession, roadmapBearerHash, roadmapSessionHash, setRoadmapSession } from '../auth/roadmap-session'
+import { audienceAccess } from '../roadmap/audience'
+import { namedRoadmapSlug } from '../roadmap/named-roadmap-settings'
+import { publicRoadmapSettings } from '../roadmap/status-roadmap-settings'
 
 interface PortalRouteEnvironment {
   Bindings: AppBindings
@@ -36,6 +40,45 @@ export function registerPortalRoutes(app: Hono<PortalRouteEnvironment>): void {
     return result.kind === 'withdrawn' ? context.json({ error: 'withdrawn' }, 410) : context.json({ error: 'not_found' }, 404)
   })
   app.get('/api/public/roadmap', async (context) => context.json(await portalReadService(context.get('runtime').database).listRoadmap()))
+  app.get('/api/public/roadmap/settings', async (context) => {
+    context.header('Cache-Control', 'no-store')
+    return context.json(await publicRoadmapSettings(context.get('runtime').database.binding))
+  })
+  app.get('/api/public/roadmap/:slug', async (context) => {
+    const item = await portalReadService(context.get('runtime').database).getRoadmapItem(context.req.param('slug'))
+    return item ? context.json(item) : context.json({ error: 'not_found' }, 404)
+  })
+  app.get('/api/public/roadmaps', async (context) => {
+    const { database, configuration } = context.get('runtime')
+    context.header('Cache-Control', 'private, no-store')
+    return context.json(await portalReadService(database).listNamedRoadmaps(await roadmapSessionHash(context.req.raw, configuration)))
+  })
+  app.post('/api/public/roadmaps/session', async (context) => {
+    const { database, configuration } = context.get('runtime')
+    context.header('Cache-Control', 'private, no-store')
+    if (!configuration.appOrigin || context.req.header('Origin') !== configuration.appOrigin) return context.json({ error: 'forbidden_origin' }, 403)
+    const hash = await roadmapBearerHash(context.req.header('Authorization') ?? null)
+    const member = hash && await database.binding.prepare(`SELECT 1 FROM penny_named_roadmaps n
+      WHERE n.audience='segment' AND ${audienceAccess} LIMIT 1`).bind(hash, new Date().toISOString()).first()
+    if (!member || !hash) {
+      // Verifying as another customer replaces the browser's prior authority.
+      if (hash) clearRoadmapSession(context, configuration)
+      return context.body(null, 204)
+    }
+    return await setRoadmapSession(context, hash, configuration) ? context.json({ admitted: true }) : context.body(null, 204)
+  })
+  app.get('/api/public/roadmaps/:roadmap', async (context) => {
+    const { database, configuration } = context.get('runtime'), slug = namedRoadmapSlug.safeParse(context.req.param('roadmap'))
+    context.header('Cache-Control', 'private, no-store')
+    const roadmap = slug.success && await portalReadService(database).getNamedRoadmap(slug.data, await roadmapSessionHash(context.req.raw, configuration))
+    return roadmap ? context.json(roadmap) : context.json({ error: 'not_found' }, 404)
+  })
+  app.get('/api/public/roadmaps/:roadmap/items/:slug', async (context) => {
+    const { database, configuration } = context.get('runtime'), slug = namedRoadmapSlug.safeParse(context.req.param('roadmap'))
+    context.header('Cache-Control', 'private, no-store')
+    const item = slug.success && await portalReadService(database).getRoadmapItem(context.req.param('slug'), slug.data, await roadmapSessionHash(context.req.raw, configuration))
+    return item ? context.json(item) : context.json({ error: 'not_found' }, 404)
+  })
   app.get('/api/public/releases', async context => {const filters=releaseFiltersSchema.safeParse(context.req.query());if(!filters.success)return context.json({error:'validation_failed'},400);return context.json(await portalReadService(context.get('runtime').database).listReleases(filters.data))})
   app.get('/api/public/releases/:slug', async (context) => {
     const slug = publicSlugSchema.safeParse(context.req.param('slug'))

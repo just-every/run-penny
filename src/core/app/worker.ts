@@ -2,6 +2,8 @@ import { type Context } from 'hono'
 import { createPennyApi } from './api'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { portalReadService } from '@/core/features/portal/service'
+import { roadmapSessionHash } from '@/core/features/auth/roadmap-session'
+import { namedRoadmapSlug } from '@/core/features/roadmap/named-roadmap-settings'
 import { invalidListQuery } from '@/core/features/workspace/list-query'
 import type { PennyRuntime } from './runtime'
 import { isDeclaredSessionlessPath, isLocalViteModulePath, isPublicAssetPath, isPublicDocumentPath } from './public-paths'
@@ -38,8 +40,12 @@ export function createPennyApp(options: PennyAppOptions = {}) {
   app.get('/portal/feedback/activity', renderDocument)
   app.get('/portal/feedback/new', renderDocument)
   app.get('/portal/verify', renderDocument)
-  app.get('/portal/roadmap', renderDocument)
-  app.get('/portal/roadmap/', renderDocument)
+  app.get('/portal/roadmap', renderPrivateRoadmapDocument)
+  app.get('/portal/roadmap/', renderPrivateRoadmapDocument)
+  app.get('/portal/roadmaps/:roadmap', serveNamedRoadmap)
+  app.get('/portal/roadmaps/:roadmap/', serveNamedRoadmap)
+  app.get('/portal/roadmaps/:roadmap/items/:slug', serveNamedRoadmap)
+  app.get('/portal/roadmaps/:roadmap/items/:slug/', serveNamedRoadmap)
   app.get('/portal/updates', renderDocument)
   app.get('/portal/updates/', renderDocument)
   app.get('/portal/feedback/:slug', servePublicRequestDetail)
@@ -124,9 +130,26 @@ async function servePublicReleaseDetail(context: PennyWorkerContext): Promise<Re
 async function servePublicRoadmapDetail(context: PennyWorkerContext): Promise<Response> {
   const slug = context.req.param('slug')
   if (!slug) return renderDocumentWithStatus(context, 404)
-  const { PublicRoadmapReadRepository } = await import('@/core/features/roadmap/public-read-repository')
-  const item = await new PublicRoadmapReadRepository(context.get('runtime').database).find(slug)
+  const item = await portalReadService(context.get('runtime').database).getRoadmapItem(slug)
   return item ? renderDocument(context) : renderDocumentWithStatus(context, 404)
+}
+
+async function renderPrivateRoadmapDocument(context: PennyWorkerContext) {
+  const response = await renderDocument(context)
+  response.headers.set('Cache-Control', 'private, no-store, no-transform')
+  return response
+}
+
+async function serveNamedRoadmap(context: PennyWorkerContext) {
+  const { database, configuration } = context.get('runtime')
+  const slug = namedRoadmapSlug.safeParse(context.req.param('roadmap'))
+  const sessionHash = await roadmapSessionHash(context.req.raw, configuration)
+  const service = portalReadService(database), item = context.req.param('slug')
+  const admitted = slug.success && (item
+    ? await service.getRoadmapItem(item, slug.data, sessionHash)
+    : await service.hasNamedRoadmap(slug.data, sessionHash))
+  const response = await renderPrivateRoadmapDocument(context)
+  return admitted ? response : new Response(response.body, { status: 404, headers: response.headers })
 }
 
 async function renderDocumentWithStatus(context: PennyWorkerContext, status: 404 | 410): Promise<Response> {
