@@ -6,6 +6,7 @@ import { decisionDatabase } from '@/core/features/decisions/authority'
 import { fieldSnapshot } from '@/core/features/settings/field-snapshot'
 import { evidenceSnapshot } from '@/core/features/evidence/read-snapshot'
 import { roadmapContexts } from '@/core/features/roadmap/read-contexts'
+import { savedViewsEndpoint } from '@/core/features/workspace/saved-view-search'
 import { requestContexts } from '@/core/features/requests/operator-context'
 
 type Read = (paths:string[])=>Promise<Resources>
@@ -17,12 +18,12 @@ export async function operatorSnapshot(url:URL, primary:string|undefined, read:R
   const path=url.pathname.replace(/\/$/,'')
   if(path==='/app/session-check')return {}
   const paths=['/api/operator/notifications','/api/operator/learning/availability']
-  if(path==='/app/feedback')paths.push('/api/operator/data/maintenance')
+  if(path==='/app/feedback')paths.push('/api/operator/data/maintenance', savedViewsEndpoint('evidence'))
   if(primary)paths.push(primary)
   if(['/app/feedback','/app/decisions','/app/roadmap','/app/customers','/app/learning'].includes(path)||path.startsWith('/app/decisions/'))paths.push('/api/operator/loop/options')
   if(path==='/app/learning'||path.startsWith('/app/decisions/'))paths.push('/api/operator/evidence')
   if(path==='/app/roadmap')paths.push('/api/operator/evidence?q=&page=1')
-  if(path==='/app/moderation')paths.push('/api/operator/settings/request-statuses','/api/public/boards','/api/auth/capabilities','/api/operator/catalog/settings','/api/operator/integrations/trackers')
+  if(path==='/app/moderation')paths.push(savedViewsEndpoint('requests'),'/api/operator/settings/request-statuses','/api/public/boards','/api/auth/capabilities','/api/operator/catalog/settings','/api/operator/integrations/trackers')
   if(path.startsWith('/app/decisions/'))paths.push('/api/operator/integrations/trackers')
   if(path==='/app/releases')paths.push('/api/operator/releases/options')
   if(path==='/app/releases'||path==='/app/roadmap'){

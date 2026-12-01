@@ -3,13 +3,14 @@ import { loopHealthRecords } from './loop-health-read'
 import type { LoopHealthMetric } from './loop-health-types'
 import { pagedUpdates } from './update-list'
 import { validateListSearch, ListQueryError, type ListEntity } from './list-query'
-import { pagedList, pagedModeration } from './paged-service'
+import { pagedList } from './paged-service'
 import { searchRecords } from './search-repository'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import type { AppBindings } from '@/core/shared/bindings'
 import { workspaceReadService } from './service'
+import { readQueue, registerSavedViewRoutes } from './saved-view-routes'
 
 interface WorkspaceRouteEnvironment {
   Bindings: AppBindings
@@ -29,16 +30,15 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
     await next()
   })
 
-  for (const entity of ['evidence','requests','decisions','roadmap','releases','accounts','requesters'] as ListEntity[]) {
+  registerSavedViewRoutes(app)
+  app.get('/api/operator/evidence', context => readQueue(context, 'evidence'))
+  app.get('/api/operator/moderation', context => readQueue(context, 'requests'))
+  for (const entity of ['requests','decisions','roadmap','releases','accounts','requesters'] as ListEntity[]) {
     app.get(`/api/operator/${entity}`, async context => {
       try { return context.json(await pagedList(context.get('runtime').database, entity, validateListSearch(context.req.query()))) }
       catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
     })
   }
-  app.get('/api/operator/moderation', async context => {
-    try { return context.json(await pagedModeration(context.get('runtime').database,validateListSearch(context.req.query()))) }
-    catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
-  })
   app.get('/api/operator/roadmap-updates', async context => {
     try { return context.json(await pagedUpdates(context.get('runtime').database,validateListSearch(context.req.query()))) }
     catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }

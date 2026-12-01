@@ -64,6 +64,7 @@
       "commands": [
         "pnpm run build",
         "node tests/browser/workspace-clock.mjs",
+        "node tests/browser/saved-views.mjs",
         "PENNY_EVIDENCE=../evidence/integration-states pnpm run test:browser:integrations"
       ]
     },

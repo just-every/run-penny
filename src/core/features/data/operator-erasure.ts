@@ -19,10 +19,17 @@ const attributions = [
  { table: 'request_comments', column: 'public_author_display_name', owner: 'operator_id=?' },
  { table: 'requests', column: 'public_author_display_name', owner: 'author_operator_id=?' },
 ] as const
+function operatorSavedViews(db: D1Database, operator: Operator) {
+ return db.prepare(`SELECT * FROM penny_saved_views
+  WHERE (visibility='private' AND created_by_operator_id=?1)
+  OR instr(lower(name),lower(?2))>0
+  OR EXISTS(SELECT 1 FROM json_each(filters_json) WHERE instr(lower(value),lower(?2))>0)
+  ORDER BY id`).bind(operator.id, operator.email).all<Row>()
+}
 const attempts = ['notification_attempts', 'notification_outbox_attempts'] as const
 // Rows these tables hold for the operator are deleted or redacted below, and
 // audit details are cleared, so they are not ambiguous copies.
-const handled = new Set(['operators', 'operator_sessions', 'native_magic_links', 'local_auth_outbox', 'native_rate_limits', 'audit_entries', 'data_tombstones', 'data_operations', ...attempts])
+const handled = new Set(['operators', 'operator_sessions', 'native_magic_links', 'local_auth_outbox', 'native_rate_limits', 'audit_entries', 'data_tombstones', 'data_operations', 'penny_saved_views', ...attempts])
 
 type Operator = { id: string; email: string; display_name: string }
 // Audit details the erasure clears: rows about or by the operator (their product
@@ -78,7 +85,7 @@ async function copies(db: D1Database, operator: Operator, native: Native): Promi
  for (const row of audits) blocked.push({ table: 'audit_entries', key: canonical([row.id]), columns: ['details_json'], action: row.action, occurredAt: row.occurred_at, ...(audits.length <= 20 ? { resolvable: true as const } : {}) })
  for (const table of (await schema(db)).filter(table => !handled.has(table.name))) {
   const columns = table.columns.map(column => column.name), ident = (name: string) => '"' + name + '"'
-  // Receipts of the operator's own mail events are deleted with them.
+  // The operator's own mail receipts are deleted with them.
   const own = table.name === 'penny_ai_answers' ? ' AND operator_id IS NOT ?2' :
    table.name === 'integration_deliveries' ? " AND NOT(namespace='penny-ask' AND id IN (SELECT 'answer:'||id FROM penny_ai_answers WHERE operator_id=?2))" :
    table.name === 'integration_attempts' ? " AND NOT(namespace='penny-ask' AND delivery_id IN (SELECT 'answer:'||id FROM penny_ai_answers WHERE operator_id=?2))" : table.name === 'mail_event_records' ? ' AND operator_id IS NOT ?2' : ''
@@ -93,7 +100,9 @@ export async function planOperatorErasure(db: D1Database, id: string): Promise<O
  const found = await subject(db, id), current = (await state(db))!
  const planned = { counts: await counts(db, found), files: [] as string[], blockedCopies: await copies(db, found.operator, found.native) }
  const segmentRules = (await db.prepare('SELECT * FROM penny_segments WHERE internal_owner_id=? ORDER BY id').bind(id).all<Row>()).results
- const planHash = await hash({ origin: current.origin, epoch: current.epoch, table: 'operators', id, operator: found.operator, native: found.native, segmentRules, ...planned })
+ const { results: views } = await operatorSavedViews(db, found.operator)
+ if (views.length) planned.counts.penny_saved_views = views.length
+ const planHash = await hash({ origin: current.origin, epoch: current.epoch, table: 'operators', id, operator: found.operator, native: found.native, segmentRules, ...(views.length ? { views } : {}), ...planned })
  return { table: 'operators', id, planHash, ...planned }
 }
 
@@ -124,7 +133,9 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
   const cleared = resolutions.filter(item => item.resolution === 'clear').map(item => item.id), confirmed = resolutions.filter(item => item.resolution === 'unrelated').map(item => item.id)
   const current = (await state(db))!, epoch = current.epoch + 1, journal = await readErasureJournal(db)
   const segmentRules = (await db.prepare('SELECT id FROM penny_segments WHERE internal_owner_id=? ORDER BY id').bind(id).all<{id:string}>()).results
-  if (journal.tombstones.length + 1 + segmentRules.length > ERASURE_LIMITS.rows) fail('journal_limit', 413)
+  const { results: views } = await operatorSavedViews(db, operator)
+  const viewIds = JSON.stringify(views.map(row => row.id))
+  if (journal.tombstones.length + 1 + segmentRules.length + views.length > ERASURE_LIMITS.rows) fail('journal_limit', 413)
   const anonymous = createUlid().toLowerCase(), email = `operator-${anonymous}@erased.invalid`, now = new Date().toISOString(), epochMs = Date.now()
   const subjectHashes = await Promise.all([operator.email, operator.email.toLowerCase(), operator.id, ...(native ? [native.id] : [])].map(digest))
   const operatorsTable = (await schema(db)).find(table => table.name === 'operators')!
@@ -141,6 +152,9 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
    ...await Promise.all(segmentRules.map(async row => db.prepare('INSERT INTO data_tombstones(epoch,table_name,key_hash) VALUES(?,?,?)').bind(epoch, 'penny_segments', await hash([current.origin, 'penny_segments', canonical([row.id])])))),
    db.prepare("UPDATE audit_entries SET entity_id=NULL,details_json=NULL,updated_at=? WHERE entity_type='segment' AND entity_id IN (SELECT id FROM penny_segments WHERE internal_owner_id=?)").bind(now, operator.id),
    db.prepare('DELETE FROM penny_segments WHERE internal_owner_id=?').bind(operator.id),
+   ...await Promise.all(views.map(async row => db.prepare('INSERT INTO data_tombstones(epoch,table_name,key_hash) VALUES(?,?,?)').bind(epoch, 'penny_saved_views', await hash([current.origin, 'penny_saved_views', canonical([row.id])])))),
+   db.prepare("UPDATE audit_entries SET entity_id=NULL,details_json=NULL,updated_at=? WHERE entity_type='saved_view' AND entity_id IN (SELECT value FROM json_each(?))").bind(now, viewIds),
+   db.prepare('DELETE FROM penny_saved_views WHERE id IN (SELECT value FROM json_each(?))').bind(viewIds),
    db.prepare("DELETE FROM integration_attempts WHERE namespace='penny-ask' AND delivery_id IN (SELECT 'answer:'||id FROM penny_ai_answers WHERE operator_id=?)").bind(operator.id),
    db.prepare("DELETE FROM integration_deliveries WHERE namespace='penny-ask' AND id IN (SELECT 'answer:'||id FROM penny_ai_answers WHERE operator_id=?)").bind(operator.id),
    db.prepare('DELETE FROM penny_ai_answers WHERE operator_id=?').bind(operator.id),

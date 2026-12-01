@@ -1,3 +1,4 @@
+import { validateSavedViewArchive } from '../workspace/saved-view-archive'
 import { validateSegmentArchive } from '../segments/archive'
 import { assertAgentCustodyClear } from '../agent-door/custody'
 import {validateSurveyArchive} from '../surveys/archive'
@@ -163,8 +164,8 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
  const id=await reserve(db,'export',{},authority)
  try {
   await assertPlatformLedger(db)
-  const tables=await schema(db);let data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
-  if(await eraseExportedSourceOptions(db,id,data,authority)){data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)}
+  const tables=await schema(db);let data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
+  if(await eraseExportedSourceOptions(db,id,data,authority)){data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)}
   if(data.request_attachment_uploads?.length||data.evidence_attachment_uploads?.length)fail('unfinished_attachment_uploads')
   const journal=await readErasureJournal(db)
   if(data.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
@@ -187,7 +188,7 @@ async function bytesHash(bytes:Uint8Array):Promise<string>{return [...new Uint8A
 // The migration seeds roadmap defaults before any business data exists; an
 // otherwise empty restore replaces that configuration with the archived choice.
 const bootstrapTables=new Set(['penny_triage_settings','penny_mail_identity','penny_status_roadmap_settings','operators','operator_sessions','native_magic_links','local_auth_outbox','native_rate_limits'])
-async function validated(db:D1Database,value:unknown,journalValue:unknown):Promise<{archive:Archive;journal:ErasureJournal;tables:Table[];bytes:Uint8Array[]}>{
+async function validated(db:D1Database,value:unknown,journalValue:unknown):Promise<{archive:Archive;data:Record<string,Row[]>;journal:ErasureJournal;tables:Table[];bytes:Uint8Array[]}>{
  const parsed=archiveShape.safeParse(value),parsedJournal=journalShape.safeParse(journalValue)
  if(!parsed.success||!parsedJournal.success)fail('invalid_archive',400)
  const archive=parsed.data,journal=parsedJournal.data
@@ -201,20 +202,25 @@ async function validated(db:D1Database,value:unknown,journalValue:unknown):Promi
  if(current.origin===journal.origin&&current.epoch>journal.epoch)fail('stale_archive')
  await assertPlatformLedger(db)
  const tables=await schema(db)
- if(await schemaHash(tables)!==archive.schemaHash||canonical(Object.keys(archive.tables).sort())!==canonical(tables.map(table=>table.name).sort()))fail('unsupported_archive_schema')
- limits(archive.tables);validateNativeIdentity(archive.tables);validateSegmentArchive(archive.tables);await validateBrowserArchive(archive.tables);await validateDiscordArchive(archive.tables);await validateSurveyArchive(archive.tables);await validateHelpScoutArchive(archive.tables);validateCategoryArchive(archive.tables);validateMailIdentityArchive(archive.tables);validateFeedbackArchive(archive.tables);await validateLearningArchive(archive.tables)
- if(archive.tables.request_attachment_uploads.length||archive.tables.evidence_attachment_uploads.length)fail('unfinished_attachment_uploads')
+ // Migration 0115 adds one empty product table to earlier backups. Keep the
+ // original hashed backup intact for staging and apply the added table at restore.
+ const beforeSavedViews=!Object.hasOwn(archive.tables,'penny_saved_views')
+ const sourceTables=beforeSavedViews?tables.filter(table=>table.name!=='penny_saved_views'):tables
+ if(await schemaHash(sourceTables)!==archive.schemaHash||canonical(Object.keys(archive.tables).sort())!==canonical(sourceTables.map(table=>table.name).sort()))fail('unsupported_archive_schema')
+ const data=beforeSavedViews?{...archive.tables,penny_saved_views:[]}:archive.tables
+ limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateCategoryArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
+ if(data.request_attachment_uploads.length||data.evidence_attachment_uploads.length)fail('unfinished_attachment_uploads')
  for(const table of tables){
   const keys=new Set<string>()
-  for(const row of archive.tables[table.name]){
+  for(const row of data[table.name]){
    if(canonical(Object.keys(row).sort())!==canonical(table.columns.map(column=>column.name).sort()))fail('invalid_archive_columns',400)
    const key=rowKey(table,row);if(keys.has(key))fail('duplicate_archive_key',400);keys.add(key)
   }
  }
  // Tombstones compare opaque primary-key hashes, never original private wording.
- for(const item of journal.tombstones){if(item.table_name===GRANT_REVOCATION_CHECKPOINT)continue;const table=tables.find(table=>table.name===item.table_name);if(!table)fail('unsupported_journal_schema');for(const row of archive.tables[table.name])if(await hash([journal.origin,table.name,rowKey(table,row)])===item.key_hash)fail('erased_archive_record')}
- if(archive.tables.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
- const attachments=[...archive.tables.attachments,...archive.tables.release_attachments]
+ for(const item of journal.tombstones){if(item.table_name===GRANT_REVOCATION_CHECKPOINT)continue;const table=sourceTables.find(table=>table.name===item.table_name);if(!table)fail('unsupported_journal_schema');for(const row of data[table.name])if(await hash([journal.origin,table.name,rowKey(table,row)])===item.key_hash)fail('erased_archive_record')}
+ if(data.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
+ const attachments=[...data.attachments,...data.release_attachments]
  const files=new Map(archive.files.map(file=>[file.key,file]));if(files.size!==archive.files.length||files.size!==attachments.length)fail('invalid_archive_files',400)
  let total=0;const bytes:Uint8Array[]=[]
  for(const file of archive.files){
@@ -225,7 +231,7 @@ async function validated(db:D1Database,value:unknown,journalValue:unknown):Promi
   if(buffer!.byteLength!==file.size||await bytesHash(buffer!)!==file.sha256||(attachment.sha256&&attachment.sha256!==file.sha256))fail('archive_corrupt',400)
   total+=buffer!.byteLength;if(total>DATA_LIMITS.filesBytes)fail('archive_limit',413);bytes.push(buffer!)
  }
- return {archive,journal,tables,bytes}
+ return {archive,data,journal,tables,bytes}
 }
 function validateReferences(tables:Table[],data:Record<string,Row[]>):void{
  for(const table of tables)for(const row of data[table.name]){
@@ -253,8 +259,8 @@ export async function startRestore(db:D1Database,bucket:R2Bucket,value:unknown,j
  if(existing?.status==='complete')return existing.id
  if(existing?.status==='aborted')fail('data_operation_aborted')
  await assertAgentCustodyClear(db)
- const {archive,journal,tables}=await validated(db,value,journalValue)
- validateReferences(tables,archive.tables)
+ const {archive,data,journal,tables}=await validated(db,value,journalValue)
+ validateReferences(tables,data)
  const payload={archiveHash:archive.sha256,journalHash:journal.sha256,keys:archive.files.map(file=>file.key)}
  if(existing){
   const {r2Owned:ignored,...identity}=JSON.parse(existing.payload_json) as RestorePayload;void ignored
@@ -273,7 +279,7 @@ export async function applyRestore(db:D1Database,bucket:R2Bucket,id:string,autho
  // The upload stopped before the backup was saved: nothing was restored.
  if(!staged){await finish(db,id,'aborted');fail('restore_upload_incomplete')}
  const {archive:value,journal:journalValue}=JSON.parse(await staged.text()) as {archive:unknown;journal:unknown}
- const input=await validated(db,value,journalValue),{archive,journal,tables,bytes}=input
+ const {archive,data,journal,tables,bytes}=await validated(db,value,journalValue)
  const payload:RestorePayload={archiveHash:archive.sha256,journalHash:journal.sha256,keys:archive.files.map(file=>file.key)}
  const saved=JSON.parse((await dataOperation(db,id))!.payload_json) as RestorePayload
  await claimRunner(db,id,'pending','running',authority)
@@ -288,10 +294,10 @@ export async function applyRestore(db:D1Database,bucket:R2Bucket,id:string,autho
    ownsR2=true
   }
   for(let index=0;index<archive.files.length;index++){const file=archive.files[index];await assertDataAuthority(db,authority);await bucket.put(file.key,bytes[index],{httpMetadata:{contentType:file.contentType}})}
-  eraseArchivedSourceOptions(archive.tables)
-  const importCustody=await feedbackRestoreCustody(db,archive.tables)
+  eraseArchivedSourceOptions(data)
+  const importCustody=await feedbackRestoreCustody(db,data)
   const statements=[...applyStart(db,id),...importCustody.before,...tables.map(table=>db.prepare(`DELETE FROM ${ident(table.name)}`))]
-  for(const table of tables)for(const original of parentsFirst(table,archive.tables[table.name])){
+  for(const table of tables)for(const original of parentsFirst(table,data[table.name])){
    const row=normalize(table.name,original),columns=table.columns.map(column=>column.name)
    statements.push(db.prepare(`INSERT INTO ${ident(table.name)}(${columns.map(ident).join(',')}) VALUES(${columns.map(()=>'?').join(',')})`).bind(...columns.map(column=>row[column])))
   }

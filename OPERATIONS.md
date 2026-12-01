@@ -434,3 +434,23 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Saved inbox and feedback views
+
+Apply additive migration `0115_saved_views.sql` through `rer setup` or the
+existing hosted deployment path before running this source. Existing queue
+records are unchanged. Keep the expanded schema on source rollback.
+
+On **Feedback** or **Moderation**, apply the filters and sort, then use
+**Saved views → Save current view** to name the view. Views default to private.
+Choose **Shared with operators** to let current operators of the installation
+open the same link. Opening a view starts at the first page and reads the
+current matching records. Applying filters again opens an ad hoc list.
+
+Owner-only product backups retain the view definitions and creator references. A restored
+view still requires current operator authority, and a private view still
+requires its creator. The previous JSON backup schema restores with an empty
+saved views table. Reviewed erasure removes saved definitions that copy the
+erased data and records tombstones. Operator erasure also removes that
+operator's private views. Other shared views keep anonymous creator
+attribution after erasure. No provider configuration is required.

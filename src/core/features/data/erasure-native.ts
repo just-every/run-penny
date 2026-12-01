@@ -57,6 +57,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
    if(typeof row.id==='string')ids.add(row.id)
    // Removing a comparison copy does not turn its duplicated business dimensions
    // into new personal literals; root/evidence literals still fence personal copies.
+   if(table.name==='penny_saved_views')continue
    for(const [column,value]of Object.entries(row))if(!(table.name.startsWith('learning_')&&column==='reason')&&table.name!=='decision_bet_snapshots'&&!(table.name==='mail_event_records'&&column==='value_json')&&!(column==='title'&&['release_recipient_contexts','roadmap_update_contexts'].includes(table.name)&&typeof value==='string'&&approvedPhrases.has(value))&&['email','recipient','display_name','name','title','public_title','description','public_description','wording','body','proposed_solution','impact_statement','approved_author_name','source_label','named_speaker','review_reason','original_filename','rejection_reason','declined_reason','reason','rationale','question','summary','outcome_prompt','note','health','value_json'].includes(column)&&typeof value==='string'&&value.length>0)strings(value).forEach(text=>literals.add(text))
   }
   // A kept request's own words are this person's words wherever Penny repeats them.
@@ -110,9 +111,11 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
     }
     const referenced=[...groups.values()].some(references)
     const copied=Object.entries(row).filter(([column])=>!redacted(table.name,row,column)&&(table.name!=='learning_investigations'||!['native_evidence_ids_json','native_request_ids_json'].includes(column))).flatMap(([,value])=>strings(value)).some(text=>[...ids].some(id=>text.includes(id)))
+    // Removing a saved query removes the copied personal terms without exposing its definition in the preview.
+    const savedCopy=table.name==='penny_saved_views'&&[row.name,row.filters_json].flatMap(strings).some(text=>[...literals].some(literal=>text.includes(literal)))
     const address=(table.name==='evidence_items'&&(emails.has(String(row.named_speaker))||emails.has(String(row.admitted_sender))))||(table.name==='native_magic_links'&&emails.has(String(row.email)))||(table.name==='local_auth_outbox'&&emails.has(String(row.recipient)))
     const rate=table.name==='native_rate_limits'&&subjectHashes.has(String(row.subject_hash))
-    if(referenced||copied||address||rate){selected[table.name].push(row);changed=true}
+    if(referenced||copied||savedCopy||address||rate){selected[table.name].push(row);changed=true}
    }
   }
  scope.kept=indices(tables,data,kept)

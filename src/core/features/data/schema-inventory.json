@@ -3697,5 +3697,17 @@
       "created_at",
       "updated_at"
     ]
+  },
+  "penny_saved_views": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "entity",
+      "name",
+      "visibility",
+      "filters_json",
+      "created_by_operator_id",
+      "created_at"
+    ]
   }
 }

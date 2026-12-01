@@ -3,6 +3,7 @@ import { createPennyApi } from './api'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { portalReadService } from '@/core/features/portal/service'
 import { invalidListQuery } from '@/core/features/workspace/list-query'
+import { validateQueueSearch } from '@/core/features/workspace/saved-view-search'
 import type { PennyRuntime } from './runtime'
 import { isDeclaredSessionlessPath, isLocalViteModulePath, isPublicAssetPath, isPublicDocumentPath } from './public-paths'
 import type { RuntimeConfigurationSource } from '@/core/platform/configuration'
@@ -83,8 +84,14 @@ async function serveOperatorWorkspace(context: PennyWorkerContext) {
 
   const response = await renderDocument(context)
   // A list page renders its refusal for a filter or page it does not have; that is the address's fault, not the server's.
-  const query = Object.fromEntries(new URL(context.req.url).searchParams)
-  return response.status === 500 && invalidListQuery(query) ? new Response(response.body, { status: 400, headers: response.headers }) : response
+  const url = new URL(context.req.url)
+  const path = url.pathname.replace(/\/$/, '')
+  const queue = path === '/app/feedback' || path === '/app/moderation'
+  const query = Object.fromEntries(url.searchParams)
+  const status = response.status === 500 && invalidListQuery(query, queue ? validateQueueSearch : undefined) ? 400 : response.status
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', 'private, no-store, no-transform')
+  return new Response(response.body, { status, headers })
 }
 
 async function renderDocument(context: PennyWorkerContext) {

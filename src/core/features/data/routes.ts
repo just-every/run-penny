@@ -48,7 +48,13 @@ export function registerDataRoutes(app:Hono<Environment>):void{
   await next()
   await assertDataAuthority(c.env.DB,session)
  })
- app.get('/api/operator/data/export',async c=>{const result=await exportArchive(c.env.DB,c.env.FILES,authority(c));c.header('Content-Disposition','attachment; filename="penny-data-bundle.json"');return c.json(result)})
+ app.get('/api/operator/data/export',async c=>{
+  const session = authority(c)
+  if (session.operator.role !== 'owner') throw new NativeError('forbidden', 403)
+  const result = await exportArchive(c.env.DB, c.env.FILES, session)
+  c.header('Content-Disposition', 'attachment; filename="penny-data-bundle.json"')
+  return c.json(result)
+ })
  app.get('/api/operator/data/journal',async c=>{const result=await readErasureJournal(c.env.DB);c.header('Content-Disposition','attachment; filename="penny-erasure-journal.json"');return c.json(result)})
  app.get('/api/operator/data/maintenance',async c=>{
   const exporting=await c.env.DB.prepare("SELECT 1 FROM data_state s JOIN data_operations o ON o.id=s.lock_id WHERE s.singleton=1 AND s.phase='locked' AND o.kind='export'").first()
@@ -65,7 +71,7 @@ export function registerDataRoutes(app:Hono<Environment>):void{
   const currentSession=await operatorAuth(c.get('runtime')).getSession(c.req.raw)
   if(await dataWorkDue(c.env.DB))keepAlive(c,advanceDataWork(c.env))
   const progress=operation&&operation.kind!=='export'?await operationProgress(c.env.DB,c.env.FILES,operation):null
-  return c.json({hosted,canExport:currentSession?.kind==='native'&&currentSession.operator.role==='owner',ownExport:await ownHostedExport(c.env.DB,operation,currentSession),targets:[...kinds.flatMap(([table],index)=>results[index].results.map(row=>({table,...row}))),...former.results.map(row=>({table:'operators',...row}))],operation:operation?{id:operation.id,kind:operation.kind,status:operation.status,progress}:null,recent:await recentOutcome(c.env.DB),epoch:journal.epoch})
+  return c.json({hosted,canBackup:currentSession?.operator.role==='owner',canExport:currentSession?.kind==='native'&&currentSession.operator.role==='owner',ownExport:await ownHostedExport(c.env.DB,operation,currentSession),targets:[...kinds.flatMap(([table],index)=>results[index].results.map(row=>({table,...row}))),...former.results.map(row=>({table:'operators',...row}))],operation:operation?{id:operation.id,kind:operation.kind,status:operation.status,progress}:null,recent:await recentOutcome(c.env.DB),epoch:journal.epoch})
  })
  app.post('/api/operator/data/import',async c=>{
   const input=await parseInput(c.req.raw,z.object({archive:z.unknown(),journal:z.unknown(),resumeOperationId:z.string().optional()}).strict(),DATA_LIMITS.archiveBytes)
