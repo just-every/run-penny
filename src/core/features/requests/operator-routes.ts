@@ -7,8 +7,9 @@ import { CategoriesRepository } from '../categories/repository'
 import { statusPublicationSchema } from './status-schema'
 import {integrationOperator} from '../integrations/destinations'
 import { readAttachment } from './mutation-boundaries'
+import { readComment } from './comment-input'
 import { NativeError } from '@/core/features/auth/native-tokens'
-import { recoverAttachment,releaseInterruptedAttachmentWriter } from './attachment-upload'
+import { discardCommentUpload,recoverAttachment,releaseInterruptedAttachmentWriter } from './attachment-upload'
 import { reviewAppeal } from './appeal-review'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
@@ -79,9 +80,14 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
     return operatorMutation(context,async operator=>{await new CategoriesRepository(context.get('runtime').database,operator.id).setRequest(requestSlug.data,input.categoryId);return context.json({ok:true})})
   })
 
-  app.get('/api/operator/attachment-uploads',async context=>operatorMutation(context,async()=>context.json((await context.get('runtime').database.binding.prepare('SELECT id,request_id,original_filename,byte_size,created_at,writing FROM request_attachment_uploads ORDER BY created_at').all()).results)))
+  app.get('/api/operator/attachment-uploads',async context=>operatorMutation(context,async()=>context.json((await context.get('runtime').database.binding.prepare('SELECT id,request_id,original_filename,byte_size,created_at,writing,comment_id FROM request_attachment_uploads ORDER BY created_at').all()).results)))
   app.post('/api/operator/attachment-uploads/:id/release-writer',async context=>operatorMutation(context,async()=>{if(!await parseMutationBody(context,z.object({priorWriterStopped:z.literal(true)}).strict()))return context.json({error:'prior_writer_confirmation_required'},400);await releaseInterruptedAttachmentWriter(context.get('runtime').database,context.req.param('id'));return context.json({ok:true})}))
   app.post('/api/operator/attachment-uploads/:id/recover',async context=>operatorMutation(context,async()=>{const runtime=context.get('runtime');const original=context.req.header('Content-Type')?.startsWith('multipart/form-data;')?await readAttachment(context.req.raw):undefined;await recoverAttachment(runtime.database,runtime.blobs,context.req.param('id'),original);return context.json({ok:true})}))
+  app.post('/api/operator/attachment-uploads/:id/discard',async context=>operatorMutation(context,async operator=>{
+    const runtime=context.get('runtime')
+    await discardCommentUpload(runtime.database,runtime.blobs,context.req.param('id'),operator.id)
+    return context.body(null,204)
+  }))
   app.get('/api/operator/attachments/:attachmentId',async context=>operatorMutation(context,async()=>{
     const runtime=context.get('runtime')
     const attachment=await runtime.database.binding.prepare('SELECT storage_key AS storageKey,content_type AS contentType,original_filename AS filename FROM attachments WHERE id=?').bind(context.req.param('attachmentId')).first<{storageKey:string;contentType:string;filename:string}>()
@@ -96,10 +102,14 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
     return operatorMutation(context,async operator=>{await reviewAppeal(context.get('runtime').database,context.req.param('id'),operator.id,input.resolution,input.reason,now());return context.json({ok:true})})
   })
   app.post('/api/operator/requests/:slug/comments' ,async context=>{
-    const input=await parseMutationBody(context,noteSchema.extend({aiDraft:z.literal(true).optional()}));if(!input)return invalid(context)
     return operatorMutation(context,async operator=>{
-      if(input.aiDraft&&(await publicationFlags(context.get('runtime').database.binding,input.body)).length)return context.json({error:'ai_private_draft',message:'This draft contains a private account value or internal note. Edit it before publishing.'},422)
-      return context.json(await postOperatorComment(context.get('runtime').database,context.req.param('slug'),input.body,operator),201)
+      const input=await readComment(context.req.raw,true)
+      if(!input)return invalid(context)
+      const runtime=context.get('runtime')
+      if(input.aiDraft&&(await publicationFlags(runtime.database.binding,input.body)).length)return context.json({error:'ai_private_draft',message:'This draft contains a private account value or internal note. Edit it before publishing.'},422)
+      return context.json(await postOperatorComment(runtime.database,context.req.param('slug'),input.body,operator,{
+        parentId:input.parentId,image:input.file?{file:input.file,blobs:runtime.blobs}:undefined,
+      }),201)
     })
   })
   app.get('/api/operator/requests/:slug/context', async context => {

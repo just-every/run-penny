@@ -6,7 +6,7 @@ import { OwnerControl } from '../../ownership/ui/owner-control'
 import { DeliveryCounts, useMailSuppressed } from '@/core/features/releases/ui/delivery-counts'
 import type { DeliveryCounts as Counts } from '@/core/features/releases/counts'
 import { StatusUpdateForm, type RequestStatusDetails } from './status-update-form'
-import { AttachmentRecovery } from './attachment-recovery'
+import { AttachmentRecovery,type PendingAttachment } from './attachment-recovery'
 import { operatorMutation } from './operator-client'
 import { RequestMetadata } from './request-metadata'
 import { RequestSupporters, type RequestVoter } from './request-supporters'
@@ -24,6 +24,7 @@ import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import type { RequestActions } from '../operator-availability'
 import { useRouter } from '@tanstack/react-router'
 import { PublishedFeedback, type PublishedFeedbackContext } from './published-feedback'
+import { CommentComposer } from './comment-composer'
 
 function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   const parts: string[] = []
@@ -34,7 +35,7 @@ function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   if (counts.unknown > 0) parts.push(`${counts.unknown} need review`)
   return parts.length > 0 ? parts.join(', ') : 'No followers to notify.'
 }
-interface Context extends HeldContext,RequestDemandContext,PublishedFeedbackContext {notScreened:boolean;statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
+interface Context extends HeldContext,RequestDemandContext,PublishedFeedbackContext {notScreened:boolean;statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: PendingAttachment[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
 
 export function OperatorRequestControls({ slug }: { slug: string }) {
   const [context, refresh] = usePublicResource<Context>(`/api/operator/requests/${slug}/context`), [message, setMessage] = useState(''), router = useRouter()
@@ -42,11 +43,17 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
   const held = context.kind === 'ready' ? heldItems(context.data) : []
   const history = context.kind === 'ready' ? [...context.data.edits, ...context.data.commentEdits].filter(edit=>edit.not_screened) : []
   const mailSuppressed = useMailSuppressed()
+  const refreshRequest=()=>{refresh();void router.invalidate()}
   return (
     <>
       {context.kind==='ready'&&context.data.notScreened?<p className="mt-3 text-sm font-semibold text-penny-muted">Auto-published · Not screened</p>:null}
       <OwnerControl entity="requests" value={slug} />
-      {context.kind==='ready'?<><DraftPanel kind="request" id={context.data.requestId}/>{context.data.comments.map(comment=><div key={comment.id} className="mt-4"><p className="text-sm leading-6 text-penny-ink">{comment.body}</p>{comment.not_screened?<p className="text-sm text-penny-muted">Auto-published · Not screened</p>:null}<DraftPanel kind="comment" id={comment.id} onSent={refresh}/></div>)}</>:null}
+      {context.kind==='ready'?<><DraftPanel kind="request" id={context.data.requestId}/>{context.data.comments.map(comment=><article key={comment.id} className="mt-4">
+        <p className="break-words text-sm leading-6 text-penny-ink">{comment.body}</p>
+        {comment.not_screened?<p className="text-sm text-penny-muted">Auto-published · Not screened</p>:null}
+        {context.data.actions.publish&&comment.can_reply ? <details className="group"><summary className={disclosureSummaryClass}>Reply publicly</summary><CommentComposer slug={slug} parentId={comment.id} operator onChange={refreshRequest}/></details> : null}
+        <DraftPanel kind="comment" id={comment.id} onSent={refresh}/>
+      </article>)}</>:null}
       {context.kind==='ready'?<><RequestDemand context={context.data}/><ProxyVoteForm slug={slug} onSaved={()=>{refresh();void router.invalidate()}}/></>:null}
       {context.kind === 'ready' ? (
         <section className="mt-6 border-t border-penny-line pt-5" aria-label="Status update delivery">
@@ -80,7 +87,7 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
           {context.kind === 'ready' ? <TrackerLinks requestId={context.data.requestId} /> : null}
           {context.kind === 'ready' && context.data.actions.publish ? <StatusUpdateForm key={`${slug}-${JSON.stringify(context.data.statusDetails)}`} current={context.data.statusDetails} slug={slug} onSaved={()=>{refresh();void router.invalidate()}} onMessage={setMessage} onReverse={context.data.actions.reverseDecline ? () => void act(`/api/operator/requests/${slug}/decline/reverse`, {}) : undefined} /> : null}
           {context.kind === 'ready' && !context.data.actions.publish && context.data.actions.reverseDecline ? <button type="button" className={quietButtonClass} onClick={() => void act(`/api/operator/requests/${slug}/decline/reverse`, {})}>Reverse decline</button> : null}
-          {context.kind === 'ready' && context.data.actions.publish ? <form className={`${subformClass} space-y-3`} onSubmit={(e) => { e.preventDefault(); void act(`/api/operator/requests/${slug}/comments`, { body: new FormData(e.currentTarget).get('body') }) }}><label className={fieldLabelClass}>Operator comment<textarea name="body" required className={fieldClass} /></label><button className={primaryButtonClass}>Post public comment</button></form> : null}
+          {context.kind === 'ready' && context.data.actions.publish ? <CommentComposer slug={slug} operator onChange={refreshRequest}/> : null}
           {context.kind === 'ready' && context.data.actions.merge ? <MergeRequestForm slug={slug} onMerged={()=>{refresh();void router.invalidate()}}/> : null}
           {context.kind === 'ready' && context.data.actions.unmerge ? <button type="button" className={quietButtonClass} onClick={() => void act(`/api/operator/requests/${slug}/unmerge`, {})}>Unmerge</button> : null}
           {context.kind === 'ready' && !context.data.publishedWording ? <RequestCategoryForm slug={slug} boardId={context.data.boardId} categoryId={context.data.categoryId} act={act}/> : null}

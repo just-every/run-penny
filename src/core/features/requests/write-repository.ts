@@ -2,13 +2,14 @@ import { redactCaptured, redactionFence } from '../redaction/settings'
 import { moderationHold, moderationState, publicRequesterName, type SubmissionModeration } from './moderation-policy'
 import { checkImportance,importanceAdmission,importanceStatements } from './vote-importance'
 import { requesterCommentAdmission, commentsAllowedAdmission } from '../categories/comment-policy'
+import { commentOrigin, commentParentScope, prepareCommentImage, type CommentOptions } from './comment-write'
 import {boardConsent,consentScope,grantRequestPermission} from './subscription-consent'
 import { requestStatusExpression } from './status-sql'
 import { requestSuggestions } from './suggestions'
 import { resumeRequestEmailStatement } from '@/core/features/notifications/link-epochs'
 import { readRequesterActivity } from './activity-repository'
 import { publicRequestPredicate } from './publication-predicate'
-import { requesterWrite, publishedAdmission, votingAdmission, ownRequestAdmission } from './write-admission'
+import { requesterAdmission, requesterWrite, publishedAdmission, votingAdmission, ownRequestAdmission } from './write-admission'
 import { projectContributions, contributionScope } from './contributions'
 import { submitNativeRequest } from './native-submission'
 import type { DatabaseConnection } from '@/core/platform/database'
@@ -117,24 +118,31 @@ export class RequestWriteRepository {
     ])
   }
 
-  async comment(identity: RequesterReference, slug: string, body: string, now: string): Promise<{ readonly id: string; readonly moderationState: SubmissionModeration }> {
+  async comment(identity: RequesterReference, slug: string, body: string, now: string, options:CommentOptions={}): Promise<{ readonly id: string; readonly moderationState: SubmissionModeration }> {
     const request = await this.findVotableRequest(slug)
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The published request does not exist.')
     if (request.status === 'declined') throw new RequestLifecycleError(409, 'comments_closed', 'Comments are closed for this request.')
     await requesterCommentAdmission(this.connection,slug)
     const db = this.connection.binding, id = createRequestId()
+    const parent=await commentParentScope(this.connection.binding,request.id,options.parentId)
+    const scope={
+      sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined') AND ${parent.sql}`,
+      values:[request.id,request.id,request.id,...parent.values],
+    }
+    const actor=requesterAdmission(identity)
+    const image=await prepareCommentImage(this.connection,request.id,id,now,options,{sql:`${actor.sql} AND ${scope.sql}`,values:[...actor.values,...scope.values]},identity.requesterId)
     const captured = await redactCaptured(db, { body }, ['body'])
     const fence = redactionFence(db, captured.revision)
     const [,,result] = await requesterWrite<{moderationState:SubmissionModeration}>(this.connection, identity, [fence.before, db.prepare(`
       WITH decision AS (SELECT ${moderationHold('b')} AS reason FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id=?)
       INSERT INTO request_comments (id, request_id, requester_id, body, moderation_state, hold_reason, not_screened,
-        public_author_display_name, public_author_kind, published_at, created_at, updated_at)
+        public_author_display_name, public_author_kind, published_at, created_at, updated_at, parent_comment_id, origin_request_id)
       SELECT ?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN ? END,'requester',
-        CASE WHEN reason IS NULL THEN ? END,?,? FROM decision RETURNING moderation_state AS moderationState
+        CASE WHEN reason IS NULL THEN ? END,?,?,?,${commentOrigin} FROM decision RETURNING moderation_state AS moderationState
     `).bind(request.id, id, request.id, identity.requesterId, captured.input.body,
-      publicRequesterName(identity.displayName), now, now, now), fence.after], {
-      sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined')`,
-      values:[request.id,request.id,request.id],
+      publicRequesterName(identity.displayName), now, now, now, options.parentId??null,options.parentId??null,request.id), fence.after, ...image.statements], {
+      sql:`${scope.sql} AND ${image.sql}`,
+      values:[...scope.values,...image.values],
     })
     return { id, moderationState: result.results[0].moderationState }
   }

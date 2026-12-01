@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HydrationUnit } from '@/base/hydration/unit'
 import { RequesterActions } from './requester-actions'
 import { buttonClass, fieldClass, dataLabelClass, fieldLabelClass, ledeClass, primaryButtonClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
@@ -13,6 +13,7 @@ import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { PublicRequestCardView } from './public-request-card'
 import { DataField } from '@/core/ui/app/DataField'
+import { PublicDiscussion } from './public-discussion'
 
 const orderLinkClass = 'inline-flex min-h-11 items-center px-3 text-sm focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-penny-accent'
 const orderActiveClass = 'font-semibold text-penny-ink underline decoration-penny-copper decoration-2 underline-offset-8'
@@ -103,7 +104,7 @@ export function PublicFeedbackDetailPage({ content, requestSlug }: { readonly co
         <div className="mt-7">
           {request.kind === 'loading' ? <ResourceLoading label="Loading feedback…" /> : null}
           {request.kind === 'error' ? <ResourceFailure status={request.status} onRetry={retry} /> : null}
-          {request.kind === 'ready' ? <FeedbackDetail request={request.data} onChange={retry} /> : null}
+          {request.kind === 'ready' ? <FeedbackDetail key={request.data.slug} request={request.data} onChange={retry} /> : null}
         </div>
       </section></HydrationUnit>
     </PublicPortalLayout>
@@ -111,6 +112,7 @@ export function PublicFeedbackDetailPage({ content, requestSlug }: { readonly co
 }
 
 export function FeedbackDetail({ request, onChange, hostOnly }: { readonly request: PublicRequestDetail; readonly onChange: () => void; readonly hostOnly?:boolean }) {
+  const [canReply,setCanReply]=useState(false)
   return (
     <>
       <PublicCard className="p-5 sm:p-7">
@@ -123,7 +125,7 @@ export function FeedbackDetail({ request, onChange, hostOnly }: { readonly reque
           <DataField portal label="Published" valueClassName="text-lg font-bold"><time dateTime={request.publishedAt}>{formatPublicDate(request.publishedAt)}</time></DataField>
         </dl>
         {request.publicEta ? <p className="mt-4 text-sm font-semibold text-penny-ink">Public ETA: {request.publicEta}</p> : null}
-        <RequesterActions slug={request.slug} commentsAllowed={request.commentsAllowed} showVoters={request.showVoters} onChange={onChange} hostOnly={hostOnly} />
+        <RequesterActions slug={request.slug} commentsAllowed={request.commentsAllowed} showVoters={request.showVoters} onChange={onChange} onCommentAccess={setCanReply} hostOnly={hostOnly} />
         {request.voters?.length?<div className="mt-4 border-t border-penny-line pt-4"><h3 className={dataLabelClass}>Voters</h3><ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-penny-muted">{request.voters.map((voter,index)=><li key={index}>{voter.displayName}</li>)}</ul></div>:null}
         {request.attachments.map((file) => <a key={file.id} className={`${textLinkClass} mt-3 block break-words`} href={`/api/public/attachments/${file.id}`}>{file.filename}</a>)}
       </PublicCard>
@@ -133,18 +135,7 @@ export function FeedbackDetail({ request, onChange, hostOnly }: { readonly reque
           <p className="mt-2 break-words whitespace-pre-wrap leading-7 text-penny-ink">{update.body}</p>
         </PublicCard>
       ))}
-      <HydrationUnit><section className="mt-9" aria-labelledby="comments-heading">
-        <h2 id="comments-heading" className="text-xl font-bold tracking-[-0.02em] text-penny-ink">Published comments</h2>
-        <div className="mt-4 space-y-3">
-          {request.comments.length === 0 ? <PublicEmpty title="No published comments">Comments appear here after review.</PublicEmpty> : null}
-          {request.comments.map((comment) => (
-            <PublicCard key={comment.id} className="p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><p className="break-words font-semibold text-penny-ink">{comment.author.displayName}</p><p className="text-xs font-medium text-penny-muted"><time dateTime={comment.publishedAt}>{formatPublicDate(comment.publishedAt)}</time>{comment.edited ? ' · Edited' : null}</p></div>
-              <p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-penny-ink">{comment.body}</p>
-            </PublicCard>
-          ))}
-        </div>
-      </section></HydrationUnit>
+      <HydrationUnit><PublicDiscussion request={request} canReply={canReply} onChange={onChange} hostOnly={hostOnly}/></HydrationUnit>
     </>
   )
 }

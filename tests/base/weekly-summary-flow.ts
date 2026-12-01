@@ -13,6 +13,7 @@ export async function proveWeeklySummary(){
  const g=await graph(2,true),prior=(await env.DB.prepare('SELECT * FROM requests ORDER BY id').all()).results
  await applyD1Migrations(env.DB,weekly)
  expect((await env.DB.prepare('SELECT * FROM requests ORDER BY id').all()).results).toEqual(prior)
+ await applyD1Migrations(env.DB,migrations)
  const action=async(path:string,body:unknown,who:Record<string,string>=g.operator,method='POST')=>{const response=await call(path,body,who,method);expect(response.ok,await response.clone().text()).toBe(true);return response}
  expect(await (await call('/api/operator/settings/weekly-summary',undefined,g.operator)).json()).toMatchObject({enabled:false})
  expect((await call('/api/operator/settings/weekly-summary',{enabled:true},g.person,'PUT')).status).toBe(401)

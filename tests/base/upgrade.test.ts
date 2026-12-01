@@ -178,9 +178,35 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const scorecardPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const scorecardSnapshot=async()=> (await env.DB.batch(scorecardPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const scorecardPreviousRows=await scorecardSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0123'))
  expect(await scorecardSnapshot()).toEqual(scorecardPreviousRows)
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0123'))
  expect(await scorecardSnapshot()).toEqual(scorecardPreviousRows)
+ // Keep every retained column and row on the populated predecessor of the
+ // comment-thread migration. Existing flat comments and request files keep
+ // their association and receive no parent or comment link.
+ const requestId=await env.DB.prepare('SELECT request_id FROM request_comments ORDER BY id LIMIT 1').first<string>('request_id')
+ const {fileDigest}=await import('@/core/features/requests/attachment-upload')
+ await env.DB.batch([
+  env.DB.prepare(`INSERT INTO attachments(id,request_id,storage_key,original_filename,content_type,byte_size,public_state,created_at,updated_at)
+   VALUES('upgrade-file',?,'upgrade-preserved-bytes','original.png','image/png',?,'operator_only',?,?)`).bind(requestId,bytes.length,stamp,stamp),
+  env.DB.prepare(`INSERT INTO request_attachment_uploads(id,request_id,storage_key,original_filename,content_type,byte_size,sha256,created_at,updated_at)
+   VALUES('upgrade-pending-file',?,'upgrade-pending-bytes','pending.png','image/png',?,?,?,?)`).bind(requestId,bytes.length,await fileDigest(bytes.buffer),stamp,stamp),
+ ])
+ await env.FILES.put('upgrade-pending-bytes',bytes)
+ const threadTables=await Promise.all(['request_comments','attachments','request_attachment_uploads'].map(async table=>({
+  table,columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const threadSnapshot=async()=>(await env.DB.batch(threadTables.map(({table,columns})=>env.DB.prepare(
+  `SELECT ${columns.map(quote).join(',')} FROM ${quote(table)} ORDER BY rowid`)))).map(result=>result.results)
+ const threadBefore=await threadSnapshot()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await threadSnapshot()).toEqual(threadBefore)
+ expect(await env.DB.prepare('SELECT id FROM request_comments WHERE parent_comment_id IS NOT NULL').first()).toBeNull()
+ expect(await env.DB.prepare("SELECT comment_id FROM attachments WHERE id='upgrade-file'").first()).toEqual({comment_id:null})
+ expect(await env.DB.prepare("SELECT comment_id,requester_id FROM request_attachment_uploads WHERE id='upgrade-pending-file'").first()).toEqual({comment_id:null,requester_id:null})
+ await applyD1Migrations(env.DB,migrations)
+ expect(await threadSnapshot()).toEqual(threadBefore)
+ for(const key of ['upgrade-preserved-bytes','upgrade-pending-bytes'])expect(new Uint8Array(await (await env.FILES.get(key))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

@@ -3,8 +3,9 @@ import { publicRequesterName } from './moderation-policy'
 import { publicBoards } from '../categories/public-boards'
 import { publicRequestPredicate } from './publication-predicate'
 import { publishedStatusRows } from './published-status-rows'
+import { visibleAttachment, visibleComment } from './comment-visibility'
 import { requestStatusExpression, requestStatusLabelExpression } from './status-sql'
-import type { PublicBoard, PublicRequestCard, PublicRequestComment, PublicRequestDetail, PublicRequestStatus } from '@/core/shared/api/public'
+import type { PublicBoard, PublicRequestAttachment, PublicRequestCard, PublicRequestComment, PublicRequestDetail, PublicRequestStatus } from '@/core/shared/api/public'
 import type { DatabaseConnection } from '@/core/platform/database'
 
 interface PublicRequestRow extends Omit<PublicRequestCard, 'board' | 'status' | 'voteCount' | 'commentCount' | 'category'> {
@@ -70,16 +71,14 @@ function requestSelect(): string {
       ) AS voteCount,
       (
         SELECT COUNT(*) FROM request_comments rc
-        LEFT JOIN requesters commenter ON commenter.id = rc.requester_id
-        WHERE rc.request_id = r.id AND rc.moderation_state = 'approved' AND rc.published_at IS NOT NULL
-          AND (commenter.id IS NULL OR commenter.blocked_at IS NULL)
+        WHERE rc.request_id = r.id AND ${visibleComment('rc')}
       ) AS commentCount,
       MAX(
         r.published_at,
         COALESCE((SELECT MAX(u.published_at) FROM request_status_updates u WHERE u.request_id=r.id),r.published_at),
         COALESCE((SELECT MAX(v.published_at) FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id WHERE h.request_id=r.id),r.published_at),
         COALESCE((SELECT MAX(rv.updated_at) FROM request_votes rv INNER JOIN requesters voter ON voter.id = rv.requester_id AND voter.blocked_at IS NULL WHERE rv.request_id = r.id), r.published_at),
-        COALESCE((SELECT MAX(rc.published_at) FROM request_comments rc LEFT JOIN requesters commenter ON commenter.id = rc.requester_id WHERE rc.request_id = r.id AND rc.moderation_state = 'approved' AND rc.published_at IS NOT NULL AND (commenter.id IS NULL OR commenter.blocked_at IS NULL)), r.published_at)
+        COALESCE((SELECT MAX(rc.published_at) FROM request_comments rc WHERE rc.request_id = r.id AND ${visibleComment('rc')}), r.published_at)
       ) AS recentActivityAt
   `
 }
@@ -157,31 +156,41 @@ export class PublicRequestsReadRepository {
     const [request,comments,statusUpdates,attachments,voters] = await this.connection.binding.batch([
       this.connection.binding.prepare(`${requestSelect()} ${publicRequestFrom} AND r.slug=? LIMIT 1`).bind(slug),
       this.connection.binding.prepare(`SELECT rc.id,CASE WHEN b.anonymous_requesters=1 AND rc.operator_id IS NULL THEN 'Anonymous' ELSE rc.public_author_display_name END AS displayName,
-        rc.public_author_kind AS kind,rc.body,rc.published_at AS publishedAt,rc.edited_at AS editedAt
-        FROM request_comments rc JOIN requests r ON r.id=rc.request_id JOIN boards b ON b.id=r.board_id LEFT JOIN requesters requester ON requester.id=rc.requester_id
-        WHERE rc.request_id=(SELECT id FROM requests WHERE slug=?) AND rc.moderation_state='approved'
-        AND rc.published_at IS NOT NULL AND (requester.id IS NULL OR requester.blocked_at IS NULL)
-        ORDER BY rc.published_at,rc.id`).bind(slug),
+        rc.public_author_kind AS kind,rc.body,rc.published_at AS publishedAt,rc.parent_comment_id AS parentId,rc.edited_at AS editedAt
+        FROM request_comments rc JOIN requests r ON r.id=rc.request_id JOIN boards b ON b.id=r.board_id
+        WHERE r.slug=? AND ${visibleComment('rc')}
+        ORDER BY CASE WHEN rc.parent_comment_id IS NULL THEN rc.published_at ELSE rc.created_at END,rc.id`).bind(slug),
       this.connection.binding.prepare(`SELECT id,status,body,pinned,publishedAt
         FROM (${publishedStatusRows('SELECT id FROM requests WHERE slug=?')})
         ORDER BY pinned DESC,publishedAt DESC,id DESC`).bind(slug),
-      this.connection.binding.prepare(`SELECT id,original_filename AS filename,content_type AS contentType FROM attachments
-        WHERE request_id=(SELECT id FROM requests WHERE slug=?) AND public_state='published'`).bind(slug),
+      this.connection.binding.prepare(`SELECT a.id,a.original_filename AS filename,a.content_type AS contentType,a.comment_id AS commentId FROM attachments a
+        WHERE a.request_id=(SELECT id FROM requests WHERE slug=?) AND ${visibleAttachment('a')}`).bind(slug),
       this.connection.binding.prepare(`SELECT CASE WHEN b.anonymous_requesters=1 THEN 'Anonymous' ELSE voter.display_name END AS displayName
        FROM request_votes v JOIN requesters voter ON voter.id=v.requester_id JOIN requests r ON r.id=v.request_id JOIN boards b ON b.id=r.board_id
        WHERE r.slug=? AND b.show_voters=1 AND voter.blocked_at IS NULL AND NOT ${nativeProxyPredicate()} ORDER BY v.created_at,v.requester_id`).bind(slug),
     ])
     const row=request.results[0] as PublicRequestRow|undefined
     if(!row)return null
+    const requestAttachments:PublicRequestAttachment[]=[]
+    const images=new Map<string,PublicRequestAttachment[]>()
+    for(const {commentId,...attachment} of attachments.results as (PublicRequestAttachment & {commentId:string|null})[]){
+      if(commentId)append(images,commentId,attachment)
+      else requestAttachments.push(attachment)
+    }
+    const roots:PublicRequestComment[]=[]
+    const replies=new Map<string,PublicRequestComment[]>()
+    for(const row of comments.results as (Pick<PublicRequestComment,'id'|'body'|'publishedAt'> & PublicRequestComment['author'] & {parentId:string|null;editedAt:string|null})[]){
+      const {id,body,publishedAt,kind,displayName,parentId,editedAt}=row, commentImages=images.get(id)
+      const comment={id,author:{displayName,kind},body,publishedAt,...(editedAt?{edited:true as const}:{}),...(commentImages?{images:commentImages}:{})}
+      if(parentId)append(replies,parentId,comment)
+      else roots.push(comment)
+    }
     return {
       ...mapRequest(row),authorDisplayName:row.authorDisplayName,commentsAllowed:!!row.commentsAllowed,showVoters:!!row.showVoters,
       ...(row.showVoters?{voters:(voters.results as {displayName:string}[]).map(({displayName})=>({displayName:publicRequesterName(displayName)}))}:{}),
       statusUpdates:statusUpdates.results as {id:string;status:PublicRequestStatus|'withdrawn';body:string;pinned:number;publishedAt:string}[],
-      attachments:attachments.results as {id:string;filename:string;contentType:string}[],
-      comments:(comments.results as (PublicRequestComment & {displayName:string;kind:'requester'|'operator';editedAt:string|null})[]).map(comment=>({
-        id:comment.id,author:{displayName:comment.displayName,kind:comment.kind},body:comment.body,publishedAt:comment.publishedAt,
-        ...(comment.editedAt ? {edited:true as const} : {}),
-      })),
+      attachments:requestAttachments,
+      comments:roots.map(comment=>replies.has(comment.id)?{...comment,replies:replies.get(comment.id)}:comment),
     }
   }
 
@@ -211,6 +220,12 @@ export class PublicRequestsReadRepository {
   }
 }
 
+function append<T>(groups:Map<string,T[]>,id:string,value:T):void{
+  const existing=groups.get(id)
+  if(existing)existing.push(value)
+  else groups.set(id,[value])
+}
+
 // One current vote per requester and approved comment, scored over a rolling 14-day
 // window. Each event decays as 1/(1+age in days); private/held activity has no effect.
 const trendingScore=`(
@@ -218,7 +233,5 @@ const trendingScore=`(
  JOIN requesters voter ON voter.id=v.requester_id AND voter.blocked_at IS NULL
  WHERE v.request_id=r.id AND julianday(v.created_at) BETWEEN julianday('now')-14 AND julianday('now')),0)
  +COALESCE((SELECT SUM(1.0/(1.0+MAX(0,julianday('now')-julianday(c.published_at)))) FROM request_comments c
- LEFT JOIN requesters commenter ON commenter.id=c.requester_id
- WHERE c.request_id=r.id AND c.moderation_state='approved' AND c.published_at IS NOT NULL
- AND (commenter.id IS NULL OR commenter.blocked_at IS NULL)
+ WHERE c.request_id=r.id AND ${visibleComment('c')}
  AND julianday(c.published_at) BETWEEN julianday('now')-14 AND julianday('now')),0))`

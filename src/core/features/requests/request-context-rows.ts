@@ -2,6 +2,7 @@ import { voteImportanceSql } from './vote-importance'
 import { nativeProxyPredicate } from './proxy-votes'
 import { publishedCommentEditable } from './published-edits'
 import { publishedStatusRows } from './published-status-rows'
+import { publishedComment } from './comment-visibility'
 // A UserVoice proxy vote stays visibly proxy; a supporter with any unmarked
 // origin vote is shown unmarked. Native and Canny votes have no source type.
 const supporterOrigins = (type: string) => `EXISTS(SELECT 1 FROM request_vote_supporter_types t JOIN request_canonical_roots root ON root.origin_id = t.request_id WHERE root.canonical_id = v.request_id AND t.requester_id = v.requester_id AND t.supporter_type = '${type}')`
@@ -26,7 +27,8 @@ export function requestContextRowsSql(requestIdsSql: string) {
       LEFT JOIN penny_integration_destinations d ON r.namespace='penny-inbound:'||d.id
       WHERE n.request_id IN (${requestIdsSql}) ORDER BY n.created_at,n.id`,
     comments: `SELECT comment.request_id AS contextRequestId,comment.*,requester.display_name AS requester_display_name,
-      (${publishedCommentEditable('comment')}) AS can_edit_published
+      (${publishedCommentEditable('comment')}) AS can_edit_published,
+      CASE WHEN comment.parent_comment_id IS NULL AND ${publishedComment('comment')} THEN 1 ELSE 0 END AS can_reply
       FROM request_comments comment LEFT JOIN requesters requester ON requester.id=comment.requester_id
       WHERE comment.request_id IN (${requestIdsSql}) ORDER BY comment.created_at,comment.id`,
     edits: `SELECT request_id AS contextRequestId,* FROM request_content_submissions WHERE is_initial=0 AND request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
@@ -55,7 +57,7 @@ export function requestContextRowsSql(requestIdsSql: string) {
     commentEdits: `SELECT comments.request_id AS contextRequestId,edits.* FROM request_comment_edits edits JOIN request_comments comments ON comments.id=edits.comment_id
       WHERE comments.request_id IN (${requestIdsSql}) ORDER BY edits.created_at,edits.id`,
     appeals: `SELECT request_id AS contextRequestId,* FROM request_moderation_appeals WHERE request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
-    uploads: `SELECT request_id AS contextRequestId,id,original_filename,writing FROM request_attachment_uploads WHERE request_id IN (${requestIdsSql}) ORDER BY created_at`,
+    uploads: `SELECT request_id AS contextRequestId,id,original_filename,writing,comment_id FROM request_attachment_uploads WHERE request_id IN (${requestIdsSql}) ORDER BY created_at`,
     tags: `SELECT ta.request_id AS contextRequestId,t.id,t.name FROM request_tag_assignments ta JOIN tags t ON t.id=ta.tag_id
       WHERE ta.request_id IN (${requestIdsSql}) ORDER BY t.name`,
     votesByAccount: `SELECT v.request_id AS contextRequestId,a.id AS accountId,a.slug,a.name,count(DISTINCT v.requester_id) AS voteCount

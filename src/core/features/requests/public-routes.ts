@@ -13,6 +13,7 @@ import { holdPendingRequesterAction, type PendingRequesterAction } from './pendi
 import { RequestAttachmentService } from './attachment-service'
 import { RequestLifecycleError } from './lifecycle-types'
 import { RequestWriteRepository } from './write-repository'
+import { isMultipartComment, readComment } from './comment-input'
 
 interface PublicRequestRouteEnvironment {
   Bindings: AppBindings
@@ -109,15 +110,28 @@ export function registerPublicRequestMutationRoutes(app: Hono<PublicRequestRoute
   }))
 
   app.post('/api/public/requests/:slug/comments', async (context) => {
-    const input = await parse(context.req.raw, commentSchema)
     const requestSlug = slug.safeParse(context.req.param('slug'))
-    if (!input || !requestSlug.success) return context.json({ error: 'validation_failed', message: 'The comment is invalid.' }, 400)
-    await requesterCommentAdmission(context.get('runtime').database,requestSlug.data)
+    const invalid=()=>context.json({ error: 'validation_failed', message: 'The comment is invalid.' }, 400)
+    if (!requestSlug.success) return invalid()
+    const runtime=context.get('runtime')
+    const repository=new RequestWriteRepository(runtime.database)
+    if (isMultipartComment(context.req.raw)) return withIdentity(context, async identity => {
+      const input=await readComment(context.req.raw)
+      if (!input?.file) return invalid()
+      return context.json(await repository.comment(identity,requestSlug.data,input.body,now(),{
+        parentId:input.parentId,image:{file:input.file,blobs:runtime.blobs},
+      }),201)
+    })
+    const input=await readComment(context.req.raw)
+    if (!input) return invalid()
+    if (input.parentId) return withIdentity(context, async identity => context.json(
+      await repository.comment(identity,requestSlug.data,input.body,now(),{parentId:input.parentId}),201))
+    await requesterCommentAdmission(runtime.database,requestSlug.data)
     const action: PendingRequesterAction = { type: 'comment', slug: requestSlug.data, body: input.body }
     const identity = await identityOrHold(context, action)
     if (identity instanceof Response) return identity
     try {
-      return context.json(await new RequestWriteRepository(context.get('runtime').database).comment(identity, action.slug, action.body, now()), 201)
+      return context.json(await repository.comment(identity, action.slug, action.body, now()), 201)
     } catch (error) {
       return lifecycleFailure(context, error)
     }

@@ -78,6 +78,8 @@ const edges = [
  ['evidence_items', 'release_id', 'releases'],
  ['evidence_versions', 'evidence_id', 'evidence_items'],
  ['attachments', 'evidence_id', 'evidence_items'],
+ ['attachments', 'comment_id', 'request_comments'],
+ ['request_attachment_uploads', 'requester_id', 'requesters'],
  ['evidence_attachment_uploads', 'evidence_id', 'evidence_items'],
  ['release_outcomes', 'requester_id', 'requesters'],
  ['release_outcomes', 'release_version_id', 'release_versions'],

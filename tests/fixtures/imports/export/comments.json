@@ -36,7 +36,8 @@
       "value": "Private renewal conversation.",
       "internal": true,
       "private": true,
-      "parentID": "comment-0"
+      "parentID": "comment-0",
+      "imageURLs": ["https://feedback.example.test/originals/comment-1.png"]
     }
   ]
 }

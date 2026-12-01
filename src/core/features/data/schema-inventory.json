@@ -28,7 +28,8 @@
       "created_at",
       "updated_at",
       "origin_request_id",
-      "publication_withdrawn_at"
+      "publication_withdrawn_at",
+      "comment_id"
     ]
   },
   "audit_entries": {
@@ -1855,7 +1856,9 @@
       "sha256",
       "created_at",
       "updated_at",
-      "writing"
+      "writing",
+      "comment_id",
+      "requester_id"
     ]
   },
   "request_comment_edits": {
@@ -1895,7 +1898,8 @@
       "historical_private",
       "historical_parent_id",
       "hold_reason",
-      "not_screened"
+      "not_screened",
+      "parent_comment_id"
     ]
   },
   "request_content_submissions": {

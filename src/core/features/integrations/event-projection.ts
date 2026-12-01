@@ -1,4 +1,5 @@
 import type {PennyRuntime} from '@/core/app/runtime'
+import { visibleComment } from '../requests/comment-visibility'
 export interface ProductEvent {id:string;event:string;request_id:string|null;comment_id:string|null;status_id:string|null;release_id:string|null;version_id:string|null;created_at:number;held:number}
 const publicRequest=`SELECT r.id,r.slug,r.public_title AS title FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id=? AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL AND (r.author_requester_id IS NULL OR EXISTS(SELECT 1 FROM requesters u WHERE u.id=r.author_requester_id AND u.blocked_at IS NULL))`
 /** Only approved current public fields cross the delivery boundary. The raw
@@ -14,7 +15,7 @@ export async function projectEvent(runtime:PennyRuntime,event:ProductEvent) {
  if(!request)return null
  let body:string|undefined
  if(event.event==='comment.published'){
-  body=await db.prepare("SELECT body FROM request_comments WHERE id=? AND request_id=? AND moderation_state='approved' AND published_at IS NOT NULL AND historical_private=0 AND (requester_id IS NULL OR EXISTS(SELECT 1 FROM requesters WHERE id=requester_id AND blocked_at IS NULL))").bind(event.comment_id,event.request_id).first<string>('body')??undefined
+  body=await db.prepare(`SELECT c.body FROM request_comments c WHERE c.id=? AND c.request_id=? AND ${visibleComment('c')}`).bind(event.comment_id,event.request_id).first<string>('body')??undefined
   if(!body)return null
  }else if(event.event==='status.published'){
   body=await db.prepare('SELECT body FROM request_status_updates WHERE id=? AND request_id=?').bind(event.status_id,event.request_id).first<string>('body')??undefined

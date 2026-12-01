@@ -44,16 +44,19 @@ export interface PublicRequestComment {
   readonly body: string
   readonly publishedAt: string
   readonly edited?: true
+  readonly images?: readonly PublicRequestAttachment[]
 }
+
+export interface PublicRequestAttachment { readonly id:string; readonly filename:string; readonly contentType:string }
 
 export interface PublicRequestDetail extends PublicRequestCard {
   readonly authorDisplayName: string | null
   readonly commentsAllowed:boolean
   readonly showVoters:boolean
   readonly voters?:readonly {readonly displayName:string}[]
-  readonly comments: readonly PublicRequestComment[]
+  readonly comments: readonly (PublicRequestComment & {readonly replies?:readonly PublicRequestComment[]})[]
   readonly statusUpdates: readonly {id:string;status:PublicRequestStatus|'withdrawn';body:string;pinned:number;publishedAt:string}[]
-  readonly attachments: readonly {id:string;filename:string;contentType:string}[]
+  readonly attachments: readonly PublicRequestAttachment[]
 }
 
 export interface PublicRoadmapItem {

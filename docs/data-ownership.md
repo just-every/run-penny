@@ -310,6 +310,13 @@ recovery form requires explicit confirmation that it can no longer write. This
 manual recovery has no timed takeover, and ordinary erasure does not release
 writers. See [the final repair record](requester-final-repair.md).
 
+A comment and its image commit together. If submission stops before that
+commit, choose **Discard unfinished image** in the request's operator controls
+after the writer stops. The discard removes the reserved original and records
+the operator action. The author can then submit the comment and image again.
+Migration 0124 links pending requester images to their author for erasure even
+before a comment exists.
+
 ## Base authentication store boundary — 7 October 2026
 
 The bounded local archive contains product data and product operator attribution;

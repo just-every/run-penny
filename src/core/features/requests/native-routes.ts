@@ -1,4 +1,4 @@
-import { readAttachmentForm } from './mutation-boundaries'
+import { readUploadForm } from './mutation-boundaries'
 import { readInitialAttachment } from './submission-attachment'
 import { submissionBoard } from '../categories/category-policy'
 import { mailReady } from '@/core/features/auth/mail'
@@ -64,7 +64,7 @@ export function registerNativeRequestRoutes(app:Hono<Environment>):void{
 }
 
 async function parseAttachedSubmission(request:Request){
-  const form=await readAttachmentForm(request), json=form.get('submission'), file=form.get('file')
+  const form=await readUploadForm(request), json=form.get('submission'), file=form.get('file')
   if([...form.keys()].length!==2 || typeof json!=='string' || new TextEncoder().encode(json).length>32768 || !(file instanceof File))throw new NativeError('attachment_invalid',400)
   try{return {input:submissionInput.parse(JSON.parse(json)),file}}catch{throw new NativeError('validation_failed',400)}
 }

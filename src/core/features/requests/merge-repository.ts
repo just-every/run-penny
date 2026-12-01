@@ -1,5 +1,5 @@
 import { captureMergeNotice, activateMergeNoticeStatements } from './merge-notices'
-import { projectContributions } from './contributions'
+import { moveCommentImages, projectContributions } from './contributions'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createRequestId } from './lifecycle-ids'
 import { RequestLifecycleError } from './lifecycle-types'
@@ -59,6 +59,7 @@ export class RequestMergeRepository {
       this.connection.binding.prepare(`INSERT OR IGNORE INTO request_tag_assignments (request_id, tag_id, created_at) SELECT ?, tag_id, ? FROM request_tag_assignments WHERE request_id = ?`).bind(target.id, now, source.id),
       this.connection.binding.prepare(`UPDATE requests SET merged_into_request_id = ?, merged_at = ?, updated_at = ? WHERE id = ?`).bind(target.id, now, now, source.id),
       ...projectContributions(this.connection, [target.id]),
+      moveCommentImages(this.connection, [target.id]),
       ...activateMergeNoticeStatements(this.connection.binding,now),
       this.connection.binding.prepare(`
         INSERT INTO audit_entries (id, actor_type, actor_id, action, entity_type, entity_id, occurred_at, details_json, created_at, updated_at)
@@ -79,6 +80,7 @@ export class RequestMergeRepository {
       this.connection.binding.prepare(`UPDATE request_merges SET unmerged_at = ?, unmerged_by_operator_id = ?, updated_at = ? WHERE id = ?`).bind(now, operatorId, now, merge.id),
       this.connection.binding.prepare(`UPDATE requests SET merged_into_request_id = NULL, merged_at = NULL, updated_at = ? WHERE id = ?`).bind(now, merge.sourceId),
       ...projectContributions(this.connection, [merge.sourceId, merge.targetId]),
+      moveCommentImages(this.connection, [merge.sourceId, merge.targetId]),
       this.connection.binding.prepare(`
         INSERT INTO audit_entries (id, actor_type, actor_id, action, entity_type, entity_id, occurred_at, details_json, created_at, updated_at)
         VALUES (?, 'operator', ?, 'request.unmerged', 'request', ?, ?, ?, ?, ?)

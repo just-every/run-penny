@@ -3,6 +3,7 @@ import { browserOptions } from './browser-options.mjs'
 import { proveKeyboardJourney } from './keyboard-journey.mjs'
 import { shot,manifest,openRequestControls } from './requester-evidence.mjs'
 import { requesterAuth } from './requester-auth.mjs'
+import { proveCommentThreads } from './comment-threads.mjs'
 const browser=await chromium.launch(browserOptions())
 let runtime
 const errors=[]
@@ -13,7 +14,7 @@ try{
  await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public',moderationMode:'hold'},setup.page.request)
  await explicitConsentBoard(board,setup.page.request);await setup.context.close()
  for(const width of [1440,390]){
-  const {context:requester,page,token}=await harness.requester(width,`capture-${unique}-${width}@example.test`)
+  const {context:requester,page,token,clientAddress}=await harness.requester(width,`capture-${unique}-${width}@example.test`)
   const {context:operator,page:review}=await harness.operator(width)
   for(const p of [page,review])p.on('pageerror',e=>errors.push(e.message))
   await page.goto(origin+'/portal/feedback/new')
@@ -64,6 +65,7 @@ try{
   await page.reload();await page.getByText('We are reviewing the monthly scheduling workflow.',{exact:true}).waitFor()
   await page.getByText('Monthly scheduling would remove a repeated manual step.',{exact:true}).waitFor()
   await shot(page,'status',width)
+  await proveCommentThreads({harness,page,review,card,slug,width,token,clientAddress})
   await page.goto(origin+'/portal/feedback/activity');await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'your-feedback',width)
   await page.goto(origin+'/portal/feedback');await page.getByLabel('Search feedback',{exact:true}).fill('Scheduled exports');await page.locator('select[name=status]').selectOption('under_review');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'search-filter',width)
   await requester.close();await operator.close()

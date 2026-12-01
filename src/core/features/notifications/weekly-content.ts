@@ -1,3 +1,5 @@
+import { visibleComment } from '../requests/comment-visibility'
+
 /** A selected address is rechecked against live consent; historical votes are never an audience. */
 const consent=`SELECT c.requester_id,c.address_id,c.granted_at,1 AS explicit FROM penny_weekly_choices c JOIN requester_addresses a ON a.id=c.address_id
  WHERE c.subscribed=1 AND c.revoked_at IS NULL AND c.verification_epoch=a.verification_epoch
@@ -30,8 +32,8 @@ export const weeklyContentSql=`WITH recipient AS MATERIALIZED (
  FROM recipient JOIN notification_events e JOIN followed r ON r.id=e.request_id
  LEFT JOIN request_comments c ON e.kind='comment' AND c.id=e.subject_id LEFT JOIN request_status_updates status ON e.kind='status' AND status.id=e.subject_id
  WHERE EXISTS(SELECT 1 FROM notification_intents i WHERE i.event_id=e.id AND i.requester_id=recipient.requester_id AND i.address_id=recipient.address_id AND i.restoration_hold_at IS NULL) AND e.roadmap_update_version_id IS NULL AND e.created_at>=MAX(recipient.start,r.since) AND e.created_at<recipient.end
- AND ((e.kind='status' AND status.id IS NOT NULL) OR (e.kind='comment' AND c.historical_private=0 AND c.moderation_state='approved' AND c.published_at IS NOT NULL AND c.requester_id IS NOT recipient.requester_id
- AND (c.requester_id IS NULL OR EXISTS(SELECT 1 FROM requesters WHERE id=c.requester_id AND blocked_at IS NULL))))
+ AND ((e.kind='status' AND status.id IS NOT NULL) OR (e.kind='comment' AND c.id IS NOT NULL
+ AND c.request_id=e.request_id AND c.requester_id IS NOT recipient.requester_id AND ${visibleComment('c')}))
  UNION SELECT v.id,r.title,'/portal/feedback/'||r.slug,v.body,v.published_at FROM recipient JOIN notification_events e JOIN roadmap_update_versions v ON v.id=e.roadmap_update_version_id
  JOIN roadmap_request_mappings m ON m.roadmap_item_id=v.roadmap_item_id JOIN followed r ON r.id=m.request_id JOIN roadmap_publications p ON p.roadmap_item_id=m.roadmap_item_id
  WHERE EXISTS(SELECT 1 FROM notification_intents i WHERE i.event_id=e.id AND i.requester_id=recipient.requester_id AND i.address_id=recipient.address_id AND i.restoration_hold_at IS NULL) AND m.approved_at IS NOT NULL AND m.withdrawn_at IS NULL AND p.approved_at IS NOT NULL AND p.withdrawn_at IS NULL
