@@ -53,7 +53,7 @@ function csvKind(file: File, row: Fields): string {
 function normalize(file: File, row: Fields, pointer: string): ParsedRecord[] {
   const csv = file.version === 'productboard-csv'
   const used = new Set<string>()
-  const nested = new Set<string>()
+  const nested: string[][] = []
   const pick = (...keys: string[]): Json | undefined => {
     const key = keys.find(key => row[key] !== undefined && row[key] !== '' && row[key] !== null)
       ?? keys.find(key => Object.hasOwn(row, key))
@@ -69,8 +69,8 @@ function normalize(file: File, row: Fields, pointer: string): ParsedRecord[] {
     const type = types.find(type => parent[type] !== undefined)
     const parentFields = type ? asObject(parent[type]) : parent
     if (parentFields.id === undefined) return undefined
-    nested.add(type ? key + '.' + type + '.id' : key + '.id')
-    if (types.length && typeof parent.type === 'string') nested.add(key + '.type')
+    nested.push(type ? [key, type, 'id'] : [key, 'id'])
+    if (types.length && typeof parent.type === 'string') nested.push([key, 'type'])
     return parentFields.id
   }
   const kind = csv ? csvKind(file, row) : file.kind
@@ -98,7 +98,7 @@ function normalize(file: File, row: Fields, pointer: string): ParsedRecord[] {
       payload.parentId = optionalId(csv ? pick('component_id', 'parent_id', 'Parent ID', 'Component ID') : relation('parent', 'component') ?? relation('component'))
       const status = csv ? pick('status', 'Status') : row.status
       if (!csv && typeof status === 'object' && status !== null && !Array.isArray(status)) {
-        if (typeof status.name === 'string') nested.add('status.name')
+        if (typeof status.name === 'string') nested.push(['status', 'name'])
         payload.status = status.name ?? null
         payload.statusField = 'status.name'
       } else {
@@ -161,15 +161,17 @@ function normalize(file: File, row: Fields, pointer: string): ParsedRecord[] {
   if (csv && ['productboard-products', 'productboard-components', 'productboard-features'].includes(kind)
       && (used.has('uuid') || used.has('UUID'))) payload.alternateId = optionalId(pick('id', 'ID'))
 
-  const listOmissions = (value: Fields, prefix = ''): void => {
+  // Keep actual JSON keys separate from the dotted labels displayed on receipts.
+  const listOmissions = (value: Fields, paths: string[][], prefix = ''): void => {
     for (const [key, item] of Object.entries(value)) {
-      const path = prefix + key
-      if (used.has(path) || nested.has(path)) continue
-      if ([...nested].some(name => name.startsWith(path + '.'))) listOmissions(asObject(item), path + '.')
-      else omit(path)
+      if (value === row && used.has(key)) continue
+      const matching = paths.filter(path => path[0] === key)
+      if (matching.some(path => path.length === 1)) continue
+      if (matching.length) listOmissions(asObject(item), matching.map(path => path.slice(1)), prefix + key + '.')
+      else omit(prefix + key)
     }
   }
-  listOmissions(row)
+  listOmissions(row, nested)
   payload.omissions = omissions
   return [{ kind, sourceId: id, payload }, ...linked]
 }

@@ -30,7 +30,7 @@ function fixture(format: 'CSV' | 'saved API'): SavedFeedbackInput {
     api('products', { data: [{ id: 'p-1', name: 'Northwind Platform', createdAt }], links: { next: null } }),
     api('components', { data: [{ id: 'c-1', name: 'Reporting', parent: { product: { id: 'p-1' } }, createdAt }] }),
     api('features', { data: [
-      { id: 'f-1', name: 'Scheduled exports', parent: { component: { id: 'c-1' } }, createdAt, status: { name: 'In discovery', id: 'status-1' }, 'Custom rank': 12 },
+      { id: 'f-1', name: 'Scheduled exports', parent: { component: { id: 'c-1' } }, createdAt, status: { name: 'In discovery', id: 'status-1' }, 'Custom rank': 12, 'status.name': 'Unmapped custom column' },
       { id: 'f-2', name: 'Column filters', parent: { component: { id: 'c-1' } }, createdAt },
     ] }),
     api('notes', { data: [{
@@ -72,7 +72,7 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   const previewReceipt = (await (await call(importPath + '/preview', input, operator)).json() as { receipt: FeedbackReceipt }).receipt
   expect(previewReceipt.omissions.map(item => item.field)).toEqual(expect.arrayContaining(format === 'CSV'
     ? ['Custom rank', 'user_email', 'company_name', 'total_votes', 'comment']
-    : ['Custom rank', 'status.id', 'user.email', 'company', 'features[].importance', 'features[].text', 'totalVotes', 'comment', 'links']))
+    : ['Custom rank', 'status.id', 'status.name', 'user.email', 'company', 'features[].importance', 'features[].text', 'totalVotes', 'comment', 'links']))
   const notes = previewReceipt.sources.find(source => source.kind === 'productboard-notes')
   expect(notes).toMatchObject({ read: format === 'CSV' ? 2 : 1, eligible: 1 })
   if (format === 'CSV') {

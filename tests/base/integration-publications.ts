@@ -64,6 +64,6 @@ export function expectPublicPublicationContent(visible:{details:Record<string,un
  expect(visible.details[1].statusUpdates).toEqual([{id:history.id,status:'in_progress',body:'Approved improvement: In progress\n\nApproved problem',pinned:0,publishedAt:update.published_at}])
  const roadmap={slug:'safe-roadmap-token',title:'Approved improvement',summary:'Approved problem',status:'shipped',publicEta:null,requests:[{slug:release.requests[0].slug,title:'Public request 0'}],releases:[{slug:release.draft.slug,title:release.input.title}]}
  expect(visible.roadmap).toEqual([roadmap]);expect(visible.roadmapDetail).toEqual(roadmap)
- const published={slug:release.draft.slug,versionNumber:1,title:release.input.title,releaseType:release.input.releaseType,body:release.input.body,publicationDate:release.input.publicationDate,setupUrl:release.input.setupUrl,authorName:'Owner',labels:[],products:[],isCurrent:true}
+ const published={slug:release.draft.slug,versionNumber:1,title:release.input.title,releaseType:release.input.releaseType,body:release.input.body,publicationDate:release.input.publicationDate,setupUrl:release.input.setupUrl,authorName:'Owner',labels:[],products:[],isCurrent:true,hasOutcomeTargets:true}
  expect(visible.releases).toEqual([published]);expect(visible.releaseDetail).toEqual(published)
 }

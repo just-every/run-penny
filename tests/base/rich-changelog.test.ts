@@ -4,11 +4,10 @@ import {verifyExport} from '../../scripts/portability/verify'
 import { exports } from 'cloudflare:workers'
 import { applyD1Migrations,reset } from 'cloudflare:test'
 import { beforeEach,afterEach,expect,inject,it,vi } from 'vitest'
-import { call,env,origin } from './support'
+import { call,env,origin,owner } from './support'
 import { graph,time } from './notification-regression-fixture'
 import { releaseGraph } from './release-fixture'
 import { populateLegacyRelease } from './legacy-release-fixture'
-import { restoreArchive } from '@/core/features/data/operations'
 import type { Archive,ErasureJournal } from '@/core/features/data/archive'
 import type { CurrentPublicRelease } from '@/core/features/releases/public-read-repository'
 
@@ -89,8 +88,12 @@ it('[REL-015] approved release images, public label/product filters and correcte
   for await(const record of readArchive(download.body!))if(record.kind==='manifest')found=record.objects.some(object=>object.key===saved.archive.tables.release_attachments[0].storage_key)
   expect(found).toBe(true)
  }finally{await result(await call(`/api/portability/exports/${hosted.id}/abort`,{},g.operator))}
+ // Simulate losing both stores. Workerd's Durable Object reset can leave R2 originals intact.
+ await env.FILES.delete(String(saved.archive.tables.release_attachments[0].storage_key))
  await reset();await applyD1Migrations(env.DB,inject('migrations'))
- expect((await restoreArchive(env.DB,env.FILES,saved.archive,saved.journal)).status).toBe('complete')
+ expect((await env.FILES.list()).objects).toHaveLength(0)
+ expect((await call(image.url)).status).toBe(404)
+ expect(await result(await call('/api/operator/data/import',saved,await owner()))).toMatchObject({status:'complete'})
  expect(await result(await call(`/api/public/releases/${g.draft.slug}`))).toMatchObject({labels:published.labels,products:published.products,title:'Corrected report'})
  const restoredImage=await call(image.url);expect(restoredImage.status).toBe(200);expect(new Uint8Array(await restoredImage.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

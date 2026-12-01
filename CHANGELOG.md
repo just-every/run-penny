@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore now checks the entire destination bucket for existing originals before it writes archive files, even when interrupted uploads remain in staging. Productboard receipts also report custom columns whose names match a nested mapped field.
+
 - The feedback widget applies the saved portal theme and company logo. Host-identified customers can answer request polls inside the panel. The widget journey now uses a review board for approval and a new auto-publish board for immediate listing, conditional questions and private answers. The owner portal guide describes both board policies.
 
 - Productboard linked-feedback receipts count each CSV row and its omitted fields. Repeated rows for the same note still create one evidence item with each supplied feature link.

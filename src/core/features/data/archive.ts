@@ -255,7 +255,15 @@ export async function dataOperation(db:D1Database,id:string):Promise<Operation|n
  * closed tab or a stopped step can continue. Restore, export and the empty-store
  * check never treat it as an original file; it is deleted when the restore ends. */
 export const restoreStagingKey=(id:string)=>`penny-data-staging/restore-${id}.json`
-const isStaging=(key:string)=>key.startsWith('penny-data-staging/')
+async function requireEmptyBucket(bucket:R2Bucket){
+ let cursor:string|undefined
+ do{
+  // Collapse the staging directory so old staged uploads cannot hide an original.
+  const page=await bucket.list({cursor,delimiter:'/'})
+  if(page.objects.length||page.delimitedPrefixes.some(prefix=>prefix!=='penny-data-staging/'))fail('restore_requires_empty_bucket')
+  cursor=page.truncated?page.cursor:undefined
+ }while(cursor)
+}
 type RestorePayload={archiveHash:string;journalHash:string;keys:string[];r2Owned?:boolean}
 /** Checks the backup, takes the data lock and stages the backup for the server.
  * Resuming an existing restore with the same backup re-stages it if needed. */
@@ -294,7 +302,7 @@ export async function applyRestore(db:D1Database,bucket:R2Bucket,id:string,autho
   const occupied=await db.batch(tables.map(table=>db.prepare(`SELECT 1 AS occupied FROM ${ident(table.name)} LIMIT 1`)))
   if(tables.some((table,index)=>!bootstrapTables.has(table.name)&&occupied[index].results.length))fail('restore_requires_empty_target')
   if(!ownsR2){
-   if((await bucket.list({limit:2})).objects.some(object=>!isStaging(object.key)))fail('restore_requires_empty_bucket')
+   await requireEmptyBucket(bucket)
    const [ownership]=await dataBatch(db,[db.prepare("UPDATE data_operations SET payload_json=?,updated_at=? WHERE id=? AND status='running' AND EXISTS(SELECT 1 FROM data_state WHERE lock_id=?) RETURNING 1").bind(canonical({...payload,r2Owned:true}),new Date().toISOString(),id,id)],authority)
    if(ownership.results.length!==1)fail('data_operation_changed')
    ownsR2=true
