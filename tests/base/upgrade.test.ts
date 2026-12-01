@@ -174,7 +174,7 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  expect((await env.DB.prepare('SELECT * FROM penny_roadmap_themes').all()).results).toEqual([])
  const ledgerAfter=(await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
  expect(ledgerAfter.slice(0,ledgerBefore.length)).toEqual(ledgerBefore)
- expect(ledgerAfter.slice(ledgerBefore.length).map(row=>row.name)).toEqual(migrations.filter(m=>m.name>='0119').map(m=>m.name))
+ expect(ledgerAfter.slice(ledgerBefore.length).map(row=>row.name)).toEqual(migrations.filter(m=>m.name>='0119'&&m.name<'0121').map(m=>m.name))
  await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0121'))
  expect(await roadmapSnapshot()).toEqual(roadmapBefore)
  expect(await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(legacyView.id).first()).toEqual(savedView)

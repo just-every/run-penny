@@ -8930,7 +8930,7 @@
       "executable": false
     },
     "tests/base/feedback-moderation.test.ts": {
-      "sha256": "a65f2f8845df43ee23d5814629a793e78261dc808167c52fca3bdcc9ed1314f8",
+      "sha256": "641626da5934b21edf884a62e68747c9c724d59cedb3cd1509162b5a8d4531cc",
       "executable": false
     },
     "tests/base/feedback-volume-report.test.ts": {
@@ -9282,7 +9282,7 @@
       "executable": false
     },
     "tests/base/upgrade.test.ts": {
-      "sha256": "66830c5acec8b8d1327421dc5fb9c7ee9a376e4ec55a7bea214f8fc9036e0e71",
+      "sha256": "fd99a5e2de63485e72df75fdbb526271f4123bd0209bc4ed3bbd6cae83175cb3",
       "executable": false
     },
     "tests/base/uservoice-fixture.ts": {

@@ -59,9 +59,21 @@ it.each([
   expect((await call(operatorPath,undefined,person)).status).toBe(401)
 
   expect((await call(path+'/follow',{},follower)).status).toBe(204)
-  const comment = await good<{id:string;moderationState:string}>(path+'/comments',{body:'A public comment'},person,'POST',201)
+  const imageBytes = new Uint8Array([137,80,78,71,13,10,26,10])
+  const commentForm = new FormData()
+  commentForm.set('body','A public comment')
+  commentForm.set('file',new File([imageBytes],'comment.png',{type:'image/png'}))
+  const commentResponse = await exports.default.fetch(new Request(origin+path+'/comments',{
+    method:'POST',headers:{Origin:origin,...person},body:commentForm,
+  }))
+  expect(commentResponse.status,await commentResponse.clone().text()).toBe(201)
+  const comment = await commentResponse.json() as {id:string;moderationState:string}
   expect(comment.moderationState).toBe('approved')
-  expect((await detail()).comments).toMatchObject([{body:'A public comment',author:{displayName:'Public requester'}}])
+  const comments = (await detail()).comments
+  expect(comments).toMatchObject([{body:'A public comment',author:{displayName:'Public requester'},images:[{filename:'comment.png'}]}])
+  const image = await call('/api/public/attachments/'+comments[0].images![0].id)
+  expect(image.status).toBe(200)
+  expect(new Uint8Array(await image.arrayBuffer())).toEqual(imageBytes)
   expect(await env.DB.prepare("SELECT count(*) AS n FROM notification_events WHERE kind='comment' AND subject_id=?").bind(comment.id).first('n')).toBe(1)
   expect(await good(path,{title:'Edited request',description:'Edited request wording'},person,'PATCH')).toMatchObject({moderationState:'approved'})
   expect(await good('/api/public/requester/activity',undefined,person)).toMatchObject({requests:[{
