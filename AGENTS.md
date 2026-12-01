@@ -65,7 +65,8 @@ projections. Wider outcome and account requirements remain in CONTRACT.md and
 must not be represented as shipped merely because related tables exist.
 
 Read CONTRACT.md, BASELINE.md, ACCEPTANCE.md, HANDOVER.md, OPERATIONS.md and the
-package scripts before changing behavior. The public source repository is
+package scripts before changing behavior. For a business adaptation, start with
+[Adapting Penny](docs/ADAPTING.md) and its worked example. The public source repository is
 https://github.com/just-every/run-penny. Version 0.2.2 is prepared for a later
 native release; listing pre-flight creates no tag. Keep source
 custody records truthful and preserve all repository history and existing tags.

@@ -104,6 +104,13 @@ pnpm --version
 
 Use the same shell for later commands, or restore its PATH in a new shell.
 
+In containers whose PID 1 does not reap orphaned processes, the temporary
+worker can exit but leave `setup` or `dev --stop` reporting a cleanup error.
+Use an init process for the container. If one is already available as
+`/usr/local/bin/docker-init`, as in Codex Cloud, start a shell with
+`/usr/local/bin/docker-init -s -- bash`. Run setup, dev and stop under that shell.
+For an agent run, pass the whole local command sequence to that shell.
+
 `rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
 checkout's private dev key in its `#` fragment. In a terminal it stays in the
@@ -158,6 +165,13 @@ minutes. See [RUN-LOCALLY.md](RUN-LOCALLY.md) for the shared queue and process
 policy. Local data lives only in `.wrangler/state`; a sibling
 `.penny-local-state-<checkout-name>` store or an external `PENNY_LOCAL_STATE` is
 refused before any change. Startup never imports sample records.
+
+## Adapt Penny to your business
+
+Use the [adaptation guide](docs/ADAPTING.md) to change the public name, colour and
+wording, define board categories and set the customer intake rules. The
+[Atlas Robotics example](examples/atlas-robotics/README.md) walks through all
+three with a warehouse-robotics feedback board.
 
 ## Connect your product and tools
 
@@ -433,8 +447,9 @@ customer-safe boards, published requests, approved roadmap projections, and
 published releases. The operator app reads the D1 workspace only after the Worker
 validates an allow-listed operator session. Buyer-owned public identity lives in
 `src/ext/config.ts`; native admission and server-only settings live in
-`src/ext/config.server.ts`. They supply the visible workspace name, portal
-description, footer-credit toggle, browser title, and generic not-found branding
+`src/ext/config.server.ts`. Public configuration supplies the visible workspace
+name, feedback heading, portal description, footer-credit toggle, browser title
+and generic not-found branding
 without exposing the server-only operator or origin configuration to the browser
 bundle. Private research and copied competitor/prototype assets are excluded from
 publication.

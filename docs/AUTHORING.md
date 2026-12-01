@@ -36,7 +36,9 @@ Cron, admission registry or public launch.
 README.md documents the browser/terminal installation and private data commands.
 Product hooks live in scripts/installer; Base owns their command capture, settings
 lock and process custody. Ordinary and predecessor builds share protected real
-commands. Keep product name/accent/description in src/branding.json. Owner-account
+commands. For public branding, board categories and intake policy, start with
+[Adapting Penny](ADAPTING.md). Keep the installation's brand defaults in
+`src/branding.json`. Owner-account
 setup uses deploy.json and private durable owner files; the artifact controller
 remains separate. Import and integration additions must first earn their named
 native receipts.

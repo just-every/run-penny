@@ -37,8 +37,9 @@ function requestsPath({ q, status, board, category, sort }: { readonly q?: strin
   return `/api/public/requests${query ? `?${query}` : ''}`
 }
 
-export function PublicFeedbackHomePage({ content }: { readonly content: PublicPortalContent }) {
+export function PublicFeedbackHomePage({ content }: { readonly content: PublicPortalContent & { readonly feedbackHeading: string } }) {
   const query = useFeedbackQuery()
+  const hasSearchFilters = Boolean(query.q || query.status || query.category)
   const [requests, retryRequests] = usePublicResource<readonly PublicRequestCard[]>(requestsPath(query))
   const [boards, retryBoards] = usePublicResource<readonly PublicBoard[]>('/api/public/boards')
   const selectedBoard=boards.kind==='ready'?boards.data.find(b=>b.slug===query.board):undefined
@@ -50,7 +51,7 @@ export function PublicFeedbackHomePage({ content }: { readonly content: PublicPo
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <HydrationUnit><section className="min-w-0" aria-labelledby="feedback-heading">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">What should we improve?</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {content.ownerName}.</p></header>
+            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">{content.feedbackHeading}</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {content.ownerName}.</p></header>
             {boards.kind==='ready'&&(query.board?selectedBoard?.postingPolicy==='requesters':boards.data.some(b=>b.postingPolicy==='requesters'))?<Link to="/portal/feedback/new" className={primaryButtonClass}><PortalIcon name="plus" />Submit feedback</Link>:null}
           </div>
           <form action="/" className="mt-8 flex flex-wrap items-end gap-3">
@@ -71,7 +72,7 @@ export function PublicFeedbackHomePage({ content }: { readonly content: PublicPo
           <div className="mt-5 space-y-3">
             {requests.kind === 'loading' ? <ResourceLoading label="Loading published feedback…" /> : null}
             {requests.kind === 'error' ? <ResourceFailure status={requests.status} onRetry={retryRequests} /> : null}
-            {requests.kind === 'ready' && requests.data.length === 0 ? <PublicEmpty title={query.q || query.status || query.board ? "No matching feedback" : "No published feedback yet"}>{query.q || query.status ? 'No published feedback matches these filters.' : query.board ? 'No published feedback matches this board.' : 'Feedback will appear here after review.'}</PublicEmpty> : null}
+            {requests.kind === 'ready' && requests.data.length === 0 ? <PublicEmpty title={hasSearchFilters || query.board ? "No matching feedback" : "No published feedback yet"}>{hasSearchFilters ? 'No published feedback matches these filters.' : query.board ? 'No published feedback matches this board.' : 'Feedback will appear here after review.'}</PublicEmpty> : null}
             {requests.kind === 'ready' ? requests.data.map((request) => <PublicRequestCardView key={request.slug} request={request} />) : null}
           </div>
         </section></HydrationUnit>

@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test'
+import branding from '../../src/branding.json' with { type: 'json' }
 import { browserOptions } from './browser-options.mjs'
 import { proveKeyboardJourney } from './keyboard-journey.mjs'
 import { shot,manifest,openRequestControls } from './requester-evidence.mjs'
@@ -11,6 +12,7 @@ try{
  const {origin,api,explicitConsentBoard}=harness,unique=Date.now().toString(36),board=`capture-${unique}`
  const setup=await harness.operator(1440)
  await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public'},setup.page.request)
+ const emptyCategory=await (await api(`/api/operator/boards/${board}/categories`,{name:'Documentation'},setup.page.request)).json()
  await explicitConsentBoard(board,setup.page.request);await setup.context.close()
  for(const width of [1440,390]){
   const {context:requester,page,token}=await harness.requester(width,`capture-${unique}-${width}@example.test`)
@@ -65,7 +67,14 @@ try{
   await page.getByText('Monthly scheduling would remove a repeated manual step.',{exact:true}).waitFor()
   await shot(page,'status',width)
   await page.goto(origin+'/portal/feedback/activity');await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'your-feedback',width)
-  await page.goto(origin+'/portal/feedback');await page.getByLabel('Search feedback',{exact:true}).fill('Scheduled exports');await page.locator('select[name=status]').selectOption('under_review');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'search-filter',width)
+  await page.goto(origin+'/portal/feedback')
+  await page.getByRole('heading',{name:branding.feedbackHeading,exact:true}).waitFor()
+  await page.getByLabel('Search feedback',{exact:true}).fill('Scheduled exports');await page.locator('select[name=status]').selectOption('under_review');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'search-filter',width)
+  await page.getByLabel('Search feedback',{exact:true}).clear()
+  await page.locator('select[name=status]').selectOption('')
+  await page.locator('select[name=category]').selectOption(emptyCategory.id)
+  await page.getByRole('button',{name:'Search',exact:true}).click()
+  await page.getByRole('heading',{name:'No matching feedback',exact:true}).waitFor()
   await requester.close();await operator.close()
  }
  harness.assertNoRateLimits()
