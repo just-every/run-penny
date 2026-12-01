@@ -10,6 +10,7 @@ import { formatPublicDate } from '@/core/features/portal/ui/public-format'
 import { PortalIcon, PublicCard, PublicEmpty, PublicStatus, ResourceFailure, ResourceLoading } from '@/core/features/portal/ui/public-primitives'
 import { PortalBackLink } from '@/core/features/portal/ui/portal-back-link'
 import { PageTitle } from '@/core/ui/app/PageTitle'
+import { defaultPortalBrand, publicBrandingPath, type PortalBrand } from '../../settings/portal-brand'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { PublicRequestCardView } from './public-request-card'
 import { DataField } from '@/core/ui/app/DataField'
@@ -38,6 +39,8 @@ function requestsPath({ q, status, board, category, sort }: { readonly q?: strin
 }
 
 export function PublicFeedbackHomePage({ content }: { readonly content: PublicPortalContent }) {
+  const [brand] = usePublicResource<PortalBrand>(publicBrandingPath)
+  const companyName = brand.kind === 'ready' ? brand.data.companyName : defaultPortalBrand.companyName
   const query = useFeedbackQuery()
   const [requests, retryRequests] = usePublicResource<readonly PublicRequestCard[]>(requestsPath(query))
   const [boards, retryBoards] = usePublicResource<readonly PublicBoard[]>('/api/public/boards')
@@ -50,7 +53,7 @@ export function PublicFeedbackHomePage({ content }: { readonly content: PublicPo
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <HydrationUnit><section className="min-w-0" aria-labelledby="feedback-heading">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">What should we improve?</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {content.ownerName}.</p></header>
+            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">What should we improve?</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {companyName}.</p></header>
             {boards.kind==='ready'&&(query.board?selectedBoard?.postingPolicy==='requesters':boards.data.some(b=>b.postingPolicy==='requesters'))?<Link to="/portal/feedback/new" className={primaryButtonClass}><PortalIcon name="plus" />Submit feedback</Link>:null}
           </div>
           <form action="/" className="mt-8 flex flex-wrap items-end gap-3">

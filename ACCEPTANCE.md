@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -1554,8 +1554,8 @@ Core · published · **partial** · Cites BASE-INPUT-003 · Register R-7, R-12
 3. A PDF, an oversize PNG and an SVG with a script are refused before storage.
 4. The accent, description, theme, website link and Penny mark controls save and apply to the next page load.
 
-**Evidence.** `src/core/features/settings/branding.ts`; `tests/browser/integration-states.mjs`
-**Gap.** The accent, description and Penny mark controls ship. Uploaded logos and favicons, their same-origin versioned serving and upload refusals, the website link and theme selection remain unproved.
+**Evidence.** `tests/browser/portal-branding.mjs`; `tests/base/portal-branding.test.ts`
+**Gap.** Settings apply the company name, versioned R2 logo and favicon, HTTPS website link, theme, accent, description and Penny mark on the next portal load. Signed-out desktop and phone journeys cover the dark portal and tab, same-origin assets, and unchanged branding after refused uploads. The widget theme and the wider installation-name projection remain open.
 
 #### INT-008 — Brand on every customer surface
 
@@ -1570,12 +1570,12 @@ Core · published · **partial** · From INT-007
 4. A status email to a follower carries "Acme" and the logo from the installation's origin.
 5. Without a logo the header shows the name alone and the tab shows a neutral default icon, never a customer's.
 
-**Evidence.** `src/core/features/settings/branding.ts`; `tests/browser/integration-states.mjs`
-**Gap.** The company name is collected at setup and used by sender identity (OPS-005, NOTIFY-013); applying it throughout the portal in place of `publicLandingConfig.ownerName`, the website link, the logo on the widget, the changelog, the sign-in page and email, and the neutral default icon remain unproved.
+**Evidence.** `tests/browser/portal-branding.mjs`; `tests/base/portal-branding.test.ts`
+**Gap.** The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set and uses a neutral default icon. The widget, feeds, SSO sign-in and requester and release email brand headers remain open.
 
 #### INT-009 — Branding permissions and portability
 
-Core · published · **missing** · From INT-007 · Cites BASE-ROLE-001, BASE-DATA-001
+Core · published · **partial** · From INT-007 · Cites BASE-ROLE-001, BASE-DATA-001
 
 **Requirement.** Only Owners and Admins change the brand, and the brand travels with the installation's data.
 
@@ -1583,8 +1583,8 @@ Core · published · **missing** · From INT-007 · Cites BASE-ROLE-001, BASE-DA
 1. Product managers, Contributors and Viewers are refused branding writes.
 2. Branding (name, files, colors, theme, link) participates in product archives (DATA-001): an archive export and restore keeps the logo bytes and settings.
 
-**Evidence.** None.
-**Gap.** Admin branding controls remain unproved: the 403 refusals of branding writes by other roles and the archive round trip of logo bytes and branding settings have no passing assertion.
+**Evidence.** `tests/base/portal-branding.test.ts`
+**Gap.** The native branding route admits owners and admins, refuses members and revoked sessions, and the authenticated archive journey restores the settings and versioned logo bytes. The wider role model and a brand-specific local archive command journey remain open.
 
 ### Target: Operators
 

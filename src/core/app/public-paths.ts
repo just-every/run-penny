@@ -21,7 +21,7 @@ export function isPublicDocumentPath(pathname: string): boolean {
 
 /** Built assets, the self-hosted fonts, and the theme and mark Base's confirmation and /setup frames wear (public/). */
 export function isPublicAssetPath(pathname: string): boolean {
-  return pathname.startsWith('/assets/') || pathname.startsWith('/fonts/') || pathname.startsWith('/brand/') || pathname === '/rer-theme.css'
+  return pathname.startsWith('/assets/') || pathname.startsWith('/fonts/') || pathname.startsWith('/brand/') || pathname.startsWith('/api/public/branding/') || pathname === '/rer-theme.css'
 }
 
 /** Vite serves the active module graph from these paths only in local mode. */

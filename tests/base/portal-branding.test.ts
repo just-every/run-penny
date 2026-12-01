@@ -1,0 +1,113 @@
+import { applyD1Migrations, reset } from 'cloudflare:test'
+import { exports } from 'cloudflare:workers'
+import { afterEach, expect, inject, it, vi } from 'vitest'
+import { call, env, messages, mockMail, origin, owner } from './support'
+
+const settingsPath = '/api/operator/settings/branding'
+const brandPath = '/api/public/branding'
+const original = { description: 'Existing public feedback', accent: '#173c2b', showLogo: false }
+const replacement = { ...original, companyName: 'Acme', websiteUrl: 'https://acme.example/', theme: 'system' }
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#173c2b"></rect></svg>'
+type Cookie = { Cookie: string }
+
+async function readBrand() {
+  const response = await call(brandPath)
+  expect(response.status).toBe(200)
+  return await response.json() as { logoUrl: string | null; faviconUrl: string | null }
+}
+
+function upload(operator: Cookie, brand = replacement, logo = svg) {
+  const body = new FormData()
+  body.set('settings', JSON.stringify(brand))
+  body.set('logo', new File([logo], 'brand.svg', { type: 'image/svg+xml' }))
+  return exports.default.fetch(new Request(origin + settingsPath, { method: 'PUT', headers: { Origin: origin, ...operator }, body }))
+}
+
+async function signIn(email: string) {
+  const link = messages.findLast(message => message.to === email)
+  const response = await call('/auth/confirm', { token: new URL(link!.url).searchParams.get('token') })
+  expect(response.status).toBe(303)
+  return { Cookie: response.headers.get('Set-Cookie')!.split(';')[0] }
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+it('[BASE-OPS-002 INT-007] keeps populated previous-head appearance and native sessions through migration and repeat', async () => {
+  await reset()
+  const migrations = inject('migrations'), next = migrations.find(migration => migration.name.startsWith('0114_'))!
+  await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < next.name))
+  const operator = await owner()
+  await env.DB.prepare('INSERT INTO penny_portal_branding VALUES(1,?,?,0,?)').bind(original.description, original.accent, Date.now()).run()
+  const previous = ['penny_portal_branding', 'penny_mail_identity', 'oa_operators', 'oa_sessions']
+  const snapshots = await Promise.all(previous.map(async name => {
+    const columns = await env.DB.prepare(`PRAGMA table_info(${name})`).all<{ name: string }>()
+    return `SELECT ${columns.results.map(column => column.name).join(',')} FROM ${name} ORDER BY rowid`
+  }))
+  const readRows = async () => (await env.DB.batch(snapshots.map(query => env.DB.prepare(query)))).map(result => result.results)
+  const oldRows = await readRows()
+  await applyD1Migrations(env.DB, migrations)
+  expect(await readRows()).toEqual(oldRows)
+  const ledger = (await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results
+  await applyD1Migrations(env.DB, migrations)
+  expect((await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results).toEqual(ledger)
+  expect(await readRows()).toEqual(oldRows)
+  expect(await readBrand()).toMatchObject({ ...original, companyName: 'Test business', theme: 'light', logoUrl: null, faviconUrl: null })
+  expect((await call(settingsPath, { ...original, description: 'Legacy API update' }, operator, 'PUT')).status).toBe(200)
+  expect(await readBrand()).toMatchObject({ description: 'Legacy API update', theme: 'light' })
+})
+
+it('[INT-007 INT-009] guards branding writes and round-trips the selected version through an archive', async () => {
+  await reset()
+  const migrations = inject('migrations')
+  await applyD1Migrations(env.DB, migrations)
+  mockMail()
+  const operator = await owner(), email = 'branding-admin@example.test'
+  expect((await call(settingsPath, replacement, {}, 'PUT')).status).toBe(401)
+  expect((await call(settingsPath, replacement, { ...operator, Origin: 'https://other.test' }, 'PUT')).status).toBe(403)
+  expect((await call('/api/operator/settings/operators', { email }, operator)).status).toBe(202)
+  const member = await signIn(email)
+  expect(await (await call(settingsPath, undefined, member)).json()).toMatchObject({ canEdit: false })
+  expect((await upload(member)).status).toBe(403)
+
+  await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE email=?").bind(email).run()
+  expect((await upload(member)).status).toBe(401)
+  expect((await call('/api/auth/magic-link', { email })).status).toBe(202)
+  const admin = await signIn(email)
+  expect(await (await call(settingsPath, undefined, admin)).json()).toMatchObject({ canEdit: true })
+  expect((await upload(admin, { ...replacement, websiteUrl: 'http://acme.example/' })).status).toBe(400)
+  expect((await upload(admin, replacement, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><image href="https://other.test/asset.png"/></svg>')).status).toBe(400)
+  expect((await env.FILES.list()).objects).toHaveLength(0)
+  const firstSave = await upload(admin)
+  expect(firstSave.status, await firstSave.clone().text()).toBe(200)
+  const first = await readBrand()
+  expect(first).toMatchObject(replacement)
+  expect((await call(first.logoUrl!.replace('/logo/', '/favicon/'))).status).toBe(404)
+  expect((await call(first.logoUrl!, undefined, {}, 'HEAD')).status).toBe(200)
+
+  const updatedSvg = svg.replaceAll('#173c2b', '#287042')
+  await env.DB.prepare(`CREATE TRIGGER refuse_brand_audit BEFORE INSERT ON audit_entries
+    WHEN NEW.action='portal.branding_replaced' BEGIN SELECT RAISE(ABORT,'brand_audit_failure'); END`).run()
+  expect((await upload(admin, replacement, updatedSvg)).status).toBe(503)
+  expect(await readBrand()).toEqual(first)
+  expect((await env.FILES.list()).objects).toHaveLength(1)
+  await env.DB.prepare('DROP TRIGGER refuse_brand_audit').run()
+  expect((await upload(admin, replacement, updatedSvg)).status).toBe(200)
+  expect((await call(settingsPath, { ...replacement, websiteUrl: null }, admin, 'PUT')).status).toBe(200)
+  const saved = await readBrand()
+  expect(saved).toMatchObject({ ...replacement, websiteUrl: null })
+  expect(saved.logoUrl).not.toBe(first.logoUrl)
+  expect(await (await call(first.logoUrl!)).text()).toBe(svg)
+  expect(await (await call(saved.logoUrl!)).text()).toBe(updatedSvg)
+
+  const exportResponse = await call('/api/operator/data/export', undefined, operator)
+  expect(exportResponse.status, await exportResponse.clone().text()).toBe(200)
+  const archived = await exportResponse.json()
+  await reset()
+  await applyD1Migrations(env.DB, migrations)
+  const freshOwner = await owner()
+  expect(await readBrand()).toMatchObject({ logoUrl: null })
+  const restored = await call('/api/operator/data/import', archived, freshOwner)
+  expect(restored.status, await restored.clone().text()).toBe(200)
+  expect(await readBrand()).toEqual(saved)
+  expect(await (await call(saved.logoUrl!)).text()).toBe(updatedSvg)
+})

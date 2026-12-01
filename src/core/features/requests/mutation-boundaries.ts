@@ -8,12 +8,17 @@ export async function limitPublicWrite(runtime:PennyRuntime,request:Request,requ
 }
 
 export async function readAttachment(request:Request):Promise<File> {
-  const maximum=25*1024*1024
+  const entries=[...await readMultipart(request,25*1024*1024,'attachment_invalid')]
+  if(entries.length!==1 || entries[0][0]!=='file' || !(entries[0][1] instanceof File))throw new NativeError('attachment_invalid',400)
+  return entries[0][1]
+}
+
+export async function readMultipart(request:Request,maximum:number,invalid:string):Promise<FormData> {
   const length=request.headers.get('Content-Length')
   if(length && Number(length)>maximum)throw new NativeError('request_too_large',413)
-  if(!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))throw new NativeError('attachment_invalid',400)
+  if(!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))throw new NativeError(invalid,400)
   const reader=request.body?.getReader()
-  if(!reader)throw new NativeError('attachment_invalid',400)
+  if(!reader)throw new NativeError(invalid,400)
   const chunks:Uint8Array<ArrayBuffer>[]=[]
   let size=0
   try {
@@ -25,7 +30,6 @@ export async function readAttachment(request:Request):Promise<File> {
   const bytes=new Uint8Array(size);let offset=0
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
   const form=await new Response(bytes,{headers:{'Content-Type':request.headers.get('Content-Type')!}}).formData().catch(()=>null)
-  const entries=form?[...form.entries()]:[]
-  if(entries.length!==1 || entries[0][0]!=='file' || !(entries[0][1] instanceof File))throw new NativeError('attachment_invalid',400)
-  return entries[0][1]
+  if(!form)throw new NativeError(invalid,400)
+  return form
 }

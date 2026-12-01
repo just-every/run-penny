@@ -1641,6 +1641,18 @@
       "destination_id"
     ]
   },
+  "penny_portal_brand_assets": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "kind",
+      "storage_key",
+      "content_type",
+      "byte_size",
+      "sha256",
+      "state"
+    ]
+  },
   "penny_portal_branding": {
     "classification": "product",
     "columns": [
@@ -1648,7 +1660,12 @@
       "description",
       "accent",
       "show_logo",
-      "updated_at"
+      "updated_at",
+      "company_name",
+      "website_url",
+      "theme",
+      "logo_id",
+      "favicon_id"
     ]
   },
   "penny_tracker_commands": {

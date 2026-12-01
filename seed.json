@@ -476,6 +476,8 @@
       "/brand/",
       "/favicon.ico",
       "/api/auth/session",
+      "/api/public/branding",
+      "/api/public/branding/",
       "/api/public/boards",
       "/api/public/requests",
       "/api/public/requests/",

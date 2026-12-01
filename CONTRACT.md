@@ -3269,9 +3269,9 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 59 | 56 | 1 | 116 |
+| Published | 59 | 57 | 0 | 116 |
 | Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| All | 79 | 126 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3388,9 +3388,9 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `INT-004` | Signed inbound notes | published | done | `tests/browser/integration-receiver-checks.mjs`; `tests/browser/integration-states.mjs` |  |
 | `INT-005` | Deliberate tracker issues | published | partial | `tests/browser/integration-states.mjs` | Gap: Complete Linear/Jira create and link from requests/decisions, entered-only wording and uncertain-outcome reconciliation lack passing assertions. |
 | `INT-006` | Private tracker receipts | published | done | `tests/browser/integration-tracker-checks.mjs`; `tests/browser/integration-states.mjs` |  |
-| `INT-007` | Owner portal branding | published | partial | `src/core/features/settings/branding.ts`; `tests/browser/integration-states.mjs` | The accent, description and Penny mark controls ship. Uploaded logos and favicons, their same-origin versioned serving and upload refusals, the website link and theme selection remain unproved. |
-| `INT-008` | Brand on every customer surface | published | partial | `src/core/features/settings/branding.ts`; `tests/browser/integration-states.mjs` | The company name is collected at setup and used by sender identity (OPS-005, NOTIFY-013); applying it throughout the portal in place of `publicLandingConfig.ownerName`, the website link, the logo on the widget, the changelog, the sign-in page and email, and the neutral default icon remain unproved. |
-| `INT-009` | Branding permissions and portability | published | missing |  | Admin branding controls remain unproved: the 403 refusals of branding writes by other roles and the archive round trip of logo bytes and branding settings have no passing assertion. |
+| `INT-007` | Owner portal branding | published | partial | `tests/browser/portal-branding.mjs`; `tests/base/portal-branding.test.ts` | Settings apply the company name, versioned R2 logo and favicon, HTTPS website link, theme, accent, description and Penny mark on the next portal load. Signed-out desktop and phone journeys cover the dark portal and tab, same-origin assets, and unchanged branding after refused uploads. The widget theme and the wider installation-name projection remain open. |
+| `INT-008` | Brand on every customer surface | published | partial | `tests/browser/portal-branding.mjs`; `tests/base/portal-branding.test.ts` | The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set and uses a neutral default icon. The widget, feeds, SSO sign-in and requester and release email brand headers remain open. |
+| `INT-009` | Branding permissions and portability | published | partial | `tests/base/portal-branding.test.ts` | The native branding route admits owners and admins, refuses members and revoked sessions, and the authenticated archive journey restores the settings and versioned logo bytes. The wider role model and a brand-specific local archive command journey remain open. |
 | `OPS-008` | Workspace timezone and requester quiet hours | target | done | `tests/base/workspace-clock.test.ts`; `tests/base/notifications.test.ts`; `tests/browser/workspace-clock.mjs` |  |
 | `ROLE-001` | Custom roles and restricted commercial fields | target | missing |  | A base test signs in under a role without commercial permission and reads requests, accounts, prioritization views, CSV exports and Ask Penny answers through their routes: no revenue, opportunity or health value appears; granting the permission reveals them on the next request; each role change is in the audit log (ROLE-004). |
 | `ROLE-002` | Operator single sign-on | target | partial | `src/core/features/auth/dependencies.ts` | Today only the optional `IDENTITY_PROVIDER` dependency is declared; sign-in remains email links. A browser journey against SAML and OIDC test identity providers at the network edge: a first sign-in creates a Contributor, a group claim maps another user to Admin, an enforced domain refuses an email link, and an IdP-side deactivation ends access at the next session check. |
