@@ -1,7 +1,7 @@
 import {ReleasePlanning} from '@/core/features/planning/panel'
 import { useState } from 'react'
 import { StatusDrafts } from '@/core/features/releases/ui/status-drafts'
-import { useSearch } from '@tanstack/react-router'
+import { useLocation, useSearch } from '@tanstack/react-router'
 import type { OperatorRoadmapCard, OperatorRoadmapStatus } from '@/core/shared/api/operator'
 import { OperatorPageHeader } from '@/core/app/ui/operator-page-header'
 import { useOperatorList, ListControls } from '@/core/features/workspace/ui/list-controls'
@@ -16,9 +16,9 @@ const statuses: readonly OperatorRoadmapStatus[] = ['exploring', 'planned', 'in_
 
 export function RoadmapPage() {
   const [generation, setGeneration] = useState(0)
-  const search = useSearch({ from: '/app/roadmap' })
-  const { active } = search
-  const shareQuery = roadmapShareQuery(search)
+  const { active } = useSearch({ from: '/app/roadmap' })
+  const { searchStr } = useLocation()
+  const shareQuery = roadmapShareQuery(searchStr)
   const [roadmap, retry, page] = useOperatorList<OperatorRoadmapCard>('/api/operator/roadmap')
   const refresh = () => { retry(); setGeneration(value => value + 1) }
   const visibleRoadmap = roadmap.kind === 'ready' && active ? roadmap.data.filter((item) => item.status === 'planned' || item.status === 'in_progress') : roadmap.kind === 'ready' ? roadmap.data : []

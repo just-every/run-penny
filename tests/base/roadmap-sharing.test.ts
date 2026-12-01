@@ -56,6 +56,7 @@ it('[ROAD-013] shares and exports the same filtered page with an explicit field 
   expect(parseCsv(await (await read(csv + tagged)).text())).toEqual(expected)
   const formula = await read(csv + '?item=formula')
   expect(parseCsv(await formula.text())).toEqual([{ title: "'=1+2", summary, status: 'in_progress' }])
+  expect(parseCsv(await (await read(csv + '?item=shipped&active=true')).text())).toEqual([])
   expect(parseCsv(await (await read(csv + '?q=absent')).text())).toEqual([])
 
   for (const route of [share, csv]) {
@@ -65,6 +66,8 @@ it('[ROAD-013] shares and exports the same filtered page with an explicit field 
     expect(await denied.json()).toEqual({ error: 'unauthenticated' })
   }
   const url = '/app/roadmap/share' + query
+  expect((await call(share, {}, operator)).status).toBe(404)
+  expect((await call(share, {}, { ...operator, Origin: 'https://outside.test' })).status).toBe(403)
   const deniedDocument = await call(url, undefined, { Accept: 'text/html' })
   expect(deniedDocument.status).toBe(302)
   expect(deniedDocument.headers.get('Location')).toBe('/signin')

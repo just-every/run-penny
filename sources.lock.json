@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4567ca8a9767985245d3f200dc95ddd7d5d242aab6b677d3f9f4c6579a08a1a7",
+      "sha256": "5a04ad0bf64f2ebf51ed91f6dc3a83baa8a2ffe96772f2223caffe867fff8cce",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7578,7 +7578,7 @@
       "executable": false
     },
     "src/core/features/roadmap/share-view.ts": {
-      "sha256": "1c7545a8af0670943e9baa15a63370de9ba4a6b1f54ca3cbe30304f8bcbf8cb5",
+      "sha256": "66ea55dec7b176dfa9f63792ec29aee795d89aa0afae1b06a414a0d1d43e1ec3",
       "executable": false
     },
     "src/core/features/roadmap/status-roadmap-settings.ts": {
@@ -7610,7 +7610,7 @@
       "executable": false
     },
     "src/core/features/roadmap/ui/roadmap-page.tsx": {
-      "sha256": "92b979e0de443b996d7310ba7a52bdfb9185df8e8e8c470040cac5933bc6db87",
+      "sha256": "4aa9be92d389b934800248639e89a663003f307b2789aa09d793d7b42471a216",
       "executable": false
     },
     "src/core/features/roadmap/ui/shared-roadmap-page.tsx": {
@@ -8830,7 +8830,7 @@
       "executable": false
     },
     "tests/base/roadmap-sharing.test.ts": {
-      "sha256": "a384b2dd9c85f810ec7f846cfd9ae64182020b5068683d68613d6932e2941e87",
+      "sha256": "8fd7786ab55788c80a16d3a47da73c3aeff343c402eeb9c9fcea5aab24cfc5dd",
       "executable": false
     },
     "tests/base/roadmap-update-publication.ts": {
@@ -9258,7 +9258,7 @@
       "executable": false
     },
     "tests/browser/roadmap-sharing.mjs": {
-      "sha256": "9c68bec0ad153a71f460fb9015e5459cc06b74edd12779af479a4c63722ef1e6",
+      "sha256": "bfc88fdb2184c6f63865524b3fba42231d1b7e7d41405e21d03892cc01345ba9",
       "executable": false
     },
     "tests/browser/route-review-data.mjs": {
