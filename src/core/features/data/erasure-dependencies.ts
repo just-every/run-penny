@@ -45,7 +45,6 @@ const edges = [
  ['penny_triage_reminders','comment_id','request_comments'],
  ['penny_note_mentions','note_id','request_notes'],
  ['request_notes','parent_note_id','request_notes'],
- ['penny_feedback_rules','owner_id','operators'],
  ['penny_feedback_capture_boards','evidence_id','evidence_items'],
  ['penny_board_owners','board_id','boards'],
  ['penny_request_owners','request_id','requests'],

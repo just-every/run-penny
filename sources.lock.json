@@ -4178,7 +4178,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "322e8bc901fbee858ed7626e3fe4befd081bf439619c9ae4a16ed01ca9aa8d95",
+      "sha256": "c310706cad71a994cc05fb717ee139364d8589747126b7a52ad42633617476fd",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -5446,7 +5446,7 @@
       "executable": false
     },
     "src/core/features/data/erasure-dependencies.ts": {
-      "sha256": "7816ab49cefbdc337a9ad6c753613a5907b8740aac0448886425703d851803fd",
+      "sha256": "bd7ae343e727d65f2c8b89db9936a02d6cef6d62d320421c8d532f5684665997",
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
@@ -5470,7 +5470,7 @@
       "executable": false
     },
     "src/core/features/data/operator-erasure.ts": {
-      "sha256": "6a756e73b7d02d21c88a0b53eafaed3fdf981d1e0dce40cce999d23c5a1a4733",
+      "sha256": "1079c29ea676e92356b7087dfa4ca2051afe4d2e25c761b258368278e764edcc",
       "executable": false
     },
     "src/core/features/data/original-files.ts": {
@@ -8542,7 +8542,7 @@
       "executable": false
     },
     "tests/base/feedback-routing.test.ts": {
-      "sha256": "79a1342a8b19fcfc50eb751ad68baaa6cbab4b53e3cbbfc64ec7671604bbe604",
+      "sha256": "2d15d0e921ab7df4756764e688a4a5652e8f64e8e25afac92e2827e86dbf1481",
       "executable": false
     },
     "tests/base/feedback-volume-report.test.ts": {
@@ -8850,7 +8850,7 @@
       "executable": false
     },
     "tests/base/segments.test.ts": {
-      "sha256": "dd10a921878cf7a11e3a4f15aa0942854714b6016e93af8de6b896c14f56c300",
+      "sha256": "a8ecd33a78e30076b36cf66d39cc2b34e1a534d08a796e3f4de0e3269410296b",
       "executable": false
     },
     "tests/base/subscription-fixture.ts": {
@@ -8858,7 +8858,7 @@
       "executable": false
     },
     "tests/base/support.ts": {
-      "sha256": "6cc3e1d6dce121193127d5fd2927624009126efc7262c0b2628c976bf9c558da",
+      "sha256": "295bf10069ae200de1f7958d3d1d2db66faea8847584bfc026a4007d5d94585e",
       "executable": false
     },
     "tests/base/triage-aging.test.ts": {
@@ -8882,7 +8882,7 @@
       "executable": false
     },
     "tests/base/weekly-summary-flow.ts": {
-      "sha256": "ec182fa847ae1da787b13dadc56a65836956046c3baf2b0c3ede6b0d9963447e",
+      "sha256": "75cf159cc2dc91d9c4c85925088bde52d22a3833919004e46f39eb63d02f136d",
       "executable": false
     },
     "tests/base/weekly-summary-portability.ts": {
@@ -8966,7 +8966,7 @@
       "executable": false
     },
     "tests/browser/feedback-routing.mjs": {
-      "sha256": "1f156d2b7ae52d7f790df8b0af1bb46079438ed9036365ea335005bf275fbf9d",
+      "sha256": "fc1673cf320b38287ac4c40159378818a52156e69ce898d9989c913979035fd6",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {

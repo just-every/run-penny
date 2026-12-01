@@ -18,11 +18,14 @@ it('[TRIAGE-003] previews draft rules without writes and routes new feedback onc
  const boardId = (await catalog(cookie)).boards.find(board => board.slug === boardSlug)!.id
  await assign('boards',boardSlug,member.id,cookie)
  const tag = await good('/api/operator/catalog/tags',{ name:'Private export follow-up' },cookie,'POST',201)
+ const privateName = 'Synthetic routing contact'
  const rules: FeedbackRule[] = [
   { sourceType:'portal_request',boardId,keyword:'csv export',action:{ kind:'owner',targetId:self.id } },
   { sourceType:'portal_request',boardId,keyword:'csv export',action:{ kind:'owner',targetId:member.id } },
   { sourceType:'interview',boardId,keyword:'csv export',action:{ kind:'tag',targetId:tag.id } },
   { sourceType:'interview',boardId,keyword:null,action:{ kind:'tag',targetId:tag.id } },
+  { sourceType:'portal_request',boardId,keyword:'tax reports',action:{ kind:'tag',targetId:tag.id } },
+  { sourceType:null,boardId:null,keyword:privateName,action:{ kind:'tag',targetId:tag.id } },
  ]
  const capture = (wording:string, board = boardSlug) => good<{id:string}>('/api/operator/evidence',{
   sourceType:'interview',wording,boardSlug:board,observedAt:new Date().toISOString(),
@@ -45,11 +48,13 @@ it('[TRIAGE-003] previews draft rules without writes and routes new feedback onc
  ].map(table => env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`)))).map(result => result.results)
  const adminEmail = 'routing-admin@example.test'
  await good('/api/operator/settings/operators',{ email:adminEmail },cookie,'POST',202)
- const token = new URL(messages.findLast(message => message.to === adminEmail)!.url).searchParams.get('token')!
- const adminSession = await call('/auth/confirm',{ token })
+ const confirmAdmin = () => call('/auth/confirm',{ token:new URL(messages.findLast(message => message.to === adminEmail)!.url).searchParams.get('token') })
+ expect((await confirmAdmin()).status).toBe(303)
+ await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE email=?").bind(adminEmail).run()
+ expect((await call('/api/auth/magic-link',{ email:adminEmail })).status).toBe(202)
+ const adminSession = await confirmAdmin()
  expect(adminSession.status).toBe(303)
  const admin = { Cookie:adminSession.headers.get('Set-Cookie')!.split(';')[0] }
- await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE email=?").bind(adminEmail).run()
  expect(await env.DB.prepare('SELECT id FROM operators WHERE email=?').bind(adminEmail).first()).toBeNull()
  const before = await snapshot()
  expect((await call(path,{ rules },cookie,'PUT')).status).toBe(409)
@@ -100,11 +105,37 @@ it('[TRIAGE-003] previews draft rules without writes and routes new feedback onc
  const noMatch = await submit('Sort the feedback list by date',crypto.randomUUID(),otherBoard)
  expect(await ownerOf('requests',noMatch.slug)).toBeUndefined()
  expect(await ownerOf('evidence',(await linkedEvidence(noMatch.slug))!)).toBeUndefined()
- expect((await env.DB.prepare('SELECT evidence_id,tag_id FROM evidence_tag_assignments').all()).results).toEqual([{ evidence_id:match.id,tag_id:tag.id }])
+ expect((await env.DB.prepare('SELECT evidence_id,tag_id FROM evidence_tag_assignments ORDER BY evidence_id').all()).results).toEqual(
+  [evidenceId,match.id].sort().map(evidence_id=>({evidence_id,tag_id:tag.id})),
+ )
+ expect((await env.DB.prepare(`SELECT r.slug,t.tag_id FROM request_tag_assignments t JOIN requests r ON r.id=t.request_id`).all()).results)
+  .toEqual([{slug:submissions[0].slug,tag_id:tag.id}])
  expect((await env.DB.prepare(`SELECT entity_id,action,json_extract(details_json,'$.position') AS position
-  FROM audit_entries WHERE actor_id='feedback-routing' ORDER BY action`).all()).results).toEqual([
+  FROM audit_entries WHERE actor_id='feedback-routing' ORDER BY action,position`).all()).results).toEqual([
   { entity_id:evidenceId,action:'triage.rule_assigned',position:1 },
   { entity_id:match.id,action:'triage.rule_tagged',position:3 },
+  { entity_id:evidenceId,action:'triage.rule_tagged',position:5 },
  ])
  expect((await call(`/api/public/requests/${submissions[0].slug}`)).status).toBe(404)
+ await good(`/api/operator/moderation/${submissions[0].slug}`,{ verdict:'approved',title:'Tax report export',description:'Export tax reports.',boardSlug,displayName:'Customer' },cookie)
+ const published = JSON.stringify(await good(`/api/public/requests/${submissions[0].slug}`))
+ for (const privateValue of [tag.id,'Private export follow-up',self.id]) expect(published).not.toContain(privateValue)
+
+ expect((await call(`/api/operator/settings/operators/${member.nativeId}`,{},cookie,'DELETE')).status).toBe(200)
+ const target = { table:'operators',id:member.id }
+ const erasure = await good<{planHash:string;counts:Record<string,number>;blockedCopies:unknown[]}>('/api/operator/data/erasure/preview',target,cookie)
+ expect(erasure.counts.penny_feedback_rules).toBe(1)
+ expect(erasure.blockedCopies).toEqual([])
+ expect(await good('/api/operator/data/erasure',{ ...target,planHash:erasure.planHash },cookie)).toMatchObject({ status:'complete' })
+ expect(await good<FeedbackRuleSettings>(path,undefined,cookie)).toMatchObject({ rules:[rules[0],...rules.slice(2)] })
+
+ await requester(privateName)
+ const personId = await env.DB.prepare('SELECT id FROM requesters WHERE display_name=?').bind(privateName).first('id')
+ const person = { table:'requesters',id:personId }
+ const copyPlan = await good<{planHash:string;blockedCopies:{table:string;key:string;resolvable?:boolean}[]}>('/api/operator/data/erasure/preview',person,cookie)
+ expect(copyPlan.blockedCopies).toEqual([expect.objectContaining({ table:'penny_feedback_rules',resolvable:true })])
+ const copies = copyPlan.blockedCopies.map(({table,key})=>({table,key,resolution:'rename',values:{keyword:'billing contact'}}))
+ expect(await good('/api/operator/data/erasure',{ ...person,planHash:copyPlan.planHash,copies },cookie)).toMatchObject({ status:'complete' })
+ const updated = await good<FeedbackRuleSettings>(path,undefined,cookie)
+ expect(updated).toMatchObject({rules:[rules[0],...rules.slice(2,-1),{...rules.at(-1),keyword:'billing contact'}]})
 })

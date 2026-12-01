@@ -448,3 +448,6 @@ precedence over a default owner, and each distinct matching private tag is
 applied once. Preview checks the latest unreviewed items without applying actions.
 Saving applies the rules to future feedback. Edit or remove any rule that
 references an unavailable target and preview the updated draft before saving.
+Erasing a former operator removes rules that would assign them. If a keyword
+repeats wording selected for erasure, the erasure preview offers the existing
+choice to redact or rename it.
