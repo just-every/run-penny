@@ -2143,7 +2143,7 @@ Core · target · **partial** · Rules D-4
 3. An auto-link rule on one fixture source links only above its threshold, marks and can undo each link, and changes no public payload.
 
 **Evidence.** `tests/browser/evidence-request-suggestions.mjs`; `tests/base/evidence-request-suggestions.test.ts`
-**Gap.** The inbox ranks up to three local request matches with matching terms and one-click Link and Dismiss actions. Dismissals persist across reload and archive restore. Linking creates one private evidence link without changing published request data, voting or notifying. Confidence, theme suggestions, the `links-v1` evaluation bars and owner-enabled auto-link rules remain open.
+**Gap.** The inbox ranks up to three local request matches across the full captured wording, with matching terms and one-click Link and Dismiss actions. Dismissals persist across reload and archive restore. Linking creates one private evidence link without changing published request data, voting or notifying. Confidence, theme suggestions, the `links-v1` evaluation bars and owner-enabled auto-link rules remain open.
 
 #### AI-003 — Duplicate sweep and merge proposals
 

@@ -6,9 +6,7 @@ export const inboxRequestEligibility=(alias:string)=>`${alias}.merged_into_reque
 type Candidate = {id:string;slug:string;showVoters:number;title:string;description:string}
 
 function prepareSuggestions(db:D1Database,title:string,operator:boolean,evidenceId?:string){
- // Captured wording can be much longer than a request title. Bound the
- // terms scored per item to keep the SQL and D1 parameter count predictable.
- const terms=evidenceId===undefined?lexicalTerms(title):lexicalTerms(title).filter(term=>term.length<=80).slice(0,48)
+ const terms=lexicalTerms(title)
  if(!terms.length)return null
  const limit=evidenceId===undefined?5:3
  const titleColumn=operator?'r.title':'r.public_title',descriptionColumn=operator?'r.description':'r.public_description'
@@ -22,8 +20,12 @@ function prepareSuggestions(db:D1Database,title:string,operator:boolean,evidence
  :operator?'r.merged_into_request_id IS NULL':`${publicRequestPredicate} AND b.archived_at IS NULL AND r.public_state!='unpublished'`}`
  // Indexed ASCII terms rank inside D1. Other wording retains the complete
  // matcher below; ASCII wording cannot match a non-ASCII query term.
- const asciiTerms=terms.filter(term=>/^[a-z0-9]+$/.test(term))
- const score=asciiTerms.map(()=>`CASE WHEN instr(terms,?)>0 THEN 1 ELSE 0 END`).join('+')||'0'
+ const asciiTerms=terms.filter(term=>/^[a-z0-9]+$/.test(term)).map(term=>` ${term} `)
+ // Captured excerpts can exceed D1's bind parameter limit. Pass their terms
+ // together so matches near the end of an excerpt still count.
+ const score=evidenceId===undefined
+  ? asciiTerms.map(()=>`CASE WHEN instr(terms,?)>0 THEN 1 ELSE 0 END`).join('+')||'0'
+  : '(SELECT count(*) FROM json_each(?) AS word WHERE instr(indexed.terms,word.value)>0)'
  const query=`WITH blocked AS MATERIALIZED (SELECT id,blocked_at FROM requesters WHERE blocked_at IS NOT NULL),
  indexed AS MATERIALIZED (${candidates}), ranked AS (
  SELECT id,(${score}) AS matches FROM indexed WHERE terms IS NOT NULL ORDER BY matches DESC,slug LIMIT ${limit}
@@ -31,7 +33,7 @@ function prepareSuggestions(db:D1Database,title:string,operator:boolean,evidence
  SELECT id FROM ranked WHERE matches>0 UNION ALL SELECT id FROM indexed WHERE terms IS NULL
  ) SELECT r.id,r.slug,b.show_voters AS showVoters,${titleColumn} AS title,${descriptionColumn} AS description
  FROM selected JOIN requests r ON r.id=selected.id JOIN boards b ON b.id=r.board_id`
- const statement=db.prepare(query).bind(...(evidenceId===undefined?[]:[evidenceId,evidenceId]),...asciiTerms.map(term=>` ${term} `))
+ const statement=db.prepare(query).bind(...(evidenceId===undefined?asciiTerms:[evidenceId,evidenceId,JSON.stringify(asciiTerms)]))
  const rank=(rows:Candidate[])=>rows.map(row=>{
   const words=new Set(lexicalTerms(`${row.title}\n${row.description}`))
   return {...row,matchedTerms:terms.filter(term=>words.has(term))}

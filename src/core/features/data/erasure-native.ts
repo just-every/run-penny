@@ -73,19 +73,28 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
  scope.literals=[...literals];scope.ids=[...ids]
  if(incremental&&scope.round.offset<tables.filter(table=>!importCustody(table.name)).length)return true
  delete scope.round
-  const evidenceLinks=[...data.request_evidence_links,...(data.request_evidence_contributions??[])]
+  const submissions=data.request_submission_keys??[]
+  const evidenceLinks=[...submissions,...data.request_evidence_links,...(data.request_evidence_contributions??[])]
   // A request and the evidence it was submitted or imported as are one person's
   // words: erasing either erases both. Evidence anyone else gave, linked to the
   // request, is theirs and stays.
   const imported=(request:Row,evidence:Row)=>(data.feedback_import_records??[]).some(record=>{const keys=String(record.row_keys_json);return keys.includes(JSON.stringify(request.id))&&keys.includes(JSON.stringify(evidence.id))})
-  const submitted=(request:Row|undefined,evidence:Row|undefined)=>!!request&&!!evidence&&(evidence.source_type==='portal_request'&&evidence.requester_id!==null&&evidence.requester_id===request.author_requester_id||imported(request,evidence))
+  const submitted=(request:Row|undefined,evidence:Row|undefined,link:Row)=>{
+   if(!request||!evidence)return false
+   if(imported(request,evidence))return true
+   if(evidence.source_type!=='portal_request')return false
+   const originals=submissions.filter(row=>row.evidence_id===evidence.id||row.request_id===request.id)
+   if(originals.length)return originals.some(row=>row.evidence_id===evidence.id&&row.request_id===request.id)
+   return evidence.requester_id!==null&&evidence.requester_id===request.author_requester_id
+    && evidence.created_at===request.created_at&&link.created_at===evidence.created_at
+  }
   for(const link of evidenceLinks)if(selected.requests.some(row=>row.id===link.request_id)){
    const evidence=data.evidence_items.find(row=>row.id===link.evidence_id),definition=tables.find(table=>table.name==='evidence_items')!
-   if(evidence&&submitted(data.requests.find(row=>row.id===link.request_id),evidence)&&!marked(definition,evidence)){selected.evidence_items.push(evidence);changed=true}
+   if(evidence&&submitted(data.requests.find(row=>row.id===link.request_id),evidence,link)&&!marked(definition,evidence)){selected.evidence_items.push(evidence);changed=true}
   }
   for(const link of evidenceLinks)if(selected.evidence_items.some(row=>row.id===link.evidence_id)){
    const request=data.requests.find(row=>row.id===link.request_id),definition=tables.find(table=>table.name==='requests')!
-   if(request&&submitted(request,data.evidence_items.find(row=>row.id===link.evidence_id))&&!keptAuthor(request,selected)&&!marked(definition,request)){selected.requests.push(request);changed=true}
+   if(request&&submitted(request,data.evidence_items.find(row=>row.id===link.evidence_id),link)&&!keptAuthor(request,selected)&&!marked(definition,request)){selected.requests.push(request);changed=true}
   }
   // Comparison snapshots inherit the evidence snapshot's erasure provenance.
   for(const snapshot of selected.decision_evidence_snapshots??[])for(const comparison of data.decision_bet_snapshots??[]){

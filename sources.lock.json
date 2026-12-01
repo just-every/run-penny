@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "30b17c432b7a6a169e2461520c28bb8e94056d0931bb9687a26669e5291b0937",
+      "sha256": "f8e91dc969a6995579b53763f58f6823b54c42b674b2be51bcfc56b238ff7663",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9177b041a4472b141f3ad8d312062f6814b390b956655a7b451618124829139d",
+      "sha256": "1789fa65ff273e8d9388e34b2c80a2c856a00b8989a566534fc722d7dd0c00b9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "72775d981ee7d89a2e7e63418a99696c0e3e33aba9d405e6624dce52b638b598",
+      "sha256": "5b5782456ebb0cda503a5c8f9ee91250f290b252ac720860b7238006661156c2",
       "executable": false
     },
     "DEMO.md": {
@@ -5450,11 +5450,11 @@
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
-      "sha256": "252532c890b7a87ae2a2767b28e18f7aa3c54cc5b155de787e9c4b0ed597832a",
+      "sha256": "ba49db33b6d5db5dfd3b4f38b96ff0d67fffdf83650870831202320f5474f8c6",
       "executable": false
     },
     "src/core/features/data/erasure-read.ts": {
-      "sha256": "b8fb0da3d0cc7aa3a00bd7b16b387e214f33f8c60f04ac024b9d1836fecd399e",
+      "sha256": "83fbbb981ea61d588c359339a7eae6b094553d69c5dc126646d757fe14c72dc2",
       "executable": false
     },
     "src/core/features/data/erasure-redaction.ts": {
@@ -7418,7 +7418,7 @@
       "executable": false
     },
     "src/core/features/requests/suggestions.ts": {
-      "sha256": "3a8d14ef4294b6bb24be0c62bf0a53fdcc13d9b7733881850e3a6fcb592b1de5",
+      "sha256": "9a6af47e216ec8fd2a245ab55f9da3b6e5e367685ded92d836d39b90c7a146ae",
       "executable": false
     },
     "src/core/features/requests/ui/attachment-recovery.tsx": {
@@ -7550,7 +7550,7 @@
       "executable": false
     },
     "src/core/features/requests/write-repository.ts": {
-      "sha256": "2dedef7e02a1bcf8ae51a598af24a7190abdfab2e9fcca7acf65bd5d2a73e797",
+      "sha256": "b2d688cbb60b7e8f9d9c94d1b7f1626a00f6c820230e5bb400b70a74ab370b2c",
       "executable": false
     },
     "src/core/features/roadmap/index.ts": {
@@ -8502,7 +8502,7 @@
       "executable": false
     },
     "tests/base/evidence-request-suggestions.test.ts": {
-      "sha256": "aefef9483bf66ab34a28c3da62472dde99716060eff5271b9416b8bd0161f237",
+      "sha256": "9ebaadccc763ff5dfedcb7f853f52757cdb5908943a878f94b41f20a14df2387",
       "executable": false
     },
     "tests/base/explicit-consent-board.ts": {
@@ -8946,7 +8946,7 @@
       "executable": false
     },
     "tests/browser/evidence-request-suggestions.mjs": {
-      "sha256": "a7f5ec9a4dac64db05fa8f4f16c2b863009192eec179eb4d54f075dc5a419ddc",
+      "sha256": "7cdf4590a5af84bbee092567a98980ec3a5d5f722f3010502cb86ddc136de491",
       "executable": false
     },
     "tests/browser/explicit-consent-board.mjs": {

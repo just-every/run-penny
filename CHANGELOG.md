@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inbox suggestions match the full captured excerpt. Suggestion links between portal submissions preserve each submission's own withdrawal and erasure custody. The Worker journey compares all dismissal fields and the evidence link after archive restore.
+
 - Show up to three requests related to each inbox item, ranked by shared terms. Operators can link a match as supporting evidence or dismiss it for the workspace. The browser journey passed at desktop and phone widths and covered both actions, reload persistence and unchanged public request data. Seven affected Worker tests passed, including populated upgrade, authorization, replay, archive restore and erasure. AI-002 is partial. Apply migration 0114 before running this source and keep the expanded schema on source rollback.
 
 - Turn mail on after an install with mail off. A deploy of an installation saved with `MAIL_PROVIDER=none` (or `later`) now accepts a sending provider as a settings change instead of refusing it as `saved-owner-configuration-conflict`: Run Edit Run's relay (`MAIL_PROVIDER=rer` with the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` that `rer business call mail.sender` gives) or the owner's own SendGrid or Resend (`MAIL_PROVIDER`, `MAIL_FROM`, `MAIL_API_KEY`), put in the deploy's environment or `--env-file` and deployed with `rer deploy`. The owner, timezone and any other saved setting must still match, and a switch between two sending providers is still refused. The switch is saved before the upload and is one way: correcting a mistyped sender or key afterwards, or going back to mail off, still needs a deliberate edit of the saved private settings in `.rer/deploy`. No migration.
