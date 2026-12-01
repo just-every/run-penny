@@ -16,7 +16,8 @@ substitute that name.
    For a local copy, stop the Worker and use `rer export --output exports/penny.rer`. For a hosted copy, the
    installation owner can use **Data → Export workspace** with a native email
    sign-in session. Keep the current source revision, archive and journal, and
-   your private configuration and deployment receipts separately. A product
+   your private configuration and deployment receipts separately. Record the source
+   timezone and quiet hours so you can apply them to the rehearsal installation. A product
    archive carries business data and saved product settings. Keep any full
    instance recovery materials under your own infrastructure's access controls.
    [Backup formats and restore order](data-ownership.md#choose-a-format)
@@ -24,7 +25,8 @@ substitute that name.
    or assign this rehearsal a different loopback port. Install dependencies at
    your **current** business revision and restore the archive into that
    worktree before setup. Claim a rehearsal owner there, complete first-run
-   setup, and check the restored data with mail suppressed. Stop dev before
+   setup with the recorded clock values, and check the restored data with mail
+   suppressed. Stop dev before
    replacing the source.
 
    ```bash
@@ -105,7 +107,8 @@ run applies the new migrations in place. The second confirms that repeating setu
 keeps the owner, saved settings and data. Start dev again. Verify a known record
 and original attachment, the public portal and a representative teammate
 operation. Take a fresh export and test its restore in another empty worktree.
-Run your changed-flow checks and `pnpm exec rer verify`.
+Run your changed-flow checks and `pnpm exec rer verify`, then commit the reviewed
+merge and record the incoming tag or commit for the next upgrade.
 
 Once the rehearsal passes, follow the incoming release's operation sequence for
 the live installation using the reviewed source and a current backup. Pausing

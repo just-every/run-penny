@@ -15,6 +15,7 @@ The archive is deliberately not an identity or installation backup.
 - **Sign-in authority.** Operator and requester sessions, sign-in links, tokens and rate-limit records are not carried over. Restored credentials are disabled, so everyone signs in again. A new copy keeps its own operator bootstrap.
 - **Secrets.** `AUTH_SECRET`, `SETUP_TOKEN`, your mail provider key and webhook keys are not in the archive. Keep them yourself.
 - **Pending mail.** Queued notifications are held for review instead of being replayed, so a restore cannot email customers a second time. Local outbox messages are never included.
+- **Workspace time and quiet hours.** Record the source values before export and choose the destination values during setup or in Feedback settings.
 - **Migration records and locks.** These belong to the target installation.
 
 ## Limits
@@ -66,7 +67,7 @@ npm run data:import -- private/archive.json --journal private/latest-source-jour
 
 The journal is required, and it must be the latest one for that archive. Penny writes the files first, then applies the data in one step. If a step fails, it cleans up only what it created and keeps the maintenance lock until you resolve it. Writes elsewhere in the app are paused while an export or restore runs.
 
-For a streaming `.rer` archive, install dependencies in a fresh local checkout and place the journal sidecar beside the archive. Run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` before setup. Then run `pnpm exec rer setup --owner-email EMAIL` and `pnpm exec rer dev` to claim and configure the destination owner. Keep the restored values shown during first-run setup if they still apply. Local data lives in `.wrangler/state`.
+For a streaming `.rer` archive, install dependencies in a fresh local checkout and place the journal sidecar beside the archive. Run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` before setup. Then run `pnpm exec rer setup --owner-email EMAIL` and `pnpm exec rer dev` to claim and configure the destination owner. Verify the prefilled company name and postal address. Enter the timezone and quiet hours you recorded from the source if the destination uses the same policy. Local data lives in `.wrangler/state`.
 
 If a restore is interrupted:
 

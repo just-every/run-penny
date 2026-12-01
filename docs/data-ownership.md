@@ -24,7 +24,9 @@ original R2 objects, subject to the limits below. Keep the archive, latest
 journal and exact source revision under private custody. Retain business source
 changes, deployment receipts and private installation configuration separately.
 The destination needs its own owner and member invitations, provider credentials
-and sign-in configuration. Archived pending or ambiguous effects stay held.
+and sign-in configuration. Record the source timezone and requester quiet hours
+before export. The workspace clock belongs to the installation and stays out of
+both archive formats. Archived pending or ambiguous effects stay held.
 
 ### Rehearse a local streaming restore
 
@@ -44,9 +46,9 @@ pnpm exec rer setup --owner-email recovery-owner@example.test --port 8791
 pnpm exec rer dev
 ```
 
-Open the destination's private sign-in link and finish first-run setup. If you
-want to preserve the restored settings, enter the restored workspace timezone
-and quiet hours when prompted. Check a known request and its category, the
+Open the destination's private sign-in link and finish first-run setup. The
+restored company name and postal address are prefilled. Enter the timezone
+and quiet hours you recorded from the source, or select the destination's policy. Check a known request and its category, the
 portal appearance, and the contents of a known original attachment before
 reconnecting providers. Reinvite the team and reconcile held work. Keep each
 archive with its latest source journal. If the source has erased records since

@@ -3502,11 +3502,11 @@
       "executable": false
     },
     "docs/data-ownership.md": {
-      "sha256": "84a8217c3ef2111d769c58ad04cc1228ff5ba29c72a8286f3526d46e0d52f4ae",
+      "sha256": "0a55e663fba782b07d85e2626fbd81cd34c8278bfe32fe0034de29e4f7e8bc3f",
       "executable": false
     },
     "docs/DATA.md": {
-      "sha256": "1d91a1446cdec73dfd07b825349c19b811fb4a9e5488b3ac04d95b00fd494a54",
+      "sha256": "3bca8535cc62f294a2bf165c13af1890edaec06824a14c17cfc0d3defaebb578",
       "executable": false
     },
     "docs/decision-loop-acceptance.md": {
@@ -3530,7 +3530,7 @@
       "executable": false
     },
     "docs/downstream-upgrades.md": {
-      "sha256": "17f31b1a730ec510cc88c3c5745b92bec5d36048405c1d090afd79dec3a0c2a5",
+      "sha256": "ed31781bb5b21df43d363b6611e7abcc6369c653b3631e6067cce4654af5522a",
       "executable": false
     },
     "docs/EMAIL.md": {
@@ -3662,7 +3662,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "ca6357941feb1d70f008b804eb2abb17f4481f0f466b770df627052f2c8338bf",
+      "sha256": "f57488da777aa888282ef4e4bac3c06214bbfe57e314d7a033b535ca8accc03d",
       "executable": false
     },
     "examples/host-identity/embed.js": {
@@ -5566,7 +5566,7 @@
       "executable": false
     },
     "src/core/features/data/ui/data-page.tsx": {
-      "sha256": "60dc4aaf445eb870d413c9f0aaa97c4865be2be72ba02ab4f59bb6caa4373287",
+      "sha256": "9a0f8d4f3d557a65c96c5f88c72824a768ec17ecd436afbb20e8608eb661aee0",
       "executable": false
     },
     "src/core/features/data/ui/erasure-card.tsx": {

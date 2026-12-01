@@ -52,9 +52,10 @@ brand with the business revision because the portal name comes from source.
    backups, so invite only crew leads you trust with those actions.
 4. Take the [streaming archive and journal](../../docs/data-ownership.md#choose-a-format).
    Restore them into a fresh copy of the same business revision before setup.
-   Claim a destination owner and finish first-run setup with the restored
-   business details and clock. Compare the request and category, portal
-   appearance and quiet hours. Reinvite Casey on the destination.
+   Claim a destination owner and verify the prefilled business details during
+   first-run setup. Set `America/Los_Angeles` and **18:00–07:00** again. The
+   workspace clock belongs to the installation. Compare the request and
+   category, portal appearance and quiet hours. Reinvite Casey.
 5. Start from the exact tag or commit recorded for your business copy and
    follow the [upgrade rehearsal](../../docs/downstream-upgrades.md). Repeat
    the same readback after the release's migrations run.
