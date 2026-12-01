@@ -15,7 +15,7 @@ use private/no-store headers.
 | --- | --- | --- |
 | Review or move request rows to a spreadsheet | **Feedback settings → Boards → Export requests with categories (CSV)** | Use the CSV for analysis or map it to the receiving system. It contains request rows and category names. |
 | Back up a small workspace in the browser | **Data → Download backup** saves one `.json` bundle with product records, original files and an embedded erasure journal. | Finish setup on an empty destination, then use **Data → Restore a backup**. Add the source's separately saved latest journal if the bundle's journal might be old. |
-| Take the streaming archive from a stopped local copy | `pnpm exec rer export --output private/penny.rer` writes an archive and a `.rer.erasure-journal.json` sidecar. | Install dependencies in a fresh checkout and run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` **before setup**. Keep the sidecar beside the archive, with matching filename. |
+| Take the streaming archive from a stopped local copy | `pnpm exec rer export --output exports/penny.rer` writes an archive and a `.rer.erasure-journal.json` sidecar. | Install dependencies in a fresh checkout and run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` **before setup**. Keep the sidecar beside the archive, with matching filename. Inside the checkout, streaming output belongs under `exports/`; for a private directory elsewhere, use an absolute path. |
 | Take the streaming archive from a running hosted copy | In a native email sign-in session as installation owner, use **Data → Export workspace**. Save the `.rer` archive and journal, then click **Finish export** to release the workspace. | Use the same local `rer import` procedure as for a stopped local copy. |
 | Script a bounded JSON export | `npm run data:export` writes a JSON archive and separate journal. | Use `npm run data:import` against a running empty, migrated destination with its own sign-in session, or select both JSON files in **Data → Restore a backup**. |
 
@@ -35,11 +35,11 @@ pnpm are installed at the versions pinned by the destination checkout.
 ```bash
 # From the source checkout
 pnpm exec rer dev --stop
-pnpm exec rer export --output private/penny.rer
+pnpm exec rer export --output exports/penny.rer
 
 # From the empty destination checkout
 pnpm install --frozen-lockfile
-pnpm exec rer import --input /absolute/path/to/source/private/penny.rer --yes
+pnpm exec rer import --input /absolute/path/to/source/exports/penny.rer --yes
 pnpm exec rer setup --owner-email recovery-owner@example.test --port 8791
 pnpm exec rer dev
 ```

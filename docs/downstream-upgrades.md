@@ -13,7 +13,7 @@ substitute that name.
    [the changelog](../CHANGELOG.md) at the incoming tag. Check the minimum version,
    new installation settings, pinned tools and any special migration steps.
 2. Take a product archive and its current erasure journal before changing source.
-   For a local copy, stop the Worker and use `rer export`. For a hosted copy, the
+   For a local copy, stop the Worker and use `rer export --output exports/penny.rer`. For a hosted copy, the
    installation owner can use **Data → Export workspace** with a native email
    sign-in session. Keep the current source revision, archive and journal, and
    your private configuration and deployment receipts separately. A product

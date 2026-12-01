@@ -36,6 +36,7 @@ rer-package/
 
 # Private operator files (session cookie, archives, erasure journals)
 /private/
+/exports/
 
 # Throwaway demo data
 .rer/demo/

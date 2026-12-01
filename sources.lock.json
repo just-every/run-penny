@@ -646,7 +646,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "3e064ff997c990c03ccc0aa9b0726fb525976ad8991aa2d24d8f50cf2b25b81c",
+      "sha256": "545ee117066c024eff93e1601342b2430c834498a3d0e4be753d8dcb017d3d51",
       "executable": false
     },
     ".node-version": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ea4ee2810c44f63cba0eb286398d84eb18986d81962898b7af2548b2fbd5dcab",
+      "sha256": "2a62aa03c71cc598761a6fffc199401e8836a4e594f38747215f1ece818ea39b",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3502,7 +3502,7 @@
       "executable": false
     },
     "docs/data-ownership.md": {
-      "sha256": "db9d3483a5c6b24b26864f52fdbb64ed0e1d53b261a2edc21a737acfa4bb9273",
+      "sha256": "84a8217c3ef2111d769c58ad04cc1228ff5ba29c72a8286f3526d46e0d52f4ae",
       "executable": false
     },
     "docs/DATA.md": {
@@ -3530,7 +3530,7 @@
       "executable": false
     },
     "docs/downstream-upgrades.md": {
-      "sha256": "e330ed7758efdf57205bc18908db7787e857170d10c32439b1160564eee7b84e",
+      "sha256": "bd5cdb2de5edc8daed66f152d5ca206813b81359306f4a5f9c5213a7e5987b60",
       "executable": false
     },
     "docs/EMAIL.md": {
@@ -5594,7 +5594,7 @@
       "executable": false
     },
     "src/core/features/data/ui/restore-card.tsx": {
-      "sha256": "28a67f06a3f297a1d575cc4f197a4899ff3285b0b59edaa27a4ce6bd544a21ba",
+      "sha256": "1297abdfc31321292edcf900ada5d326936d1ac7bb1956a0666e7721b080fc44",
       "executable": false
     },
     "src/core/features/data/ui/status-line.tsx": {
