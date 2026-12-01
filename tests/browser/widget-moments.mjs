@@ -12,21 +12,17 @@ const widget = await readFile(new URL('../../integrations/widget/index.js', impo
 const axe = await readFile(new URL('../../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8')
 const host = createServer((request, response) => {
   const script = request.url === '/widget.js'
-  response.writeHead(200, {'Content-Type': script ? 'text/javascript' : 'text/html'})
+  response.writeHead(200, {
+    'Content-Type': script ? 'text/javascript' : 'text/html',
+    'Content-Security-Policy': `default-src 'none'; script-src 'self' 'nonce-widget-fixture'; frame-src ${runtime.origin}`,
+  })
   response.end(script ? widget : fixture)
 })
 const setupToken = randomUUID()
 const runtime = await startBrowserRuntime({bindings: {SETUP_TOKEN: setupToken}})
-let browser
-try {
-  host.listen(0, '127.0.0.1')
-  await once(host, 'listening')
-  const {origin} = runtime
-  const hostOrigin = `http://localhost:${host.address().port}`
-  const fixtureUrl = `${hostOrigin}/?penny=${encodeURIComponent(origin)}&query=host-private-search-term`
-  const promptPath = '/api/integrations/widget/prompt'
-  const cancellationUrl = `${origin}${promptPath}?moment=cancellation`
+const promptPath = '/api/integrations/widget/prompt'
 
+async function claimOwner(origin, companyName) {
   const boot = await fetch(origin + '/auth/bootstrap', {
     method: 'POST', redirect: 'manual',
     headers: {Origin: origin, 'Content-Type': 'application/json'},
@@ -38,7 +34,7 @@ try {
     method: 'POST', redirect: 'manual',
     headers: {Origin: origin, Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded'},
     body: new URLSearchParams({
-      confirm: 'yes', companyName: 'Harbor Analytics', postalAddress: '14 Market Street, Boston MA 02110',
+      confirm: 'yes', companyName, postalAddress: '14 Market Street, Boston MA 02110',
       timezone: 'UTC', quietEnabled: 'yes', quietStart: '20', quietEnd: '8',
     }),
   })
@@ -47,6 +43,18 @@ try {
     method: 'PUT', headers: {Origin: origin, Cookie: cookie, 'Content-Type': 'application/json'},
     body: JSON.stringify({publicOriginAllowlist}),
   })
+  return {cookie, configure}
+}
+
+let browser
+try {
+  host.listen(0, '127.0.0.1')
+  await once(host, 'listening')
+  const {origin} = runtime
+  const hostOrigin = `http://localhost:${host.address().port}`
+  const fixtureUrl = `${hostOrigin}/?penny=${encodeURIComponent(origin)}&query=host-private-search-term`
+  const cancellationUrl = `${origin}${promptPath}?moment=cancellation`
+  const {cookie, configure} = await claimOwner(origin, 'Harbor Analytics')
   const frameHeaders = {Referer: hostOrigin + '/', 'Sec-Fetch-Dest': 'iframe'}
   assert.equal((await fetch(cancellationUrl, {headers: frameHeaders})).status, 403)
   assert.equal((await configure([hostOrigin])).status, 200)
@@ -96,24 +104,43 @@ try {
         assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width)
         assert.ok(await prompt.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         const answer = `${item.answer} (${width})`
-        await frame.getByRole('textbox', {name: 'Your feedback'}).fill(answer)
+        const textbox = frame.getByRole('textbox', {name: 'Your feedback'})
+        const limit = await textbox.evaluate(input => input.maxLength)
+        const extra = 'More context. '
+        const fullAnswer = width === 1440 && item === cases[1]
+          ? `${answer}\n${extra.repeat(Math.ceil(limit / extra.length)).slice(0, limit - answer.length - 2)}.`
+          : answer
+        await textbox.fill(fullAnswer)
         const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes(promptPath))
         await frame.getByRole('button', {name: 'Send feedback'}).click()
         const result = await submitted
         assert.equal(result.status(), 200)
+        assert.equal(await runtime.db.prepare(`
+          SELECT v.wording FROM evidence_versions v JOIN evidence_items e ON e.id=v.evidence_id
+          WHERE e.source_label=? AND substr(v.wording,1,length(?))=?
+        `).bind(item.label, answer, answer).first('wording'), fullAnswer)
         assert.equal(result.headers()['cache-control'], 'no-store')
         assert.equal(result.headers()['set-cookie'], undefined)
         await expect(frame.getByRole('heading', {name: 'Thank you for your feedback'})).toBeVisible()
 
-        const replay = request => fetch(result.url(), {
-          method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded', ...request},
+        const replay = (targetOrigin, headers = {}) => fetch(new URL(promptPath + new URL(result.url()).search, targetOrigin), {
+          method: 'POST', headers: {Origin: targetOrigin, 'Content-Type': 'application/x-www-form-urlencoded', ...headers},
           body: result.request().postData(),
         })
         if (width === 1440 && item === cases[0]) {
-          assert.equal((await replay({Origin: hostOrigin})).status, 403)
-          assert.equal((await replay({})).status, 200)
+          assert.equal((await replay(origin, {Origin: hostOrigin})).status, 403)
+          assert.equal((await replay(origin)).status, 200)
+          const other = await startBrowserRuntime({bindings: {SETUP_TOKEN: setupToken}})
+          try {
+            const {configure: configureOther} = await claimOwner(other.origin, 'Aspen Books')
+            assert.equal((await configureOther([hostOrigin])).status, 200)
+            assert.equal((await replay(other.origin)).status, 403, 'A prompt belongs to the installation that issued it')
+            assert.equal(await other.db.prepare("SELECT count(*) n FROM evidence_items WHERE source_label LIKE 'Widget · %'").first('n'), 0)
+          } finally {
+            await other.close()
+          }
           assert.equal((await configure([])).status, 200)
-          assert.equal((await replay({})).status, 403)
+          assert.equal((await replay(origin)).status, 403)
           assert.equal((await configure([hostOrigin])).status, 200)
         }
         await close.click()

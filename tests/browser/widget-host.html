@@ -7,7 +7,7 @@
     <button id="cancel" disabled>Cancel subscription</button>
     <button id="search" disabled>Run search</button>
   </main>
-  <script type="module">
+  <script type="module" nonce="widget-fixture">
     import {createPennyWidget} from '/widget.js'
     const penny = createPennyWidget({origin: new URL(location.href).searchParams.get('penny')})
     for (const [id, moment] of [['cancel', 'cancellation'], ['search', 'failed-search']]) {

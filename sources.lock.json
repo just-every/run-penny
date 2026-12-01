@@ -671,7 +671,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "07931a32501032445ea3c975984f0791c190765ae4c99b70dda1c2a9f9c0187d",
+      "sha256": "2129a4a8d2486d0f8a7410f63ba230d6c74db6fb4c4f56d957775c382005f2a1",
       "executable": false
     },
     "agent-surface.json": {
@@ -3411,7 +3411,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d1d13ff83be5d8b149088f84fbb08fd91b0a088077bf7c6154e59f2bd3c724df",
+      "sha256": "059c7bd6bcedc0ef1e97a77f5d5c6550102a85927ec7fe32e070a89fdeee81a7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3423,7 +3423,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1e2d7077323344b7d03c4b7fca42f42f9e66bdd673cdf933a36e125b1924a394",
+      "sha256": "e9985200c16f8a4c2e1524c209d55fff40eb8fe804c44c9ac631c581b4e912c6",
       "executable": false
     },
     "DEMO.md": {
@@ -5943,7 +5943,7 @@
       "executable": false
     },
     "src/core/features/evidence/moment-routes.ts": {
-      "sha256": "8e64f25ad5e27ee2dbdb5a7984169d9f2585d64853e55c4b038797b0cae9206f",
+      "sha256": "2aa6181390e1db216b3593b8c874e3c54c881ffd2aade6cb40cb9a484923eb70",
       "executable": false
     },
     "src/core/features/evidence/observed-time.ts": {
@@ -7767,7 +7767,7 @@
       "executable": false
     },
     "src/core/features/settings/ui/frame-settings.tsx": {
-      "sha256": "2df9d343b76e1a8a78c066f016df99913c5c65ee70d1f0d645ac9791a8538799",
+      "sha256": "e1a73804c87fe1aca579c7503e13239fa6b0fd1f694b764d745a41524c077416",
       "executable": false
     },
     "src/core/features/settings/ui/mail-identity-settings.tsx": {
@@ -9287,11 +9287,11 @@
       "executable": false
     },
     "tests/browser/widget-host.html": {
-      "sha256": "c046c629d88ea66fe58b6aed2b4112a456e136da51df75abddc810dfa125752d",
+      "sha256": "609b8f25d95b6391daab7f73fcb4ba2bc7c642f2171e524ce40a0b6d2700b478",
       "executable": false
     },
     "tests/browser/widget-moments.mjs": {
-      "sha256": "3ec064c395f72be1e6d4ba2471ebdd9a0ae5df9d8da241b11ed25fde5a5ffdda",
+      "sha256": "fef553c5063f48bb14f091544478b908cb9292f9097cbd547706247b76c9362e",
       "executable": false
     },
     "tests/browser/workspace-clock.mjs": {

@@ -12,8 +12,8 @@ const systemActor = 'widget-moment'
 const promptLifetime = 30 * 60 * 1000
 const disclosure = 'Optional. Your response goes privately to the team.'
 
-function signPrompt(secret: string, moment: Moment, parent: string, id: string, expires: number) {
-  return sign(secret, `${systemActor}:${JSON.stringify([moment, parent, id, expires])}`)
+function signPrompt(secret: string, origin: string, moment: Moment, parent: string, id: string, expires: number) {
+  return sign(secret, `${systemActor}:${JSON.stringify([origin, moment, parent, id, expires])}`)
 }
 
 function allowedParent(request: Request, allowlist: string[]): string | null {
@@ -37,6 +37,7 @@ const received = () => promptPage('Thank you for your feedback', 'Your response 
 export function registerMomentRoutes(app: Hono<OperatorMutationEnvironment>) {
   app.on(['GET', 'POST'], momentPromptPath, async c => {
     const request = c.req.raw
+    const origin = new URL(request.url).origin
     const moment = c.req.query('moment') ?? ''
     if (!isMoment(moment)) return unavailable(404)
 
@@ -50,11 +51,11 @@ export function registerMomentRoutes(app: Hono<OperatorMutationEnvironment>) {
       const parent = allowedParent(request, allowlist)
       if (!parent) return unavailable(403)
       const id = createUlid(), expires = Date.now() + promptLifetime
-      const signature = base64urlEncode(await signPrompt(secret, moment, parent, id, expires))
+      const signature = base64urlEncode(await signPrompt(secret, origin, moment, parent, id, expires))
       return promptPage(question, disclosure, 200, {parent, prompt: `${id}.${expires}.${signature}`})
     }
 
-    if (request.headers.get('Origin') !== new URL(request.url).origin) return unavailable(403)
+    if (request.headers.get('Origin') !== origin) return unavailable(403)
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') return unavailable(400)
     let fields: URLSearchParams
     try {
@@ -71,9 +72,11 @@ export function registerMomentRoutes(app: Hono<OperatorMutationEnvironment>) {
     const expires = Number(expiry)
     const signed = base64urlDecode(signature)
     if (expires <= Date.now() || !signed) return unavailable(403)
-    if (!equalBytes(signed, await signPrompt(secret, moment, parent, id, expires))) return unavailable(403)
+    if (!equalBytes(signed, await signPrompt(secret, origin, moment, parent, id, expires))) return unavailable(403)
 
-    const answer = rawAnswer.trim()
+    // A native form sends CRLF for each line break. Match the textarea's length
+    // and preserve its original line breaks in evidence and retry forms.
+    const answer = rawAnswer.replace(/\r\n?/g, '\n').trim()
     if (!answer || answer.length > answerLimit) {
       return promptPage(question, disclosure, 400, {parent, prompt, error: 'Enter a short answer before sending.'})
     }

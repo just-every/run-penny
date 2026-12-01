@@ -2035,7 +2035,7 @@ Core · target · **done**
 2. Their answers arrive as evidence tagged with the moment.
 3. The widget sends nothing to Penny until a call is made.
 
-**Evidence.** `integrations/widget/index.js`; `src/core/features/evidence/moment-routes.ts`; `tests/browser/widget-moments.mjs` checks cancellation and failed search at desktop and phone widths, private labeled inbox evidence, and zero Penny requests before capture.
+**Evidence.** `integrations/widget/index.js`; `src/core/features/evidence/moment-routes.ts`; `tests/browser/widget-moments.mjs` checks cancellation and failed search at desktop and phone widths, private labeled inbox evidence, zero Penny requests before capture, installation isolation and multiline answers at the form limit.
 **Gap.** None.
 
 #### WIDGET-006 — Portal domain and audiences
