@@ -100,6 +100,7 @@ export interface OperatorReleaseCard {
 export interface OperatorReleaseDetail extends OperatorReleaseCard {
   readonly tagIds: readonly string[]
   readonly targetIds: readonly string[]
+  readonly notifySubscribers: boolean
   readonly deliveryCounts: import('@/core/features/releases/counts').DeliveryCounts
   readonly body: string
   readonly setupUrl: string | null

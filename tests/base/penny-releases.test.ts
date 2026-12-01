@@ -4,6 +4,7 @@ import { call,env,requester } from './support'
 import { proveNativePreferenceWithdrawal } from './release-preference-stability'
 import { proveScheduledPublications,scheduleOriginalRelease } from './scheduled-publication-fixture'
 import { releaseGraph } from './release-fixture'
+import { announcementSubscriberNames,proveAnnouncementDelivery } from './release-announcement-fixture'
 import { captureReleaseSnapshots,changeSnapshotSources,provePendingPreferenceWithdrawal } from './release-snapshot-stability'
 import { graph,rows,runtime,time } from './notification-regression-fixture'
 import { createPennyRuntime } from '@/core/app/runtime'
@@ -35,8 +36,10 @@ async function addSecondReleaseTarget(g:Awaited<ReturnType<typeof releaseGraph>>
  ])
  await json(await call(`/api/operator/releases/${g.draft.slug}`,{...g.input,targetIds:['release-item','second-item']},g.operator,'PATCH'))
 }
-it('[REL-003 REL-014] clock-advanced scheduled releases and status updates publish once, cancel, notify failures and round-trip; corrections preserve snapshots',async()=>{
+it('[REL-003 REL-014 REL-018] clock-advanced publication, corrections and announcement mail preserve once-only snapshots',async()=>{
  const g=await votedReleaseGraph(),secret='Confidential billing tag'
+ const announcementSubscribers=[]
+ for(const name of announcementSubscriberNames)announcementSubscribers.push(await requester(name))
  // [EVID-009 REL-001] Attach a private tag before this release is scheduled.
  const tag=await json<{id:string}>(await call('/api/operator/catalog/tags',{name:secret},g.operator),201)
  await json(await call(`/api/operator/releases/${g.draft.slug}`,{...g.input,tagIds:[tag.id]},g.operator,'PATCH'))
@@ -121,7 +124,30 @@ it('[REL-003 REL-014] clock-advanced scheduled releases and status updates publi
  expect((await call('/api/public/requester/activity',undefined,g.person)).status).toBe(200)
  expect(await capture.list()).toEqual(captured)
  expect(fetch).toHaveBeenCalledTimes(2)
+ await proveAnnouncementDelivery(g,announcementSubscribers,cron,capture)
  await proveScheduledPublications(g,nextDay,clock,cron,capture)
+})
+it('[REL-002 REL-014 REL-018] a scheduled targeted release that loses its target fails without notifying updates subscribers',async()=>{
+ const g=await releaseGraph()
+ await json(await call('/api/public/updates/subscription',{subscribed:true},g.person,'PATCH'))
+ await json(await call('/api/operator/settings/workspace-clock',{timezone:'UTC',quietEnabled:false,quietStart:20,quietEnd:8},g.operator,'PUT'))
+ const due=new Date(Date.now()+3_600_000)
+ due.setUTCSeconds(0,0)
+ const releasePath=`/api/operator/releases/${g.draft.slug}`
+ await json(await call(releasePath+'/schedule',{localTime:due.toISOString().slice(0,16)},g.operator))
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM release_draft_mappings WHERE release_id=?').bind(g.draft.id),
+  env.DB.prepare('DELETE FROM release_targets WHERE release_id=?').bind(g.draft.id),
+ ])
+ expect((await call(releasePath+'/publish',{},g.operator)).status).toBe(422)
+ const tick=()=>runNotificationSchedule(createScheduledController({scheduledTime:due.getTime(),cron:'* * * * *'}),env)
+ await tick()
+ await tick()
+ expect((await call(`/api/public/releases/${g.draft.slug}`)).status).toBe(404)
+ expect(await rows('release_recipient_snapshots')).toEqual([])
+ expect(await rows('notification_outbox')).toEqual([])
+ const notices=await json<{mentions:{kind:string;body:string}[]}>(await call('/api/operator/discussion/mentions',undefined,g.operator))
+ expect(notices.mentions).toEqual([expect.objectContaining({kind:'publication',body:expect.stringContaining('target')})])
 })
 it('[REL-004 REL-012 REQ-025] request mute retains update subscription and global unsubscribe withdraws permission while preserving votes, follows and release snapshots through request merge and roadmap relink',async()=>{
  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(vi.getRealSystemTime()).setUTCHours(12,0,0,0))

@@ -728,6 +728,12 @@
       "name": "0124_comment_upload_custody.sql",
       "sha256": "ed3df573b7dcec9035fad287f2e6a550a5f0a5ce59b2c86f0f27bd27d10bc6ef",
       "sql": "-- Pending comment images have no comment row until their bytes are committed.\nALTER TABLE request_attachment_uploads ADD COLUMN requester_id TEXT REFERENCES requesters(id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0125_release_announcements.sql",
+      "sha256": "445f09365e60e3535592a0afb818061fb584d19a8de700b3c365fd0118e2d500",
+      "sql": "ALTER TABLE releases ADD COLUMN notify_subscribers INTEGER NOT NULL DEFAULT 1 CHECK (notify_subscribers IN (0, 1));\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

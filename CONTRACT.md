@@ -3271,8 +3271,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 23 | 75 | 67 | 165 |
-| All | 82 | 131 | 68 | 281 |
+| Target and push further | 23 | 76 | 66 | 165 |
+| All | 82 | 132 | 67 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3483,8 +3483,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `REL-015` | Rich changelog | target | done | `tests/base/rich-changelog.test.ts`; `tests/browser/rich-changelog.mjs` |  |
 | `REL-016` | Changelog distribution | target | partial | `src/core/features/releases/recipients.ts`; `tests/base/penny-releases.test.ts` | Subscriber email ships today. The feeds validate and list only published versions; a segment send reaches exactly the intersection of consent and segment. |
 | `REL-017` | Release notes from delivered work | target | missing |  | A Linear fixture completion drafts a release containing only approved wording and marked items. |
-| `REL-018` | Announcements | target | missing |  | Today every release needs a roadmap target; REL-014 supplies scheduling for the entry types this clause will add. An entry with no target publishes, appears on the changelog page, both feeds and the widget, and emails each updates subscriber once and nobody else; with Notify subscribers unticked it emails nobody; it shows no outcome prompt. |
-| `REL-019` | Request targets on any release | target | missing |  | Today every release needs a roadmap target. A release whose roadmap target is Planned is still refused; a release with an Open request target is refused unless Mark linked requests Shipped is ticked, which makes the request Shipped and adds its subscribed voters to the snapshot once each. |
+| `REL-018` | Announcements | target | partial | `tests/base/penny-releases.test.ts`; `tests/browser/loopjourney-release.mjs` | Operators can publish or schedule a labeled announcement on the changelog, with default-on subscriber email and no outcome prompt. Announcement delivery through RSS, Atom, the changelog widget and segment-targeted sends remains open under REL-016 and WIDGET-003. |
+| `REL-019` | Request targets on any release | target | missing |  | A release whose roadmap target is Planned is still refused; a release with an Open request target is refused unless Mark linked requests Shipped is ticked, which makes the request Shipped and adds its subscribed voters to the snapshot once each. |
 | `DELIV-001` | Vector | target | missing |  | A journey against a Vector test installation creates an issue, maps its state change to the roadmap item and shows Penny's demand inside Vector. |
 | `DELIV-002` | Linear | target | partial | `src/core/features/integrations/tracker-service.ts`; `src/core/features/integrations/tracker-receiver.ts`; `tests/browser/integration-states.mjs` | Deliberate create and link, and signed private state receipts, ship today. Linear fixtures: create, link, state mapping, and the attachment updated when votes change. |
 | `DELIV-003` | Jira Cloud | target | partial | `src/core/features/integrations/tracker-service.ts`; `tests/browser/integration-states.mjs` | Deliberate create and link, and signed state receipts, ship today. Jira fixtures: create, link, status-category mapping, and panel content restricted for a role without commercial permission. |

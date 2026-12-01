@@ -1841,7 +1841,8 @@
       "author_operator_id",
       "published_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "notify_subscribers"
     ]
   },
   "request_attachment_uploads": {

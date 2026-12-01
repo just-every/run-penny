@@ -54,7 +54,7 @@ export async function requesterOutcomes(db:D1Database,slug:string,identity:Reque
  LEFT JOIN release_outcomes o ON o.release_version_id=t.version_id AND o.roadmap_item_id=t.roadmap_item_id
  AND o.requester_id IN(SELECT origin_id FROM requester_roots WHERE requester_id=?) AND ${latest}
  WHERE t.version_id=? ORDER BY t.roadmap_item_id`).bind(identity.requesterId,version.id).all<RequesterReleaseOutcomes['targets'][number]>()
- return {prompt:version.prompt||'Have you adopted this update?',targets:targets.results}
+ return {prompt:targets.results.length?(version.prompt||'Have you adopted this update?'):'',targets:targets.results}
 }
 export async function recordOutcome(database:DatabaseConnection,slug:string,identity:RequesterIdentity,input:OutcomeInput){
  const db=database.binding,version=await publication(db,slug),now=new Date().toISOString()

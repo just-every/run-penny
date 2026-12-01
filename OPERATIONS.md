@@ -405,6 +405,12 @@ Apply `0085_rich_changelog.sql` through `rer setup` or the existing hosted path.
 
 YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog documents, and load only after the reader chooses **Load video**. No provider account is required to publish Markdown, labels or local images. Keep the expanded schema on source rollback.
 
+## Standalone announcements
+
+Apply `0125_release_announcements.sql` through `rer setup` or the existing hosted path. Existing releases retain their published wording and recipient snapshots. Keep the expanded schema on source rollback. Local `rer import` can restore an older `.rer` archive from the known migration history and apply later migrations. For a version 1 JSON archive made before this migration, restore with the matching source revision, then upgrade the installation.
+
+In **Releases**, leave the roadmap targets unchecked, choose a public type or label and save the draft. Open it to publish immediately or schedule it in the workspace timezone. **Notify subscribers** defaults to on and uses the existing mail configuration and quiet hours. To publish with an empty recipient snapshot, untick **Notify subscribers** and save the draft before publishing or scheduling. If a targeted draft loses its last roadmap target, publication fails until an operator saves it with a replacement target or explicitly saves it as an announcement.
+
 ## Evidence summaries and reply drafts
 
 Expand **Evidence summary** on a request, decision or account, or **Reply draft** on a comment or inbox item. AI-010 selects the capability model, reserves the installation budget and applies the private-context policy. Drafts are editable client state, not stored conversations; only nonpersonal metered usage is retained. Every displayed citation is resolved again against current operator-visible records after the call. Unresolvable references are removed with a notice, and revoked authority or a changed data epoch refuses the result.

@@ -15,12 +15,13 @@ interface ScheduleResource {
   }
 }
 
-export function PublicationSchedule({ path, subject, revision, disabled = false, canSchedule = true }: {
+export function PublicationSchedule({ path, subject, revision, disabled = false, canSchedule = true, hasUnsavedChanges = false }: {
   readonly path: string
   readonly subject: 'Release' | 'Status update'
   readonly revision: unknown
   readonly disabled?: boolean
   readonly canSchedule?: boolean
+  readonly hasUnsavedChanges?: boolean
 }) {
   const [resource, reload, request] = useOperatorResource<ScheduleResource>(path)
   const previousRevision = useRef(revision)
@@ -43,6 +44,7 @@ export function PublicationSchedule({ path, subject, revision, disabled = false,
 
   const schedule = resource.kind === 'ready' ? resource.data.schedule : null
   const active = schedule?.state === 'scheduled'
+  const schedulingDisabled = busy || request.pending || disabled || hasUnsavedChanges
   return <section aria-label={`${subject} publication schedule`} className="mt-5 min-w-0 border-t border-penny-line pt-4">
     <h3 className="font-bold text-penny-ink">Schedule publication</h3>
     {resource.kind === 'loading' ? <p role="status" className="mt-2 text-sm text-penny-muted">Loading publication schedule…</p> : null}
@@ -56,12 +58,12 @@ export function PublicationSchedule({ path, subject, revision, disabled = false,
       </div> : null}
       {active ? <button type="button" disabled={busy || request.pending || disabled} onClick={() => void act(null)} className={`${secondaryButtonClass} mt-4 w-full sm:w-auto`}>{busy ? 'Cancelling…' : 'Cancel schedule'}</button> : canSchedule && schedule?.state !== 'published' ? <form aria-label={`Schedule ${subject.toLowerCase()}`} className="mt-4 space-y-3" onSubmit={event => {
         event.preventDefault()
-        if (busy || request.pending || disabled) return
+        if (schedulingDisabled) return
         void act(String(new FormData(event.currentTarget).get('localTime')))
       }}>
-        <label className={fieldLabelClass}>Publish at ({resource.data.timezone})<input required type="datetime-local" name="localTime" disabled={busy || request.pending || disabled} className={`${inputClass} mt-2 max-w-full`} /></label>
+        <label className={fieldLabelClass}>Publish at ({resource.data.timezone})<input required type="datetime-local" name="localTime" disabled={schedulingDisabled} className={`${inputClass} mt-2 max-w-full`} /></label>
         <p className="text-sm leading-6 text-penny-muted">Save any wording changes first. Publication checks run again at the scheduled time.</p>
-        <button disabled={busy || request.pending || disabled} className={`${secondaryButtonClass} w-full sm:w-auto`}>{busy ? 'Scheduling…' : 'Schedule publication'}</button>
+        <button disabled={schedulingDisabled} className={`${secondaryButtonClass} w-full sm:w-auto`}>{busy ? 'Scheduling…' : 'Schedule publication'}</button>
       </form> : null}
     </> : null}
     {message ? <p role="status" className="mt-3 text-sm font-semibold text-penny-ink">{message}</p> : null}

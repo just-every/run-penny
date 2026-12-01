@@ -65,6 +65,12 @@ export async function proveWeeklySummary(){
  await action(`/api/operator/requests/${g.requests[0].slug}/notes`,{body:'synthetic-penny-private internal commercial evidence'})
  await action(`/api/operator/requests/${g.requests[1].slug}/status-updates`,{status:'planned',body:'Unfollowed request public change',idempotencyKey:crypto.randomUUID()})
  await weeklyRelease(g.operator,g.requests[0].id)
+ const announcementBodies=['Subscriber announcement wording','Silent announcement wording']
+ for(const [index,body] of announcementBodies.entries()){
+  const draft=await (await action('/api/operator/releases',{title:body,body,releaseType:'new',tagIds:[],targetIds:[],publicationDate:new Date().toISOString().slice(0,10),authorOperatorId:actor.id,notifySubscribers:index===0})).json() as {slug:string}
+  await action(`/api/operator/releases/${draft.slug}/publish`,{})
+  expect(await (await action(`/api/public/releases/${draft.slug}`,undefined,g.operator,'GET')).json()).toMatchObject({body})
+ }
  const sent:{receipt:string;email:string;text:string;body:Record<string,unknown>}[]=[]
  vi.mocked(fetch).mockImplementation(async(input,init)=>{
   expect(String(input)).toBe('https://api.sendgrid.com/v3/mail/send');expect(init?.method).toBe('POST')
@@ -84,7 +90,7 @@ export async function proveWeeklySummary(){
  expect((await digests()).map(row=>row.email).sort()).toEqual([g.recipient.email,controlEmail,voterEmail].sort())
  for(const mail of await digests()){
   for(const body of ['Public weekly status','Public weekly operator reply','Approved weekly requester comment','Public weekly release wording'])expect(mail.text).toContain(body)
-  for(const hidden of ['synthetic-penny-private','Unfollowed request public change','Requester wording','Private display','Renewal negotiation','4800000','Exporting removes repeated manual preparation.'])expect(mail.text).not.toContain(hidden)
+  for(const hidden of ['synthetic-penny-private','Unfollowed request public change','Requester wording','Private display','Renewal negotiation','4800000','Exporting removes repeated manual preparation.',...announcementBodies])expect(mail.text.includes(hidden),hidden).toBe(false)
   expect(mail.body.headers).toMatchObject({'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'})
  }
  await cron(clock+7*86400000)
