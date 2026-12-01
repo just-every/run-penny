@@ -5,6 +5,7 @@ import { moderationJourney } from './moderation-runtime.mjs'
 await moderationJourney('roadmap-sharing', async ({ runtime, origin, operator, send, pageFor, capture }) => {
   const title = 'Monthly reports for finance'
   const summary = 'Keep past reports available.'
+  const privateReview = 'Private decision review for an unrelated negotiation'
   const privateFields = ['Private quarterly renewal forecast', 'Private handoff and delivery notes']
   const stamp = new Date().toISOString()
   const insert = runtime.db.prepare(`
@@ -16,9 +17,15 @@ await moderationJourney('roadmap-sharing', async ({ runtime, origin, operator, s
     insert.bind('shipped-reports', 'shipped-reports', 'Shipped finance reports', 'Already shipped.', 'shipped', ...privateFields, stamp, stamp),
     insert.bind('other-work', 'other-work', 'Other planned work', 'Outside search.', 'planned', ...privateFields, stamp, stamp),
   ])
+  const decision = await (await send('/api/operator/decisions', { question: privateReview }, operator, 'POST', 201)).json()
+  await runtime.db.prepare(`
+    INSERT INTO decision_review_notifications(id,decision_id,owner_operator_id,review_generation,review_at,state,next_attempt_at,created_at,updated_at)
+    SELECT ?,?,id,1,?,'accepted',?,?,? FROM operators WHERE email='owner@penny.invalid'
+  `).bind('private-review', decision.id, stamp, stamp, stamp, stamp).run()
 
   const owner = await pageFor({ cookie: operator.Cookie })
-  await owner.goto(origin + '/app/roadmap?updatesQ=unrelated', { waitUntil: 'networkidle' })
+  const editorDocument = await owner.goto(origin + '/app/roadmap?updatesQ=unrelated', { waitUntil: 'networkidle' })
+  assert.ok((await editorDocument.text()).includes(privateReview), 'editor includes the owner’s decision reminder')
   await owner.getByRole('textbox', { name: 'Search', exact: true }).fill('reports')
   await owner.getByLabel(/^Stage/).selectOption('planned')
   await owner.getByRole('button', { name: 'Apply filters', exact: true }).click()
@@ -33,6 +40,9 @@ await moderationJourney('roadmap-sharing', async ({ runtime, origin, operator, s
   assert.equal(shareUrl.searchParams.get('status'), 'planned')
   assert.equal(shareUrl.searchParams.has('updatesQ'), false)
   assert.equal(new URL(editorDownload, origin).search, shareUrl.search)
+  const sharedOwnerDocument = await owner.reload({ waitUntil: 'networkidle' })
+  assert.ok(!(await sharedOwnerDocument.text()).includes(privateReview), 'shared document omits the owner’s decision reminder')
+  assert.equal(await owner.getByRole('region', { name: 'Your mentions' }).count(), 0)
 
   const email = 'roadmap-teammate@example.test'
   await send('/api/operator/settings/operators', { email }, operator, 'POST', 202)
