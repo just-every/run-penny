@@ -9050,7 +9050,7 @@
       "executable": false
     },
     "tests/browser/loopjourney-release.mjs": {
-      "sha256": "a2a117f2688259182b69418a0ac3b7d10d652f746160c99504948c8ee6e8a7af",
+      "sha256": "926c047c08be3baf9fccc1ce5bda47333127ce0129e135c93933468604ece2f0",
       "executable": false
     },
     "tests/browser/merge-notices.mjs": {

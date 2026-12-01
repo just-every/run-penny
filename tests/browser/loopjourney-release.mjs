@@ -210,6 +210,7 @@ async function announcementJourney({ runtime, origin, operator, json, send, pers
   await visitor.getByLabel('Filter by label', { exact: true }).selectOption({ label: 'Service news' })
   await visitor.getByRole('link', { name: scheduledTitle, exact: true }).click()
   await visitor.waitForURL(`**/portal/updates/${draft.slug}`)
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Product update', exact: true })).toBeVisible()
   await expect(visitor.getByRole('heading', { name: scheduledTitle, exact: true })).toBeVisible()
   await expect(visitor.getByText('Service news', { exact: true })).toBeVisible()
   await expect(visitor.getByRole('region', { name: 'Release outcomes' })).toHaveCount(0)
