@@ -2263,7 +2263,10 @@
       "direct_status_changed_at",
       "mapped_status_changed_at",
       "latest_status_source",
-      "category_id"
+      "category_id",
+      "removed_publication_at",
+      "removal_reason",
+      "permanently_deleted_at"
     ]
   },
   "rer_dependency_codes": {

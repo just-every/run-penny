@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "22a2c094d414d377a1a41a51e1c73a8b52d167b4ffcb51d0048f17e12f514c4c",
+      "sha256": "96d51008baee5b18b529d571118d416e78f2a0755acabeee2fdae019a46f1776",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3734,7 +3734,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "cd692d202b38e6bd050855431d34cb4fad184698093e1a9e99b451df6caf95a7",
+      "sha256": "a4ceb4185f4201a5b9c2fc5f0ede83e4d4314acfd7ee5a9674e5311deb84a9b0",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
@@ -4170,7 +4170,11 @@
       "executable": false
     },
     "migrations/core/0114_request_takedown.sql": {
-      "sha256": "832bba69fe2be9d99512fc902fde10b3a983808827e48e8f30e97f70636b8476",
+      "sha256": "1769231bd2f4913d8fb90f9b078e6711456763409240026a6a5617bb0cdedd5e",
+      "executable": false
+    },
+    "migrations/core/0115_request_takedown_effects.sql": {
+      "sha256": "546b14ab90b91772ce4322c0cf318bd233641526f82f23616fdf375d66977d54",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -5534,7 +5538,7 @@
       "executable": false
     },
     "src/core/features/data/schema-inventory.json": {
-      "sha256": "1d5d16b11c2f2daece8714f2cf6272d2f0ef5fea3bfc0b165297f8a669a13cf5",
+      "sha256": "4f2d8b0c1bf784c528ec2709c3176900690a86b252cb9b600539706af82ab5dc",
       "executable": false
     },
     "src/core/features/data/ui/audit-copy-choices.tsx": {
@@ -7490,7 +7494,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/request-publication-controls.tsx": {
-      "sha256": "cd7ff77bac52aede2c9ec488ace08174f3adbc7ced4a300b5382ab4ca3ab8346",
+      "sha256": "bd4af315ffb3decbdc3089b12f8a774ef0aa1d7626dde76413d1c879d92d4cc2",
       "executable": false
     },
     "src/core/features/requests/ui/request-supporters.tsx": {
@@ -8798,7 +8802,7 @@
       "executable": false
     },
     "tests/base/request-takedown.test.ts": {
-      "sha256": "e9ae5f718e6d620b3aadffb53227868cb4d6209266c04284ad97437884621187",
+      "sha256": "628b3d6ffedaada084d56ca7a82dce960f9c9781a61f1ce7a7ab0e669f1de193",
       "executable": false
     },
     "tests/base/request-withdrawal.test.ts": {
@@ -8850,7 +8854,7 @@
       "executable": false
     },
     "tests/base/support.ts": {
-      "sha256": "6cc3e1d6dce121193127d5fd2927624009126efc7262c0b2628c976bf9c558da",
+      "sha256": "57892d6a2bf647a0009469fede7603677063995be5079afd7c13dc0da2191b4e",
       "executable": false
     },
     "tests/base/triage-aging.test.ts": {
@@ -9206,7 +9210,7 @@
       "executable": false
     },
     "tests/browser/request-takedown.mjs": {
-      "sha256": "8d90885bfab6344e44ed2e719b58b521c95a423971f925e2ca7240222657d740",
+      "sha256": "5c9e3c853bee4d7c759b19fd1b82cbef9fb552820ee8949650e0257ce40c7bf6",
       "executable": false
     },
     "tests/browser/request-withdrawal.mjs": {

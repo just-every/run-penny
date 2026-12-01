@@ -30,7 +30,10 @@ export function RequestPublicationControls({ slug, publication, act }: {
   if (!publication.removalReason) return null
   return (
     <section className={`${subformClass} space-y-3`} aria-label="Removed feedback">
-      <p className="text-sm text-penny-ink"><span className="font-semibold">Removal reason</span><br />{publication.removalReason}</p>
+      <div className="break-words text-sm text-penny-ink">
+        <p className="font-semibold">Removal reason</p>
+        <p className="whitespace-pre-wrap">{publication.removalReason}</p>
+      </div>
       <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => void submit('restore', {})}>Restore to portal</button>
       {publication.canDelete ? (
         <form className="space-y-3 border-t border-penny-line pt-3" onSubmit={event => {

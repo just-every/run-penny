@@ -16,18 +16,25 @@ await moderationJourney('request-takedown', async ({ origin, operator, json, per
   const url = origin + `/portal/feedback/${slug}`
   const card = owner.locator(`#request-${slug}`)
   const disclosure = card.getByText('Discussion, status and request controls', { exact: true })
+  const controls = disclosure.locator('xpath=ancestor::details[1]')
   const openControls = async name => {
     const button = card.getByRole('button', { name, exact: true })
-    if (!await button.isVisible()) await disclosure.click()
+    if (await controls.getAttribute('open') === null) await disclosure.click()
     await button.waitFor()
     return button
+  }
+  const actOn = async (action, button) => {
+    const response = owner.waitForResponse(response => response.url().endsWith(`/requests/${slug}/${action}`) && response.request().method() === 'POST')
+    await button.click()
+    const result = await response
+    assert.equal(result.status(), 200, await result.text())
   }
   await owner.goto(origin + '/app/moderation', { waitUntil: 'networkidle' })
   assert.equal((await visitor.goto(url)).status(), 200)
   const remove = await openControls('Remove from portal')
   await card.getByLabel('Removal reason').fill(reason)
   await capture(owner, 'remove-control')
-  await remove.click()
+  await actOn('remove', remove)
 
   const restore = await openControls('Restore to portal')
   await card.getByText(reason, { exact: true }).waitFor()
@@ -37,16 +44,16 @@ await moderationJourney('request-takedown', async ({ origin, operator, json, per
   assert.equal(await author.getByRole('link', { name: 'View published feedback' }).count(), 0)
   await capture(author, 'author-removal')
   await capture(owner, 'restore-control')
-  await restore.click()
+  await actOn('restore', restore)
   const removeAgain = await openControls('Remove from portal')
   assert.equal((await visitor.reload()).status(), 200)
   await visitor.getByRole('heading', { name: title }).waitFor()
   await card.getByLabel('Removal reason').fill(reason)
-  await removeAgain.click()
+  await actOn('remove', removeAgain)
 
   const permanentlyDelete = await openControls('Permanently delete request')
   await card.getByRole('checkbox', { name: /Permanently erase/ }).check()
-  await permanentlyDelete.click()
+  await actOn('delete', permanentlyDelete)
   await card.waitFor({ state: 'detached' })
   assert.equal((await visitor.reload()).status(), 404)
 }, { widths: [1440, 390] })

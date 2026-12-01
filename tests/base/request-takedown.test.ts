@@ -1,6 +1,7 @@
 import { applyD1Migrations } from 'cloudflare:test'
 import { afterAll, expect, inject, it, vi } from 'vitest'
 import { call, env, messages, mockMail, owner, requester } from './support'
+import { explicitConsentBoard } from './explicit-consent-board'
 import { good, peer } from './ownership-fixture'
 
 afterAll(() => vi.restoreAllMocks())
@@ -10,13 +11,28 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   const previous = migrations.filter(migration => !migration.name.includes('request_takedown'))
   const added = migrations.filter(migration => !previous.includes(migration))
   await applyD1Migrations(env.DB, previous)
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at)
+      VALUES('previous-board','previous-board','Previous board','public',0,'2026-10-01','2026-10-01')`),
+    env.DB.prepare(`INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,public_title,public_description,published_at,created_at,updated_at)
+      VALUES('previous-request','previous-request','previous-board','Previous title','Prior wording','approved','planned','Previous title','Prior wording','2026-10-01','2026-10-01','2026-10-01')`),
+  ])
+  const snapshot = () => env.DB.prepare("SELECT * FROM requests WHERE id='previous-request'").first()
+  const previousRow = await snapshot()
+  await applyD1Migrations(env.DB, added)
+  const upgradedRow = { ...previousRow, removed_publication_at: null, removal_reason: null, permanently_deleted_at: null }
+  expect(await snapshot()).toEqual(upgradedRow)
+  await applyD1Migrations(env.DB, added)
+  expect(await snapshot()).toEqual(upgradedRow)
+  expect(await good('/api/public/requests/previous-request')).toMatchObject({ title: 'Previous title', status: 'planned' })
+
   mockMail()
   const operator = await owner()
   await good('/api/operator/boards', { slug: 'takedown', name: 'Takedown', visibility: 'public' }, operator, 'POST', 201)
   const category = await good<{ id: string }>('/api/operator/boards/takedown/categories', { name: 'Reporting' }, operator, 'POST', 201)
   await good('/api/operator/boards/takedown', { categoryMode: 'optional' }, operator, 'PATCH')
+  await explicitConsentBoard('takedown', (path, method, body) => call(path, body, operator, method))
   const author = await requester('Request author')
-
   const title = 'Monthly reporting permissions'
   const request = await good<{ slug: string }>('/api/public/requests', {
     title, description: 'Original evidence from the author', boardSlug: 'takedown', categoryId: category.id, idempotencyKey: crypto.randomUUID(),
@@ -25,15 +41,17 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   const publicPath = `/api/public/requests/${slug}`
   const documentPath = `/portal/feedback/${slug}`
   const path = `/api/operator/requests/${slug}`
-  const snapshot = async () => (await env.DB.prepare('SELECT * FROM requests WHERE slug=?').bind(slug).first<Record<string, unknown>>())!
-  const previousRow = await snapshot()
-  await applyD1Migrations(env.DB, added)
-  const upgradedRow = { ...previousRow, removed_publication_at: null, removal_reason: null, permanently_deleted_at: null }
-  expect(await snapshot()).toEqual(upgradedRow)
-  await applyD1Migrations(env.DB, added)
-  expect(await snapshot()).toEqual(upgradedRow)
-
   const member = await peer(operator, 'takedown-member@example.test')
+  const adminEmail = 'takedown-admin@example.test'
+  const admin = await peer(operator, adminEmail)
+  // Penny's operator invitation creates members. Seed the native Base admin role
+  // and sign in again through its real link after the role version changes.
+  await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE id=?").bind(admin.nativeId).run()
+  expect((await call('/api/auth/magic-link', { email: adminEmail })).status).toBe(202)
+  const adminToken = new URL(messages.findLast(message => message.to === adminEmail)!.url).searchParams.get('token')
+  const adminSignIn = await call('/auth/confirm', { token: adminToken })
+  expect(adminSignIn.status).toBe(303)
+  const adminCookie = { Cookie: adminSignIn.headers.get('Set-Cookie')!.split(';')[0] }
   const follower = await requester('Second supporter')
   await good(`/api/operator/moderation/${slug}`, {
     verdict: 'approved', displayName: 'Request author', title, description: 'Approved wording', boardSlug: 'takedown', categoryId: category.id,
@@ -46,7 +64,7 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   const { settings } = await good<{ settings: Record<string, unknown> }>(settingsPath, undefined, operator)
   await good(settingsPath, { ...settings, source: 'request_statuses', boardSlugs: ['takedown'] }, operator, 'PUT')
 
-  const id = String(previousRow.id)
+  const id = (await env.DB.prepare('SELECT id FROM requests WHERE slug=?').bind(slug).first<string>('id'))!
   const evidence = await env.DB.prepare('SELECT e.* FROM evidence_items e JOIN request_evidence_links l ON l.evidence_id=e.id WHERE l.request_id=?').bind(id).first<{ id: string }>()
   expect(evidence).toBeTruthy()
   const versions = () => env.DB.prepare('SELECT * FROM evidence_versions WHERE evidence_id=? ORDER BY version_number').bind(evidence!.id).all().then(result => result.results)
@@ -68,6 +86,11 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   expect((await call(documentPath)).status).toBe(200)
 
   const reason = 'This feedback contains information meant for a private channel.'
+  const effects = async () => (await env.DB.batch([
+    env.DB.prepare('SELECT * FROM notification_events WHERE request_id=? ORDER BY id').bind(id),
+    env.DB.prepare('SELECT * FROM penny_integration_events WHERE request_id=? ORDER BY id').bind(id),
+  ])).map(result => result.results)
+  const originalEffects = await effects()
   const mailCount = messages.length
   expect((await call(`${path}/remove`, { reason })).status).toBe(401)
   expect((await call(`${path}/remove`, { reason }, { ...operator, Origin: 'https://elsewhere.test' })).status).toBe(403)
@@ -80,16 +103,21 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   expect(await search()).toEqual([])
   expect(await board()).toMatchObject({ requestCount: 0, categories: [{ id: category.id, requestCount: 0 }] })
   expect(await roadmap()).toEqual([])
+  expect((await call('/api/public/requests/previous-request')).status).toBe(200)
   expect((await call(`${publicPath}/vote`, {}, follower)).status).toBe(404)
   expect((await call(`${publicPath}/withdraw`, {}, author)).status).toBe(404)
   expect((await call(`${path}/comments`, { body: 'Cannot add a public reply' }, operator)).status).toBe(404)
-  expect((await call(`/api/operator/moderation/${slug}`, { verdict: 'approved' }, operator)).status).toBe(404)
+  expect((await call(`${path}/moderate`, { verdict: 'approved' }, operator)).status).toBe(404)
   expect((await activity(author)).requests).toMatchObject([{ slug, removalReason: reason }])
   expect((await activity(follower)).follows).toMatchObject([{ slug, available: 0, title: null }])
   expect(await good(`${path}/context`, undefined, member.cookie)).toMatchObject({
     demand: { voteCount: 2 }, comments: [{ id: comment.id }], publication: { canRemove: false, canDelete: false, removalReason: reason },
   })
   expect((await call(`${path}/delete`, { confirm: true }, member.cookie)).status).toBe(403)
+  const { archive } = await good<{ archive: { tables: { requests: Record<string, unknown>[] } } }>('/api/operator/data/export', undefined, operator)
+  expect(archive.tables.requests.find(row => row.id === id)).toMatchObject({
+    published_at: null, removed_publication_at: (before as Record<string, unknown>).publishedAt, removal_reason: reason,
+  })
 
   await good(`${path}/restore`, {}, member.cookie)
   expect(await good(publicPath)).toEqual(before)
@@ -98,6 +126,7 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   expect(await board()).toEqual(originalBoard)
   expect(await roadmap()).toEqual(originalRoadmap)
   expect((await activity(follower)).follows).toEqual(following)
+  expect(await effects()).toEqual(originalEffects)
 
   await good(`${path}/remove`, { reason }, operator)
   expect((await call(`${path}/delete`, {}, operator)).status).toBe(400)
@@ -105,7 +134,8 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
   expect((await call(`${path}/delete`, { confirm: true }, operator)).status).toBe(503)
   expect(await good(`${path}/context`, undefined, operator)).toMatchObject({ demand: { voteCount: 2 }, comments: [{ id: comment.id }] })
   await env.DB.exec('DROP TRIGGER test_refuse_request_deletion_audit')
-  await good(`${path}/delete`, { confirm: true }, operator)
+  expect((await call(`${path}/delete`, { confirm: true }, admin.cookie)).status).toBe(401)
+  await good(`${path}/delete`, { confirm: true }, adminCookie)
   expect((await call(`${path}/restore`, {}, operator)).status).toBe(409)
   expect((await call(`${path}/context`, undefined, operator)).status).toBe(404)
   expect((await call(documentPath)).status).toBe(404)
@@ -122,7 +152,7 @@ it('[REQ-041] removes, restores and permanently deletes published feedback throu
     { action: 'request.removed', actor_id: member.id, details_json: null },
     { action: 'request.restored', actor_id: member.id, details_json: null },
     { action: 'request.removed', actor_id: ownerId, details_json: null },
-    { action: 'request.permanently_deleted', actor_id: ownerId, details_json: null },
+    { action: 'request.permanently_deleted', actor_id: admin.id, details_json: null },
   ])
   expect(messages).toHaveLength(mailCount)
 })
