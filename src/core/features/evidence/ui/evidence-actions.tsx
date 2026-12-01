@@ -1,4 +1,7 @@
 import { EvidenceSuggestions } from './evidence-suggestions'
+import { EvidenceHistory } from './evidence-history'
+import { InboxRequestSuggestions } from './inbox-request-suggestions'
+import type { InboxRequestSuggestion } from '../../requests/suggestions'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import type { OperatorEvidenceCard } from '@/core/shared/api/operator'
 import { Field,LoopForm,nullableForm,useLoopOptions } from '@/core/app/ui/loop-form'
@@ -11,11 +14,18 @@ export function EvidenceRecorder({onSaved}:{onSaved:()=>void}){
 export function EvidenceActions({evidence,onSaved}:{evidence:OperatorEvidenceCard;onSaved:()=>void}){
  const options=useLoopOptions(),[links,reload]=useOperatorResource<{target:'request'|'bet';targetId:string;label:string;stance:string}[]>(`/api/operator/evidence/${evidence.id}/links`)
  const base=`/api/operator/evidence/${evidence.id}`
- return <details className="group mt-4 border-t border-penny-line pt-1"><summary className={disclosureSummaryClass}>Review and link evidence</summary><div className="mt-2 space-y-3">
+ const path=`${base}/request-suggestions`
+ const [suggestions,reloadSuggestions]=useOperatorResource<InboxRequestSuggestion[]>(path)
+ function linksChanged(){reload();reloadSuggestions();onSaved()}
+ return <>
+ <InboxRequestSuggestions path={path} state={suggestions} reload={reloadSuggestions} onSaved={linksChanged}/>
+ <details className="group mt-4 border-t border-penny-line pt-1"><summary className={disclosureSummaryClass}>Review and link evidence</summary><div className="mt-2 space-y-3">
  <LoopForm title={evidence.reviewState==='reviewed'?'Return to unreviewed':'Mark reviewed'} action={`${base}/review`} onSaved={onSaved} transform={d=>({reviewed:evidence.reviewState!=='reviewed',reason:d.get('reason')||null})}>{evidence.reviewState!=='reviewed'?<Field name="reason" label="Review reason" required/>:<p className="text-sm">Return this item to the review inbox.</p>}</LoopForm>
- {(['request','bet'] as const).map(target=><LoopForm key={target} title={`Link to ${target==='bet'?'candidate bet':'request'}`} action={`${base}/links`} method="PUT" onSaved={()=>{reload();onSaved()}} transform={d=>({...Object.fromEntries(d),target})}><Field name="targetId" label={target==='bet'?'Candidate bet':'Request'} required choices={options.kind==='ready'?target==='bet'?options.data.bets:options.data.requests:[]}/><Field name="stance" label="Stance" value="supporting" choices={[{id:'supporting',label:'Supports'},{id:'contradicting',label:'Contradicts'}]} required/></LoopForm>)}
- {links.kind==='ready'?links.data.map(link=><LoopForm key={`${link.target}:${link.targetId}`} title={`${link.label} · ${link.stance}`} action={`${base}/links`} method="DELETE" submit="Unlink" onSaved={()=>{reload();onSaved()}} transform={()=>({target:link.target,targetId:link.targetId})}><span className="text-sm">The original evidence is preserved.</span></LoopForm>):null}
- <LoopForm title="Create request from evidence" action={`${base}/request`} onSaved={()=>{reload();onSaved()}} submit="Create request" reset><Field name="title" label="Request title" required/><Field name="description" label="Request description" required type="textarea"/><Field name="boardSlug" label="Board" required choices={options.kind==='ready'?options.data.boards:[]}/></LoopForm>
+ {(['request','bet'] as const).map(target=><LoopForm key={target} title={`Link to ${target==='bet'?'candidate bet':'request'}`} action={`${base}/links`} method="PUT" onSaved={target==='request'?linksChanged:()=>{reload();onSaved()}} transform={d=>({...Object.fromEntries(d),target})}><Field name="targetId" label={target==='bet'?'Candidate bet':'Request'} required choices={options.kind==='ready'?target==='bet'?options.data.bets:options.data.requests:[]}/><Field name="stance" label="Stance" value="supporting" choices={[{id:'supporting',label:'Supports'},{id:'contradicting',label:'Contradicts'}]} required/></LoopForm>)}
+ {links.kind==='ready'?links.data.map(link=><LoopForm key={`${link.target}:${link.targetId}`} title={`${link.label} · ${link.stance}`} action={`${base}/links`} method="DELETE" submit="Unlink" onSaved={linksChanged} transform={()=>({target:link.target,targetId:link.targetId})}><span className="text-sm">The original evidence is preserved.</span></LoopForm>):null}
+ <LoopForm title="Create request from evidence" action={`${base}/request`} onSaved={linksChanged} submit="Create request" reset><Field name="title" label="Request title" required/><Field name="description" label="Request description" required type="textarea"/><Field name="boardSlug" label="Board" required choices={options.kind==='ready'?options.data.boards:[]}/></LoopForm>
  <LoopForm title="Create decision from evidence" action={`${base}/decision`} onSaved={()=>{reload();onSaved()}} submit="Create decision" reset transform={nullableForm}><Field name="question" label="Decision question" required/><Field name="betTitle" label="Initial bet title" required/><Field name="approach" label="Approach" type="textarea" required/><Field name="ownerOperatorId" label="Owner" choices={options.kind==='ready'?options.data.operators:[]}/></LoopForm>
  </div></details>
+ <EvidenceHistory id={evidence.id} onSaved={()=>{reloadSuggestions();onSaved()}} />
+ </>
 }

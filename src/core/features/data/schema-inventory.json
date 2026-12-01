@@ -2861,6 +2861,14 @@
       "updated_at"
     ]
   },
+  "penny_evidence_suggestion_dismissals": {
+    "classification": "product",
+    "columns": [
+      "evidence_id",
+      "request_id",
+      "created_at"
+    ]
+  },
   "penny_triage_reminders": {
     "classification": "product",
     "columns": [

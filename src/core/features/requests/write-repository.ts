@@ -221,10 +221,20 @@ export class RequestWriteRepository {
     await requesterWrite(this.connection,identity,[
       this.connection.binding.prepare(`UPDATE requester_update_permissions SET revoked_at=?,updated_at=? WHERE request_id=? AND requester_id=? AND grant_origin='author_subscription' AND revoked_at IS NULL`).bind(now,now,request.id,identity.requesterId),
       this.connection.binding.prepare(`UPDATE requests SET public_state = 'withdrawn', withdrawn_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, request.id),
+      // Related evidence can have a different origin. An expired submission
+      // reservation may be replaced, so retain the original same-transaction fallback.
       this.connection.binding.prepare(`
-        UPDATE evidence_items SET withdrawn_at = ?, updated_at = ?
-        WHERE id IN (SELECT evidence_id FROM request_evidence_contributions WHERE request_id = ?) AND source_type = 'portal_request'
-      `).bind(now, now, request.id),
+        UPDATE evidence_items AS e SET withdrawn_at = ?1, updated_at = ?1
+        WHERE e.source_type = 'portal_request' AND (
+          e.id IN (SELECT evidence_id FROM request_submission_keys WHERE request_id = ?2)
+          OR EXISTS (
+            SELECT 1 FROM request_evidence_contributions c JOIN requests r ON r.id = c.request_id
+            WHERE c.request_id = ?2 AND c.evidence_id = e.id AND e.requester_id = r.author_requester_id
+              AND e.created_at = r.created_at AND c.created_at = e.created_at
+              AND NOT EXISTS (SELECT 1 FROM request_submission_keys k WHERE k.request_id = r.id OR k.evidence_id = e.id)
+          )
+        )
+      `).bind(now, request.id),
       ...projectContributions(this.connection,[request.id]),
       this.connection.binding.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at) VALUES(?,'system',?,'request.withdrawn','request',?,?,'{"actorType":"requester","feature":"portal.withdraw"}',?,?)`).bind(createRequestId(),identity.requesterId,request.id,now,now,now),
     ],{sql:'EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=? AND withdrawn_at IS NULL)',values:[request.id,identity.requesterId]})

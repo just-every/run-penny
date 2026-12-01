@@ -1,3 +1,4 @@
+import {proveSuggestionReview,proveFullWordingMatch,proveSuggestionCustody} from './evidence-request-suggestions-flow'
 import { proveAuditReadExport } from './audit-read-export'
 import {proveRoadmapPublication} from './roadmap-update-publication'
 import {proveInternalBoardExclusion} from './internal-board-exclusion'
@@ -338,5 +339,8 @@ it.each([
  const receipts=await env.DB.prepare("SELECT actor_id,action,entity_id,occurred_at FROM audit_entries WHERE action LIKE 'release_mail.attempt.%' OR action LIKE 'request_mail.attempt.%'").all<{actor_id:string;action:string;entity_id:string;occurred_at:string}>()
  expect(receipts.results.some(row=>row.action.endsWith('.accepted'))).toBe(true)
  expect(receipts.results.every(row=>row.actor_id&&row.entity_id&&Number.isFinite(Date.parse(row.occurred_at)))).toBe(true)
-}]
+}],
+ ['[AI-002] upgrades a populated inbox and keeps reviews private, idempotent and portable', proveSuggestionReview],
+ ['[AI-002] ranks matches from the full captured wording', proveFullWordingMatch],
+ ['[AI-002] a related portal submission keeps its own withdrawal and erasure custody', proveSuggestionCustody],
 ] as const)('%s', async (_name, run) => { await run() })

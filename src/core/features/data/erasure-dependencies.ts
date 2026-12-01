@@ -50,6 +50,8 @@ const edges = [
  ['penny_merge_notice_recipients','address_id','requester_addresses'],
  ['penny_triage_status_clock','request_id','requests'],
  ['penny_evidence_snoozes','evidence_id','evidence_items'],
+ ['penny_evidence_suggestion_dismissals','evidence_id','evidence_items'],
+ ['penny_evidence_suggestion_dismissals','request_id','requests'],
  ['penny_triage_reminders','request_id','requests'],
  ['penny_triage_reminders','evidence_id','evidence_items'],
  ['penny_triage_reminders','comment_id','request_comments'],

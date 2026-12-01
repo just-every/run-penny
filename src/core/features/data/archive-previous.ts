@@ -6,6 +6,7 @@ import type { Row, Table } from './archive'
 export const previousProductSchema = '7dee83562b69dcada226132d6bfb561836b6e5ca262a3e7b1ebae85201629003'
 
 const addedTables = new Set([
+ 'penny_evidence_suggestion_dismissals',
  'penny_feedback_rules', 'penny_feedback_capture_boards',
  'penny_saved_views', 'penny_published_edits', 'penny_published_roadmap_edits',
  'penny_roadmap_views', 'penny_roadmap_themes', 'penny_scorecards',

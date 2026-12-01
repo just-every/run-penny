@@ -3,6 +3,11 @@
 ## Unreleased
 - Share and export the applied roadmap filters and page, including saved view facets. The signed-in share and CSV keep the same title, summary and stage projection.
 
+- Inbox suggestions match the full captured excerpt. Suggestion links between portal submissions preserve each submission's own withdrawal and erasure custody. The Worker journey compares all dismissal fields and the evidence link after archive restore.
+
+- Show up to three requests related to each inbox item, ranked by shared terms. Operators can link a match as supporting evidence or dismiss it for the workspace. The browser journey passed at desktop and phone widths and covered both actions, reload persistence and unchanged public request data. Seven affected Worker tests passed, including populated upgrade, authorization, replay, archive restore and erasure. AI-002 is partial. Apply migration 0131 before running this source and keep the expanded schema on source rollback.
+
+
 - Add read-only internal roadmap links for signed-in teammates and a CSV download of the current filtered page. Both use the same title, summary and stage projection. The native route and desktop and phone browser tests cover matching rows, private-field omission and signed-out refusal. ROAD-013 moves to partial. No migration or configuration change is required.
 - Keep unrelated decision reminders, mentions and workspace settings prompts out of the read-only roadmap, including the reminder data embedded in the initial document. The roadmap sharing browser test checks that reminders still appear in the editor and stay out of the shared view.
 

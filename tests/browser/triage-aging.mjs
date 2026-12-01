@@ -6,6 +6,7 @@ import {browserOptions} from './browser-options.mjs'
 import {startBrowserRuntime} from './base-runtime.mjs'
 import {finishFirstRun} from './local-signin.mjs'
 import {proveFeedbackRouting} from './feedback-routing.mjs'
+import {proveEvidenceSuggestions} from './evidence-request-suggestions.mjs'
 const output=resolve(process.env.PENNY_EVIDENCE??'../evidence/triage-aging')
 assert.ok(!output.startsWith(resolve('.')+'/'))
 await mkdir(output,{recursive:true})
@@ -90,6 +91,7 @@ try{
    await follow.getByRole('heading',{name:/^Stale status/}).waitFor({state:'detached'})
    await audit(page,'status-change-clears-stale',follow)
    await proveFeedbackRouting(page,runtime,audit)
+   await proveEvidenceSuggestions(page,runtime,audit)
    assert.deepEqual(errors,[])
   }finally{await context?.close();await runtime.close()}
  }
