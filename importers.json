@@ -33,6 +33,22 @@
         "validation": "synthetic-only",
         "realExport": "not-supplied"
       }
+    },
+    {
+      "incumbent": "Productboard",
+      "product": "Penny",
+      "status": "documented format",
+      "evidence": {
+        "sourcePath": "docs/DATA.md",
+        "validation": "synthetic-only",
+        "realExport": "not-supplied",
+        "link": "https://github.com/just-every/run-penny/blob/main/docs/DATA.md",
+        "sha256": "3d5f6bfca5695b187ad56966052d6bec2f1057ace553d5bd541c0210a884851c",
+        "size": 14373,
+        "sourceRepository": "urn:git:commit:99e041534b796bbbb933c89edc9da48f8eb89b06",
+        "sourceRevision": "99e041534b796bbbb933c89edc9da48f8eb89b06",
+        "sourceSha256": "3d5f6bfca5695b187ad56966052d6bec2f1057ace553d5bd541c0210a884851c"
+      }
     }
   ]
 }

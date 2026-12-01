@@ -1,8 +1,9 @@
 # Move saved feedback into Penny
 
 Penny accepts saved Canny classic feedback CSV, Canny Ideas aggregate CSV, saved
-Canny API-response JSON, and UserVoice's ideas-only and Ideas & Voters CSV
-exports ([Move from UserVoice](USERVOICE-MIGRATION.md)).
+Canny API-response JSON, UserVoice's ideas-only and Ideas & Voters CSV exports,
+and Productboard hierarchy and linked-feedback CSVs or saved API v1 responses.
+See the [UserVoice guide](USERVOICE-MIGRATION.md) and [Productboard file guide](DATA.md#productboard-saved-files).
 Support is **documented format, synthetic-only**. No real owner export has been supplied, and
 Penny makes no replacement claim. It never acquires a live API token or creates
 a trial account. Prepare saved files privately, review a preview, then apply it

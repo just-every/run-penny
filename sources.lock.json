@@ -3694,7 +3694,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "ea00ccaebb85c30975442700925cea19784ccb3636df29aa97ecf80668242756",
+      "sha256": "cc3c77e88632c1f8606a8e350de811d821b33c111b9fa8f80d36ef5907487258",
       "executable": false
     },
     "integrations/browser-extension/background.js": {
