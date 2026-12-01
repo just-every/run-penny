@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent and survey upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008 SEG-007] populated data and originals survive additive upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -115,11 +115,26 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const accountRevenuePredecessor=migrations.filter(m=>m.name<'0114')
+ await applyD1Migrations(env.DB,accountRevenuePredecessor)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,accountRevenuePredecessor)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ const formerTables=await Promise.all((await env.DB.prepare(tableQuery).all<{name:string}>()).results.map(async table=>({
+  name:table.name,columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const formerRows=async()=> (await env.DB.batch(formerTables.map(table=>env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ await env.DB.prepare('UPDATE accounts SET revenue_cents=31415926 WHERE id=(SELECT id FROM accounts ORDER BY id LIMIT 1)').run()
+ const beforeRevenue=await formerRows()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await formerRows()).toEqual(beforeRevenue)
+ expect(await env.DB.prepare('SELECT revenue_cents,arr_cents,mrr_cents FROM accounts WHERE revenue_cents=31415926').first()).toEqual({revenue_cents:31415926,arr_cents:null,mrr_cents:null})
+ await env.DB.prepare('UPDATE accounts SET arr_cents=123456,mrr_cents=0 WHERE revenue_cents=31415926').run()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await formerRows()).toEqual(beforeRevenue)
+ expect(await env.DB.prepare('SELECT arr_cents,mrr_cents FROM accounts WHERE revenue_cents=31415926').first()).toEqual({arr_cents:123456,mrr_cents:0})
+ expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

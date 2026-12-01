@@ -35,6 +35,8 @@ export const accounts = sqliteTable('accounts', {
   renewalDate: text('renewal_date'),
   health: text('health'),
   ...timestamps,
+  arrCents: integer('arr_cents'),
+  mrrCents: integer('mrr_cents'),
 })
 
 export const requesters = sqliteTable('requesters', {

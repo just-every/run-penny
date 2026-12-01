@@ -296,6 +296,7 @@ it('[EVID-001 CAP-009 EVID-008] captures source provenance atomically and keeps 
 })
 it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost and role privacy, and send only to the chosen destination while keeping private records out of publication and requester mail',async()=>{
  const g=await fixture();await publish(g)
+ await json(call(`/api/operator/accounts/${g.account.id}`,{name:'Secret Acme account',internalOwnerId:g.actor,revenueCents:987654321,arrCents:64712893,mrrCents:5392741,renewalDate:'2027-09-21',health:'Private renewal risk'},g.operator,'PATCH'))
  const note='Private operator request note',rationale='Private commercial commitment rationale',alternative='Private alternative rejection'
  await json(call(`/api/operator/requests/${g.request.slug}/notes`,{body:note},g.operator),201)
  const commitment=await json<{itemId:string;slug:string}>(call(`/api/operator/decisions/${g.decision.id}/commit`,{selectedCandidateBetId:g.bet.id,rationale,ownerOperatorId:g.actor,confidence:'medium',reviewAt:'2026-11-01',noViableAlternativeReason:alternative},g.operator))
@@ -316,7 +317,8 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
  await json(call(`/api/operator/releases/${release.slug}/publish`,{},g.operator))
  // Post-release evidence retains the same commercial account and source attribution.
  const outcome=await json<{id:string}>(call('/api/operator/evidence',{...g.evidenceInput,releaseId:release.id},g.operator),201)
- const markers=['Secret Acme account','987654321','2027-09-21','Private renewal risk','Private sales call attribution','Private speaker','Private evidence wording','internalOwnerId','revenueCents','sourceLabel','namedSpeaker','sourceType','free_text','2026-10-10T10:00:00','renewalDate','accountImpact','deliveryNotes','targetWindow','ownerOperatorId','accountId',g.account.id,g.account.slug,g.actor,g.evidence.id,outcome.id,g.decision.id,g.decision.slug,g.bet.id,commitment.itemId,commitment.slug,'How should reports improve?','CSV exports','Allow report exports',note,rationale,alternative,transitionReason,...Object.values(privateRoadmap)]
+ const recurringRevenueMarkers=['64712893','5392741','647,128.93','53,927.41','arrCents','mrrCents','recurringRevenue']
+ const markers=['Secret Acme account','987654321','2027-09-21','Private renewal risk','Private sales call attribution','Private speaker','Private evidence wording','internalOwnerId','revenueCents','sourceLabel','namedSpeaker','sourceType','free_text','2026-10-10T10:00:00','renewalDate','accountImpact','deliveryNotes','targetWindow','ownerOperatorId','accountId',g.account.id,g.account.slug,g.actor,g.evidence.id,outcome.id,g.decision.id,g.decision.slug,g.bet.id,commitment.itemId,commitment.slug,'How should reports improve?','CSV exports','Allow report exports',note,rationale,alternative,transitionReason,...Object.values(privateRoadmap),...recurringRevenueMarkers]
  const safeRoadmap={slug:roadmapSlug,...roadmapCopy,status:'shipped',requests:[{slug:g.request.slug,title:'Export project reports'}]},safeRelease={slug:release.slug,...releaseCopy}
  const surfaces:[string,number,unknown?][]=[['/api/public/requests',200],[`/api/public/requests/${g.request.slug}`,200],['/api/public/requests/suggestions?title=reports',200],['/api/public/roadmap',200,[safeRoadmap]],[`/api/public/roadmap/${roadmapSlug}`,200,safeRoadmap],['/api/public/releases',200,[safeRelease]],[`/api/public/releases/${release.slug}`,200,safeRelease],[`/api/operator/accounts/${g.account.slug}`,401],[`/api/operator/evidence/${g.evidence.id}/versions`,401]]
  for(const [path,status,expected] of surfaces){const response=await call(path);expect(response.status,path).toBe(status);const body=await response.text();if(expected)expect(JSON.parse(body),path).toMatchObject(expected);for(const marker of markers)expect(body,path).not.toContain(marker)}
@@ -357,6 +359,7 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
    expect((await call(`/api/operator/requests/${g.request.slug}/comments`,{body:result.text,aiDraft:true},g.operator)).status).toBe(422)
   }
  }
+ for(const amount of ['$647,128.93','$53,927.41'])expect((await call(`/api/operator/requests/${g.request.slug}/comments`,{body:`The reported amount is ${amount}.`,aiDraft:true},g.operator)).status).toBe(422)
  expect(await env.DB.prepare('SELECT count(*) n FROM request_comments').first('n')).toBe(beforeDraft)
  expect(await env.DB.prepare('SELECT count(*) n FROM notification_outbox').first('n')).toBe(notificationCount)
  for(const headers of [{},requester])expect((await call('/api/operator/ai/drafts',{kind:'request',id:g.request.id},headers)).status).toBe(401)
@@ -369,7 +372,7 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
  expect(askPrompts).toHaveLength(0)
  expect((await call('/api/public/requests/suggestions?title=export')).status).toBe(200)
  expect((await call('/api/operator/triage',undefined,g.operator)).status).toBe(200)
- const askEvidence=await json<{id:string}>(call('/api/operator/evidence',{sourceType:'free_text',sourceLabel:'synthetic-penny-4',wording:'Report exports need a date filter for CSV reporting.',observedAt:'2026-10-21T10:00:00Z',accountId:g.account.id},g.operator),201)
+ const askEvidence=await json<{id:string}>(call('/api/operator/evidence',{sourceType:'free_text',sourceLabel:'synthetic-penny-4',wording:'Report exports need a date filter for CSV reporting. The account pays $53,927.41 monthly.',observedAt:'2026-10-21T10:00:00Z',accountId:g.account.id},g.operator),201)
  await json(call('/api/operator/settings/ai',{monthlyBudgetMicros:1000000,includePrivate:true,choices:[]},g.operator,'PUT'))
  // A native member is the current no-commercial role; custom roles inherit ROLE-001.
  await env.DB.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,'synthetic-penny-member@example.test','Fixture member','member','active',?)").bind(crypto.randomUUID(),Date.now()).run()
@@ -382,7 +385,7 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
  const beforeAnswer=await businessState()
  const answer=await json<{id:string;text:string;paragraphs:{text:string;citationIds:string[]}[];citations:{id:string;href:string}[];notices:string[];costMicros:number}>(call('/api/operator/ai/ask',{question},member))
  expect(await businessState()).toEqual(beforeAnswer)
- const commercial=['987654321','9876543.21','9,876,543.21','Private renewal risk','revenueCents','renewalDate','health']
+ const commercial=['987654321','9876543.21','9,876,543.21','Private renewal risk','revenueCents','renewalDate','health',...recurringRevenueMarkers]
  for(const value of commercial){expect(JSON.stringify(answer)).not.toContain(value);expect(JSON.stringify(askPrompts)).not.toContain(value)}
  expect(answer.citations.some(c=>c.id.startsWith('account:'))).toBe(true)
  expect(answer.citations.some(c=>c.id.startsWith('request:'))).toBe(true)

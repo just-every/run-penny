@@ -5,6 +5,12 @@ import { counts, emptyCounts, requestDeliverySql, requestVersionCounts, requestV
 import { requestActions, requestAvailabilitySql, type RequestActions, type RequestAvailabilityRow } from './operator-availability'
 import { requestContextRowsSql, type RequestContextRowName } from './request-context-rows'
 
+interface RevenueTotal {
+  // A sum can exceed the safe integer range for individual account amounts.
+  cents: string | null
+  accountCount: number
+}
+
 export type RequestContext = Record<RequestContextRowName, Record<string, unknown>[]> & {
   statusDetails: Pick<RequestAvailabilityRow,'status'|'statusSource'|'publicEta'|'internalStatusId'|'internalStatusName'>
   requestId: string
@@ -16,6 +22,13 @@ export type RequestContext = Record<RequestContextRowName, Record<string, unknow
   statusVersions: ReturnType<typeof requestVersionCounts>
   deliveryCounts: DeliveryCounts
   demand: {voteCount:number;evidenceCount:number;accountCount:number}
+  recurringRevenue: {arr: RevenueTotal; mrr: RevenueTotal}
+}
+
+function addRevenue(total: RevenueTotal, cents: number | null) {
+  if (cents === null) return
+  total.cents = String(BigInt(total.cents ?? '0') + BigInt(cents))
+  total.accountCount += 1
 }
 
 function groupByRequest<T extends { requestId: string }>(rows: T[]) {
@@ -55,13 +68,23 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
       requestId: request.id,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
       statusVersions: [], deliveryCounts: emptyCounts(),
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
+      recurringRevenue: { arr: { cents: null, accountCount: 0 }, mrr: { cents: null, accountCount: 0 } },
       voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],
       commentEdits: [], appeals: [], uploads: [], votesByAccount: [], tags: [],
     })
   }
   rowQueries.forEach(([name], index) => {
     for (const { contextRequestId, ...row } of results[index + 1].results) {
-      contextsById.get(contextRequestId as string)?.[name].push(row)
+      const context = contextsById.get(contextRequestId as string)
+      if (!context) continue
+      if (name === 'accounts') {
+        const { arrCents, mrrCents, ...account } = row
+        addRevenue(context.recurringRevenue.arr, arrCents as number | null)
+        addRevenue(context.recurringRevenue.mrr, mrrCents as number | null)
+        context.accounts.push(account)
+      } else {
+        context[name].push(row)
+      }
     }
   })
   const versionRows = results[rowQueries.length + 1].results as unknown as RequestVersionDeliveryRow[]

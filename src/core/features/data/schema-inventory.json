@@ -10,7 +10,9 @@
       "renewal_date",
       "health",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "arr_cents",
+      "mrr_cents"
     ]
   },
   "attachments": {

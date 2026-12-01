@@ -2386,8 +2386,8 @@ Core · target · **partial**
 3. Each figure filters by segment and date range, for requests, features and themes.
 4. None of them appears publicly.
 
-**Evidence.** `src/core/features/requests/operator-context.ts`; `src/core/features/accounts/read-context.ts`; `tests/base/penny-evidence.test.ts`
-**Gap.** REQ-026 ships private per-account vote totals and separate vote, linked-evidence and distinct-account counts, with all verified address/account associations and complete supporter history expandable 50 people at a time. Private account revenue is available on account records (EVID-005). PRIO-001 ships private feature demand that counts each person and account once with recorded account revenue and evidence. CAP-014 native proxy support ships from the inbox, request page and Zendesk edge. Aggregated ARR/MRR, opportunity and churn value figures beside request and feature counts, theme demand, and segment/date filtering remain required.
+**Evidence.** `tests/base/request-demand.test.ts`; `tests/browser/request-demand.mjs`; `tests/base/upgrade.test.ts`
+**Gap.** Operators enter private USD ARR and MRR on accounts. Request demand shows separate ARR and MRR totals beside votes, linked evidence and distinct accounts. Each account linked by a current voter or by evidence contributes once. Missing amounts show as unknown when nothing is recorded, and subtotals show how many accounts contributed. Native routes and rendered portal pages exclude the figures. PRIO-001 ships private feature demand with generic account revenue and evidence. ARR/MRR rollups for features and themes, opportunity and churn figures, and segment/date filtering remain required.
 
 ### Target: Requests and portal
 

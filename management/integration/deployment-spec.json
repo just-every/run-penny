@@ -662,6 +662,12 @@
       "name": "0113_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_account_recurring_revenue.sql",
+      "sha256": "1ad01ec1bbc580cc8af803617ec68b714ea2848c807c1f9bebb9ed8fa4d2ebd8",
+      "sql": "ALTER TABLE accounts ADD COLUMN arr_cents INTEGER CHECK (arr_cents IS NULL OR (typeof(arr_cents) = 'integer' AND arr_cents BETWEEN 0 AND 9007199254740991));\nALTER TABLE accounts ADD COLUMN mrr_cents INTEGER CHECK (mrr_cents IS NULL OR (typeof(mrr_cents) = 'integer' AND mrr_cents BETWEEN 0 AND 9007199254740991));\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

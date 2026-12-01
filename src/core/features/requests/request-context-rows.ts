@@ -15,7 +15,7 @@ export function requestContextRowsSql(requestIdsSql: string) {
       LEFT JOIN requester_addresses a ON a.requester_id=r.id AND a.verified_at IS NOT NULL
       LEFT JOIN requester_account_links ral ON ral.requester_id=r.id LEFT JOIN accounts account ON account.id=ral.account_id
       WHERE v.request_id IN (${requestIdsSql}) ORDER BY r.id,a.id,account.id`,
-    accounts: `SELECT DISTINCT requested.id AS contextRequestId,a.id,a.slug,a.name FROM requests requested JOIN accounts a ON
+    accounts: `SELECT DISTINCT requested.id AS contextRequestId,a.id,a.slug,a.name,a.arr_cents AS arrCents,a.mrr_cents AS mrrCents FROM requests requested JOIN accounts a ON
       EXISTS(SELECT 1 FROM evidence_items e JOIN request_evidence_links l ON l.evidence_id=e.id WHERE e.account_id=a.id AND l.request_id=requested.id)
       OR EXISTS(SELECT 1 FROM requester_account_links l JOIN request_votes v ON v.requester_id=l.requester_id JOIN requesters voter ON voter.id=v.requester_id AND voter.blocked_at IS NULL WHERE l.account_id=a.id AND v.request_id=requested.id)
       WHERE requested.id IN (${requestIdsSql}) ORDER BY a.name`,

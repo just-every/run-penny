@@ -28,6 +28,17 @@ export function formatRevenue(value: number | null): string {
   }).format(value / 100)
 }
 
+export function recurringRevenueDollars(value: number | string): `${number}` {
+  const cents = BigInt(value)
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}` as `${number}`
+}
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+export function formatRecurringRevenue(value: number | string | null): string {
+  return value === null ? 'Unknown' : usd.format(recurringRevenueDollars(value))
+}
+
 export function decisionStateLabel(state: OperatorDecisionState): string {
   return ({
     draft: 'Draft',

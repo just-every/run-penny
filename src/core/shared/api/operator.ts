@@ -113,6 +113,8 @@ export interface OperatorReleaseDetail extends OperatorReleaseCard {
 
 export interface OperatorAccountCard extends OperatorAccountReference {
   readonly revenueCents: number | null
+  readonly arrCents: number | null
+  readonly mrrCents: number | null
   readonly renewalDate: string | null
   readonly health: string | null
   readonly owner: OperatorReference | null

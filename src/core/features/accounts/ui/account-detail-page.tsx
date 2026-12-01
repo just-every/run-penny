@@ -3,7 +3,7 @@ import { CustomFieldsEditor } from '@/core/features/settings/ui/custom-fields-ed
 import { AccountEditor } from './account-editor'
 import type { OperatorAccountDetail } from '@/core/shared/api/operator'
 import { OperatorDetailBack, OperatorPageHeader } from '@/core/app/ui/operator-page-header'
-import { formatOperatorDate, formatRevenue } from '@/core/app/ui/operator-format'
+import { formatOperatorDate, formatRecurringRevenue, formatRevenue } from '@/core/app/ui/operator-format'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { OperatorCard } from '@/core/app/ui/operator-primitives'
@@ -32,6 +32,8 @@ function AccountContent({ account, onSaved }: { readonly account: OperatorAccoun
           <CustomFieldsEditor entityType="account" entityId={account.id} />
           <dl className="mt-4 grid grid-cols-2 gap-5 lg:grid-cols-4">
             <DataField label="Commercial context" valueClassName="font-semibold tabular-nums">{formatRevenue(account.revenueCents)}</DataField>
+            <DataField label="ARR (USD)" valueClassName="break-words font-semibold tabular-nums">{formatRecurringRevenue(account.arrCents)}</DataField>
+            <DataField label="MRR (USD)" valueClassName="break-words font-semibold tabular-nums">{formatRecurringRevenue(account.mrrCents)}</DataField>
             <DataField label="Renewal" valueClassName="font-semibold tabular-nums">{formatOperatorDate(account.renewalDate)}</DataField>
             <DataField label="Requesters" valueClassName="font-semibold tabular-nums">{String(account.requesterCount)}</DataField>
             <DataField label="Evidence" valueClassName="font-semibold tabular-nums">{String(account.evidenceCount)}</DataField>

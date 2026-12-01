@@ -14,6 +14,7 @@ export class AccountsReadRepository {
     const result = await this.connection.binding.prepare(`
       SELECT
         a.id AS id, a.slug AS slug, a.name AS name, a.revenue_cents AS revenueCents, a.renewal_date AS renewalDate, a.health AS health,
+        a.arr_cents AS arrCents, a.mrr_cents AS mrrCents,
         owner.id AS ownerId, owner.display_name AS ownerName,
         (SELECT COUNT(*) FROM requester_account_links ral WHERE ral.account_id = a.id) AS requesterCount,
         (SELECT COUNT(*) FROM evidence_items e WHERE e.account_id = a.id) AS evidenceCount
@@ -23,10 +24,12 @@ export class AccountsReadRepository {
       LIMIT 25
     `).bind(...(ids ?? [])).all<{
       readonly id: string; readonly slug: string; readonly name: string; readonly revenueCents: number | null; readonly renewalDate: string | null; readonly health: string | null
+      readonly arrCents: number | null; readonly mrrCents: number | null
       readonly ownerId: string | null; readonly ownerName: string | null; readonly requesterCount: number; readonly evidenceCount: number
     }>()
     return result.results.map((row) => ({
       id: row.id, slug: row.slug, name: row.name, revenueCents: row.revenueCents === null ? null : Number(row.revenueCents), renewalDate: row.renewalDate, health: row.health,
+      arrCents: row.arrCents, mrrCents: row.mrrCents,
       owner: row.ownerId && row.ownerName ? { id: row.ownerId, displayName: row.ownerName } : null,
       requesterCount: Number(row.requesterCount), evidenceCount: Number(row.evidenceCount),
     }))

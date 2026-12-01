@@ -434,3 +434,17 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Request demand and account revenue
+
+Apply migration `0114_account_recurring_revenue.sql` through `rer setup` or the
+existing hosted path. Under **Customers**, open an account and choose **Edit
+private account context** to enter annual or monthly recurring revenue in USD.
+Each field can be cleared independently. Existing generic revenue stays on its
+own field and both recurring amounts start blank.
+
+Under **Moderation**, **Customer demand** totals the recorded amounts across
+distinct accounts linked to current voters or evidence. An amount is unknown
+until at least one linked account records it. A subtotal shows how many of the
+linked accounts recorded that amount. Both account fields travel in Penny data
+archives. Keep the expanded schema on source rollback.
