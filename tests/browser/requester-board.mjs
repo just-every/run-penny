@@ -1,4 +1,4 @@
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import branding from '../../src/branding.json' with { type: 'json' }
 import { browserOptions } from './browser-options.mjs'
 import { proveKeyboardJourney } from './keyboard-journey.mjs'
@@ -12,7 +12,9 @@ try{
  const {origin,api,explicitConsentBoard}=harness,unique=Date.now().toString(36),board=`capture-${unique}`
  const setup=await harness.operator(1440)
  await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public'},setup.page.request)
+ const assignedCategory=await (await api(`/api/operator/boards/${board}/categories`,{name:'Reporting'},setup.page.request)).json()
  const emptyCategory=await (await api(`/api/operator/boards/${board}/categories`,{name:'Documentation'},setup.page.request)).json()
+ await api(`/api/operator/boards/${board}`,{categoryMode:'required'},setup.page.request,'PATCH')
  await explicitConsentBoard(board,setup.page.request);await setup.context.close()
  for(const width of [1440,390]){
   const {context:requester,page,token}=await harness.requester(width,`capture-${unique}-${width}@example.test`)
@@ -22,6 +24,12 @@ try{
   await page.getByLabel('Title',{exact:true}).fill(`Scheduled exports ${width} ${unique}`)
   await page.getByLabel('Problem description',{exact:true}).fill('We need a scheduled export for the monthly accountant handoff.')
   await page.locator('select[name=board]').selectOption(board)
+  const intakeCategory=page.getByRole('combobox',{name:'Category',exact:true})
+  await expect(intakeCategory).toHaveJSProperty('required',true)
+  await expect(intakeCategory).toHaveValue('')
+  await page.getByRole('button',{name:'Send for review',exact:true}).click()
+  await expect(intakeCategory).toBeFocused()
+  await intakeCategory.selectOption(assignedCategory.id)
   await page.getByRole('button',{name:'Send for review',exact:true}).click()
   await page.getByRole('heading',{name:'Feedback is awaiting review'}).waitFor()
   await shot(page,'submitted',width)
@@ -32,6 +40,7 @@ try{
   await card.getByLabel('Public title',{exact:true}).fill(`Scheduled exports ${width} ${unique}`)
   await card.locator('textarea[name=description]').fill('Schedule a monthly export for your accountant.')
   await card.locator('select[name=boardSlug]').selectOption(board)
+  await expect(card.getByRole('combobox',{name:'Public category',exact:true})).toHaveValue(assignedCategory.id)
   await card.getByLabel('Approved display name',{exact:true}).first().fill('Reviewed requester')
   await card.getByRole('button',{name:'Approve and publish',exact:true}).click()
   await review.getByText('Approved wording is now public.').waitFor()
@@ -68,13 +77,17 @@ try{
   await shot(page,'status',width)
   await page.goto(origin+'/portal/feedback/activity');await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'your-feedback',width)
   await page.goto(origin+'/portal/feedback')
-  await page.getByRole('heading',{name:branding.feedbackHeading,exact:true}).waitFor()
+  await expect(page.locator('#feedback-heading')).toHaveText(branding.feedbackHeading??/\S/)
   await page.getByLabel('Search feedback',{exact:true}).fill('Scheduled exports');await page.locator('select[name=status]').selectOption('under_review');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true}).waitFor();await shot(page,'search-filter',width)
   await page.getByLabel('Search feedback',{exact:true}).clear()
   await page.locator('select[name=status]').selectOption('')
   await page.locator('select[name=category]').selectOption(emptyCategory.id)
   await page.getByRole('button',{name:'Search',exact:true}).click()
   await page.getByRole('heading',{name:'No matching feedback',exact:true}).waitFor()
+  await expect(page.getByText('No published feedback matches these filters.',{exact:true})).toBeVisible()
+  await page.locator('select[name=category]').selectOption(assignedCategory.id)
+  await page.getByRole('button',{name:'Search',exact:true}).click()
+  await expect(page.getByRole('heading',{name:`Scheduled exports ${width} ${unique}`,exact:true})).toBeVisible()
   await requester.close();await operator.close()
  }
  harness.assertNoRateLimits()

@@ -15,7 +15,7 @@ fresh production assets for local verification.
 | --- | --- |
 | `name` | Portal header, browser title and feedback intro attribution. |
 | `accent` | Default portal accent. Use a readable, dark six-digit hex colour. |
-| `feedbackHeading` | Main heading on `/` and `/portal/feedback`. |
+| `feedbackHeading` | Optional main heading on `/` and `/portal/feedback`. Older branding files can omit it to keep “What should we improve?” |
 | `description` | Default description in the portal footer. |
 | `logo` | Use `penny-mark` to show the coin beside the portal name or `none` to use the name alone. |
 
@@ -51,8 +51,10 @@ setup theme have their own inputs. See [Authoring Penny](AUTHORING.md) and
 6. As an operator, go back to **Boards** and select
    **Export requests with categories (CSV)**. Check the `board`,
    `parent_category` and `category` columns. The CSV includes private
-   requests and is limited to 2,000 rows. Use the portable archive to move
-   the full data and its category settings. [API and data limits](API.md).
+   requests and is limited to 2,000 rows. Use it for analysis. To restore
+   requests, category assignments and board settings in another Penny
+   installation, use the [product archive](data-ownership.md). The heading
+   and other source defaults travel with your code. [API and data limits](API.md).
 
 Use [the author guide](AUTHORING.md) for source verification and custody when
 committing changes to your own edition. Board and category configuration is

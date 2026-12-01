@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bbb16cba372575bb32e646473d37a3a89153c962bf0e66ef6912ee39f330b992",
+      "sha256": "9485aad5cb569f77362029ce4136bdeb51237432be721f1693a80ebbaebfd7ba",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3450,7 +3450,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "20db4319e5b143591990e5f2cd0ecb75c644ebec75949a7907f6e5c5db2ec433",
+      "sha256": "21540135dff44237fa1231996bacabccfb1dca2d439a121db4b8481a01257043",
       "executable": false
     },
     "docs/AGENTS.md": {
@@ -8210,7 +8210,7 @@
       "executable": false
     },
     "src/ext/config.ts": {
-      "sha256": "aca7835c6c368e6f829e143f7dc58e5bc315a512b7059f2a4e467667aaa7f102",
+      "sha256": "2ebb3f3928854007960fa11a704d4bbe220adae0b13165c6984ff4d531ed04a3",
       "executable": false
     },
     "src/identity.ts": {
@@ -9214,7 +9214,7 @@
       "executable": false
     },
     "tests/browser/requester-board.mjs": {
-      "sha256": "1e155b9d664e8712cdddcf834206e16a8597d4e5f1f35ce2b3c1615d25190ace",
+      "sha256": "21d7787168f24079f24c308ac1d6d153af8ed436cd28c5df582fffafedd1f0c6",
       "executable": false
     },
     "tests/browser/requester-comment-edit.mjs": {
