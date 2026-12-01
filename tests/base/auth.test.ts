@@ -36,12 +36,17 @@ it('[BASE-ACCESS-001/003] SendGrid mail uses Base, admission does not enumerate,
  expect(results.map(r=>r.status).sort()).toEqual([303,400,400,400]);expect((await call('/auth/confirm',{token})).status).toBe(400)
  expect((await call('/api/auth/magic-link/consume?token='+token)).status).toBe(404)
 })
-it('[BASE-ACCESS-001/002] expired links and expired sessions deny access; membership survives configuration changes',async()=>{
+it('[BASE-ACCESS-001/002 OPS-001] link and session expiry deny access; configuration changes retain admitted operators',async()=>{
  const cookie=await owner();await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
  const token=new URL(messages[0].url).searchParams.get('token')!
  await env.DB.prepare('UPDATE oa_tokens SET expires_at=1').run();expect((await call('/auth/confirm',{token})).status).toBe(400)
- const app=createPennyApi({runtimeConfiguration:{operatorAllowlist:['other@example.test'],workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}});const response=await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:'other@example.test'})
- expect(response.status).toBe(200)
+ for(const {operatorAllowlist,operatorEmail} of [
+  {operatorAllowlist:['other@example.test'],operatorEmail:'other@example.test'},
+  {operatorAllowlist:['owner@penny.invalid'],operatorEmail:'new-owner@example.test'},
+ ]){
+  const app=createPennyApi({runtimeConfiguration:{operatorAllowlist,workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}})
+  expect((await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:operatorEmail})).status).toBe(200)
+ }
  await env.DB.prepare('UPDATE oa_sessions SET expires_at=1').run();expect((await call('/api/auth/session',undefined,cookie)).status).toBe(401)
 })
 it('[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider edge without cookies or operator authority; missing mail fails closed',async()=>{
@@ -59,13 +64,6 @@ it('[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator a
  expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
  expect((await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})).status).toBe(503)
  expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
-})
-
-it('[OPS-001 BASE-ACCESS-001] configuring a bootstrap owner preserves existing explicitly allowlisted operators',async()=>{
- const cookie=await owner()
- const app=createPennyApi({runtimeConfiguration:{operatorAllowlist:['owner@penny.invalid'],workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}})
- const response=await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:'new-owner@example.test'})
- expect(response.status).toBe(200)
 })
 
 const management='/api/operator/settings/operators'
@@ -134,12 +132,13 @@ it('[OPS-001/002] equal native invitees operate and manage peers; removal revoke
  const restored=await invited(first,'peer@example.test');expect(restored.id).toBe(peer.id)
  expect((await call(management,undefined,peer.cookie)).status).toBe(401)
 })
-it('[OPS-002] initial owner self-removal requires a verified successor and survives configuration/bootstrap admission',async()=>{
+it('[OPS-002] only the owner can hand over to a named verified successor and the transfer revokes old authority',async()=>{
  const first=await owner(),initial=(await (await call(management,undefined,first)).json() as {operators:{id:string}[]}).operators[0]
  expect((await call(`${management}/${initial.id}`,{},first,'DELETE')).status).toBe(409)
  expect((await call(management,{email:'pending-owner@example.test'},first)).status).toBe(202)
  expect((await call(`${management}/${initial.id}`,{},first,'DELETE')).status).toBe(409)
- const peer=await invited(first,'successor@example.test')
+ const earlier=await invited(first,'earlier@example.test'),peer=await invited(first,'successor@example.test')
+ expect((await call(`${management}/${initial.id}`,{successorId:earlier.id},earlier.cookie,'DELETE')).status).toBe(403)
  const issued=await call('/api/operator/integrations/keys',{name:'Successor key',scopes:['requests:read']},peer.cookie)
  expect(issued.status).toBe(201);const key=await issued.json() as {token:string}
  await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
@@ -153,6 +152,13 @@ it('[OPS-002] initial owner self-removal requires a verified successor and survi
  const token=new URL(messages.findLast(m=>m.to==='successor@example.test')!.url).searchParams.get('token')!
  const response=await call('/auth/confirm',{token});expect(response.status).toBe(303)
  const successor={Cookie:response.headers.get('Set-Cookie')!.split(';')[0]}
+ const role=(id:string)=>env.DB.prepare('SELECT role FROM oa_operators WHERE id=?').bind(id).first<string>('role')
+ expect(await role(peer.id)).toBe('owner');expect(await role(earlier.id)).toBe('member')
+ await call('/api/auth/magic-link',{email:'earlier@example.test'})
+ const member={Cookie:(await call('/auth/confirm',{token:new URL(messages.findLast(m=>m.to==='earlier@example.test')!.url).searchParams.get('token')!})).headers.get('Set-Cookie')!.split(';')[0]}
+ for(const body of [{},{successorId:earlier.id}])expect((await call(`${management}/${peer.id}`,body,member,'DELETE')).status).toBe(403)
+ expect(await role(peer.id)).toBe('owner');expect(await role(earlier.id)).toBe('member')
+ expect((await call(management,undefined,member)).status).toBe(200)
  expect((await call(management,undefined,successor)).status).toBe(200)
  expect((await call('/api/operator/settings/branding',undefined,successor)).status).toBe(200)
  expect((await call(`${management}/${initial.id}`,{},successor,'DELETE')).status).toBe(403)
@@ -161,21 +167,6 @@ it('[OPS-002] initial owner self-removal requires a verified successor and survi
  expect((await call('/api/v1/requests',undefined,{Authorization:`Bearer ${key.token}`})).status).toBe(200)
  // The former owner can be invited back as an equal operator.
  expect((await invited(successor,'owner@penny.invalid')).id).toBe(initial.id)
-})
-it('[OPS-002] ownership moves only by the owner handing over to a successor they name',async()=>{
- const first=await owner(),earlier=await invited(first,'earlier@example.test'),named=await invited(first,'named@example.test')
- const initial=named.operators.find(o=>o.email==='owner@penny.invalid')!
- expect((await call(`${management}/${initial.id}`,{successorId:earlier.id},earlier.cookie,'DELETE')).status).toBe(403)
- expect((await call(`${management}/${initial.id}`,{successorId:named.id},first,'DELETE')).status).toBe(200)
- const role=(id:string)=>env.DB.prepare('SELECT role FROM oa_operators WHERE id=?').bind(id).first<string>('role')
- expect(await role(named.id)).toBe('owner');expect(await role(earlier.id)).toBe('member')
- await call('/api/auth/magic-link',{email:'earlier@example.test'})
- const member={Cookie:(await call('/auth/confirm',{token:new URL(messages.findLast(m=>m.to==='earlier@example.test')!.url).searchParams.get('token')!})).headers.get('Set-Cookie')!.split(';')[0]}
- // A member can neither depose the current owner nor name themselves as successor.
- expect((await call(`${management}/${named.id}`,{},member,'DELETE')).status).toBe(403)
- expect((await call(`${management}/${named.id}`,{successorId:earlier.id},member,'DELETE')).status).toBe(403)
- expect(await role(named.id)).toBe('owner');expect(await role(earlier.id)).toBe('member')
- expect((await call(management,undefined,member)).status).toBe(200)
 })
 it('[OPS-002 BASE-OPS-005] management refuses maintenance and audit failure without leaving membership changes',async()=>{
  const first=await owner(),peer=await invited(first,'retained@example.test')
@@ -206,6 +197,15 @@ it('[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an 
 it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the owner signs in once with the grant `rer signin` writes',async()=>{
  const claimed=await owner(),off={...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined} as typeof env
  const app=createPennyApi(),send=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.7',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),off)
+ for(const PENNY_ENVIRONMENT of ['preview','production']){
+  const deployed={...off,PENNY_ENVIRONMENT,MAIL_PROVIDER:undefined}
+  for(const path of ['/__dev/outbox','/__dev/outbox?message=anything']){
+   expect((await app.fetch(new Request(origin+path),deployed)).status).toBe(404)
+  }
+  const capabilities=await app.fetch(new Request(origin+'/api/auth/capabilities'),deployed)
+  expect(capabilities.status).toBe(200)
+  expect(await capabilities.json()).toMatchObject({transport:'unavailable'})
+ }
  messages.length=0
  expect((await send('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
  expect((await send('/api/public/identity/email',{email:'visitor@example.test',displayName:'Visitor'})).status).toBe(503)
@@ -219,6 +219,7 @@ it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the 
  const signedIn=await send('/auth/owner-signin',{token});expect(signedIn.status).toBe(303)
  const cookie=signedIn.headers.get('Set-Cookie')!.split(';')[0]
  expect((await send('/api/auth/session',undefined,{Cookie:cookie})).status).toBe(200)
+ expect((await send('/api/operator/moderation',undefined,{Cookie:cookie})).status).toBe(200)
  expect((await send('/auth/owner-signin',{token})).status).toBe(400)
  expect(claimed.Cookie).toBeTruthy()
 })

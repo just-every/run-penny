@@ -26,39 +26,45 @@ async function fixture(){
  return {request,signed}
 }
 async function authority(){return Object.fromEntries(await Promise.all(['oa_operators','oa_sessions','oa_bootstrap','oa_limits','oc_owner_claims'].map(async table=>[table,await env.DB.prepare('SELECT COUNT(*) n FROM '+table).first('n')])))}
-it('[BASE-ACCESS-004][OWN-001] rejects invalid claims, admits one concurrent owner and refuses replay without changing authority',async()=>{
- const {request,signed}=await fixture()
- // [OWN-001] Read-only confirmation and rejected claims precede the successful claim.
+it("[BASE-ACCESS-004 OWN-001] managed claims and setup tokens each bootstrap once and refuse a second owner",async()=>{
+ // Reject invalid claims, admit one concurrent claimant and refuse replay.
  {
- const before=await authority(),confirmation=await request()
- const error=confirmation.status===200?undefined:((await confirmation.json()) as {error?:string}).error
- expect(confirmation.status,error).toBe(200);expect(await authority()).toEqual(before)
- for(const fields of [{aud:'https://foreign.example.test'},{iss:'https://foreign.example.test'},{email:'other@example.test'},{installationId:'other-installation'},{iat:1,exp:2}]){
-  expect((await request({token:await signed(fields)})).status).toBe(403);expect(await authority()).toEqual(before)
+  const {request,signed}=await fixture()
+  // [OWN-001] Read-only confirmation and rejected claims precede the successful claim.
+  {
+  const before=await authority(),confirmation=await request()
+  const error=confirmation.status===200?undefined:((await confirmation.json()) as {error?:string}).error
+  expect(confirmation.status,error).toBe(200);expect(await authority()).toEqual(before)
+  for(const fields of [{aud:'https://foreign.example.test'},{iss:'https://foreign.example.test'},{email:'other@example.test'},{installationId:'other-installation'},{iat:1,exp:2}]){
+   expect((await request({token:await signed(fields)})).status).toBe(403);expect(await authority()).toEqual(before)
+  }
+  const valid=await signed(),parts=valid.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1)
+  expect((await request({token:parts.join('.')})).status).toBe(403)
+  expect((await request({token:valid},{Origin:'https://foreign.example.test'})).status).toBe(403)
+  expect(await authority()).toEqual(before)
+  }
+  // [OWN-001 BASE-ACCESS-002] The same installation admits one owner and refuses replay.
+  const token=await signed()
+  const responses=await Promise.all([request({token,displayName:'Owner',returnTo:'/app'}),request({token,displayName:'Owner',returnTo:'/app'})])
+  expect(responses.filter(r=>r.status===303)).toHaveLength(1)
+  expect(responses.filter(r=>r.status===409||r.status===503)).toHaveLength(1)
+  const successful=responses.find(r=>r.status===303)!,cookie=successful.headers.get('Set-Cookie')!.split(';')[0]
+  expect((await call('/auth/session',undefined,{Cookie:cookie})).status).toBe(200)
+  expect((await authority()).oa_operators).toBe(1);expect((await authority()).oa_sessions).toBe(1);expect((await authority()).oc_owner_claims).toBe(1)
+  const before=await authority()
+  expect((await request({token})).status).toBe(409);expect((await request({token:await signed()})).status).toBe(409)
+  expect(await authority()).toEqual(before)
+  expect(JSON.stringify((await env.DB.prepare('SELECT * FROM oc_owner_claims').all()).results)).not.toContain(token)
  }
- const valid=await signed(),parts=valid.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1)
- expect((await request({token:parts.join('.')})).status).toBe(403)
- expect((await request({token:valid},{Origin:'https://foreign.example.test'})).status).toBe(403)
- expect(await authority()).toEqual(before)
+ // Refuse managed takeover of a separately bootstrapped installation.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const operator=await owner(),before=await authority(),{request,signed}=await fixture()
+  expect((await request({token:await signed()})).status).toBe(409)
+  expect(await authority()).toEqual(before);expect((await call('/auth/session',undefined,operator)).status).toBe(200)
  }
- // [OWN-001 BASE-ACCESS-002] The same installation admits one owner and refuses replay.
- const token=await signed()
- const responses=await Promise.all([request({token,displayName:'Owner',returnTo:'/app'}),request({token,displayName:'Owner',returnTo:'/app'})])
- expect(responses.filter(r=>r.status===303)).toHaveLength(1)
- expect(responses.filter(r=>r.status===409||r.status===503)).toHaveLength(1)
- const successful=responses.find(r=>r.status===303)!,cookie=successful.headers.get('Set-Cookie')!.split(';')[0]
- expect((await call('/auth/session',undefined,{Cookie:cookie})).status).toBe(200)
- expect((await authority()).oa_operators).toBe(1);expect((await authority()).oa_sessions).toBe(1);expect((await authority()).oc_owner_claims).toBe(1)
- const before=await authority()
- expect((await request({token})).status).toBe(409);expect((await request({token:await signed()})).status).toBe(409)
- expect(await authority()).toEqual(before)
- expect(JSON.stringify((await env.DB.prepare('SELECT * FROM oc_owner_claims').all()).results)).not.toContain(token)
 })
-it('[OWN-001][BASE-ACCESS-004] preserves setup-token bootstrap and refuses takeover of its existing owner',async()=>{
- const operator=await owner(),before=await authority(),{request,signed}=await fixture()
- expect((await request({token:await signed()})).status).toBe(409)
- expect(await authority()).toEqual(before);expect((await call('/auth/session',undefined,operator)).status).toBe(200)
-})
+
 it('[OWN-001][BASE-OPS-002][DATA-001] upgrades populated native and imported history without resetting authority, revocation or original files',async()=>{
  const migrations=inject('migrations'),boundary=migrations.findIndex(migration=>migration.name.startsWith('0018_'))
  await reset();await applyD1Migrations(env.DB,migrations.slice(0,boundary))
@@ -98,6 +104,7 @@ it('[OWN-001][BASE-OPS-002][DATA-001] upgrades populated native and imported his
  }
  const expected=structuredClone(before);expected[admissionIndex].push(...newBuckets)
  expect(after).toEqual(expected)
+ expect((await call('/api/operator/integrations/keys',undefined,g.operator)).status).toBe(401)
  const published=await call('/api/public/releases/'+release.slug)
  expect(published.status).toBe(200);expect(await published.json()).toMatchObject(release)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

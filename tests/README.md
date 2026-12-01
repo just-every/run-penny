@@ -6,6 +6,11 @@ journey; a data-driven matrix asserting one behavior counts once. Exclude helper
 and repeated screenshots or viewports. Keep tests through routes, Worker exports, commands and built pages,
 with provider fixtures at the network edge.
 
+Run `node scripts/check-test-budget.mjs` after installing dependencies to get
+the same count Verify enforces. Standalone journeys are the browser and runtime
+entry points in the verification plan and package scripts. Distinct modes count
+when they exercise different flows through the same entry point.
+
 Run the relevant explicit package commands after a change:
 
 - `pnpm run test:base` for native Worker/API flows.

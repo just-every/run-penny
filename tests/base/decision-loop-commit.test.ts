@@ -65,11 +65,19 @@ describe('Accountable commitment',()=>{
   for(const change of [{reviewAt:'2026-02-31'},{selectedCandidateBetId:'foreign'},{ownerOperatorId:'unknown'}])expect((await request(`/api/operator/decisions/${d.id}/commit`,'POST',{...input,noViableAlternativeReason:'Only workable approach',...change})).status).toBe(422)
   await json(request(`/api/operator/decisions/${d.id}/commit`,'POST',{...input,noViableAlternativeReason:'Only workable approach'}))
  })
- it('[DEC-001][DEC-005] concurrent edit and evidence relink produce one coherent stored snapshot',async()=>{
-  const {d,a,e}=await ready()
-  const results=await Promise.all([request(`/api/operator/decisions/${d.id}/commit`,'POST',commitInput(a.id)),request(`/api/operator/decisions/${d.id}/bets/${a.id}`,'PATCH',{title:'Current approach',summary:'Current summary'}),request(`/api/operator/evidence/${e.id}/links`,'DELETE',{target:'bet',targetId:a.id})])
-  expect([200,409,422]).toContain(results[0].status);expect([200,409]).toContain(results[1].status);expect(results[2].status).toBe(200)
-  if(results[0].status===200){const result=await results[0].json() as {revisionId:string;itemId:string};const snapshot=(await snapshots(result.revisionId)).find(s=>s.candidate_bet_id===a.id)!;expect(await row('roadmap_items',result.itemId)).toMatchObject({title:snapshot.title,summary:snapshot.summary});expect((await env.DB.prepare('SELECT * FROM decision_evidence_snapshots WHERE decision_revision_id=?').bind(result.revisionId).all()).results.length).toBeGreaterThan(0)}else expect((await env.DB.prepare('SELECT * FROM decision_revisions WHERE decision_id=?').bind(d.id).all()).results).toHaveLength(0)
+ it("[DEC-001 DEC-004 DEC-005] concurrent edits and evidence changes preserve a coherent commitment snapshot",async()=>{
+  // Keep the evidence snapshot coherent when editing and relinking race a commit.
+  {
+   const {d,a,e}=await ready()
+   const results=await Promise.all([request(`/api/operator/decisions/${d.id}/commit`,'POST',commitInput(a.id)),request(`/api/operator/decisions/${d.id}/bets/${a.id}`,'PATCH',{title:'Current approach',summary:'Current summary'}),request(`/api/operator/evidence/${e.id}/links`,'DELETE',{target:'bet',targetId:a.id})])
+   expect([200,409,422]).toContain(results[0].status);expect([200,409]).toContain(results[1].status);expect(results[2].status).toBe(200)
+   if(results[0].status===200){const result=await results[0].json() as {revisionId:string;itemId:string};const snapshot=(await snapshots(result.revisionId)).find(s=>s.candidate_bet_id===a.id)!;expect(await row('roadmap_items',result.itemId)).toMatchObject({title:snapshot.title,summary:snapshot.summary});expect((await env.DB.prepare('SELECT * FROM decision_evidence_snapshots WHERE decision_revision_id=?').bind(result.revisionId).all()).results.length).toBeGreaterThan(0)}else expect((await env.DB.prepare('SELECT * FROM decision_revisions WHERE decision_id=?').bind(d.id).all()).results).toHaveLength(0)
+  }
+  // Refuse to commit a blank question when clearing it races a commit.
+  {
+  const {d,a}=await ready();const results=await Promise.all([request(`/api/operator/decisions/${d.id}/commit`,'POST',commitInput(a.id)),request(`/api/operator/decisions/${d.id}`,'PATCH',{question:'',ownerOperatorId:operatorId})]);expect([200,409,422]).toContain(results[0].status);expect([200,409]).toContain(results[1].status)
+  const current=await row('decisions',d.id);if(current!.state==='committed')expect(current!.question).toBe('Which approach solves the problem?');else {expect(current!.state).toBe('draft');expect((await env.DB.prepare('SELECT * FROM decision_revisions WHERE decision_id=?').bind(d.id).all()).results).toHaveLength(0)}
+  }
  })
 })
 
@@ -81,9 +89,4 @@ it('[DEC-001] queue retains all states with distinct evidence, owner and latest 
  const list=await json<OperatorPage<OperatorDecisionBrief>>(request('/api/operator/decisions'))
  for(const [id,state] of [[draft.id,'draft'],[r.d.id,'ready'],[c.d.id,'committed'],[review.d.id,'review_due']])expect(list.items.find(d=>d.id===id)).toMatchObject({state,owner:{id:operatorId}})
  expect(list.items.find(d=>d.id===r.d.id)).toMatchObject({evidenceCount:1,lastAction:'decision.evidence_changed'})
-})
-
-it('[DEC-001][DEC-004][DEC-005] a concurrent blank-question edit cannot create a committed blank brief',async()=>{
- const {d,a}=await ready();const results=await Promise.all([request(`/api/operator/decisions/${d.id}/commit`,'POST',commitInput(a.id)),request(`/api/operator/decisions/${d.id}`,'PATCH',{question:'',ownerOperatorId:operatorId})]);expect([200,409,422]).toContain(results[0].status);expect([200,409]).toContain(results[1].status)
- const current=await row('decisions',d.id);if(current!.state==='committed')expect(current!.question).toBe('Which approach solves the problem?');else {expect(current!.state).toBe('draft');expect((await env.DB.prepare('SELECT * FROM decision_revisions WHERE decision_id=?').bind(d.id).all()).results).toHaveLength(0)}
 })

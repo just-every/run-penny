@@ -89,19 +89,7 @@ it('[NOTIFY-001 REQ-007] public reply routes retain intents while excluding the 
  expect(JSON.stringify(sent[0].body)).toContain('Public operator reply')
  expect(JSON.stringify(sent[0].body)).not.toContain('Approved requester reply')
 })
-it('[NOTIFY-002/005] overlapping drains claim once, persist ownership before HTTP, and nullable acceptance never replays',async()=>{
- const g=await setup();await g.follow();await g.status('Concurrency')
- let sends=0
- vi.mocked(fetch).mockImplementation(async()=>{
-  sends++
-  expect(await env.DB.prepare("SELECT state,attempt_count FROM notification_batches").first()).toMatchObject({state:'sending',attempt_count:1})
-  expect(await env.DB.prepare('SELECT state FROM notification_attempts').first()).toMatchObject({state:'sending'})
-  return new Response(null,{status:202})
- })
- await Promise.all([drainNotifications(runtime(),()=>start+3600000),drainNotifications(runtime(),()=>start+3600000)])
- expect(sends).toBe(1);expect(await batches()).toMatchObject([{state:'accepted',provider_message_id:null}])
- await drainNotifications(runtime(),()=>start+7200000);expect(sends).toBe(1)
-})
+
 it('[NOTIFY-002 REQ-019/022] rechecks each configured input after enqueue',async()=>{
  for(const change of ['mute','global','suppression','block','permission','unpublish','internal','author-block'] as const){
   vi.restoreAllMocks();mockMail()
@@ -121,63 +109,87 @@ it('[NOTIFY-002 REQ-019/022] rechecks each configured input after enqueue',async
   })()
  }
 })
-it('[NOTIFY-002 EVID-006] mixed batch drops a newly held comment and still sends its public status',async()=>{
+it('[NOTIFY-002 EVID-006] a mixed batch uses the current public comment projection and retains the status',async()=>{
  const g=await setup();await g.follow();await g.status('Still public')
- const r=await call(`/api/operator/requests/${g.slug}/comments`,{body:'No longer public'},g.operator);const {id}=await r.json() as {id:string}
- // Place this independently published event in the same test clock window.
- await env.DB.prepare('UPDATE notification_events SET created_at=? WHERE id=?').bind(time(500),id).run()
- await env.DB.prepare('UPDATE notification_intents SET created_at=? WHERE event_id=?').bind(time(500),id).run()
- await env.DB.prepare("UPDATE request_comments SET moderation_state='rejected' WHERE id=?").bind(id).run()
+
+ const comments=[
+  {before:'No longer public',after:'No longer public',state:'rejected'},
+  {before:'Removed public wording',after:'Correct approved wording',state:'approved'},
+ ] as const
+ for(const {before,after,state} of comments){
+  const response=await call(`/api/operator/requests/${g.slug}/comments`,{body:before},g.operator)
+  const {id}=await response.json() as {id:string}
+  await env.DB.prepare('UPDATE notification_events SET created_at=? WHERE id=?').bind(time(500),id).run()
+  await env.DB.prepare('UPDATE notification_intents SET created_at=? WHERE event_id=?').bind(time(500),id).run()
+  await env.DB.prepare('UPDATE request_comments SET moderation_state=?,body=? WHERE id=?').bind(state,after,id).run()
+ }
  const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
- expect(sent).toHaveLength(1);expect(JSON.stringify(sent[0])).toContain('Still public');expect(JSON.stringify(sent[0])).not.toContain('No longer public')
+ expect(sent).toHaveLength(1)
+ const mail=JSON.stringify(sent[0])
+ for(const text of ['Still public','Correct approved wording'])expect(mail).toContain(text)
+ for(const text of comments.map(comment=>comment.before))expect(mail).not.toContain(text)
 })
-it('[NOTIFY-005 REL-006] bounded exponential known failures, ambiguous outcomes and interrupted attempts require review',async()=>{
- const g=await setup();await g.follow()
- const events:PublicRequestDetail['statusUpdates'][number][]=[]
- const available=async()=>{
-  const response=await call(`/api/public/requests/${g.slug}`)
-  expect(response.status).toBe(200)
-  const request=await response.json() as PublicRequestDetail
-  expect(request.slug).toBe(g.slug);expect(request.status).toBe('under_review')
-  expect(request.statusUpdates).toEqual([...events].reverse())
- }
- const publish=async(body:string,offset=0)=>{
-  await g.status(body,offset)
-  const event=await env.DB.prepare('SELECT id FROM request_status_updates WHERE request_id=? AND body=?').bind(g.requestId,body).first<{id:string}>()
-  expect(event).not.toBeNull()
-  events.push({id:event!.id,status:'under_review',body,pinned:0,publishedAt:time(offset)})
+it("[NOTIFY-005 REL-006] notification retries stop within the delivery window and ambiguous attempts require review",async()=>{
+ // Handle remote rejection, ambiguous response and an interrupted provider call.
+ {
+  const g=await setup();await g.follow()
+  const events:PublicRequestDetail['statusUpdates'][number][]=[]
+  const available=async()=>{
+   const response=await call(`/api/public/requests/${g.slug}`)
+   expect(response.status).toBe(200)
+   const request=await response.json() as PublicRequestDetail
+   expect(request.slug).toBe(g.slug);expect(request.status).toBe('under_review')
+   expect(request.statusUpdates).toEqual([...events].reverse())
+  }
+  const publish=async(body:string,offset=0)=>{
+   await g.status(body,offset)
+   const event=await env.DB.prepare('SELECT id FROM request_status_updates WHERE request_id=? AND body=?').bind(g.requestId,body).first<{id:string}>()
+   expect(event).not.toBeNull()
+   events.push({id:event!.id,status:'under_review',body,pinned:0,publishedAt:time(offset)})
+   await available()
+  }
+  await publish('Retry')
+  const sent=capture(429);let offset=3600000
+  for(let attempt=0;attempt<6;attempt++){
+   await drainNotifications(runtime(),()=>start+offset);expect(sent).toHaveLength(attempt+1);await available()
+   if(attempt<5){const row=(await batches())[0];expect(row.state).toBe('queued');expect(row.next_attempt_at).toBe(time(offset+60000*2**attempt));offset+=60000*2**attempt}
+  }
+  const failed=(await batches())[0]
+  expect(sent.every(message=>JSON.stringify(message.body).includes('Retry'))).toBe(true)
+  for(const message of sent)expect(message.body.custom_args).toMatchObject({rer_delivery_id:failed.id})
+  expect(failed).toMatchObject({state:'failed',attempt_count:6,first_event_id:events[0].id});await drainNotifications(runtime(),()=>start+offset+3600000);expect(sent).toHaveLength(6)
+  await publish('Uncertain',offset+1);const ambiguous=capture(503);await drainNotifications(runtime(),()=>start+offset+3600001);await available()
+  expect(ambiguous).toHaveLength(1);expect(JSON.stringify(ambiguous[0].body)).toContain('Uncertain')
+  expect(ambiguous[0].body.custom_args).toMatchObject({rer_delivery_id:(await batches())[1].id})
+  expect(await batches()).toMatchObject([{state:'failed'},{state:'unknown',first_event_id:events[1].id}])
+  const later=capture();await drainNotifications(runtime(),()=>start+offset+7200001);expect(later).toHaveLength(0)
+  await publish('Crash',offset+7200002);await prepareBatches(env.DB,time(offset+7200002))
+  const crash=(await batches())[2].id
+  await env.DB.batch([env.DB.prepare("UPDATE notification_batches SET state='sending',claim_id='crash-owner' WHERE id=?").bind(crash),env.DB.prepare("INSERT INTO notification_attempts(id,batch_id,provider,state,created_at,updated_at) VALUES('crash-owner',?,'sendgrid','sending',?,?)").bind(crash,time(),time())])
+  await drainNotifications(runtime(),()=>start+offset+10800002)
+  expect((await batches())[2]).toMatchObject({state:'unknown',failure_reason:'attempt_interrupted_review_required',first_event_id:events[2].id});expect(later).toHaveLength(0)
   await available()
+  const deliveryView=await call('/api/operator/notifications',undefined,g.operator)
+  expect(deliveryView.status).toBe(200)
+  const {deliveries}=await deliveryView.json() as {deliveries:{id:string;requestId:string;state:string;failureReason:string|null;attemptCount:number}[]}
+  const terminal=await batches()
+  expect(deliveries).toHaveLength(3)
+  for(const row of terminal)expect(deliveries.find(delivery=>delivery.id===row.id)).toMatchObject({requestId:g.requestId,state:row.state,failureReason:row.failure_reason,attemptCount:row.attempt_count})
+  await drainNotifications(runtime(),()=>start+offset+14400002)
+  expect(await batches()).toEqual(terminal);expect(later).toHaveLength(0);await available()
+  expect((await call('/api/operator/notifications')).status).toBe(401)
  }
- await publish('Retry')
- const sent=capture(429);let offset=3600000
- for(let attempt=0;attempt<6;attempt++){
-  await drainNotifications(runtime(),()=>start+offset);expect(sent).toHaveLength(attempt+1);await available()
-  if(attempt<5){const row=(await batches())[0];expect(row.state).toBe('queued');expect(row.next_attempt_at).toBe(time(offset+60000*2**attempt));offset+=60000*2**attempt}
+ // Check the same retry path when local validation fails before any network request.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()
+  const g=await setup();await g.follow();await g.status('No transport effect')
+  const bad=createPennyRuntime({...env,WORKSPACE_TIMEZONE:source.workspaceTimezone,MAIL_FROM:'invalid-address'},source),sent=capture()
+  await drainNotifications(bad,()=>start+3600000)
+  expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'queued',attempt_count:1}])
+  expect(await env.DB.prepare('SELECT state FROM notification_attempts').first()).toEqual({state:'rejected'})
+  await drainNotifications(runtime(),()=>start+7200000)
+  expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'failed',failure_reason:'retry_window_exhausted'}])
  }
- const failed=(await batches())[0]
- expect(sent.every(message=>JSON.stringify(message.body).includes('Retry'))).toBe(true)
- for(const message of sent)expect(message.body.custom_args).toMatchObject({rer_delivery_id:failed.id})
- expect(failed).toMatchObject({state:'failed',attempt_count:6,first_event_id:events[0].id});await drainNotifications(runtime(),()=>start+offset+3600000);expect(sent).toHaveLength(6)
- await publish('Uncertain',offset+1);const ambiguous=capture(503);await drainNotifications(runtime(),()=>start+offset+3600001);await available()
- expect(ambiguous).toHaveLength(1);expect(JSON.stringify(ambiguous[0].body)).toContain('Uncertain')
- expect(ambiguous[0].body.custom_args).toMatchObject({rer_delivery_id:(await batches())[1].id})
- expect(await batches()).toMatchObject([{state:'failed'},{state:'unknown',first_event_id:events[1].id}])
- const later=capture();await drainNotifications(runtime(),()=>start+offset+7200001);expect(later).toHaveLength(0)
- await publish('Crash',offset+7200002);await prepareBatches(env.DB,time(offset+7200002))
- const crash=(await batches())[2].id
- await env.DB.batch([env.DB.prepare("UPDATE notification_batches SET state='sending',claim_id='crash-owner' WHERE id=?").bind(crash),env.DB.prepare("INSERT INTO notification_attempts(id,batch_id,provider,state,created_at,updated_at) VALUES('crash-owner',?,'sendgrid','sending',?,?)").bind(crash,time(),time())])
- await drainNotifications(runtime(),()=>start+offset+10800002)
- expect((await batches())[2]).toMatchObject({state:'unknown',failure_reason:'attempt_interrupted_review_required',first_event_id:events[2].id});expect(later).toHaveLength(0)
- await available()
- const deliveryView=await call('/api/operator/notifications',undefined,g.operator)
- expect(deliveryView.status).toBe(200)
- const {deliveries}=await deliveryView.json() as {deliveries:{id:string;requestId:string;state:string;failureReason:string|null;attemptCount:number}[]}
- const terminal=await batches()
- expect(deliveries).toHaveLength(3)
- for(const row of terminal)expect(deliveries.find(delivery=>delivery.id===row.id)).toMatchObject({requestId:g.requestId,state:row.state,failureReason:row.failure_reason,attemptCount:row.attempt_count})
- await drainNotifications(runtime(),()=>start+offset+14400002)
- expect(await batches()).toEqual(terminal);expect(later).toHaveLength(0);await available()
- expect((await call('/api/operator/notifications')).status).toBe(401)
 })
 it('[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tampering and retains votes, follows and access',async()=>{
  const g=await setup();await g.follow();await call(`/api/public/requests/${g.slug}/vote`,{},g.person)
@@ -240,70 +252,66 @@ it('[NOTIFY-002] Base providers send through public identity and Queue paths wit
  const redirected=await requestLink();expect(redirected.status).toBe(503);expect(requests).toHaveLength(5)
  expect(await env.DB.prepare("SELECT outcome FROM penny_auth_mail_attempts WHERE transport='rer' ORDER BY started_at DESC LIMIT 1").first()).toEqual({outcome:'failed'})
 })
-it('[NOTIFY-002] Queue transport drains before Cron and duplicate wakeups never resend',async()=>{
+it('[NOTIFY-002] overlapping Queue and Cron wakes claim once before HTTP and never replay an untracked acceptance',async()=>{
  const g=await setup();await g.follow();await g.status('Cron path')
  // All day timezone configurations are tested above; force current clock into a
  // daylight hour for the compiled Worker, whose buyer timezone is Brisbane.
  const fixed=start+60000,clock=vi.spyOn(Date,'now').mockReturnValue(start+30000)
- const sent=capture()
- await runNotificationQueue(createMessageBatch('feedback-penny-local-jobs',[{id:'early-wakeup',timestamp:start+30000,attempts:1,body:{kind:'notifications.drain'}}]),env)
- expect(sent).toHaveLength(0)
+ let sends=0
+ vi.mocked(fetch).mockImplementation(async()=>{
+  sends++
+  expect(await env.DB.prepare("SELECT state,attempt_count FROM notification_batches").first()).toMatchObject({state:'sending',attempt_count:1})
+  expect(await env.DB.prepare('SELECT state FROM notification_attempts').first()).toMatchObject({state:'sending'})
+  return new Response(null,{status:202})
+ })
+ const wake=(id:string,timestamp:number)=>runNotificationQueue(createMessageBatch('feedback-penny-local-jobs',[{id,timestamp,attempts:1,body:{kind:'notifications.drain'}}]),env)
+ await wake('early-wakeup',start+30000)
+ expect(sends).toBe(0)
  clock.mockReturnValue(fixed)
- await runNotificationQueue(createMessageBatch('feedback-penny-local-jobs',[{id:'first-wakeup',timestamp:fixed,attempts:1,body:{kind:'notifications.drain'}}]),env)
- expect(sent).toHaveLength(1)
- await runNotificationQueue(createMessageBatch('feedback-penny-local-jobs',[{id:'duplicate-wakeup',timestamp:fixed,attempts:1,body:{kind:'notifications.drain'}}]),env)
+ await Promise.all([wake('first-wakeup',fixed),wake('concurrent-wakeup',fixed)])
+ expect(sends).toBe(1)
+ await wake('duplicate-wakeup',fixed)
  await runNotificationSchedule(createScheduledController({scheduledTime:fixed,cron:'* * * * *'}),env)
- expect(sent).toHaveLength(1);expect(await batches()).toMatchObject([{state:'accepted'}])
+ expect(sends).toBe(1);expect(await batches()).toMatchObject([{state:'accepted',provider_message_id:null}])
+ await drainNotifications(runtime(),()=>start+7200000)
+ expect(sends).toBe(1)
 })
 
-it('[REQ-024 NOTIFY-002] identity merge preserves global and request mute, accepts old links, and suppresses muted intent',async()=>{
- const g=await setup();await g.follow();await g.status('Queued before merge')
- const oldLink=await unsubscribeUrl(runtime(),g,'all')
- const targetSession=await requester()
- const target=(await env.DB.prepare('SELECT id FROM requesters WHERE id!=?').bind(g.requesterId).first<{id:string}>())!
- await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH')
- await env.DB.prepare('INSERT INTO request_notification_mutes(requester_id,request_id,created_at,updated_at) VALUES(?,?,?,?)').bind(g.requesterId,g.requestId,time(),time()).run()
- await new RequestOperatorRepository(runtime().database).mergeRequesters(g.requesterId,target.id,g.operatorId,time(100))
- expect(await env.DB.prepare('SELECT muted_at FROM requester_notification_preferences WHERE requester_id=?').bind(target.id).first()).toMatchObject({muted_at:expect.any(String)})
- expect(await env.DB.prepare('SELECT request_id FROM request_notification_mutes WHERE requester_id=?').bind(target.id).first()).toEqual({request_id:g.requestId})
- expect((await call(new URL(oldLink).pathname+new URL(oldLink).search,{},{})).status).toBe(200)
- const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
- expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'suppressed'}])
- expect((await call('/api/public/requester/activity',undefined,targetSession)).status).toBe(200)
-})
-it('[NOTIFY-002 REQ-008/009] request-scoped mute follows canonical resolution and survives unmerge',async()=>{
- const g=await setup();await g.follow()
- const response=await call('/api/public/requests',{title:'Target',description:'Public target',boardSlug:'product',idempotencyKey:crypto.randomUUID()},g.person)
- const {slug}=await response.json() as {slug:string}
- expect((await call(`/api/operator/moderation/${slug}`,{verdict:'approved',title:'Target',description:'Target description',boardSlug:'product',displayName:'Name'},g.operator)).status).toBe(200)
- await env.DB.prepare('INSERT INTO request_notification_mutes(requester_id,request_id,created_at,updated_at) VALUES(?,?,?,?)').bind(g.requesterId,g.requestId,time(),time()).run()
- expect((await call(`/api/operator/requests/${g.slug}/merge`,{targetSlug:slug},g.operator)).status).toBe(200)
- await new RequestOperatorRepository(runtime().database).publishStatusUpdate({slug,operatorId:g.operatorId,status:'under_review',body:'Muted canonical',pinned:false,now:time(),appOrigin:'https://penny.test'})
- expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(0)
- expect((await call(`/api/operator/requests/${g.slug}/unmerge`,{},g.operator)).status).toBe(200)
- await g.status('Still muted origin',100)
- expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(0)
- expect((await call(`/api/public/requests/${g.slug}/follow`,{muted:false},g.person,'PATCH')).status).toBe(204)
- await g.status('Explicitly resumed',200)
- expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(1)
-})
-it('[NOTIFY-002 EVID-006] corrected approved comment sends the current public projection',async()=>{
- const g=await setup();await g.follow()
- const reply=await call(`/api/operator/requests/${g.slug}/comments`,{body:'Removed public wording'},g.operator);const {id}=await reply.json() as {id:string}
- await env.DB.prepare('UPDATE notification_events SET created_at=? WHERE id=?').bind(time(),id).run()
- await env.DB.prepare('UPDATE notification_intents SET created_at=? WHERE event_id=?').bind(time(),id).run()
- await env.DB.prepare("UPDATE request_comments SET body='Correct approved wording' WHERE id=?").bind(id).run()
- const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
- expect(sent).toHaveLength(1);expect(JSON.stringify(sent)).toContain('Correct approved wording');expect(JSON.stringify(sent)).not.toContain('Removed public wording')
-})
-it('[NOTIFY-005 REL-006] known local validation failures are bounded and the retry window expires after one hour',async()=>{
- const g=await setup();await g.follow();await g.status('No transport effect')
- const bad=createPennyRuntime({...env,WORKSPACE_TIMEZONE:source.workspaceTimezone,MAIL_FROM:'invalid-address'},source),sent=capture()
- await drainNotifications(bad,()=>start+3600000)
- expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'queued',attempt_count:1}])
- expect(await env.DB.prepare('SELECT state FROM notification_attempts').first()).toEqual({state:'rejected'})
- await drainNotifications(runtime(),()=>start+7200000)
- expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'failed',failure_reason:'retry_window_exhausted'}])
+it("[REQ-008/009 REQ-024 NOTIFY-002] merges preserve request mute until the recipient explicitly resumes",async()=>{
+ // An identity merge preserves global and request mutes and honors the older unsubscribe link.
+ {
+  const g=await setup();await g.follow();await g.status('Queued before merge')
+  const oldLink=await unsubscribeUrl(runtime(),g,'all')
+  const targetSession=await requester()
+  const target=(await env.DB.prepare('SELECT id FROM requesters WHERE id!=?').bind(g.requesterId).first<{id:string}>())!
+  await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH')
+  await env.DB.prepare('INSERT INTO request_notification_mutes(requester_id,request_id,created_at,updated_at) VALUES(?,?,?,?)').bind(g.requesterId,g.requestId,time(),time()).run()
+  await new RequestOperatorRepository(runtime().database).mergeRequesters(g.requesterId,target.id,g.operatorId,time(100))
+  expect(await env.DB.prepare('SELECT muted_at FROM requester_notification_preferences WHERE requester_id=?').bind(target.id).first()).toMatchObject({muted_at:expect.any(String)})
+  expect(await env.DB.prepare('SELECT request_id FROM request_notification_mutes WHERE requester_id=?').bind(target.id).first()).toEqual({request_id:g.requestId})
+  expect((await call(new URL(oldLink).pathname+new URL(oldLink).search,{},{})).status).toBe(200)
+  const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
+  expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'suppressed'}])
+  expect((await call('/api/public/requester/activity',undefined,targetSession)).status).toBe(200)
+ }
+ // A request merge and unmerge preserve mute at the origin.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()
+  const g=await setup();await g.follow()
+  const response=await call('/api/public/requests',{title:'Target',description:'Public target',boardSlug:'product',idempotencyKey:crypto.randomUUID()},g.person)
+  const {slug}=await response.json() as {slug:string}
+  expect((await call(`/api/operator/moderation/${slug}`,{verdict:'approved',title:'Target',description:'Target description',boardSlug:'product',displayName:'Name'},g.operator)).status).toBe(200)
+  await env.DB.prepare('INSERT INTO request_notification_mutes(requester_id,request_id,created_at,updated_at) VALUES(?,?,?,?)').bind(g.requesterId,g.requestId,time(),time()).run()
+  expect((await call(`/api/operator/requests/${g.slug}/merge`,{targetSlug:slug},g.operator)).status).toBe(200)
+  await new RequestOperatorRepository(runtime().database).publishStatusUpdate({slug,operatorId:g.operatorId,status:'under_review',body:'Muted canonical',pinned:false,now:time(),appOrigin:'https://penny.test'})
+  expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(0)
+  expect((await call(`/api/operator/requests/${g.slug}/unmerge`,{},g.operator)).status).toBe(200)
+  await g.status('Still muted origin',100)
+  expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(0)
+  expect((await call(`/api/public/requests/${g.slug}/follow`,{muted:false},g.person,'PATCH')).status).toBe(204)
+  await g.status('Explicitly resumed',200)
+  expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(1)
+ }
 })
 
 it('[REQ-030 BASE-OPS-005] chosen private request and comment rejection reaches the scheduled provider transport exactly once',async()=>{

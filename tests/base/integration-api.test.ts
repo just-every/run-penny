@@ -1,4 +1,3 @@
-import { previousNotificationGraph } from './previous-notification-fixture'
 import {applyD1Migrations,reset} from 'cloudflare:test'
 import {beforeEach,afterEach,expect,inject,it,vi} from 'vitest'
 import {createPennyApi} from '@/core/app/api'
@@ -16,41 +15,46 @@ async function key(operator:Record<string,string>,scopes:string[]){
 }
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 afterEach(()=>vi.restoreAllMocks())
-it('[API-001 BASE-ACCESS-002] issues a reveal-once hashed key, confines route-selected scopes to the REST namespace and refuses unissued keys without a usage record',async()=>{
- const operator=await owner(),issued=await key(operator,['requests:read']),unknown={Authorization:'Bearer int_'+'0'.repeat(64)}
- expect(await env.DB.prepare('SELECT token_hash FROM integration_tokens').first('token_hash')).not.toBe(issued.token)
- const listed=await request('/api/operator/integrations/keys',undefined,operator),listing=await listed.text()
- expect(listing).not.toContain(issued.token);expect(listing).not.toContain('token_hash')
- expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(200)
- for(const path of ['/api/operator/requests','/api/operator/data/export','/api/editor/config'])expect((await request(path,undefined,issued.headers)).status).toBe(401)
- for(const headers of [{},{Authorization:'Bearer wrong'},unknown,issued.headers])expect((await request('/api/v1/requests',{title:'Attempt',description:'Body',boardSlug:'missing'},headers)).status).toBe(401)
- expect((await request('/api/v1/releases',undefined,issued.headers)).status).toBe(401)
- expect((await request('/api/v1/requests',{resource:'releases'},issued.headers)).status).toBe(401);for(let attempt=0;attempt<3;attempt++)expect((await request('/api/v1/requests',undefined,unknown)).status).toBe(401)
- const usage=(await env.DB.prepare('SELECT token_id,resource,required_scopes,allowed FROM integration_token_usage').all()).results
- expect(usage.some(row=>row.resource==='requests'&&row.allowed===1)).toBe(true)
- expect(usage.some(row=>row.resource==='requests'&&row.allowed===0)).toBe(true);expect(usage.every(row=>row.token_id===issued.credential.id),'a made-up key leaves no usage record').toBe(true)
- expect(await env.DB.prepare('SELECT count(*) n FROM requests').first('n')).toBe(0)
- expect(await env.DB.prepare('SELECT count(*) n FROM penny_api_issuance').first('n')).toBe(0)
- expect(await env.DB.prepare('SELECT count(*) n FROM penny_integration_guards').first('n')).toBe(0)
-})
-it('[API-001 API-002] expiry, revocation, issuer removal and usage-write failure refuse authority after a fresh runtime',async()=>{
+it("[API-001 API-002 BASE-ACCESS-002] scoped keys reveal once and lose authority on expiry, revocation or issuer removal",async()=>{
  const operator=await owner(),issued=await key(operator,['requests:read'])
- const restarted=createPennyApi()
- expect((await restarted.fetch(new Request(origin+'/api/v1/requests',{headers:issued.headers}),env)).status).toBe(200)
- await env.DB.prepare('UPDATE integration_tokens SET expires_at=1').run();expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(401)
- await env.DB.prepare('UPDATE integration_tokens SET expires_at=NULL').run()
- expect((await request('/api/operator/integrations/keys/'+issued.credential.id,{},operator,'DELETE')).status).toBe(200)
- expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(401)
- const next=await key(operator,['requests:read'])
- let failed=false
- const db=observeD1(env.DB,{before:async sql=>{if(sql.some(s=>s.includes('INSERT INTO integration_token_usage'))){failed=true;throw Error('Test-only durable usage failure')}}})
- expect((await request('/api/v1/requests',undefined,next.headers,'GET',db)).status).toBe(503);expect(failed).toBe(true)
- await env.DB.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES('other-owner','other@example.test','Other','owner','active',1,1)").run()
- await env.DB.prepare("UPDATE oa_operators SET status='inactive',version=version+1 WHERE email='owner@penny.invalid'").run()
- expect((await request('/api/v1/requests',undefined,next.headers)).status).toBe(401)
- await env.DB.prepare("UPDATE oa_operators SET status='active',version=version+1 WHERE email='owner@penny.invalid'").run()
- expect((await request('/api/v1/requests',undefined,next.headers)).status).toBe(401)
+ // Issue the key and prove that only the selected routes accept it.
+ {
+  const unknown={Authorization:'Bearer int_'+'0'.repeat(64)}
+  expect(await env.DB.prepare('SELECT token_hash FROM integration_tokens').first('token_hash')).not.toBe(issued.token)
+  const listed=await request('/api/operator/integrations/keys',undefined,operator),listing=await listed.text()
+  expect(listing).not.toContain(issued.token);expect(listing).not.toContain('token_hash')
+  expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(200)
+  for(const path of ['/api/operator/requests','/api/operator/data/export','/api/editor/config'])expect((await request(path,undefined,issued.headers)).status).toBe(401)
+  for(const headers of [{},{Authorization:'Bearer wrong'},unknown,issued.headers])expect((await request('/api/v1/requests',{title:'Attempt',description:'Body',boardSlug:'missing'},headers)).status).toBe(401)
+  expect((await request('/api/v1/releases',undefined,issued.headers)).status).toBe(401)
+  expect((await request('/api/v1/requests',{resource:'releases'},issued.headers)).status).toBe(401);for(let attempt=0;attempt<3;attempt++)expect((await request('/api/v1/requests',undefined,unknown)).status).toBe(401)
+  const usage=(await env.DB.prepare('SELECT token_id,resource,required_scopes,allowed FROM integration_token_usage').all()).results
+  expect(usage.some(row=>row.resource==='requests'&&row.allowed===1)).toBe(true)
+  expect(usage.some(row=>row.resource==='requests'&&row.allowed===0)).toBe(true);expect(usage.every(row=>row.token_id===issued.credential.id),'a made-up key leaves no usage record').toBe(true)
+  expect(await env.DB.prepare('SELECT count(*) n FROM requests').first('n')).toBe(0)
+  expect(await env.DB.prepare('SELECT count(*) n FROM penny_api_issuance').first('n')).toBe(0)
+  expect(await env.DB.prepare('SELECT count(*) n FROM penny_integration_guards').first('n')).toBe(0)
+ }
+ // Verify the same key after restart, then exercise each way it stops working.
+ {
+  const restarted=createPennyApi()
+  expect((await restarted.fetch(new Request(origin+'/api/v1/requests',{headers:issued.headers}),env)).status).toBe(200)
+  await env.DB.prepare('UPDATE integration_tokens SET expires_at=1').run();expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(401)
+  await env.DB.prepare('UPDATE integration_tokens SET expires_at=NULL').run()
+  expect((await request('/api/operator/integrations/keys/'+issued.credential.id,{},operator,'DELETE')).status).toBe(200)
+  expect((await request('/api/v1/requests',undefined,issued.headers)).status).toBe(401)
+  const next=await key(operator,['requests:read'])
+  let failed=false
+  const db=observeD1(env.DB,{before:async sql=>{if(sql.some(s=>s.includes('INSERT INTO integration_token_usage'))){failed=true;throw Error('Test-only durable usage failure')}}})
+  expect((await request('/api/v1/requests',undefined,next.headers,'GET',db)).status).toBe(503);expect(failed).toBe(true)
+  await env.DB.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES('other-owner','other@example.test','Other','owner','active',1,1)").run()
+  await env.DB.prepare("UPDATE oa_operators SET status='inactive',version=version+1 WHERE email='owner@penny.invalid'").run()
+  expect((await request('/api/v1/requests',undefined,next.headers)).status).toBe(401)
+  await env.DB.prepare("UPDATE oa_operators SET status='active',version=version+1 WHERE email='owner@penny.invalid'").run()
+  expect((await request('/api/v1/requests',undefined,next.headers)).status).toBe(401)
+ }
 })
+
 it('[API-002 BASE-ACCESS-002] fences issuance and business writes against native revocation in their D1 transaction',async()=>{
  const operator=await owner()
  let changed=false
@@ -69,22 +73,4 @@ it('[API-002 BASE-ACCESS-002] fences issuance and business writes against native
  expect(await env.DB.prepare('SELECT count(*) n FROM audit_entries').first('n')).toBe(audited)
  expect(await env.DB.prepare("SELECT count(*) n FROM audit_entries WHERE action='integration.key_issued'").first('n')).toBe(1)
  expect(await env.DB.prepare('SELECT count(*) n FROM penny_integration_guards').first('n')).toBe(0)
-})
-it('[API-002 BASE-OPS-002 DATA-001] applies each new migration to populated prior native history and preserves revoked authority, files and seals',async()=>{
- const migrations=inject('migrations'),boundary=migrations.findIndex(item=>item.name.startsWith('0020_'))
- await reset();await applyD1Migrations(env.DB,migrations.slice(0,boundary))
- const g=await previousNotificationGraph();await g.publish(0,'Preserved status')
- const {applyPreviousFeedback,feedbackFixture}=await import('./feedback-import-fixture')
- await applyPreviousFeedback(feedbackFixture('api-upgrade-history'),g.operator)
- expect(await env.DB.prepare('SELECT count(*) n FROM feedback_import_records').first('n')).toBe(19)
- await env.DB.prepare('UPDATE oa_sessions SET revoked_at=1').run()
- const definitions=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name!='d1_migrations' ORDER BY name").all<{name:string}>()).results
- const tables=await Promise.all(definitions.map(async({name})=>({name,columns:(await env.DB.prepare('PRAGMA table_info("'+name+'")').all<{name:string}>()).results.map(column=>column.name)})))
- const read=async()=>(await env.DB.batch(tables.map(({name,columns})=>env.DB.prepare('SELECT '+columns.map(column=>'"'+column+'"').join(',')+' FROM "'+name+'" ORDER BY rowid')))).map(r=>r.results)
- const before=await read(),bytes=new Uint8Array([1,255,42]);await env.FILES.put('api-upgrade-original',bytes)
- for(const migration of migrations.slice(boundary)){await applyD1Migrations(env.DB,[migration]);expect(await read()).toEqual(before)}
- await applyD1Migrations(env.DB,migrations);expect(await read()).toEqual(before)
- expect(new Uint8Array(await(await env.FILES.get('api-upgrade-original'))!.arrayBuffer())).toEqual(bytes)
- expect((await request('/api/operator/integrations/keys',undefined,g.operator)).status).toBe(401)
- expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

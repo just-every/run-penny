@@ -52,186 +52,198 @@ async function refuseSharedTransferIdentity(jobId:string,operator:Record<string,
  expect((await env.DB.prepare('SELECT * FROM request_merge_comment_transfers ORDER BY rowid').all()).results).toEqual(rows.results)
  await env.DB.prepare('DELETE FROM request_merge_comment_transfers WHERE merge_id=? AND comment_id=? AND created_at=?').bind(transfer!.merge_id,transfer!.comment_id,later).run()
 }
-it('[IMP-003][IMP-004] resumes each configured input persisted jobs, repeats exactly and undoes only unchanged imported effects',async()=>{
- for(const family of ['api','export'] as const){
-  await reset();await applyD1Migrations(env.DB,inject('migrations'))
-  await (async()=>{
- const operator=await owner(),source=family==='api'?feedbackFixture():exportFeedbackFixture(),plan=await preview(source,operator)
- const response=await call(importPath+'/apply',{source,fingerprint:plan.fingerprint},operator),partial=await response.json() as {id:string;state:string;checkpoint:number}
- expect(response.status,JSON.stringify(partial)).toBe(202);expect(partial.checkpoint).toBeGreaterThan(0)
- // A subsequent request has no source bytes or mapper, only persisted job ID.
- const job=await complete(partial,operator),before=await counts(),repeat=await apply(source,operator)
- expect(repeat.id).toBe(job.id);expect(await counts()).toEqual(before)
- const changed=structuredClone(source),postFile=changed.files.find(file=>file.kind==='posts')!
- postFile.base64=Buffer.from(Buffer.from(postFile.base64,'base64').toString().replace('Readable labels','Changed saved wording')).toString('base64')
- const conflict=await preview(changed,operator);expect(conflict.counts.rejected).toBeGreaterThan(0)
- expect((await call(importPath+'/apply',{source:changed,fingerprint:conflict.fingerprint},operator)).status).toBe(422);expect(await counts()).toEqual(before)
- if(family==='api'){await refuseSharedTransferIdentity(job.id,operator);await refuseReleaseLinks(job.id,operator)}
- let undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator);expect(undo.status,(await undo.clone().text())+JSON.stringify((await env.DB.prepare('SELECT * FROM feedback_import_receipt_notes').all()).results)).toBe(200)
- const reversed=await complete(await undo.json() as typeof partial,operator);expect(reversed.state).toBe('undone')
- expect(Object.values(await counts())).toEqual(Array(10).fill(0))
- undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator);expect(undo.status).toBe(200)
- expect((await env.DB.prepare('SELECT COUNT(*) n FROM ik_originals').first<{n:number}>())!.n).toBeGreaterThan(0)
+it("[IMP-003 IMP-004 BASE-ACCESS-002] interrupted imports resume and reverse only the reviewed, unchanged effects",async()=>{
+ // Resume an import and verify exact replay and reversal.
+ {
+  for(const family of ['api','export'] as const){
+   await reset();await applyD1Migrations(env.DB,inject('migrations'))
+   await (async()=>{
+  const operator=await owner(),source=family==='api'?feedbackFixture():exportFeedbackFixture(),plan=await preview(source,operator)
+  const response=await call(importPath+'/apply',{source,fingerprint:plan.fingerprint},operator),partial=await response.json() as {id:string;state:string;checkpoint:number}
+  expect(response.status,JSON.stringify(partial)).toBe(202);expect(partial.checkpoint).toBeGreaterThan(0)
+  // A subsequent request has no source bytes or mapper, only persisted job ID.
+  const job=await complete(partial,operator),before=await counts(),repeat=await apply(source,operator)
+  expect(repeat.id).toBe(job.id);expect(await counts()).toEqual(before)
+  const changed=structuredClone(source),postFile=changed.files.find(file=>file.kind==='posts')!
+  postFile.base64=Buffer.from(Buffer.from(postFile.base64,'base64').toString().replace('Readable labels','Changed saved wording')).toString('base64')
+  const conflict=await preview(changed,operator);expect(conflict.counts.rejected).toBeGreaterThan(0)
+  expect((await call(importPath+'/apply',{source:changed,fingerprint:conflict.fingerprint},operator)).status).toBe(422);expect(await counts()).toEqual(before)
+  if(family==='api'){await refuseSharedTransferIdentity(job.id,operator);await refuseReleaseLinks(job.id,operator)}
+  let undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator);expect(undo.status,(await undo.clone().text())+JSON.stringify((await env.DB.prepare('SELECT * FROM feedback_import_receipt_notes').all()).results)).toBe(200)
+  const reversed=await complete(await undo.json() as typeof partial,operator);expect(reversed.state).toBe('undone')
+  expect(Object.values(await counts())).toEqual(Array(10).fill(0))
+  undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator);expect(undo.status).toBe(200)
+  expect((await env.DB.prepare('SELECT COUNT(*) n FROM ik_originals').first<{n:number}>())!.n).toBeGreaterThan(0)
 
-  })()
- }
-})
-it('[IMP-004] refuses undo after later native wording, votes, follows, comments, publication or unmerge and preserves the complete graph',async()=>{
- const operator=await owner(),source=feedbackFixture(),job=await apply(source,operator),slug='feedback-'+stableFeedbackId(source.namespace,'posts','post-0').toLowerCase()
- expect((await call('/api/operator/moderation/'+slug,{verdict:'approved',title:'Approved imported request',description:'Native approved public wording',boardSlug:'import-'+stableFeedbackId(source.namespace,'boards','public-board').toLowerCase(),displayName:'Historical contributor'},operator)).status).toBe(200)
- expect((await call('/api/operator/requests/'+slug+'/comments',{body:'Later operator work'},operator)).status).toBe(201)
- mockMail();const person=await requester('Later native contributor')
- expect((await call('/api/public/requests/'+slug+'/vote',{},person)).status).toBe(204)
- expect((await call('/api/public/requests/'+slug+'/follow',{},person)).status).toBe(204)
- expect((await call('/api/operator/requests/'+slug+'/status-updates',{status:'under_review',body:'Explicit later public update',pinned:false},operator)).status).toBe(200)
- const nativeTables=['request_vote_contributions','request_follow_contributions','request_status_updates','requester_addresses','native_requester_sessions']
- const nativeRows=()=>env.DB.batch(nativeTables.map(table=>env.DB.prepare('SELECT * FROM '+table+' ORDER BY rowid')))
- const nativeBefore=(await nativeRows()).map(result=>result.results)
- const before=await counts();expect((await call(importPath+'/jobs/'+job.id+'/undo',{},operator)).status).toBe(409);expect(await counts()).toEqual(before)
- expect((await nativeRows()).map(result=>result.results)).toEqual(nativeBefore)
- const merged='feedback-'+stableFeedbackId(source.namespace,'posts','post-1').toLowerCase()
- expect((await call('/api/operator/requests/'+merged+'/unmerge',{},operator)).status).toBe(200)
- const after=await counts();expect((await call(importPath+'/jobs/'+job.id+'/undo',{},operator)).status).toBe(409);expect(await counts()).toEqual(after)
- const checkpointJob=await apply(feedbackFixture('reversal-checkpoint'),operator)
- const undo=await call(importPath+'/jobs/'+checkpointJob.id+'/undo',{},operator);expect(undo.status,(await undo.clone().text())+JSON.stringify((await env.DB.prepare('SELECT * FROM feedback_import_receipt_notes').all()).results)).toBe(200)
- expect((await undo.json() as {state:string}).state).toBe('undoing')
- const remaining=await env.DB.prepare("SELECT r.slug FROM requests r JOIN feedback_import_records f ON f.target_id=r.id WHERE f.namespace='reversal-checkpoint' AND f.target_kind='posts' LIMIT 1").first<{slug:string}>();expect(remaining).not.toBeNull()
- expect((await call('/api/operator/requests/'+remaining!.slug+'/notes',{body:'Native work after reversal checkpoint'},operator)).status).toBe(201)
- const checkpointCounts=await counts();expect((await call(importPath+'/jobs/'+checkpointJob.id+'/resume',{},operator)).status).toBe(409);expect(await counts()).toEqual(checkpointCounts)
- const wordingSource=feedbackFixture('later-native-wording'),wordingJob=await apply(wordingSource,operator),evidenceId=stableFeedbackId(wordingSource.namespace,'evidence','post-0')
- expect((await call('/api/operator/evidence/'+evidenceId+'/wording',{wording:'Later native evidence wording',expectedVersionId:stableFeedbackId(wordingSource.namespace,'evidence-version','post-0')},operator,'PATCH')).status).toBe(200)
- const evidenceRows=async()=>(await env.DB.prepare('SELECT * FROM evidence_versions WHERE evidence_id=? ORDER BY version_number').bind(evidenceId).all()).results
- const evidenceBefore=await evidenceRows(),countsBefore=await counts()
- expect(evidenceBefore).toHaveLength(2)
- expect((await call(importPath+'/jobs/'+wordingJob.id+'/undo',{},operator)).status).toBe(409)
- expect(await counts()).toEqual(countsBefore);expect(await evidenceRows()).toEqual(evidenceBefore)
-})
-it('[IMP-003][BASE-ACCESS-002] keeps a failed late D1 batch resumable and rolls back revoked-authority creation atomically',async()=>{
- const operator=await owner(),source=feedbackFixture(),plan=await preview(source,operator)
- await env.DB.prepare("CREATE TRIGGER fail_import_comment BEFORE INSERT ON request_comments BEGIN SELECT RAISE(ABORT,'test_late_sql_failure'); END").run()
- const initial=await call(importPath+'/apply',{source,fingerprint:plan.fingerprint},operator),partial=await initial.json() as {id:string;state:string;checkpoint:number};expect(initial.status).toBe(202)
- expect((await call(importPath+'/jobs/'+partial.id+'/resume',{},operator)).status).toBe(409)
- expect((await counts()).request_comments).toBe(0)
- await env.DB.prepare('DROP TRIGGER fail_import_comment').run();expect((await complete(partial,operator)).state).toBe('completed')
- const other={...feedbackFixture('other-history')},next=await preview(other,operator),before=await counts()
- await env.DB.prepare("CREATE TRIGGER revoke_import_owner AFTER INSERT ON ik_jobs BEGIN UPDATE oa_operators SET status='inactive' WHERE role!='owner'; UPDATE oa_sessions SET revoked_at=1; END").run()
- expect((await call(importPath+'/apply',{source:other,fingerprint:next.fingerprint},operator)).status).toBe(409)
- expect(await counts()).toEqual(before)
- expect((await env.DB.prepare('SELECT COUNT(*) n FROM ik_jobs').first<{n:number}>())!.n).toBe(1)
-})
-
-it('[IMP-005][DATA-001] erasure purges exact retained each configured input history and blocks old source resurrection',async()=>{
- for(const family of ['current','legacy'] as const){
-  await reset();await applyD1Migrations(env.DB,inject('migrations'))
-  await (async()=>{
- let operator=await owner()
- const source={namespace:'historical-person',statuses:{},files:[{name:'users.json',kind:'users' as const,version:'v2' as const,base64:Buffer.from(JSON.stringify({users:[{id:'person',name:'Erased historical speaker',created:'2024-07-08T09:10:11.000Z',profile:'Private saved profile. '.repeat(4000)}]})).toString('base64')}]}
- const {populateFeedback}=await import('./feedback-import-fixture')
- const job=await (family==='legacy'?populateFeedback(source,operator):apply(source,operator)),id=stableFeedbackId(source.namespace,'users','person')
- const snapshot=await exportArchive(env.DB,env.FILES)
- expect(snapshot.archive.tables.ik_d1_plan_chunks.length).toBeGreaterThan(0)
- expect(snapshot.archive.tables.ik_d1_creation_plans).toEqual([])
- await reset();await applyD1Migrations(env.DB,inject('migrations'));operator=await owner()
- const authority=(await env.DB.prepare('SELECT * FROM oa_sessions').all()).results
- for(const [table,column] of [['ik_d1_plan_chunks','body'],['ik_d1_original_chunks','bytes'],['ik_d1_plan_index','target_identity']]){
-  const corrupt=structuredClone(snapshot.archive);corrupt.tables[table][0][column]+='changed'
-  const {sha256:ignored,...body}=corrupt;void ignored;corrupt.sha256=await digest(canonical(body))
-  await expect(restoreArchive(env.DB,env.FILES,corrupt,snapshot.journal)).rejects.toMatchObject({code:'feedback_archive_custody_invalid'})
- }
- expect((await restoreArchive(env.DB,env.FILES,snapshot.archive,snapshot.journal)).status).toBe('complete')
- const restored=await exportArchive(env.DB,env.FILES)
- for(const table of Object.keys(snapshot.archive.tables).filter(name=>name.startsWith('ik_')||name.startsWith('feedback_import_')))expect(restored.archive.tables[table],table).toEqual(snapshot.archive.tables[table])
- expect((await env.DB.prepare('SELECT * FROM oa_sessions').all()).results).toEqual(authority)
- const previewResponse=await erasurePreview('requesters',id,operator)
- const plan=await previewResponse.json() as {planHash:string;blockedCopies:unknown[]};expect(plan.blockedCopies).toEqual([])
- const erased=await call('/api/operator/data/erasure',{table:'requesters',id,planHash:plan.planHash},operator);await finishErasure(erased,operator)
- expect((await call(importPath+'/jobs/'+job.id+'/receipt',undefined,operator)).status).toBe(200)
- for(const table of ['ik_d1_original_chunks','ik_d1_creation_plans','feedback_import_records','requesters'])expect((await env.DB.prepare('SELECT COUNT(*) n FROM '+table).first<{n:number}>())!.n).toBe(0)
- const old=await preview(source,operator);expect((await call(importPath+'/apply',{source,fingerprint:old.fingerprint},operator)).status).toBe(422)
- expect((await counts()).requesters).toBe(0)
- const erasedSnapshot=await exportArchive(env.DB,env.FILES)
- expect(JSON.stringify(erasedSnapshot)).not.toContain('Private saved profile');expect(JSON.stringify(erasedSnapshot)).not.toContain(source.files[0].base64)
- expect(erasedSnapshot.archive.tables.ik_d1_erased_sources.length).toBeGreaterThan(0)
- expect(erasedSnapshot.archive.tables.ik_d1_erased_targets.length).toBeGreaterThan(0)
- await reset();await applyD1Migrations(env.DB,inject('migrations'));operator=await owner()
- expect((await restoreArchive(env.DB,env.FILES,erasedSnapshot.archive,erasedSnapshot.journal)).status).toBe('complete')
- const reviewed=await preview(source,operator),refused=await call(importPath+'/apply',{source,fingerprint:reviewed.fingerprint},operator)
- expect(refused.status).toBe(422);expect(await refused.json()).toEqual({error:'feedback_mapping_rejected'})
-
-  })()
- }
-},60000)
-
-it('[IMP-003][IMP-005][DATA-001] validates a bounded stream archive and keeps its receipt and exact originals after restore',async()=>{
- const {boundedFeedbackFixture}=await import('./feedback-import-fixture'),{validateFeedbackArchive}=await import('@/core/features/imports/archive-custody')
- const operator=await owner(),source=boundedFeedbackFixture('stream-archive')
- // A people-only supplied history exercises multiple maintained plan pages
- // while leaving this hosted archive within its separate small JSON bound.
- source.files=source.files.filter(file=>file.kind==='users');source.boards=[];source.statuses={}
- const users=Array.from({length:210},(_,i)=>({id:'person-'+i,name:'Saved person '+i,created:'2024-07-08T09:10:11.000Z'}));source.files[0].base64=Buffer.from(JSON.stringify({users})).toString('base64')
- const reviewed=await preview(source,operator),response=await call(importPath+'/apply',{source,fingerprint:reviewed.fingerprint},operator);expect(response.status,await response.clone().text()).toBe(202)
- let job=await response.json() as {id:string;state:string;checkpoint:number}
- for(let n=0;n<100&&job.state!=='completed';n++){const next=await call(importPath+'/jobs/'+job.id+'/resume',{},operator);expect(next.status,await next.clone().text()).toBe(200);job=await next.json() as typeof job}
- expect(job.state).toBe('completed')
- const saved=await exportArchive(env.DB,env.FILES);expect(()=>validateFeedbackArchive(saved.archive.tables)).not.toThrow()
- const corrupt=structuredClone(saved.archive.tables);corrupt.feedback_import_original_chunks[0].bytes+='changed';expect(()=>validateFeedbackArchive(corrupt)).toThrow()
- await reset();await applyD1Migrations(env.DB,inject('migrations'));const restoredOperator=await owner()
- expect((await restoreArchive(env.DB,env.FILES,saved.archive,saved.journal)).status).toBe('complete')
- const exported=await exportArchive(env.DB,env.FILES)
- for(const table of Object.keys(saved.archive.tables).filter(name=>name.startsWith('ik_')||name.startsWith('feedback_import_')))expect(exported.archive.tables[table],table).toEqual(saved.archive.tables[table])
- const receipt=await call(importPath+'/jobs/'+job.id+'/receipt',undefined,restoredOperator);expect(receipt.status,await receipt.clone().text()).toBe(200);expect(await receipt.json()).toMatchObject({phase:'completed',effects:{mail:0,notifications:0}})
-},60000)
-
-it('[DATA-003][IMP-005] erases one person from a legacy saved import too large for one request, across requests and a killed one, applying nothing twice',async()=>{
- const {ideasFeedbackFixture,populateFeedback}=await import('./feedback-import-fixture')
- // A legacy job keeps its mapper input beside the normalized plan: a profiles
- // file near the per-file limit becomes a plan of about twenty megabytes.
- const operator=await owner(),created='2024-07-08T09:10:11.000Z',source=ideasFeedbackFixture('legacy-large-plan'),wording='Long historical profile wording. '.repeat(2075)
- source.files.push({name:'users.json',kind:'users',version:'v2',base64:Buffer.from(JSON.stringify({users:Array.from({length:60},(_,i)=>({id:'person-'+i,name:'Historical person '+i,created,profile:`Distinct-${i}-marker ${wording}`}))})).toString('base64')})
- source.files.push({name:'votes.json',kind:'votes',version:'v2',base64:Buffer.from(JSON.stringify({items:Array.from({length:4},(_,i)=>({id:'vote-'+i,post:'idea-1',voter:'person-0',created}))})).toString('base64')})
- const job=await populateFeedback(source,operator)
- expect(await env.DB.prepare('SELECT SUM(length(body)) n FROM ik_d1_plan_chunks WHERE job_id=?').bind(job.id).first('n')).toBeGreaterThan(16*1024*1024)
- const person=stableFeedbackId(source.namespace,'users','person-0'),others=async()=>(await env.DB.prepare('SELECT * FROM requesters WHERE id<>? ORDER BY id').bind(person).all()).results,before=await others()
- const receipts=async()=>(await env.DB.prepare('SELECT id FROM ik_d1_erasure_journal ORDER BY id').all<{id:string}>()).results.map(row=>row.id),earlier=await receipts()
- const epoch=()=>env.DB.prepare('SELECT epoch FROM rer_portability_state WHERE id=1').first<number>('epoch'),firstEpoch=await epoch()
- const plan=await(await erasurePreview('requesters',person,operator)).json() as {planHash:string;blockedCopies:unknown[]};expect(plan.blockedCopies).toEqual([])
- const erased=await call('/api/operator/data/erasure',{table:'requesters',id:person,planHash:plan.planHash},operator);expect(erased.status,await erased.clone().text()).toBe(202)
- let result=await erased.json() as {operationId:string;status:string},requests=1,carried=0,killed=false
- const resume=()=>call('/api/operator/data/operations/'+result.operationId+'/resume',{},operator)
- for(;requests<100&&result.status!=='complete';requests++){
-  expect(result.status).toBe('pending_import')
-  if(!killed&&await env.DB.prepare("SELECT COUNT(*) n FROM ik_d1_erasure_progress WHERE phase='values' AND value_rows>0").first('n')){
-   // Kill one request after its staged batch commits, before it hears back.
-   const progress=await env.DB.prepare('SELECT id,generation,value_rows FROM ik_d1_erasure_progress').all()
-   const db=observeD1(env.DB,{after:async sql=>{if(!killed&&sql.some(statement=>statement.includes('ik_d1_native_staging_values'))&&sql.some(statement=>statement.startsWith('INSERT'))){killed=true;throw new Error('connection lost after commit')}}})
-   const lost=await createPennyApi().fetch(new Request(origin+'/api/operator/data/operations/'+result.operationId+'/resume',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...operator},body:'{}'}),{...env,DB:db})
-   expect(killed).toBe(true);expect(lost.status).toBeGreaterThanOrEqual(500)
-   // The next request resumes the same generation from the committed offset.
-   const after=(await env.DB.prepare('SELECT id,generation,value_rows FROM ik_d1_erasure_progress').all()).results as typeof progress.results
-   expect(after.map(row=>[row.id,row.generation])).toEqual(progress.results.map(row=>[row.id,row.generation]))
-   expect(Number(after[0].value_rows)).toBeGreaterThan(Number(progress.results[0].value_rows))
+   })()
   }
-  const next=await resume();expect([200,202],await next.clone().text()).toContain(next.status);result=await next.json() as typeof result
-  if(await env.DB.prepare("SELECT COUNT(*) n FROM ik_d1_native_staging WHERE action='erase'").first('n'))carried++
  }
- expect(result.status).toBe('complete');expect(killed).toBe(true);expect(carried).toBeGreaterThan(1)
- // Each journaled retirement published once: its own receipt, and one restore checkpoint each.
- const progress=(await env.DB.prepare('SELECT id,phase FROM ik_d1_erasure_progress ORDER BY id').all<{id:string;phase:string}>()).results
- expect(progress.length).toBeGreaterThan(0);expect(progress.every(row=>row.phase==='complete')).toBe(true)
- const added=(await receipts()).filter(id=>!earlier.includes(id));expect(added.length).toBeGreaterThan(0)
- for(const id of added)expect(progress.map(row=>row.id)).toContain(id)
- expect(Number(await epoch())-Number(firstEpoch)).toBe(added.length)
- expect(await env.DB.prepare('SELECT COUNT(*) n FROM ik_d1_native_staging').first('n')).toBe(0)
- expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters WHERE id=?').bind(person).first('n')).toBe(0);expect(await others()).toEqual(before)
- // No copy of the person's values remains in any table or stored file.
- for(const {name} of (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results){
-  const retained=JSON.stringify((await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results);expect(retained,name).not.toContain('Distinct-0-marker');expect(retained,name).not.toContain('"Historical person 0"')
+ // Refuse reversal after native activity on the imported graph.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const operator=await owner(),source=feedbackFixture(),job=await apply(source,operator),slug='feedback-'+stableFeedbackId(source.namespace,'posts','post-0').toLowerCase()
+  expect((await call('/api/operator/moderation/'+slug,{verdict:'approved',title:'Approved imported request',description:'Native approved public wording',boardSlug:'import-'+stableFeedbackId(source.namespace,'boards','public-board').toLowerCase(),displayName:'Historical contributor'},operator)).status).toBe(200)
+  expect((await call('/api/operator/requests/'+slug+'/comments',{body:'Later operator work'},operator)).status).toBe(201)
+  mockMail();const person=await requester('Later native contributor')
+  expect((await call('/api/public/requests/'+slug+'/vote',{},person)).status).toBe(204)
+  expect((await call('/api/public/requests/'+slug+'/follow',{},person)).status).toBe(204)
+  expect((await call('/api/operator/requests/'+slug+'/status-updates',{status:'under_review',body:'Explicit later public update',pinned:false},operator)).status).toBe(200)
+  const nativeTables=['request_vote_contributions','request_follow_contributions','request_status_updates','requester_addresses','native_requester_sessions']
+  const nativeRows=()=>env.DB.batch(nativeTables.map(table=>env.DB.prepare('SELECT * FROM '+table+' ORDER BY rowid')))
+  const nativeBefore=(await nativeRows()).map(result=>result.results)
+  const before=await counts();expect((await call(importPath+'/jobs/'+job.id+'/undo',{},operator)).status).toBe(409);expect(await counts()).toEqual(before)
+  expect((await nativeRows()).map(result=>result.results)).toEqual(nativeBefore)
+  const merged='feedback-'+stableFeedbackId(source.namespace,'posts','post-1').toLowerCase()
+  expect((await call('/api/operator/requests/'+merged+'/unmerge',{},operator)).status).toBe(200)
+  const after=await counts();expect((await call(importPath+'/jobs/'+job.id+'/undo',{},operator)).status).toBe(409);expect(await counts()).toEqual(after)
+  const checkpointJob=await apply(feedbackFixture('reversal-checkpoint'),operator)
+  const undo=await call(importPath+'/jobs/'+checkpointJob.id+'/undo',{},operator);expect(undo.status,(await undo.clone().text())+JSON.stringify((await env.DB.prepare('SELECT * FROM feedback_import_receipt_notes').all()).results)).toBe(200)
+  expect((await undo.json() as {state:string}).state).toBe('undoing')
+  const remaining=await env.DB.prepare("SELECT r.slug FROM requests r JOIN feedback_import_records f ON f.target_id=r.id WHERE f.namespace='reversal-checkpoint' AND f.target_kind='posts' LIMIT 1").first<{slug:string}>();expect(remaining).not.toBeNull()
+  expect((await call('/api/operator/requests/'+remaining!.slug+'/notes',{body:'Native work after reversal checkpoint'},operator)).status).toBe(201)
+  const checkpointCounts=await counts();expect((await call(importPath+'/jobs/'+checkpointJob.id+'/resume',{},operator)).status).toBe(409);expect(await counts()).toEqual(checkpointCounts)
+  const wordingSource=feedbackFixture('later-native-wording'),wordingJob=await apply(wordingSource,operator),evidenceId=stableFeedbackId(wordingSource.namespace,'evidence','post-0')
+  expect((await call('/api/operator/evidence/'+evidenceId+'/wording',{wording:'Later native evidence wording',expectedVersionId:stableFeedbackId(wordingSource.namespace,'evidence-version','post-0')},operator,'PATCH')).status).toBe(200)
+  const evidenceRows=async()=>(await env.DB.prepare('SELECT * FROM evidence_versions WHERE evidence_id=? ORDER BY version_number').bind(evidenceId).all()).results
+  const evidenceBefore=await evidenceRows(),countsBefore=await counts()
+  expect(evidenceBefore).toHaveLength(2)
+  expect((await call(importPath+'/jobs/'+wordingJob.id+'/undo',{},operator)).status).toBe(409)
+  expect(await counts()).toEqual(countsBefore);expect(await evidenceRows()).toEqual(evidenceBefore)
  }
- for(const object of (await env.FILES.list()).objects)expect(await (await env.FILES.get(object.key))!.text(),object.key).not.toContain('Distinct-0-marker')
- expect((await call(importPath+'/jobs/'+job.id+'/receipt',undefined,operator)).status).toBe(200)
- // Everyone else's history still undoes, and the erased person is not recreated.
- let undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator)
- for(let step=0;step<50&&undo.status===200&&(await undo.clone().json() as {state:string}).state!=='undone';step++)undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator)
- expect(undo.status,await undo.clone().text()).toBe(200);expect(await undo.json()).toMatchObject({state:'undone'})
- expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters').first('n')).toBe(0)
-},300000)
+ // Resume failed storage work and refuse a new job after revocation.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const operator=await owner(),source=feedbackFixture(),plan=await preview(source,operator)
+  await env.DB.prepare("CREATE TRIGGER fail_import_comment BEFORE INSERT ON request_comments BEGIN SELECT RAISE(ABORT,'test_late_sql_failure'); END").run()
+  const initial=await call(importPath+'/apply',{source,fingerprint:plan.fingerprint},operator),partial=await initial.json() as {id:string;state:string;checkpoint:number};expect(initial.status).toBe(202)
+  expect((await call(importPath+'/jobs/'+partial.id+'/resume',{},operator)).status).toBe(409)
+  expect((await counts()).request_comments).toBe(0)
+  await env.DB.prepare('DROP TRIGGER fail_import_comment').run();expect((await complete(partial,operator)).state).toBe('completed')
+  const other={...feedbackFixture('other-history')},next=await preview(other,operator),before=await counts()
+  await env.DB.prepare("CREATE TRIGGER revoke_import_owner AFTER INSERT ON ik_jobs BEGIN UPDATE oa_operators SET status='inactive' WHERE role!='owner'; UPDATE oa_sessions SET revoked_at=1; END").run()
+  expect((await call(importPath+'/apply',{source:other,fingerprint:next.fingerprint},operator)).status).toBe(409)
+  expect(await counts()).toEqual(before)
+  expect((await env.DB.prepare('SELECT COUNT(*) n FROM ik_jobs').first<{n:number}>())!.n).toBe(1)
+ }
+},120000)
+
+it("[IMP-003 IMP-005 DATA-001 DATA-003] saved-history archives preserve originals and cannot resurrect erased data",async()=>{
+ // Restore exact current and legacy originals, then fence stale replay after erasure.
+ {
+  for(const family of ['current','legacy'] as const){
+   await reset();await applyD1Migrations(env.DB,inject('migrations'))
+   await (async()=>{
+  let operator=await owner()
+  const source={namespace:'historical-person',statuses:{},files:[{name:'users.json',kind:'users' as const,version:'v2' as const,base64:Buffer.from(JSON.stringify({users:[{id:'person',name:'Erased historical speaker',created:'2024-07-08T09:10:11.000Z',profile:'Private saved profile. '.repeat(4000)}]})).toString('base64')}]}
+  const {populateFeedback}=await import('./feedback-import-fixture')
+  const job=await (family==='legacy'?populateFeedback(source,operator):apply(source,operator)),id=stableFeedbackId(source.namespace,'users','person')
+  const snapshot=await exportArchive(env.DB,env.FILES)
+  expect(snapshot.archive.tables.ik_d1_plan_chunks.length).toBeGreaterThan(0)
+  expect(snapshot.archive.tables.ik_d1_creation_plans).toEqual([])
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));operator=await owner()
+  const authority=(await env.DB.prepare('SELECT * FROM oa_sessions').all()).results
+  for(const [table,column] of [['ik_d1_plan_chunks','body'],['ik_d1_original_chunks','bytes'],['ik_d1_plan_index','target_identity']]){
+   const corrupt=structuredClone(snapshot.archive);corrupt.tables[table][0][column]+='changed'
+   const {sha256:ignored,...body}=corrupt;void ignored;corrupt.sha256=await digest(canonical(body))
+   await expect(restoreArchive(env.DB,env.FILES,corrupt,snapshot.journal)).rejects.toMatchObject({code:'feedback_archive_custody_invalid'})
+  }
+  expect((await restoreArchive(env.DB,env.FILES,snapshot.archive,snapshot.journal)).status).toBe('complete')
+  const restored=await exportArchive(env.DB,env.FILES)
+  for(const table of Object.keys(snapshot.archive.tables).filter(name=>name.startsWith('ik_')||name.startsWith('feedback_import_')))expect(restored.archive.tables[table],table).toEqual(snapshot.archive.tables[table])
+  expect((await env.DB.prepare('SELECT * FROM oa_sessions').all()).results).toEqual(authority)
+  const previewResponse=await erasurePreview('requesters',id,operator)
+  const plan=await previewResponse.json() as {planHash:string;blockedCopies:unknown[]};expect(plan.blockedCopies).toEqual([])
+  const erased=await call('/api/operator/data/erasure',{table:'requesters',id,planHash:plan.planHash},operator);await finishErasure(erased,operator)
+  expect((await call(importPath+'/jobs/'+job.id+'/receipt',undefined,operator)).status).toBe(200)
+  for(const table of ['ik_d1_original_chunks','ik_d1_creation_plans','feedback_import_records','requesters'])expect((await env.DB.prepare('SELECT COUNT(*) n FROM '+table).first<{n:number}>())!.n).toBe(0)
+  const old=await preview(source,operator);expect((await call(importPath+'/apply',{source,fingerprint:old.fingerprint},operator)).status).toBe(422)
+  expect((await counts()).requesters).toBe(0)
+  const erasedSnapshot=await exportArchive(env.DB,env.FILES)
+  expect(JSON.stringify(erasedSnapshot)).not.toContain('Private saved profile');expect(JSON.stringify(erasedSnapshot)).not.toContain(source.files[0].base64)
+  expect(erasedSnapshot.archive.tables.ik_d1_erased_sources.length).toBeGreaterThan(0)
+  expect(erasedSnapshot.archive.tables.ik_d1_erased_targets.length).toBeGreaterThan(0)
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));operator=await owner()
+  expect((await restoreArchive(env.DB,env.FILES,erasedSnapshot.archive,erasedSnapshot.journal)).status).toBe('complete')
+  const reviewed=await preview(source,operator),refused=await call(importPath+'/apply',{source,fingerprint:reviewed.fingerprint},operator)
+  expect(refused.status).toBe(422);expect(await refused.json()).toEqual({error:'feedback_mapping_rejected'})
+
+   })()
+  }
+ }
+ // Round-trip a paged archive and refuse corrupted original custody.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const {boundedFeedbackFixture}=await import('./feedback-import-fixture'),{validateFeedbackArchive}=await import('@/core/features/imports/archive-custody')
+  const operator=await owner(),source=boundedFeedbackFixture('stream-archive')
+  // A people-only supplied history exercises multiple maintained plan pages
+  // while leaving this hosted archive within its separate small JSON bound.
+  source.files=source.files.filter(file=>file.kind==='users');source.boards=[];source.statuses={}
+  const users=Array.from({length:210},(_,i)=>({id:'person-'+i,name:'Saved person '+i,created:'2024-07-08T09:10:11.000Z'}));source.files[0].base64=Buffer.from(JSON.stringify({users})).toString('base64')
+  const reviewed=await preview(source,operator),response=await call(importPath+'/apply',{source,fingerprint:reviewed.fingerprint},operator);expect(response.status,await response.clone().text()).toBe(202)
+  let job=await response.json() as {id:string;state:string;checkpoint:number}
+  for(let n=0;n<100&&job.state!=='completed';n++){const next=await call(importPath+'/jobs/'+job.id+'/resume',{},operator);expect(next.status,await next.clone().text()).toBe(200);job=await next.json() as typeof job}
+  expect(job.state).toBe('completed')
+  const saved=await exportArchive(env.DB,env.FILES);expect(()=>validateFeedbackArchive(saved.archive.tables)).not.toThrow()
+  const corrupt=structuredClone(saved.archive.tables);corrupt.feedback_import_original_chunks[0].bytes+='changed';expect(()=>validateFeedbackArchive(corrupt)).toThrow()
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));const restoredOperator=await owner()
+  expect((await restoreArchive(env.DB,env.FILES,saved.archive,saved.journal)).status).toBe('complete')
+  const exported=await exportArchive(env.DB,env.FILES)
+  for(const table of Object.keys(saved.archive.tables).filter(name=>name.startsWith('ik_')||name.startsWith('feedback_import_')))expect(exported.archive.tables[table],table).toEqual(saved.archive.tables[table])
+  const receipt=await call(importPath+'/jobs/'+job.id+'/receipt',undefined,restoredOperator);expect(receipt.status,await receipt.clone().text()).toBe(200);expect(await receipt.json()).toMatchObject({phase:'completed',effects:{mail:0,notifications:0}})
+ }
+ // Resume paged erasure of oversized legacy history without duplicate effects.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const {ideasFeedbackFixture,populateFeedback}=await import('./feedback-import-fixture')
+  // A legacy job keeps its mapper input beside the normalized plan: a profiles
+  // file near the per-file limit becomes a plan of about twenty megabytes.
+  const operator=await owner(),created='2024-07-08T09:10:11.000Z',source=ideasFeedbackFixture('legacy-large-plan'),wording='Long historical profile wording. '.repeat(2075)
+  source.files.push({name:'users.json',kind:'users',version:'v2',base64:Buffer.from(JSON.stringify({users:Array.from({length:60},(_,i)=>({id:'person-'+i,name:'Historical person '+i,created,profile:`Distinct-${i}-marker ${wording}`}))})).toString('base64')})
+  source.files.push({name:'votes.json',kind:'votes',version:'v2',base64:Buffer.from(JSON.stringify({items:Array.from({length:4},(_,i)=>({id:'vote-'+i,post:'idea-1',voter:'person-0',created}))})).toString('base64')})
+  const job=await populateFeedback(source,operator)
+  expect(await env.DB.prepare('SELECT SUM(length(body)) n FROM ik_d1_plan_chunks WHERE job_id=?').bind(job.id).first('n')).toBeGreaterThan(16*1024*1024)
+  const person=stableFeedbackId(source.namespace,'users','person-0'),others=async()=>(await env.DB.prepare('SELECT * FROM requesters WHERE id<>? ORDER BY id').bind(person).all()).results,before=await others()
+  const receipts=async()=>(await env.DB.prepare('SELECT id FROM ik_d1_erasure_journal ORDER BY id').all<{id:string}>()).results.map(row=>row.id),earlier=await receipts()
+  const epoch=()=>env.DB.prepare('SELECT epoch FROM rer_portability_state WHERE id=1').first<number>('epoch'),firstEpoch=await epoch()
+  const plan=await(await erasurePreview('requesters',person,operator)).json() as {planHash:string;blockedCopies:unknown[]};expect(plan.blockedCopies).toEqual([])
+  const erased=await call('/api/operator/data/erasure',{table:'requesters',id:person,planHash:plan.planHash},operator);expect(erased.status,await erased.clone().text()).toBe(202)
+  let result=await erased.json() as {operationId:string;status:string},requests=1,carried=0,killed=false
+  const resume=()=>call('/api/operator/data/operations/'+result.operationId+'/resume',{},operator)
+  for(;requests<100&&result.status!=='complete';requests++){
+   expect(result.status).toBe('pending_import')
+   if(!killed&&await env.DB.prepare("SELECT COUNT(*) n FROM ik_d1_erasure_progress WHERE phase='values' AND value_rows>0").first('n')){
+    // Kill one request after its staged batch commits, before it hears back.
+    const progress=await env.DB.prepare('SELECT id,generation,value_rows FROM ik_d1_erasure_progress').all()
+    const db=observeD1(env.DB,{after:async sql=>{if(!killed&&sql.some(statement=>statement.includes('ik_d1_native_staging_values'))&&sql.some(statement=>statement.startsWith('INSERT'))){killed=true;throw new Error('connection lost after commit')}}})
+    const lost=await createPennyApi().fetch(new Request(origin+'/api/operator/data/operations/'+result.operationId+'/resume',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...operator},body:'{}'}),{...env,DB:db})
+    expect(killed).toBe(true);expect(lost.status).toBeGreaterThanOrEqual(500)
+    // The next request resumes the same generation from the committed offset.
+    const after=(await env.DB.prepare('SELECT id,generation,value_rows FROM ik_d1_erasure_progress').all()).results as typeof progress.results
+    expect(after.map(row=>[row.id,row.generation])).toEqual(progress.results.map(row=>[row.id,row.generation]))
+    expect(Number(after[0].value_rows)).toBeGreaterThan(Number(progress.results[0].value_rows))
+   }
+   const next=await resume();expect([200,202],await next.clone().text()).toContain(next.status);result=await next.json() as typeof result
+   if(await env.DB.prepare("SELECT COUNT(*) n FROM ik_d1_native_staging WHERE action='erase'").first('n'))carried++
+  }
+  expect(result.status).toBe('complete');expect(killed).toBe(true);expect(carried).toBeGreaterThan(1)
+  // Each journaled retirement published once: its own receipt, and one restore checkpoint each.
+  const progress=(await env.DB.prepare('SELECT id,phase FROM ik_d1_erasure_progress ORDER BY id').all<{id:string;phase:string}>()).results
+  expect(progress.length).toBeGreaterThan(0);expect(progress.every(row=>row.phase==='complete')).toBe(true)
+  const added=(await receipts()).filter(id=>!earlier.includes(id));expect(added.length).toBeGreaterThan(0)
+  for(const id of added)expect(progress.map(row=>row.id)).toContain(id)
+  expect(Number(await epoch())-Number(firstEpoch)).toBe(added.length)
+  expect(await env.DB.prepare('SELECT COUNT(*) n FROM ik_d1_native_staging').first('n')).toBe(0)
+  expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters WHERE id=?').bind(person).first('n')).toBe(0);expect(await others()).toEqual(before)
+  // No copy of the person's values remains in any table or stored file.
+  for(const {name} of (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results){
+   const retained=JSON.stringify((await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results);expect(retained,name).not.toContain('Distinct-0-marker');expect(retained,name).not.toContain('"Historical person 0"')
+  }
+  for(const object of (await env.FILES.list()).objects)expect(await (await env.FILES.get(object.key))!.text(),object.key).not.toContain('Distinct-0-marker')
+  expect((await call(importPath+'/jobs/'+job.id+'/receipt',undefined,operator)).status).toBe(200)
+  // Everyone else's history still undoes, and the erased person is not recreated.
+  let undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator)
+  for(let step=0;step<50&&undo.status===200&&(await undo.clone().json() as {state:string}).state!=='undone';step++)undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator)
+  expect(undo.status,await undo.clone().text()).toBe(200);expect(await undo.json()).toMatchObject({state:'undone'})
+  expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters').first('n')).toBe(0)
+ }
+},180000)

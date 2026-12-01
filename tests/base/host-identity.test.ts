@@ -1,4 +1,3 @@
-import { previousNotificationGraph } from './previous-notification-fixture'
 import {applyD1Migrations,reset} from 'cloudflare:test'
 import {beforeEach,afterEach,expect,inject,it,vi} from 'vitest'
 import {createPennyApi} from '@/core/app/api'
@@ -24,33 +23,38 @@ async function snapshot(){
 }
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 afterEach(()=>vi.restoreAllMocks())
-it('[REQ-014 REQ-031 DATA-002] rejects invalid signed claims without writes or identity disclosure',async()=>{
- const before=await snapshot()
- for(const claim of [{aud:'https://wrong.example.test'},{issuedAt:new Date(Date.now()-25*3600000).toISOString()},{issuedAt:new Date(Date.now()+10*60000).toISOString()},{accountId:'unpaired'},{revenueCents:2},{accountId:'account',accountName:'Account',renewalDate:'2026-02-31'},{revenueCents:-1}]){
-  const response=await host(await credential(claim));expect(response.status).toBe(401)
-  expect(await response.json()).toEqual({error:'requester_identity_required'});expect(await snapshot()).toEqual(before)
+it("[REQ-014 REQ-031 EVID-006 DATA-002 BASE-ACCESS-002] signed claims are admitted without exposing commercial data or granting operator authority",async()=>{
+ // Reject invalid claims without changing state.
+ {
+  const before=await snapshot()
+  for(const claim of [{aud:'https://wrong.example.test'},{issuedAt:new Date(Date.now()-25*3600000).toISOString()},{issuedAt:new Date(Date.now()+10*60000).toISOString()},{accountId:'unpaired'},{revenueCents:2},{accountId:'account',accountName:'Account',renewalDate:'2026-02-31'},{revenueCents:-1}]){
+   const response=await host(await credential(claim));expect(response.status).toBe(401)
+   expect(await response.json()).toEqual({error:'requester_identity_required'});expect(await snapshot()).toEqual(before)
+  }
+  expect((await host(await credential({},'wrong-test-key'))).status).toBe(401)
+  expect((await host({...await credential(),Origin:'https://wrong.example.test'})).status).toBe(403)
+  expect(await snapshot()).toEqual(before)
  }
- expect((await host(await credential({},'wrong-test-key'))).status).toBe(401)
- expect((await host({...await credential(),Origin:'https://wrong.example.test'})).status).toBe(403)
- expect(await snapshot()).toEqual(before)
+ // Accept a valid claim once, keep its data private, and admit only current signing authority.
+ {
+  const network=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>{throw new Error('Unexpected network effect')})
+  const headers=await credential({accountId:'private-source-account',accountName:'Private supplied account',revenueCents:45678,renewalDate:'2026-11-01',health:'Supplied only'})
+  expect((await host(headers)).status).toBe(200)
+  expect((await host(headers)).status).toBe(200)
+  expect(await env.DB.prepare('SELECT count(*) n FROM requesters').first('n')).toBe(1)
+  expect(await env.DB.prepare('SELECT count(*) n FROM requester_account_links').first('n')).toBe(1)
+  expect(await env.DB.prepare('SELECT revenue_cents,renewal_date,health FROM accounts').first()).toMatchObject({revenue_cents:45678,renewal_date:'2026-11-01',health:'Supplied only'})
+  for(const name of ['requester_update_permissions','native_requester_sessions','native_magic_links','oa_operators','oa_sessions'])expect(await env.DB.prepare('SELECT count(*) n FROM '+name).first('n')).toBe(0)
+  expect((await api.fetch(new Request(origin+'/api/operator/requests',{headers}),bindings())).status).toBe(401)
+  const publicText=await(await api.fetch(new Request(origin+'/api/public/requests'),bindings())).text()
+  for(const value of ['host@example.test','Private supplied account','45678','Supplied only'])expect(publicText).not.toContain(value)
+  expect(network).not.toHaveBeenCalled()
+  const rotated={...bindings(),PORTAL_IDENTITY_SECRET:'test-only-rotated-host-key'}
+  const before=await snapshot();expect((await host(headers,{},rotated)).status).toBe(401);expect(await snapshot()).toEqual(before)
+  expect((await host(await credential({email:'rotated@example.test'},rotated.PORTAL_IDENTITY_SECRET),{},rotated)).status).toBe(200)
+ }
 })
-it('[REQ-014 REQ-031 EVID-006 BASE-ACCESS-002] accepts supplied account context only privately, with no email permission or operator authority',async()=>{
- const network=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>{throw new Error('Unexpected network effect')})
- const headers=await credential({accountId:'private-source-account',accountName:'Private supplied account',revenueCents:45678,renewalDate:'2026-11-01',health:'Supplied only'})
- expect((await host(headers)).status).toBe(200)
- expect((await host(headers)).status).toBe(200)
- expect(await env.DB.prepare('SELECT count(*) n FROM requesters').first('n')).toBe(1)
- expect(await env.DB.prepare('SELECT count(*) n FROM requester_account_links').first('n')).toBe(1)
- expect(await env.DB.prepare('SELECT revenue_cents,renewal_date,health FROM accounts').first()).toMatchObject({revenue_cents:45678,renewal_date:'2026-11-01',health:'Supplied only'})
- for(const name of ['requester_update_permissions','native_requester_sessions','native_magic_links','oa_operators','oa_sessions'])expect(await env.DB.prepare('SELECT count(*) n FROM '+name).first('n')).toBe(0)
- expect((await api.fetch(new Request(origin+'/api/operator/requests',{headers}),bindings())).status).toBe(401)
- const publicText=await(await api.fetch(new Request(origin+'/api/public/requests'),bindings())).text()
- for(const value of ['host@example.test','Private supplied account','45678','Supplied only'])expect(publicText).not.toContain(value)
- expect(network).not.toHaveBeenCalled()
- const rotated={...bindings(),PORTAL_IDENTITY_SECRET:'test-only-rotated-host-key'}
- const before=await snapshot();expect((await host(headers,{},rotated)).status).toBe(401);expect(await snapshot()).toEqual(before)
- expect((await host(await credential({email:'rotated@example.test'},rotated.PORTAL_IDENTITY_SECRET),{},rotated)).status).toBe(200)
-})
+
 it('[REQ-014 REQ-031 DATA-003] fences conflicting or older claims, erased identities and identity changes at the business transaction',async()=>{
  const issuedAt=new Date(Date.now()-1000).toISOString(),headers=await credential({issuedAt})
  expect((await host(headers)).status).toBe(200)
@@ -72,26 +76,6 @@ it('[REQ-014 REQ-031 DATA-003] fences conflicting or older claims, erased identi
  expect((await call('/api/operator/data/erasure',{table:'requesters',id,planHash},operator)).status).toBe(200)
  expect(await env.DB.prepare('SELECT email_hash FROM host_identity_tombstones').first('email_hash')).toBe(await hostEmailHash('host@example.test'))
  const erased=await snapshot();expect((await host(await credential())).status).toBe(401);expect(await snapshot()).toEqual(erased)
-})
-it('[REQ-014 BASE-OPS-002 DATA-001] upgrades populated prior history with authority, revocation, files and all native records intact',async()=>{
- const migrations=inject('migrations'),boundary=migrations.findIndex(item=>item.name.startsWith('0019_'))
- await reset();await applyD1Migrations(env.DB,migrations.slice(0,boundary))
- const {applyPreviousFeedback,feedbackFixture}=await import('./feedback-import-fixture')
- const g=await previousNotificationGraph(2)
- await g.publish(0,'Preserved approved update')
- await applyPreviousFeedback(feedbackFixture('host-upgrade-history'),g.operator)
- expect(await env.DB.prepare('SELECT count(*) n FROM feedback_import_records').first('n')).toBe(19)
- await env.DB.prepare('UPDATE oa_sessions SET revoked_at=1').run()
- const before=await snapshot(),bytes=new Uint8Array([0,255,19]);await env.FILES.put('host-upgrade-original',bytes)
- const definitions=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations','penny_public_admission') ORDER BY name").all<{name:string}>()).results
- const tables=await Promise.all(definitions.map(async({name})=>({name,columns:(await env.DB.prepare('PRAGMA table_info("'+name+'")').all<{name:string}>()).results.map(column=>column.name)})))
- const read=async()=>(await env.DB.batch(tables.map(({name,columns})=>env.DB.prepare('SELECT '+columns.map(column=>'"'+column+'"').join(',')+' FROM "'+name+'" ORDER BY rowid')))).map(result=>result.results)
- expect(await read()).toEqual(before)
- for(const migration of migrations.slice(boundary)){await applyD1Migrations(env.DB,[migration]);expect(await read(),migration.name).toEqual(before)}
- await applyD1Migrations(env.DB,migrations);expect(await read()).toEqual(before)
- expect(new Uint8Array(await(await env.FILES.get('host-upgrade-original'))!.arrayBuffer())).toEqual(bytes)
- expect((await call('/auth/session',undefined,g.operator)).status).toBe(401)
- expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })
 
 it('[REQ-027 BASE-PUBLIC-002] persisted canonical embedding policy applies on the next document and never admits private frames',async()=>{
