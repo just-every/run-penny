@@ -662,6 +662,12 @@
       "name": "0113_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_named_roadmaps.sql",
+      "sha256": "8d465a7760667ce5627f9e9aac257353546cf39aba05824bdb98a2775c1824b2",
+      "sql": "-- Keep the existing roadmap and its settings. Named roadmaps carry their own\n-- source, item selections and audience within the same installation.\nCREATE TABLE penny_named_roadmaps (\n slug TEXT PRIMARY KEY NOT NULL,\n name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 120),\n source TEXT NOT NULL CHECK(source IN ('approved_items','request_statuses')),\n board_slugs_json TEXT NOT NULL CHECK(json_valid(board_slugs_json) AND json_type(board_slugs_json)='array'),\n columns_json TEXT NOT NULL CHECK(json_valid(columns_json) AND json_type(columns_json)='array' AND json_array_length(columns_json)=4),\n shipped_days INTEGER CHECK(shipped_days IS NULL OR shipped_days IN (30,90,365)),\n audience TEXT NOT NULL CHECK(audience IN ('public','segment')),\n segment_id TEXT REFERENCES penny_segments(id) ON DELETE SET NULL,\n created_at TEXT NOT NULL,\n updated_at TEXT NOT NULL,\n CHECK(audience='segment' OR segment_id IS NULL)\n);\nCREATE INDEX penny_named_roadmaps_segment ON penny_named_roadmaps(segment_id);\n\n-- Retain removed placements so an item does not return to the default public\n-- roadmap when an owner removes it from a named roadmap.\nCREATE TABLE penny_named_roadmap_items (\n roadmap_slug TEXT NOT NULL REFERENCES penny_named_roadmaps(slug) ON DELETE CASCADE,\n roadmap_item_id TEXT NOT NULL REFERENCES roadmap_items(id) ON DELETE CASCADE,\n listed INTEGER NOT NULL CHECK(listed IN (0,1)),\n PRIMARY KEY(roadmap_slug,roadmap_item_id)\n);\nCREATE INDEX penny_named_roadmap_items_item ON penny_named_roadmap_items(roadmap_item_id);\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

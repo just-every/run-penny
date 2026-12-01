@@ -3697,5 +3697,28 @@
       "created_at",
       "updated_at"
     ]
+  },
+  "penny_named_roadmaps": {
+    "classification": "product",
+    "columns": [
+      "slug",
+      "name",
+      "source",
+      "board_slugs_json",
+      "columns_json",
+      "shipped_days",
+      "audience",
+      "segment_id",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "penny_named_roadmap_items": {
+    "classification": "product",
+    "columns": [
+      "roadmap_slug",
+      "roadmap_item_id",
+      "listed"
+    ]
   }
 }
