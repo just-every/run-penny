@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f8140a86e8c29e84197ae8ec07e59e34d50eb913435e64806a2f3dfde6b2fcd9",
+      "sha256": "497a8bb978425caf72b4ad02697f0462b70809e56c655771fc64f33b4e598ddf",
       "executable": false
     },
     "CLAUDE.md": {
@@ -6294,7 +6294,7 @@
       "executable": false
     },
     "src/core/features/integrations/api-routes.ts": {
-      "sha256": "1e8ae83b4e67cde146350305b3e9426bd1d9e1036f1246a60445b75a6fe05ce1",
+      "sha256": "0feb11709e3a2656bd0ed9fd5eacadc760fe215db39d5113ad2c2e9eedc45e6a",
       "executable": false
     },
     "src/core/features/integrations/delivery-routes.ts": {
@@ -8966,7 +8966,7 @@
       "executable": false
     },
     "tests/browser/feedback-moderation.mjs": {
-      "sha256": "cf1faf8b8025b74b845b59a2f809e7857e79971e9081113b8eb649a4c9973839",
+      "sha256": "85c051646fd2010e3044d7ac743cd27f70156ce6f2900cd7c1dcbb548b8ffde6",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {

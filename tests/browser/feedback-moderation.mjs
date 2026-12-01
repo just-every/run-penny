@@ -67,7 +67,7 @@ try {
     await requestEdit.getByLabel('Title', { exact: true }).fill(editedTitle)
     await requestEdit.getByRole('button', { name:'Save request edit' }).click()
     await expect(page.getByRole('heading', { name: editedTitle, exact: true }).first()).toBeVisible()
-    await page.getByLabel('Edit comment', { exact: true }).fill(editedComment)
+    await page.getByRole('textbox', { name: /^Edit comment\b/ }).fill(editedComment)
     await page.getByRole('button', { name:'Save comment edit' }).click()
     await expect(page.getByText(editedComment, { exact: true }).first()).toBeVisible()
     await publicPage.reload()

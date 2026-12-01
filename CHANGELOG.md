@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Preserve proposed solutions and impact statements on title and description edits. Keep email-like requester names private on auto-published posts, comments and voter lists. Both moderation routes wait for the original upload reservation to finish before approving a post. Cover host-signed publication, moderation archive restoration, held edit verdicts, and immediate portal edits at desktop and phone widths.
+- Preserve proposed solutions and impact statements on title and description edits. Keep email-like requester names private on auto-published posts, comments and voter lists. Both moderation routes wait for the original upload reservation to finish before approving a post. Preserve the versioned board API response schema. Cover host-signed publication, moderation archive restoration, held edit verdicts, and immediate portal edits at desktop and phone widths.
 
 - Add per-board feedback moderation in Feedback settings. Owners and Admins can hold all feedback, auto-publish verified posts, comments and edits, or hold when screening is unavailable. New public boards default to auto-publish. Existing boards keep holding after migration 0114 until an Owner or Admin switches them. Eligible images publish with their post, PDFs stay in review, and operators see the hold reason, unscreened publication and previous wording of immediate edits. Add the REQ-033 native and desktop/phone journeys and make existing manual-review fixtures choose that policy explicitly. REQ-033 moves to partial while widget publication, screening flags, automation holds, per-requester always-moderate and operator takedown remain open.
 
