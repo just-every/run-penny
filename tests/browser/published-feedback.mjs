@@ -40,7 +40,7 @@ await moderationJourney('published-feedback', async ({runtime,origin,operator,js
     await requestForm.getByLabel('Published title').fill(corrected)
     await requestForm.getByLabel('Published description').fill('This workbook is delivered each month.')
     await requestForm.getByLabel('Published category').selectOption(category.id)
-    await requestForm.getByLabel('Reason',{exact:true}).selectOption('factual_correction')
+    await requestForm.getByRole('combobox',{name:/^Reason\b/}).selectOption('factual_correction')
 
     async function save(button, path, method='PATCH') {
       const result = owner.waitForResponse(response=>new URL(response.url()).pathname===path && response.request().method()===method)

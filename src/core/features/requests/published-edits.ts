@@ -121,9 +121,8 @@ async function editPublishedSubject(database: DatabaseConnection, slug: string, 
 function editAudit(db: D1Database, id: string, editor: CorrectionEditor, table: 'penny_published_edits' | 'penny_published_roadmap_edits',
   key: string, kind: string, action: string, defaultReason: PublishedEditReason) {
   return db.prepare(`INSERT INTO audit_entries (id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at)
-    SELECT ?,'operator',?,?,${key},?,?,?,? FROM ${table} WHERE id=?`)
-    .bind(createRequestId(),editor.operatorId,action,kind,editor.now,
-      JSON.stringify({reason:editor.reason ?? defaultReason}),editor.now,editor.now,id)
+    SELECT ?,'operator',editor_id,?,?,${key},created_at,?,created_at,created_at FROM ${table} WHERE id=?`)
+    .bind(createRequestId(),action,kind,JSON.stringify({reason:editor.reason ?? defaultReason}),id)
 }
 
 export function preserveReviewedRequestWording(db: D1Database, requestId: string, title: string, description: string, editor: Editor, claimId: string) {
