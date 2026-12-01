@@ -5,11 +5,14 @@ import type { ReleaseFilters } from './rich-repository'
 
 export type CurrentPublicRelease=PublicRelease & ReleaseRichFields & {versionNumber:number;isCurrent:true}
 type ReleaseRow=Omit<CurrentPublicRelease,'isCurrent'|'labels'|'products'>&{labelsJson:string;productsJson:string}
+export const currentReleasePredicate = `r.state='published' AND r.published_at IS NOT NULL
+ AND rv.is_portal_current=1 AND rv.publication_date IS NOT NULL`
+
 const currentReleases=`SELECT r.slug AS slug,rv.version_number AS versionNumber,rv.title AS title,rv.release_type AS releaseType,rv.body AS body,
  rv.publication_date AS publicationDate,rv.setup_url AS setupUrl,rv.author_name AS authorName,
  rv.public_labels_json AS labelsJson,rv.public_products_json AS productsJson FROM releases r
- JOIN release_versions rv ON rv.id=r.current_version_id AND rv.is_portal_current=1
- WHERE r.state='published' AND r.published_at IS NOT NULL AND rv.publication_date IS NOT NULL`
+ JOIN release_versions rv ON rv.id=r.current_version_id
+ WHERE ${currentReleasePredicate}`
 function publicRelease({labelsJson,productsJson,...row}:ReleaseRow):CurrentPublicRelease{
  const publicNames=(value:string)=>(JSON.parse(value) as {id:string;name:string}[]).map(({id,name})=>({id,name}))
  return {...row,labels:publicNames(labelsJson),products:publicNames(productsJson),isCurrent:true}

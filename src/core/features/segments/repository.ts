@@ -45,3 +45,11 @@ export async function saveSegment(db: D1Database, id: string | null, input: Segm
  }
  return { id: key }
 }
+
+/** Match through current account ownership without multiplying responses for multi-account requesters. */
+export function requesterInSegment(requester: string, segment: string) {
+ return `EXISTS(SELECT 1 FROM requester_account_links membership
+  JOIN accounts account ON account.id=membership.account_id
+  JOIN penny_segments segment ON segment.internal_owner_id=account.internal_owner_id
+  WHERE membership.requester_id=${requester} AND segment.id=${segment})`
+}

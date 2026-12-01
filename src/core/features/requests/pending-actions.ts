@@ -1,3 +1,5 @@
+import { captureAnswers } from '../submission-forms/repository'
+import { submissionBoard } from '../categories/category-policy'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createRequestId, digest } from './lifecycle-ids'
@@ -56,9 +58,15 @@ export async function holdPendingRequesterAction(
   action: PendingRequesterAction,
   now: string,
 ): Promise<void> {
-  const captured=action.type==='submission'?await redactCaptured(database.binding,{...action.input},['title','description','proposedSolution','impactStatement']):null
-  if(captured&&action.type==='submission')action={...action,input:captured.input}
-  const fence=captured?redactionFence(database.binding,captured.revision):null
+  const fences: ReturnType<typeof redactionFence>[] = []
+  if (action.type === 'submission') {
+    const board = await submissionBoard(database, action.input.boardSlug, action.input.categoryId)
+    const form = await captureAnswers(database.binding, board.id, action.input)
+    const captured = await redactCaptured(database.binding, { ...action.input }, ['title','description','proposedSolution','impactStatement'])
+    fences.push(redactionFence(database.binding, captured.revision))
+    if (form.redactionRevision !== undefined) fences.push(redactionFence(database.binding, form.redactionRevision))
+    action = { ...action, input: { ...captured.input, answers: form.answers.length ? form.values : undefined } }
+  }
   const expiresAt = new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString()
   // Replacement is a new immutable action identity. An earlier in-flight replay
   // can only claim, complete or release its captured id, never this new version.
@@ -68,7 +76,7 @@ export async function holdPendingRequesterAction(
     ON CONFLICT(pending_token_hash, action_type) DO UPDATE SET
       id = excluded.id, payload_json = excluded.payload_json, expires_at = excluded.expires_at, claimed_at = NULL, updated_at = excluded.updated_at
   `).bind(createRequestId(), await hashPendingRequesterActionToken(pendingToken), action.type, JSON.stringify(action), expiresAt, now, now)
-  if(fence)await database.binding.batch([fence.before,statement,fence.after]);else await statement.run()
+  if(fences.length)await database.binding.batch([...fences.map(fence=>fence.before),statement,...fences.map(fence=>fence.after)]);else await statement.run()
 }
 
 export async function replayPendingRequesterAction(

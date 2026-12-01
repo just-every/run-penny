@@ -1,3 +1,4 @@
+import { PublicPollCard } from '../../polls/ui/public-poll'
 import { useEffect } from 'react'
 import { HydrationUnit } from '@/base/hydration/unit'
 import { RequesterActions } from './requester-actions'
@@ -123,6 +124,7 @@ function FeedbackDetail({ request, onChange }: { readonly request: PublicRequest
           <DataField portal label="Published" valueClassName="text-lg font-bold"><time dateTime={request.publishedAt}>{formatPublicDate(request.publishedAt)}</time></DataField>
         </dl>
         {request.publicEta ? <p className="mt-4 text-sm font-semibold text-penny-ink">Public ETA: {request.publicEta}</p> : null}
+        <PublicPollCard kind="requests" slug={request.slug}/>
         <RequesterActions slug={request.slug} commentsAllowed={request.commentsAllowed} showVoters={request.showVoters} onChange={onChange} />
         {request.voters?.length?<div className="mt-4 border-t border-penny-line pt-4"><h3 className={dataLabelClass}>Voters</h3><ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-penny-muted">{request.voters.map((voter,index)=><li key={index}>{voter.displayName}</li>)}</ul></div>:null}
         {request.attachments.map((file) => <a key={file.id} className={`${textLinkClass} mt-3 block break-words`} href={`/api/public/attachments/${file.id}`}>{file.filename}</a>)}
