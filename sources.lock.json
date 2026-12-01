@@ -8850,7 +8850,7 @@
       "executable": false
     },
     "tests/base/board-categories.test.ts": {
-      "sha256": "38ad5a8acac167afdf5b5b0e187e1fb6025829177a99cb4cd334f036812f50ad",
+      "sha256": "7337333f217e374a85e7a5319fa7e813b1cc3844060ae412af96bf76ae3dd10c",
       "executable": false
     },
     "tests/base/board.test.ts": {

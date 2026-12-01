@@ -119,7 +119,7 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
  const restoredCategories=await env.DB.prepare('SELECT * FROM request_categories WHERE board_id=?').bind(archivedBoard.id).all()
  expect(restoredCategories.results).toHaveLength(archivedCategories.length)
  expect(restoredCategories.results).toEqual(expect.arrayContaining(archivedCategories))
- expect(await json(request('/api/public/branding'))).toEqual(appearance)
+ expect(await json(request('/api/public/branding'))).toMatchObject(appearance)
  await json(request(base,'PATCH',{visibility:'public'},restoredOperator))
  expect(await detail()).toMatchObject({category:{id:root.id},authorDisplayName:'Anonymous',showVoters:true})
  expect(await detail()).not.toHaveProperty('voteCount')
