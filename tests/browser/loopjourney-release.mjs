@@ -172,7 +172,7 @@ async function announcementJourney({ runtime, origin, operator, json, send, pers
   await json('/api/operator/releases/labels', { name: 'Service news' }, operator, 'POST', 201)
   const visitor = await pageFor({ token: reader.token })
 
-  async function createDraft(title, notify) {
+  async function createDraft(title) {
     await owner.goto(origin + '/app/releases', { waitUntil: 'networkidle' })
     const editor = owner.locator('form').filter({ has: owner.getByRole('heading', { name: 'Create release draft', exact: true }) })
     await editor.getByLabel('Title', { exact: true }).fill(title)
@@ -181,18 +181,17 @@ async function announcementJourney({ runtime, origin, operator, json, send, pers
     await editor.getByLabel('Service news', { exact: true }).check()
     const notification = editor.getByLabel('Notify subscribers', { exact: true })
     await expect(notification).toBeChecked()
-    if (!notify) await notification.uncheck()
     await capture(owner, 'REL-018-announcement-editor')
     const saved = await save(owner, editor, 'Save draft', '/api/operator/releases')
     await owner.getByRole('link').filter({ has: owner.getByRole('heading', { name: title, exact: true }) }).click()
     await owner.waitForURL(`**/app/releases/${saved.slug}`)
     const savedChoice = owner.getByLabel('Notify subscribers', { exact: true })
-    await expect(savedChoice).toBeChecked({ checked: notify })
+    await expect(savedChoice).toBeChecked()
     return saved
   }
 
   const scheduledTitle = 'Weekend support begins next week'
-  const draft = await createDraft(scheduledTitle, true)
+  const draft = await createDraft(scheduledTitle)
   const publicPath = `/api/public/releases/${draft.slug}`
   const audit = (page, label) => capture(page, label.replace('REL-014-release-', 'REL-018-announcement-'))
   const { schedule } = await schedulePublication(owner, 'Release', /^\/api\/operator\/releases\/[^/]+\/schedule$/, audit)
@@ -219,7 +218,16 @@ async function announcementJourney({ runtime, origin, operator, json, send, pers
   await owner.setViewportSize({ width: 390, height: 844 })
   await visitor.setViewportSize({ width: 390, height: 844 })
   const silentTitle = 'Holiday support calendar'
-  const silent = await createDraft(silentTitle, false)
+  const silent = await createDraft(silentTitle)
+  const editor = owner.locator('form').filter({ has: owner.getByRole('heading', { name: 'Edit release draft', exact: true }) })
+  await editor.getByLabel('Notify subscribers', { exact: true }).uncheck()
+  const publishButton = owner.getByRole('button', { name: 'Publish release', exact: true })
+  await expect(publishButton).toBeDisabled()
+  await expect(owner.getByRole('button', { name: 'Schedule publication', exact: true })).toBeDisabled()
+  await save(owner, editor, 'Save draft', `/api/operator/releases/${silent.slug}`)
+  await expect(publishButton).toBeEnabled()
+  await owner.reload({ waitUntil: 'networkidle' })
+  await expect(editor.getByLabel('Notify subscribers', { exact: true })).not.toBeChecked()
   const publishPath = `/api/operator/releases/${silent.slug}/publish`
   await save(owner, owner, 'Publish release', publishPath)
   await json(publishPath, {}, operator)

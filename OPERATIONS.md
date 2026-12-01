@@ -389,7 +389,7 @@ YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog document
 
 Apply `0114_release_announcements.sql` through `rer setup` or the existing hosted path. Existing releases retain their published wording and recipient snapshots. Keep the expanded schema on source rollback. To restore an archive made before the migration, restore it with the matching source revision, then upgrade the installation.
 
-In **Releases**, leave the roadmap targets unchecked, choose a public type or label and save the draft. Open it to publish immediately or schedule it in the workspace timezone. **Notify subscribers** defaults to on and uses the existing mail configuration and quiet hours. Turn it off before publishing or scheduling to leave the recipient snapshot empty.
+In **Releases**, leave the roadmap targets unchecked, choose a public type or label and save the draft. Open it to publish immediately or schedule it in the workspace timezone. **Notify subscribers** defaults to on and uses the existing mail configuration and quiet hours. To publish with an empty recipient snapshot, untick **Notify subscribers** and save the draft before publishing or scheduling. If a targeted draft loses its last roadmap target, publication fails until an operator saves it with a replacement target or explicitly saves it as an announcement.
 
 ## Evidence summaries and reply drafts
 

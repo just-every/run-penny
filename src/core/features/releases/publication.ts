@@ -5,6 +5,10 @@ import { createUlid } from '@/core/shared/ulid'
 import { recipientSelection } from './recipients'
 import { publicationGuard,visibleRequestIds } from './publication-policy'
 const hasTargets='EXISTS(SELECT 1 FROM release_targets WHERE release_id=v.release_id)'
+// Only an explicitly saved announcement has an empty outcome prompt.
+// Losing a roadmap target cannot turn a release into a subscriber broadcast.
+const validReleaseKind=`((v.outcome_prompt='' AND NOT ${hasTargets}) OR
+ (v.outcome_prompt<>'' AND ${hasTargets} AND json_array_length(v.subject_tags_json)>0))`
 const validTargets=`NOT EXISTS(SELECT 1 FROM release_targets t JOIN roadmap_items i ON i.id=t.roadmap_item_id
  LEFT JOIN roadmap_publications p ON p.roadmap_item_id=i.id WHERE t.release_id=v.release_id AND
  (i.status!='shipped' OR i.decision_id IS NOT t.decision_id OR p.id IS NOT t.approval_id OR p.approved_at IS NOT t.approval_at
@@ -16,11 +20,11 @@ const validTargets=`NOT EXISTS(SELECT 1 FROM release_targets t JOIN roadmap_item
  AND NOT EXISTS(SELECT 1 FROM roadmap_request_mappings m JOIN release_targets t ON t.roadmap_item_id=m.roadmap_item_id
  WHERE t.release_id=v.release_id AND m.approved_at IS NOT NULL AND m.withdrawn_at IS NULL AND NOT EXISTS(SELECT 1 FROM release_draft_mappings d WHERE d.release_id=t.release_id AND d.roadmap_item_id=m.roadmap_item_id AND d.request_id=m.request_id))`
 export async function publishRelease(db:D1Database,slug:string,now=new Date().toISOString(),actorId?:PublicationActor){
- const release=await db.prepare(`SELECT r.id,r.state,r.current_version_id AS versionId,v.title,v.body,v.publication_date AS publicationDate FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.slug=?`).bind(slug).first<{id:string;state:string;versionId:string;title:string;body:string;publicationDate:string|null}>()
+ const release=await db.prepare(`SELECT r.id,r.state,r.current_version_id AS versionId,v.title,v.body,v.publication_date AS publicationDate,v.outcome_prompt AS outcomePrompt FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.slug=?`).bind(slug).first<{id:string;state:string;versionId:string;title:string;body:string;publicationDate:string|null;outcomePrompt:string}>()
  if(!release)throw new MutationError(404,'Release not found.')
  if(release.state==='published')return {id:release.id,versionId:release.versionId}
  const targets=await db.prepare(`SELECT i.id,p.public_title AS title,i.status FROM release_targets t JOIN roadmap_items i ON i.id=t.roadmap_item_id LEFT JOIN roadmap_publications p ON p.roadmap_item_id=i.id WHERE t.release_id=?`).bind(release.id).all<{id:string;title:string;status:string}>()
- const missing=[...(!release.title.trim()?['Title']:[]),...(!release.body.trim()?['Body']:[]),...(!release.publicationDate?['Publication date']:[]),...targets.results.filter(t=>t.status!=='shipped').map(t=>`${t.title}: must be Shipped`)]
+ const missing=[...(!release.title.trim()?['Title']:[]),...(!release.body.trim()?['Body']:[]),...(!release.publicationDate?['Publication date']:[]),...(!targets.results.length&&release.outcomePrompt!==''?['At least one roadmap target']:[]),...targets.results.filter(t=>t.status!=='shipped').map(t=>`${t.title}: must be Shipped`)]
  if(missing.length)throw new MutationError(422,`Required: ${missing.join('; ')}.`)
  const media=releaseMediaGuard(slug,release.body)
  const claim=createUlid(),versionId=release.versionId
@@ -32,7 +36,7 @@ export async function publishRelease(db:D1Database,slug:string,now=new Date().to
  try{await db.batch([
   publicationGuard(db,claim,`EXISTS(SELECT 1 FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.id=? AND (r.state='published' OR
    (v.id=? AND trim(v.title)!='' AND v.body=? AND v.publication_date IS NOT NULL
-    AND (NOT ${hasTargets} OR json_array_length(v.subject_tags_json)>0)
+    AND ${validReleaseKind}
     AND NOT EXISTS(SELECT 1 FROM json_each(v.subject_tags_json) selected WHERE NOT EXISTS(SELECT 1 FROM tags WHERE id=selected.value)) AND ${validTargets} AND ${media.sql})))`,[release.id,versionId,release.body,...media.values]),
   db.prepare(`UPDATE release_versions SET publication_claim=?,updated_at=?,author_name=(SELECT o.display_name FROM releases r JOIN operators o ON o.id=r.author_operator_id WHERE r.id=release_id),tag_names_json=(SELECT json_group_array(name) FROM (SELECT tag.name FROM tags tag JOIN json_each(subject_tags_json) selected ON selected.value=tag.id ORDER BY tag.name)) WHERE id=? AND publication_claim IS NULL AND EXISTS(SELECT 1 FROM releases WHERE id=release_id AND state='draft')`).bind(claim,now,versionId),
   db.prepare(`INSERT INTO release_target_snapshots(version_id,roadmap_item_id,decision_id,request_id,created_at,updated_at)

@@ -35,11 +35,12 @@ export async function proveAnnouncementDelivery(
  expect((await call(publicPath)).status).toBe(404)
  expect((await call(publishPath,{},subscribers[0])).status).toBe(401)
  expect((await call(publishPath,{}, {...g.operator,Origin:'https://foreign.test'})).status).toBe(403)
- const beforeMail=await capture.list()
+ const beforeMail=new Set((await capture.list()).map(message=>message.id))
  const results=await Promise.all([call(publishPath,{},g.operator),call(publishPath,{},g.operator)])
  for(const result of results)expect(await json(result)).toEqual({id:announcement.id,versionId:announcement.versionId})
  expect(await json(await call(publicPath))).toMatchObject({title:input.title,body:input.body,hasOutcomeTargets:false,labels:[{id:label.id,name:'Service notices'}]})
  expect(await json(await call(publicPath+'/outcomes',undefined,subscribers[0]))).toEqual({prompt:'',targets:[]})
+ expect((await call(publicPath+'/outcomes',{targetId:g.input.targetIds[0],outcome:'adopted'},subscribers[0])).status).toBe(404)
  const deliveries=(await rows('notification_outbox')).filter(row=>row.subject_id===announcement.versionId)
  expect(deliveries).toHaveLength(2)
  for(const delivery of deliveries)expect(delivery).toMatchObject({delivery_state:'queued',attempt_count:0})
@@ -56,20 +57,29 @@ export async function proveAnnouncementDelivery(
  const sealed=await rows('release_recipient_snapshots'),queued=await rows('notification_outbox')
  expect(sealed.filter(row=>row.release_version_id===silent.versionId)).toEqual([])
  expect(queued.filter(row=>row.subject_id===silent.versionId)).toEqual([])
+ const corrected=await json<{versionId:string}>(await call(silentPath+'/corrections',{
+  expectedVersionId:silent.versionId,title:'Updated support calendar',body:input.body,
+ },g.operator),201)
+ expect(await json(await call(`/api/public/releases/${silent.slug}`))).toMatchObject({
+  title:'Updated support calendar',versionNumber:2,hasOutcomeTargets:false,labels:[{id:label.id,name:'Service notices'}],
+ })
+ expect(await json(await call(silentPath+'/versions',undefined,g.operator))).toMatchObject([
+  {id:corrected.versionId,outcomePrompt:''},{id:silent.versionId,outcomePrompt:''},
+ ])
  await Promise.all([cron(),cron()])
- const mail=await capture.list(),sent=mail.filter(message=>!beforeMail.some(before=>before.id===message.id))
+ const mail=await capture.list(),sent=mail.filter(message=>!beforeMail.has(message.id))
  expect(sent.map(message=>message.message.to).sort()).toEqual(expectedEmails.map(email=>[email]))
  expect(sent.map(message=>message.message.deliveryId).sort()).toEqual(deliveries.map(row=>row.id).sort())
  for(const {message} of sent){
   expect(message.subject).toBe(input.title)
-  expect(message.text).toContain(input.body)
-  expect(message.text).toContain(`/portal/updates/${announcement.slug}`)
-  expect(message.text).not.toContain('/portal/feedback/')
+  expect(message.text.includes(input.body),'mail includes published wording').toBe(true)
+  expect(message.text.includes(`/portal/updates/${announcement.slug}`),'mail links to the announcement').toBe(true)
+  expect(message.text.includes('/portal/feedback/'),'mail has no request context').toBe(false)
  }
  await json(await call(publishPath,{},g.operator))
  await json(await call(silentPath+'/publish',{},g.operator))
  await cron()
- expect(await capture.list()).toEqual(mail)
+ expect((await capture.list()).map(message=>message.id)).toEqual(mail.map(message=>message.id))
  expect(await rows('release_recipient_snapshots')).toEqual(sealed)
  expect((await rows('notification_outbox')).map(row=>row.id)).toEqual(queued.map(row=>row.id))
  await json(await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH'))
