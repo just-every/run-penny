@@ -9,7 +9,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 1 | 100% free, open source alternative to Canny, UserVoice and Productboard | `MIG-001` partial; `MIG-002` missing; `MIG-004` partial | partial |
 | 2 | Collect requests, decide with real evidence, and tell everyone who asked when it ships. | `REQ-003` partial; `DEC-004` partial; `REL-002` done | partial |
 | 3 | Customers post requests, vote, follow and comment on a public board. | `REQ-003` partial; `REQ-006` partial; `REQ-007` done; `REQ-010` done | partial |
-| 4 | Nothing goes public until you approve it. | `REQ-005` done; `REQ-030` partial | partial |
+| 4 | Choose whether each board reviews feedback first or auto-publishes verified posts, comments and edits. | `REQ-005` done; `REQ-030` partial; `REQ-033` partial | partial |
 | 5 | Duplicate suggestions before anyone posts | `REQ-004` done; `EVID-007` done | done |
 | 6 | Email-verified votes, one per address | `REQ-006` partial; `REQ-023` partial | partial |
 | 7 | Statuses everyone understands | `REQ-016` done | done |
@@ -21,12 +21,12 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 13 | Public roadmap and updates | `ROAD-006` done; `REL-002` done | done |
 | 14 | Release notes in your own words | `REL-001` partial; `REL-003` done | partial |
 | 15 | Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. | `EVID-006` done; `DATA-002` partial | partial |
-| 16 | Customer-safe wording you approve | `REQ-005` done; `ROAD-004` done | done |
+| 16 | Approved roadmap and release wording | `ROAD-004` done; `REL-003` done | done |
 | 17 | Internal boards and notes | `REQ-019` partial; `REQ-032` done | partial |
 | 18 | No tracking, no cookies on public pages | `REQ-023` partial; `HOME-002` partial | partial |
 | 19 | Download an archive of your business data from the operator app | `DATA-001` done | done |
 | 20 | Change anything with your own coding agent | `EDIT-001` partial | partial |
-| 21 | Customers see only what you publish. | `REQ-003` partial; `REQ-005` done; `EVID-006` done | partial |
+| 21 | Customers see published feedback, roadmap updates and release notes. | `REQ-001` done; `REQ-033` partial; `ROAD-006` done; `REL-002` done | partial |
 | 22 | One Worker | `OPS-005` partial | partial |
 | 23 | No telemetry | `HOME-002` partial | partial |
 
