@@ -15,6 +15,7 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
   try {
     const customer = await requester('Feedback author')
     await write('/api/operator/boards',{slug:'reporting',name:'Reporting',visibility:'public'},'POST',201)
+    await write('/api/operator/boards/reporting',{categoryMode:'optional'},'PATCH')
     await write('/api/operator/boards',{slug:'other',name:'Other board',visibility:'public'},'POST',201)
     const foreignRequest = await write('/api/operator/requests',{title:'Other request',description:'An unrelated request.',boardSlug:'other'},'POST',201)
     await write(`/api/operator/moderation/${foreignRequest.slug}`,{verdict:'approved',title:'Other request',description:'An unrelated request.',boardSlug:'other',displayName:'Team'})
@@ -24,8 +25,10 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     const foreignCategory = await category('other','Unrelated category')
     const original = {title:'Spindrift exports',description:'Original customer wording for a spreadsheet export.'}
     const changed = {title:'Juniper workbook scheduling',description:'Schedule a monthly workbook for finance.'}
+    const board = (await read<PublicBoard[]>('/api/public/boards')).find(board=>board.slug==='reporting')!
+    const subscriptionVersion = board.subscriptionDisclosure?.version
     const submitted = await json(call('/api/public/requests',{
-      ...original,boardSlug:'reporting',categoryId:previousCategory.id,idempotencyKey:crypto.randomUUID(),
+      ...original,boardSlug:'reporting',categoryId:previousCategory.id,subscriptionVersion,idempotencyKey:crypto.randomUUID(),
     },customer),201)
     const slug = submitted.slug
     const path = `/api/operator/requests/${slug}`
@@ -40,10 +43,11 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     const heldComment = await json(call(`${publicPath}/comments`,{body:'Private held comment'},customer),201)
     await write(`/api/operator/comments/${requesterComment.id}/moderate`,{verdict:'approved',publicAuthorDisplayName:'Customer'})
     const originalFile = new File(['original PDF bytes'],'schedule.pdf',{type:'application/pdf'})
+    const originalBytes = new Uint8Array(await originalFile.arrayBuffer())
     const file = await json(uploadRequestAttachment(slug,originalFile,customer),201)
     await write(`/api/operator/attachments/${file.id}/moderate`,{verdict:'approved'})
-    const board = (await read<PublicBoard[]>('/api/public/boards')).find(board=>board.slug==='reporting')!
-    expect((await call(`${publicPath}/vote`,{emailUpdates:true,subscriptionVersion:board.subscriptionDisclosure?.version},customer)).status).toBe(204)
+    expect((await call(`${publicPath}/vote`,{emailUpdates:true,subscriptionVersion},customer)).status).toBe(204)
+    expect((await call(`${publicPath}/follow`,{},customer)).status).toBe(204)
     const publication = {status:'planned',body:'Old status wording',pinned:true,publicEta:'2027-Q2',idempotencyKey:crypto.randomUUID()}
     await write(`${path}/status-updates`,publication)
     const before = await detail()
@@ -60,7 +64,7 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     const notifyCount = messages.length
     const evidence = await snapshot(['evidence_items','evidence_versions','request_evidence_links'])
     const filePath = `/api/public/attachments/${file.id}`
-    expect(await (await call(filePath)).text()).toBe(await originalFile.text())
+    expect(new Uint8Array(await (await call(filePath)).arrayBuffer())).toEqual(originalBytes)
 
     expect((await call(path,proposed,{},'PATCH')).status).toBe(401)
     expect((await call(path,proposed,{...operator,Origin:'https://foreign.test'},'PATCH')).status).toBe(403)
@@ -102,7 +106,7 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     expect(await read<PublicRoadmapItem[]>('/api/public/roadmap')).toMatchObject([{slug,title:changed.title,publicEta:'2027-Q2'}])
     expect((await call(filePath)).status).toBe(404)
     expect((await call(`/api/operator/attachments/${file.id}/moderate`,{verdict:'approved'},operator)).status).toBe(404)
-    expect(await (await call(`/api/operator/attachments/${file.id}`,undefined,operator)).text()).toBe(await originalFile.text())
+    expect(new Uint8Array(await (await call(`/api/operator/attachments/${file.id}`,undefined,operator)).arrayBuffer())).toEqual(originalBytes)
     expect(await snapshot(effects)).toEqual(beforeEffects)
     expect(messages).toHaveLength(notifyCount)
     expect(await snapshot(['evidence_items','evidence_versions','request_evidence_links'])).toEqual(evidence)
@@ -119,7 +123,17 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
       expect.objectContaining({subject:'Status update',subjectId:status.id,previousBody:publication.body}),
       expect.objectContaining({subject:'Attachment',subjectId:file.id,previousBody:originalFile.name}),
     ]))
-    expect((await call(`${path}/context`)).status).toBe(401)
+    const editorId = await env.DB.prepare('SELECT id FROM operators WHERE display_name=?').bind('Owner').first<string>('id')
+    const audits = await env.DB.prepare(`SELECT actor_id,entity_id,action,details_json FROM audit_entries
+      WHERE action IN ('request.wording_edited','request.comment_edited','request.status_wording_edited','request.attachment_withdrawn')`).all()
+    expect(audits.results).toHaveLength(5)
+    expect(audits.results).toEqual(expect.arrayContaining([
+      [requestId,'request.wording_edited'],[comment.id,'request.comment_edited'],[requesterComment.id,'request.comment_edited'],
+      [status.id,'request.status_wording_edited'],[file.id,'request.attachment_withdrawn'],
+    ].map(([entity_id,action])=>({actor_id:editorId,entity_id,action,details_json:null}))))
+    const signedOut = await call(`${path}/context`)
+    expect(signedOut.status).toBe(401)
+    expect(signedOut.headers.get('Cache-Control')).toContain('no-store')
     expect(JSON.stringify(current)).not.toMatch(/Spindrift|Original customer wording|Old .* (clarification|wording)|schedule\.pdf|publishedEdits/)
 
     await write(path,{title:'Juniper workbook reminders',description:changed.description},'PATCH')
