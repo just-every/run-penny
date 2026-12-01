@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 112 | 67 | 258 |
+| Core | 79 | 114 | 65 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 128 | 74 | 281 |
+| Full target | 79 | 130 | 72 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2474,7 +2474,7 @@ Core · target · **missing**
 
 #### REQ-038 — Edit published wording
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** As Canny's Edit Post does, a Product manager, Admin or Owner (OPS-001) can, on any board and whatever its moderation setting (REQ-033), edit a published request's public wording: the title, description and category (REQ-034), and an approved attachment's publication (withdrawing it under REQ-011). They can also edit the text of a published requester comment, operator comment or status update (REQ-015, REQ-036).
 
@@ -2485,8 +2485,8 @@ Core · target · **missing**
 4. Editing an operator comment shows the new wording marked "Edited" on the portal and keeps the old for operators.
 5. Editing a status update changes neither the request's status nor its ETA.
 
-**Evidence.** None.
-**Gap.** Before publication, edit-then-approve under REQ-030 ships today; there is no route to edit published content (`src/core/features/requests/operator-routes.ts`). On a holding board and an auto-publish board: a retitled published request shows the new title in the request page, board list, search and API within 5 seconds while the old title appears only in the operator history; an edited operator comment shows the new wording marked Edited and keeps the old for operators; editing a status update leaves its status and ETA.
+**Evidence.** `tests/base/published-feedback.test.ts`; `tests/base/board.test.ts`; `tests/browser/published-feedback.mjs`
+**Gap.** Native operators can correct request titles, descriptions and categories, requester and operator comments, and direct and roadmap-published status updates, or withdraw an approved attachment. Holding-board journeys cover the unchanged URL, live portal search, category filters, status roadmap and APIs, private attributed history, original evidence and file bytes, and unchanged status, ETA and mail custody. An archive round trip preserves corrected wording, private history and withdrawn file custody. The five-role split, auto-publish boards (REQ-033), request feeds and widget coverage remain open.
 
 #### REQ-041 — Remove and restore published content
 
@@ -2507,7 +2507,7 @@ Core · target · **missing** · From REQ-038
 
 #### REQ-042 — Notice and accountability for edits and removals
 
-Core · target · **missing** · From REQ-038 · Cites BASE-ROLE-001
+Core · target · **partial** · From REQ-038 · Cites BASE-ROLE-001
 
 **Requirement.** Edits and removals of published content send no mail by default and are accountable. A removal offers one private notice to the author with its reason, under REQ-030's rules for a rejection notice (current consent, suppression, mute, unsubscribe and quiet hours); editing a status update never re-sends it, and sending a corrected wording to recipients requires a new status update. No follower or voter is notified of an edit or a removal. Bulk removal is TRIAGE-005.
 
@@ -2517,8 +2517,8 @@ Core · target · **missing** · From REQ-038 · Cites BASE-ROLE-001
 3. Each edit, removal, restore and permanent delete has one audit entry (ROLE-004) with the actor, subject and reason and no customer wording.
 4. A Contributor and a Viewer are refused each action.
 
-**Evidence.** None.
-**Gap.** No action sends mail except one author notice when ticked; a Contributor is refused each action with 403; each action has one audit entry. None of this exists while edits and removals of published content are unbuilt.
+**Evidence.** `tests/base/published-feedback.test.ts`; `tests/base/board.test.ts`
+**Gap.** Native wording corrections and attachment withdrawal create one attributed audit entry with a reason code and no customer wording, and add no mail intents. Removal and restore notices and Contributor and Viewer refusals remain open.
 
 #### REQ-039 — Social sign-in for requesters
 

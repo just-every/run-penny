@@ -115,7 +115,8 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
     const savedCopy=table.name==='penny_saved_views'&&[row.name,row.filters_json].flatMap(strings).some(text=>[...literals].some(literal=>text.includes(literal)))
     const address=(table.name==='evidence_items'&&(emails.has(String(row.named_speaker))||emails.has(String(row.admitted_sender))))||(table.name==='native_magic_links'&&emails.has(String(row.email)))||(table.name==='local_auth_outbox'&&emails.has(String(row.recipient)))
     const rate=table.name==='native_rate_limits'&&subjectHashes.has(String(row.subject_hash))
-    if(referenced||copied||savedCopy||address||rate){selected[table.name].push(row);changed=true}
+    const keptRequestHistory=table.name==='penny_published_edits'&&(kept.requests??[]).some(request=>request.id===row.request_id)
+    if(referenced||copied||savedCopy||address||rate||keptRequestHistory){selected[table.name].push(row);changed=true}
    }
   }
  scope.kept=indices(tables,data,kept)

@@ -1,6 +1,8 @@
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createUlid } from '@/core/shared/ulid'
 import { RequestLifecycleError } from '../requests/lifecycle-types'
+import { correctPublishedRequest, publishedEditFrom } from '../requests/published-edits'
+import { publicRequestPredicate } from '../requests/publication-predicate'
 import { validateCategory } from './category-policy'
 
 export interface CategoryInput {name:string;parentId?:string|null;position?:number;archived?:boolean}
@@ -60,13 +62,15 @@ export class CategoriesRepository {
   ])
  }
  async setRequest(slug:string,categoryId:string|null){
+  const now=new Date().toISOString()
+  if(await correctPublishedRequest(this.database,slug,{categoryId},{operatorId:this.operatorId,now}))return
   const row=await this.db.prepare('SELECT id,board_id,category_id FROM requests WHERE slug=?').bind(slug).first<{id:string;board_id:string;category_id:string|null}>()
   if(!row)throw new RequestLifecycleError(404,'not_found','The request does not exist.')
   if(categoryId===row.category_id)return
   await validateCategory(this.database,row.board_id,categoryId)
-  const now=new Date().toISOString()
   const result=await this.db.batch([
    this.db.prepare(`UPDATE requests SET category_id=?,updated_at=? WHERE id=? AND board_id=? AND category_id IS ?
+    AND NOT EXISTS(SELECT 1 ${publishedEditFrom} WHERE r.id=requests.id AND ${publicRequestPredicate})
     AND (? IS NULL OR EXISTS(SELECT 1 FROM request_categories c LEFT JOIN request_categories p ON p.id=c.parent_id
     WHERE c.id=? AND c.board_id=? AND c.archived_at IS NULL AND c.merged_into_category_id IS NULL AND (p.id IS NULL OR p.archived_at IS NULL))) RETURNING 1`).bind(categoryId,now,row.id,row.board_id,row.category_id,categoryId,categoryId,row.board_id),
    this.db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at) SELECT ?,'operator',?,'request.category_changed','request',?,?,?,? WHERE changes()>0`).bind(createUlid(),this.operatorId,row.id,now,now,now),

@@ -128,10 +128,27 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  })))
  const moderationSnapshot=async()=> (await env.DB.batch(moderationPredecessor.map(table=>env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const moderationBefore=await moderationSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const throughModeration=migrations.filter(m=>m.name<'0117')
+ await applyD1Migrations(env.DB,throughModeration)
  expect(await moderationSnapshot()).toEqual(moderationBefore)
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,throughModeration)
  expect(await moderationSnapshot()).toEqual(moderationBefore)
+ const correctionMigration=migrations.find(migration=>migration.name.startsWith('0117_'))!
+ const correctionPredecessor=await Promise.all((await env.DB.prepare(tableQuery).all<{name:string}>()).results.map(async table=>({
+  name:table.name, columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const correctionSnapshot=async()=> (await env.DB.batch(correctionPredecessor.map(table=>
+  env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const beforeCorrections=await correctionSnapshot()
+ await applyD1Migrations(env.DB,[correctionMigration])
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
+ expect((await env.DB.prepare('SELECT * FROM penny_published_edits').all()).results).toEqual([])
+ const roadmapCorrectionMigration=migrations.find(migration=>migration.name.startsWith('0118_'))!
+ await applyD1Migrations(env.DB,[roadmapCorrectionMigration])
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
+ expect((await env.DB.prepare('SELECT * FROM penny_published_roadmap_edits').all()).results).toEqual([])
+ await applyD1Migrations(env.DB,migrations)
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
  expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

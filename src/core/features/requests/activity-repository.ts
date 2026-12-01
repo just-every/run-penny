@@ -6,7 +6,8 @@ import { publicRequestPredicate } from './publication-predicate'
 export async function readRequesterActivity(connection: DatabaseConnection, identity: RequesterReference) {
   const [requests, votes, follows, comments] = await Promise.all([
     connection.binding.prepare(`
-      SELECT id, slug, title, description, (SELECT slug FROM boards WHERE id=requests.board_id) AS boardSlug, proposed_solution AS proposedSolution, impact_statement AS impactStatement,
+      SELECT id, slug, COALESCE(public_title,title) AS title, COALESCE(public_description,description) AS description, (SELECT slug FROM boards WHERE id=requests.board_id) AS boardSlug,
+        proposed_solution AS proposedSolution, impact_statement AS impactStatement,
         moderation_state AS moderationState, (SELECT status FROM penny_request_status WHERE request_id=requests.id) AS publicState, withdrawn_at AS withdrawnAt,
         CASE WHEN moderation_state = 'rejected' THEN (
           SELECT event.reason FROM request_moderation_events event

@@ -2,6 +2,7 @@ import { nativeProxyPredicate } from './proxy-votes'
 import { publicRequesterName } from './moderation-policy'
 import { publicBoards } from '../categories/public-boards'
 import { publicRequestPredicate } from './publication-predicate'
+import { publishedStatusRows } from './published-status-rows'
 import { requestStatusExpression, requestStatusLabelExpression } from './status-sql'
 import type { PublicBoard, PublicRequestCard, PublicRequestComment, PublicRequestDetail, PublicRequestStatus } from '@/core/shared/api/public'
 import type { DatabaseConnection } from '@/core/platform/database'
@@ -156,17 +157,14 @@ export class PublicRequestsReadRepository {
     const [request,comments,statusUpdates,attachments,voters] = await this.connection.binding.batch([
       this.connection.binding.prepare(`${requestSelect()} ${publicRequestFrom} AND r.slug=? LIMIT 1`).bind(slug),
       this.connection.binding.prepare(`SELECT rc.id,CASE WHEN b.anonymous_requesters=1 AND rc.operator_id IS NULL THEN 'Anonymous' ELSE rc.public_author_display_name END AS displayName,
-        rc.public_author_kind AS kind,rc.body,rc.published_at AS publishedAt
+        rc.public_author_kind AS kind,rc.body,rc.published_at AS publishedAt,rc.edited_at AS editedAt
         FROM request_comments rc JOIN requests r ON r.id=rc.request_id JOIN boards b ON b.id=r.board_id LEFT JOIN requesters requester ON requester.id=rc.requester_id
         WHERE rc.request_id=(SELECT id FROM requests WHERE slug=?) AND rc.moderation_state='approved'
         AND rc.published_at IS NOT NULL AND (requester.id IS NULL OR requester.blocked_at IS NULL)
         ORDER BY rc.published_at,rc.id`).bind(slug),
-      this.connection.binding.prepare(`SELECT id,public_status AS status,body,pinned,published_at AS publishedAt
-        FROM request_status_updates WHERE request_id=(SELECT id FROM requests WHERE slug=?)
-        UNION ALL SELECT h.id,v.public_status AS status,v.body,0 AS pinned,v.published_at AS publishedAt
-        FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id
-        WHERE h.request_id=(SELECT id FROM requests WHERE slug=?) AND v.published_at IS NOT NULL
-        ORDER BY pinned DESC,publishedAt DESC,id DESC`).bind(slug,slug),
+      this.connection.binding.prepare(`SELECT id,status,body,pinned,publishedAt
+        FROM (${publishedStatusRows('SELECT id FROM requests WHERE slug=?')})
+        ORDER BY pinned DESC,publishedAt DESC,id DESC`).bind(slug),
       this.connection.binding.prepare(`SELECT id,original_filename AS filename,content_type AS contentType FROM attachments
         WHERE request_id=(SELECT id FROM requests WHERE slug=?) AND public_state='published'`).bind(slug),
       this.connection.binding.prepare(`SELECT CASE WHEN b.anonymous_requesters=1 THEN 'Anonymous' ELSE voter.display_name END AS displayName
@@ -180,8 +178,9 @@ export class PublicRequestsReadRepository {
       ...(row.showVoters?{voters:(voters.results as {displayName:string}[]).map(({displayName})=>({displayName:publicRequesterName(displayName)}))}:{}),
       statusUpdates:statusUpdates.results as {id:string;status:PublicRequestStatus|'withdrawn';body:string;pinned:number;publishedAt:string}[],
       attachments:attachments.results as {id:string;filename:string;contentType:string}[],
-      comments:(comments.results as (PublicRequestComment & {displayName:string;kind:'requester'|'operator'})[]).map(comment=>({
+      comments:(comments.results as (PublicRequestComment & {displayName:string;kind:'requester'|'operator';editedAt:string|null})[]).map(comment=>({
         id:comment.id,author:{displayName:comment.displayName,kind:comment.kind},body:comment.body,publishedAt:comment.publishedAt,
+        ...(comment.editedAt ? {edited:true as const} : {}),
       })),
     }
   }

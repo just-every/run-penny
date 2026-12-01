@@ -332,6 +332,22 @@ Migrations `0063_request_status_workflow.sql`, `0064_status_roadmap.sql` and `00
 
 Keep the expanded schema if rolling source back; do not edit or undo applied SQL. Earlier code does not understand the new direct statuses or source choice, so retain this source when continuing status work and export data before any recovery. No provider, hostname or release configuration changes are required.
 
+## Published feedback corrections
+
+Apply additive migrations `0117_published_feedback_edits.sql` and
+`0118_published_roadmap_edits.sql` with `rer setup` locally or the existing hosted
+upgrade path before running this source. In
+**Moderation**, expand **Discussion, status and request controls** on a published
+request. Save corrections there and open **Published feedback history** to see
+the previous wording with the editor and time. Withdrawn attachments remain
+downloadable to operators. Existing request URLs and original evidence stay
+intact. Each correction records a reason code in the audit log. Direct and
+roadmap-published status corrections preserve the original notification payload
+and queue no new delivery. A roadmap-published correction applies to the
+selected request. Archives carry the correction history and original files.
+Keep the additive schema on source rollback. Earlier source displays the
+original status update wording and has no correction history screen.
+
 ## Private discussion upgrade
 
 Migration `0074_internal_discussion.sql` adds one-level note threads and durable operator mention notices. Apply it through `rer setup` or the existing hosted deployment path before running this source. Existing notes keep their text and authors and become top-level notes. Archives retain note threads and mention/dismissal history, without granting operator authority. Keep the expanded schema on source rollback. No provider or account configuration is required for in-app mentions.

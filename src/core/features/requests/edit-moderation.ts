@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@/core/platform/database'
 import { RequestLifecycleError } from './lifecycle-types'
 import { rejectionNotice } from './rejection-notice'
+import { preserveReviewedCommentWording, preserveReviewedRequestWording } from './published-edits'
 import { activeModerationAuthor, commitModeration, currentModerationRequest, lastModeration, moderationClaim, requireRejectionReason, type VerdictInput } from './moderation-claim'
 
 export async function moderateCommentEdit(db: DatabaseConnection, input: VerdictInput & { readonly editId: string }): Promise<void> {
@@ -20,8 +21,12 @@ export async function moderateCommentEdit(db: DatabaseConnection, input: Verdict
       .bind(input.verdict,input.verdict==='rejected'?input.reason:null,input.verdict==='approved'?input.now:null,input.now,edit.id,claim.id),
     ...rejectionNotice(db,input,'comment_edit',edit.id,edit.requesterId,claim.id),
   ]
-  if (input.verdict==='approved') statements.push(db.binding.prepare(`UPDATE request_comments SET body=?,edited_at=?,updated_at=? WHERE id=? AND ${claim.gate}`)
-    .bind(input.body??edit.body,input.now,input.now,edit.commentId,claim.id))
+  if (input.verdict==='approved') {
+    const body = input.body ?? edit.body
+    statements.push(preserveReviewedCommentWording(db.binding,edit.commentId,body,input,claim.id),
+      db.binding.prepare(`UPDATE request_comments SET body=?,edited_at=?,updated_at=? WHERE id=? AND ${claim.gate}`)
+        .bind(body,input.now,input.now,edit.commentId,claim.id))
+  }
   await commitModeration(db,claim,input,statements,true)
 }
 
@@ -42,7 +47,9 @@ export async function moderateRequestEdit(db: DatabaseConnection, input: Verdict
       .bind(input.verdict,input.verdict==='rejected'?input.reason:null,input.verdict==='approved'?input.now:null,input.now,edit.id,claim.id),
     ...rejectionNotice(db,input,'request_edit',edit.id,edit.requesterId,claim.id),
   ]
-  if (input.verdict==='approved') statements.push(db.binding.prepare(`UPDATE requests SET title=?,description=?,proposed_solution=?,impact_statement=?,public_title=?,public_description=?,moderation_state='approved',updated_at=? WHERE id=? AND ${claim.gate}`)
-    .bind(edit.title,edit.description,edit.proposedSolution,edit.impactStatement,edit.title,edit.description,input.now,edit.requestId,claim.id))
+  if (input.verdict==='approved') statements.push(
+    preserveReviewedRequestWording(db.binding,edit.requestId,edit.title,edit.description,input,claim.id),
+    db.binding.prepare(`UPDATE requests SET title=?,description=?,proposed_solution=?,impact_statement=?,public_title=?,public_description=?,moderation_state='approved',updated_at=? WHERE id=? AND ${claim.gate}`)
+      .bind(edit.title,edit.description,edit.proposedSolution,edit.impactStatement,edit.title,edit.description,input.now,edit.requestId,claim.id))
   await commitModeration(db,claim,input,statements,true)
 }

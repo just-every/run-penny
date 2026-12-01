@@ -6,6 +6,11 @@ import { NativeError } from '@/core/features/auth/native-tokens'
 // history edges introduced/used by the clause work instead of relying on an
 // opaque-ID substring accidentally discovering those children.
 const edges = [
+ ['penny_published_edits','request_id','requests'],
+ ['penny_published_edits','comment_id','request_comments'],
+ ['penny_published_edits','status_update_id','request_status_updates'],
+ ['penny_published_edits','attachment_id','attachments'],
+ ['penny_published_roadmap_edits','history_id','roadmap_update_histories'],
  ['penny_survey_sources','job_id','penny_survey_jobs'],
  ['penny_survey_jobs','evidence_id','evidence_items'],
  ['penny_survey_sources','evidence_id','evidence_items'],
@@ -82,7 +87,7 @@ const edges = [
 export function checkClauseErasureEdges(tables:{name:string;foreignKeys:{table:string;from:string;to:string}[]}[]):void {
  // Operator attribution is retained under the existing operator hold. Every
  // other FK on these newly introduced history tables must have a declared edge.
- for(const table of tables.filter(table=>['requester_identity_merges','evidence_attachment_uploads','decision_reviews','decision_review_notifications'].includes(table.name))){
+ for(const table of tables.filter(table=>['requester_identity_merges','evidence_attachment_uploads','decision_reviews','decision_review_notifications','penny_published_edits','penny_published_roadmap_edits'].includes(table.name))){
   for(const key of table.foreignKeys)if(key.table!=='operators'&&!edges.some(([child,column,parent])=>child===table.name&&column===key.from&&parent===key.table&&key.to==='id'))throw new NativeError('undeclared_erasure_dependency',503)
  }
 }

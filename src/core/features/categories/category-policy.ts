@@ -2,6 +2,9 @@ import type { DatabaseConnection } from '@/core/platform/database'
 import { RequestLifecycleError } from '../requests/lifecycle-types'
 
 export type CategoryMode = 'off' | 'optional' | 'required'
+export const activeCategoryOnBoardSql = (id: string, boardId: string) => `SELECT 1 FROM request_categories c
+ LEFT JOIN request_categories p ON p.id=c.parent_id WHERE c.id=${id} AND c.board_id=${boardId}
+ AND c.archived_at IS NULL AND c.merged_into_category_id IS NULL AND (p.id IS NULL OR p.archived_at IS NULL)`
 /** Rechecked in the submission transaction as well as at HTTP admission. */
 export const submissionBoardAdmission = `EXISTS(SELECT 1 FROM boards b WHERE b.id=? AND b.visibility='public'
  AND b.archived_at IS NULL AND b.posting_policy='requesters'
@@ -24,7 +27,6 @@ export async function validateCategory(database: DatabaseConnection, boardId: st
   return
  }
  if (mode === 'off') throw new RequestLifecycleError(400,'categories_disabled','Categories are off for this board.')
- const exists = await database.binding.prepare(`SELECT 1 FROM request_categories c LEFT JOIN request_categories p ON p.id=c.parent_id
- WHERE c.id=? AND c.board_id=? AND c.archived_at IS NULL AND c.merged_into_category_id IS NULL AND (p.id IS NULL OR p.archived_at IS NULL)`).bind(categoryId,boardId).first()
+ const exists = await database.binding.prepare(activeCategoryOnBoardSql('?', '?')).bind(categoryId,boardId).first()
  if (!exists) throw new RequestLifecycleError(400,'invalid_category','Choose an active category on this board.')
 }

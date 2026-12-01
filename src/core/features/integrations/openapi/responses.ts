@@ -7,7 +7,7 @@ const category = named.extend({ parent: named.nullable() }).strict().nullable()
 const status = z.enum(['open', 'under_review', 'planned', 'in_progress', 'shipped', 'declined'])
 export const publicComment = z.object({
   id: text, author: z.object({ displayName: text, kind: z.enum(['requester', 'operator']) }).strict(),
-  body: text, publishedAt: text,
+  body: text, publishedAt: text, edited: z.literal(true).optional(),
 }).strict()
 export const publicStatus = z.object({
   id: text, status: z.union([status, z.literal('withdrawn')]), body: text,

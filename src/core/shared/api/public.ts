@@ -43,6 +43,7 @@ export interface PublicRequestComment {
   }
   readonly body: string
   readonly publishedAt: string
+  readonly edited?: true
 }
 
 export interface PublicRequestDetail extends PublicRequestCard {

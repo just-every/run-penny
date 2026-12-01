@@ -33,6 +33,8 @@ export async function readErasureFrontier(db:D1Database,tables:Table[],data:Reco
   if(table.name==='learning_artifacts')extra.push(`n.id IN (SELECT json_extract(p.value,'$.row.artifact_id') FROM ${parents} p WHERE json_extract(p.value,'$.table')='learning_contributions')`,`n.investigation_id IN(SELECT i.id FROM learning_investigations i WHERE EXISTS(SELECT 1 FROM ${parents} p WHERE json_extract(p.value,'$.table')='learning_observations' AND json_extract(p.value,'$.row.investigation_id')=i.id) OR EXISTS(SELECT 1 FROM ${parents} p,json_each(i.native_evidence_ids_json) e WHERE json_extract(p.value,'$.table')='evidence_items' AND e.value=json_extract(p.value,'$.row.id')) OR EXISTS(SELECT 1 FROM ${parents} p,json_each(i.native_request_ids_json) r WHERE json_extract(p.value,'$.table')='requests' AND r.value=json_extract(p.value,'$.row.id')))`)
 
   if(table.name==='requests')extra.push(`n.id IN (SELECT request_id FROM request_evidence_links WHERE evidence_id IN (SELECT json_extract(p.value,'$.row.id') FROM ${parents} p WHERE json_extract(p.value,'$.table')='evidence_items' AND json_extract(p.value,'$.row.source_type')='portal_request'))`)
+  if(table.name==='penny_published_edits')extra.push(`n.request_id IN (SELECT r.id FROM requests r JOIN ${parents} p
+    ON json_extract(p.value,'$.table')='requesters' AND r.author_requester_id IS json_extract(p.value,'$.row.id'))`)
   const predicate=[...references,copied('ids'),copied('literals'),...extra].join(' OR ')
   return {table,cells,predicate,sql:`SELECT '${table.name}' table_name,${cells} body FROM ${quote(table.name)} n WHERE ${predicate} LIMIT 2001`}
  })

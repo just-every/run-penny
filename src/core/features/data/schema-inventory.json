@@ -27,7 +27,8 @@
       "rejection_reason",
       "created_at",
       "updated_at",
-      "origin_request_id"
+      "origin_request_id",
+      "publication_withdrawn_at"
     ]
   },
   "audit_entries": {
@@ -2094,7 +2095,8 @@
       "internal_status_id",
       "previous_status_source",
       "previous_direct_status_changed_at",
-      "previous_internal_status_id"
+      "previous_internal_status_id",
+      "corrected_body"
     ]
   },
   "request_submission_keys": {
@@ -3182,6 +3184,33 @@
       "before_json",
       "after_json",
       "restored"
+    ]
+  },
+  "penny_published_edits": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "request_id",
+      "comment_id",
+      "status_update_id",
+      "attachment_id",
+      "editor_id",
+      "previous_title",
+      "previous_body",
+      "previous_category",
+      "created_at"
+    ]
+  },
+  "penny_published_roadmap_edits": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "history_id",
+      "editor_id",
+      "version_number",
+      "previous_body",
+      "body",
+      "created_at"
     ]
   },
   "penny_redaction_content": {
