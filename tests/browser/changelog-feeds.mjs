@@ -27,23 +27,24 @@ async function readFeed(page, name, origin, description) {
   const root=rss?doc.documentElement.querySelector('channel'):doc.documentElement
   const text=(node,selector)=>node.querySelector(selector)?.textContent
   const link=(node,rel)=>Array.from(node.getElementsByTagNameNS(atom,'link')).find(link=>link.parentNode===node&&link.getAttribute('rel')===rel)?.getAttribute('href')
+  const rssText=(node)=>{
+   const template=document.createElement('template')
+   template.innerHTML=text(node,'description')
+   if(template.content.querySelector('*'))throw new Error('RSS description became HTML')
+   return template.content.textContent
+  }
   return {
    format:[doc.documentElement.localName,doc.documentElement.namespaceURI,doc.documentElement.getAttribute('version')],
    title:text(root,'title'),
-   description:text(root,rss?'description':'subtitle'),
+   description:rss?rssText(root):text(root,'subtitle'),
    page:rss?text(root,'link'):link(root,'alternate'),
    self:link(root,'self'),
    id:rss?null:text(root,'id'),
    updated:rss?null:text(root,'updated'),
    author:rss?null:text(root,'author > name'),
    items:Array.from(root.querySelectorAll(rss?'item':'entry'),item=>{
-    let body=text(item,rss?'description':'content')
-    if(rss){
-     const template=document.createElement('template')
-     template.innerHTML=body
-     if(template.content.querySelector('*'))throw new Error('Release wording became active HTML in RSS')
-     body=template.content.textContent
-    }else if(item.querySelector('content')?.getAttribute('type')!=='text')throw new Error('Atom release wording must be plain text')
+    if(!rss&&item.querySelector('content')?.getAttribute('type')!=='text')throw new Error('Atom release wording must be plain text')
+    const body=rss?rssText(item):text(item,'content')
     return {title:text(item,'title'),body,url:rss?text(item,'link'):link(item,'alternate'),
      id:text(item,rss?'guid':'id'),published:text(item,rss?'pubDate':'published'),
      updated:rss?null:text(item,'updated')}
@@ -99,7 +100,7 @@ await moderationJourney('changelog-feeds',async({runtime,origin,operator,json,pe
  await json(`/api/operator/roadmap/${item.itemId}/approve`,{publicTitle:'Batch exports',publicSummary:'Finish more exports sooner',boardSlug:'finance',requestIds:[requestId]},operator)
  await json(`/api/operator/roadmap/${item.itemId}/move`,{status:'shipped',reason:'Batch exports shipped',idempotencyKey:crypto.randomUUID()},operator)
  const tag=await json('/api/operator/catalog/tags',{name:'Private release tag'},operator,'POST',201)
- const description='Exports & reporting'
+ const description='Exports & reporting <strong>updates</strong>'
  await json('/api/operator/settings/branding',{description,accent:'#923c19',showLogo:false},operator,'PUT')
  const publicationDate=new Date().toISOString().slice(0,10)
  const draftRelease=(title,body)=>json('/api/operator/releases',{title,body,publicationDate,releaseType:'improved',tagIds:[tag.id],targetIds:[item.itemId],authorOperatorId:actor},operator,'POST',201)

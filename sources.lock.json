@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "749885084b5827890b2aa302da0a678afbdd7258b9af3b9f5eec07863e6ebe32",
+      "sha256": "0f4d3f2edd31efa6175a5188cca712b7a6d39f9be9657b8eed762ff67b0bdd78",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7082,7 +7082,7 @@
       "executable": false
     },
     "src/core/features/releases/feeds.ts": {
-      "sha256": "63046bab57695789595d783c238319ec40c41131b117e24aef960a5e2ddb1dd4",
+      "sha256": "cb5dc5710e103be742cecd557afec92ed051865395d0861277ac05378af50cb3",
       "executable": false
     },
     "src/core/features/releases/index.ts": {
@@ -8906,7 +8906,7 @@
       "executable": false
     },
     "tests/browser/changelog-feeds.mjs": {
-      "sha256": "17dfc4f0d21aa977bee95e239eb76c3cb8032f3cb2a2b91579d5d77b8f54a85c",
+      "sha256": "d17358946b01a521df3168ae69db5fa17cfde5dce6d2d412d094a8f48c9b345a",
       "executable": false
     },
     "tests/browser/data-lock-reads.mjs": {

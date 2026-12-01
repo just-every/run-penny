@@ -12,6 +12,12 @@ function xml(value: string): string {
     .replace(/\r/g, '&#13;')
 }
 
+function rssDescription(value: string): string {
+  // Readers can interpret RSS descriptions as HTML. Escape the text for that
+  // reader, then escape it again for the XML envelope.
+  return xml(xml(value))
+}
+
 export function renderChangelogFeed(
   feed: (typeof changelogFeeds)[number],
   origin: string,
@@ -21,7 +27,6 @@ export function renderChangelogFeed(
   const page = new URL(changelogPath, origin).href
   const self = xml(new URL(feed.href, origin).href)
   const title = xml(`${brand.name} product updates`)
-  const description = xml(brand.description)
   const entries = releases.map(release => {
     const published = new Date(release.publishedAt)
     const updated = Math.max(published.getTime(), Date.parse(release.updatedAt))
@@ -32,20 +37,18 @@ export function renderChangelogFeed(
   const declaration = '<?xml version="1.0" encoding="UTF-8"?>'
 
   if (feed.name === 'RSS') {
-    // RSS readers can interpret descriptions as HTML. Escape the approved body
-    // as text for that reader, then escape it again for the XML envelope.
     const items = entries.map(entry => `<item>
       <title>${xml(entry.title)}</title>
       <link>${entry.url}</link>
       <guid isPermaLink="true">${entry.url}</guid>
       <pubDate>${entry.published.toUTCString()}</pubDate>
-      <description>${xml(xml(entry.body))}</description>
+      <description>${rssDescription(entry.body)}</description>
     </item>`)
     return `${declaration}
 <rss version="2.0" xmlns:atom="${atomNamespace}"><channel>
   <title>${title}</title>
   <link>${xml(page)}</link>
-  <description>${description}</description>
+  <description>${rssDescription(brand.description)}</description>
   <atom:link rel="self" type="${feed.type}" href="${self}"/>
   ${entries.length ? `<lastBuildDate>${new Date(lastUpdate).toUTCString()}</lastBuildDate>` : ''}
   ${items.join('\n  ')}
@@ -63,7 +66,7 @@ export function renderChangelogFeed(
   return `${declaration}
 <feed xmlns="${atomNamespace}">
   <title>${title}</title>
-  <subtitle>${description}</subtitle>
+  <subtitle>${xml(brand.description)}</subtitle>
   <link rel="alternate" href="${xml(page)}"/>
   <link rel="self" type="${feed.type}" href="${self}"/>
   <id>${xml(page)}</id>
