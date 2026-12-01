@@ -6,7 +6,8 @@ import { createPennyRuntime } from './runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
 import { failureSummary } from './failure-log'
-import { isRequesterProfileId, requesterProfileResource } from '@/core/features/accounts/person-profile'
+import { requesterProfileResource } from '@/core/features/accounts/person-profile'
+import { isPathParameter } from './path-parameters'
 import { operatorSnapshot } from './operator-snapshot.server'
 
 export type Json = null | boolean | string | number | Json[] | { [key: string]: Json }
@@ -87,7 +88,7 @@ export async function operatorResources(href: string): Promise<Resources> {
   if (requester) {
     let id: string
     try { id = decodeURIComponent(requester[1]) } catch { id = '' }
-    if (!isRequesterProfileId(id)) {
+    if (!isPathParameter(id)) {
       setResponseStatus(404)
       throw notFound()
     }

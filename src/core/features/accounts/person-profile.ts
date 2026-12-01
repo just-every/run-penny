@@ -48,10 +48,6 @@ export interface PersonProfile {
   weeklyChoice: { email: string; subscribed: boolean; revokedAt: string | null; currentEpoch: boolean } | null
 }
 
-export function isRequesterProfileId(id: string): boolean {
-  return id.length > 0 && id.length <= 160 && !/[\p{Cc}/\\]/u.test(id)
-}
-
 export function requesterProfileHref(id: string) {
   return `/app/requesters/${encodeURIComponent(id)}`
 }
