@@ -9006,7 +9006,7 @@
       "executable": false
     },
     "tests/base/internal-board-exclusion.ts": {
-      "sha256": "d7af793df1ee9ad21df517491f33006858e65b09205b5dd681e702680470c5b2",
+      "sha256": "2591c7227bcde6c8d0efdd66170a5efb567f8cb369915e1b67866c1d7da79551",
       "executable": false
     },
     "tests/base/internal-discussion.test.ts": {

@@ -79,7 +79,7 @@ export async function proveInternalBoardExclusion(subject:{operator:Record<strin
  expect(before.release_recipient_snapshots).toEqual([])
  const refused=await call(`/api/operator/releases/${hiddenTarget.draft.slug}/publish`,{},operator)
  expect(refused.status).toBe(409)
- expect(await refused.json()).toMatchObject({message:expect.stringContaining('Release targets')})
+ expect(await refused.json()).toMatchObject({error:'mutation_failed'})
  expect(await releaseState()).toEqual(before)
  expect((await call(`/api/public/releases/${hiddenTarget.draft.slug}`)).status).toBe(404)
  expect((await call(`/portal/updates/${hiddenTarget.draft.slug}`)).status).toBe(404)
