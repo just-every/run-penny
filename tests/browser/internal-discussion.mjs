@@ -66,7 +66,7 @@ try{
    async function distinctDiscussion(){
     await notes.locator(`[id="note-${note.id}"]`).getByText(noteBody,{exact:true}).waitFor()
     assert.equal(await notes.getByText(commentBody,{exact:true}).count(),0)
-    const publicComment=card.getByText(commentBody,{exact:true})
+    const publicComment=card.getByRole('paragraph').and(card.getByText(commentBody,{exact:true}))
     await publicComment.waitFor()
     assert.equal(await publicComment.evaluate(element=>element.closest('[aria-label="Internal notes"]')===null),true)
     const context=await (await send(`/api/operator/requests/${request.slug}/context`,undefined,cookie)).json()

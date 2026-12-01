@@ -9578,7 +9578,7 @@
       "executable": false
     },
     "tests/browser/internal-discussion.mjs": {
-      "sha256": "c0a09a3c501c404e52845892ff01acb0f145ddc7da0636776c0526b9670cf1c6",
+      "sha256": "9e700e472049dfe10e67fe7dd392e715f031f42e8248a1042d98d742bdc22a57",
       "executable": false
     },
     "tests/browser/keyboard-controls.mjs": {
