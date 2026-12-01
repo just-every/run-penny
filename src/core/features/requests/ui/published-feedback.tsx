@@ -5,9 +5,17 @@ import { useHydrated } from '@/core/app/ui/hydrated'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { categoryLabel, orderedCategories, type Category } from '../../categories/ui-types'
 import { statusLabel } from '../status-sql'
+import { publishedEditReasons, type PublishedEditReason } from '../published-edit-reasons'
 import type { HeldContext } from './held-context'
 
 type Act = (path: string, body: unknown, method?: string, inline?: boolean) => Promise<string | null>
+const reasonLabels: Record<PublishedEditReason,string> = {
+  wording_correction: 'Clarify wording',
+  factual_correction: 'Correct a factual error',
+  privacy_correction: 'Protect private information',
+  category_correction: 'Correct the category',
+  attachment_withdrawal: 'Withdraw the attachment',
+}
 export type PublishedFeedbackContext = Pick<HeldContext, 'attachments' | 'comments'> & {
   boardId: string
   categoryId: string | null
@@ -43,7 +51,8 @@ export function PublishedFeedback({ slug, context, act }: {slug: string; context
       {files.map(file => <div key={file.id} className="space-y-2">
         <a className={`${textLinkClass} break-words`} href={`/api/operator/attachments/${file.id}`}>{file.original_filename}</a>
         {file.publication_withdrawn_at ? <p className="text-sm text-penny-muted">Withdrawn from the portal</p> : wording ?
-          <CorrectionForm save={() => act(`${base}/attachments/${file.id}/withdraw`,{},'POST',true)} button="Withdraw attachment"/> : null}
+          <CorrectionForm save={data => act(`${base}/attachments/${file.id}/withdraw`,{reason:data.get('reason')},'POST',true)}
+            reasons={['attachment_withdrawal','privacy_correction','factual_correction']} button="Withdraw attachment"/> : null}
       </div>)}
     </section> : null}
     {context.publishedEdits.length ? <details className="group">
@@ -67,9 +76,10 @@ function RequestWordingForm({ base, wording, boardId, categoryId, act }: {
   const categories = catalog.kind === 'ready' ? catalog.data.categories.filter(category => category.board_id === boardId) : []
   const choices = orderedCategories(categories).filter(category => category.id === categoryId ||
     (!category.archived_at && !category.merged_into_category_id && !categories.find(parent => parent.id === category.parent_id)?.archived_at))
-  return <CorrectionForm button="Save request correction" save={data => {
+  return <CorrectionForm button="Save request correction" reasons={publishedEditReasons.slice(0,4)} save={data => {
     const category = data.get('category')
-    return act(base,{title:data.get('title'),description:data.get('description'),...(category === null ? {} : {categoryId:category || null})},'PATCH',true)
+    return act(base,{title:data.get('title'),description:data.get('description'),reason:data.get('reason'),
+      ...(category === null ? {} : {categoryId:category || null})},'PATCH',true)
   }}>
     <label className={fieldLabelClass}>Published title<input name="title" className={fieldClass} defaultValue={wording.title} maxLength={280} required/></label>
     <label className={fieldLabelClass}>Published description<textarea name="description" className={fieldClass} rows={4} maxLength={20000} defaultValue={wording.description} required/></label>
@@ -81,12 +91,14 @@ function RequestWordingForm({ base, wording, boardId, categoryId, act }: {
 }
 
 function BodyForm({path,label,body,act}:{path:string;label:string;body:string;act:Act}) {
-  return <CorrectionForm button="Save wording correction" save={data => act(path,{body:data.get('body')},'PATCH',true)}>
+  return <CorrectionForm button="Save wording correction" save={data => act(path,{body:data.get('body'),reason:data.get('reason')},'PATCH',true)}>
     <label className={fieldLabelClass}>{label}<textarea name="body" className={fieldClass} defaultValue={body} rows={3} maxLength={20000} required/></label>
   </CorrectionForm>
 }
 
-function CorrectionForm({ button, save, children }: { button: string; save: (data: FormData) => Promise<string | null>; children?: ReactNode }) {
+function CorrectionForm({ button, save, children, reasons = publishedEditReasons.slice(0,3) }: {
+  button: string; save: (data: FormData) => Promise<string | null>; children?: ReactNode; reasons?: readonly PublishedEditReason[]
+}) {
   const hydrated = useHydrated()
   const [pending,setPending] = useState(false), [error,setError] = useState<string | null>(null)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -99,6 +111,9 @@ function CorrectionForm({ button, save, children }: { button: string; save: (dat
   }
   return <form className="space-y-3 py-2" onSubmit={submit}>
     {children}
+    <label className={fieldLabelClass}>Reason<select name="reason" className={fieldClass}>
+      {reasons.map(reason => <option key={reason} value={reason}>{reasonLabels[reason]}</option>)}
+    </select></label>
     {error ? <p role="alert" className="text-sm text-penny-danger">{error}</p> : null}
     <button className={primaryButtonClass} disabled={pending || !hydrated}>{button}</button>
   </form>

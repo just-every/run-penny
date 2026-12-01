@@ -2485,8 +2485,8 @@ Core · target · **partial**
 4. Editing an operator comment shows the new wording marked "Edited" on the portal and keeps the old for operators.
 5. Editing a status update changes neither the request's status nor its ETA.
 
-**Evidence.** `tests/base/published-feedback.test.ts`; `tests/browser/published-feedback.mjs`
-**Gap.** Native operators can correct request titles, descriptions and categories, requester and operator comments, and direct status updates, or withdraw an approved attachment. Holding-board journeys cover the unchanged URL, live portal search, category filters, status roadmap and APIs, private attributed history, original evidence and file bytes, and unchanged status, ETA and mail custody. The five-role split, an auto-publish-board journey (REQ-033), feeds and widget coverage remain open.
+**Evidence.** `tests/base/published-feedback.test.ts`; `tests/base/board.test.ts`; `tests/browser/published-feedback.mjs`
+**Gap.** Native operators can correct request titles, descriptions and categories, requester and operator comments, and direct and roadmap-published status updates, or withdraw an approved attachment. Holding-board journeys cover the unchanged URL, live portal search, category filters, status roadmap and APIs, private attributed history, original evidence and file bytes, and unchanged status, ETA and mail custody. An archive round trip preserves corrected wording, private history and withdrawn file custody. The five-role split, auto-publish boards (REQ-033), request feeds and widget coverage remain open.
 
 #### REQ-041 — Remove and restore published content
 
@@ -2517,8 +2517,8 @@ Core · target · **partial** · From REQ-038 · Cites BASE-ROLE-001
 3. Each edit, removal, restore and permanent delete has one audit entry (ROLE-004) with the actor, subject and reason and no customer wording.
 4. A Contributor and a Viewer are refused each action.
 
-**Evidence.** `tests/base/published-feedback.test.ts`
-**Gap.** Native wording corrections and attachment withdrawal create attributed audit entries and no mail intents. Reason capture, removal and restore notices, and Contributor and Viewer refusals remain open.
+**Evidence.** `tests/base/published-feedback.test.ts`; `tests/base/board.test.ts`
+**Gap.** Native wording corrections and attachment withdrawal create one attributed audit entry with a reason code and no customer wording, and add no mail intents. Removal and restore notices and Contributor and Viewer refusals remain open.
 
 #### REQ-039 — Social sign-in for requesters
 

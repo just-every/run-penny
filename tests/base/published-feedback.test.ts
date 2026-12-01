@@ -1,7 +1,8 @@
-import { applyD1Migrations } from 'cloudflare:test'
+import { applyD1Migrations, reset } from 'cloudflare:test'
 import { expect, inject, it, vi } from 'vitest'
 import type { PublicBoard, PublicRequestCard, PublicRequestDetail, PublicRoadmapItem } from '@/core/shared/api/public'
 import type { RequestContext } from '@/core/features/requests/operator-context'
+import type { Archive, ErasureJournal } from '@/core/features/data/archive'
 import { json } from './decision-loop-fixture'
 import { call, env, messages, mockMail, owner, requester, uploadRequestAttachment } from './support'
 
@@ -72,13 +73,14 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     expect((await call(`${path}/comments/${heldComment.id}`,{body:'Must not publish held text'},operator,'PATCH')).status).toBe(404)
     expect((await call(`/api/operator/requests/${foreignRequest.slug}/comments/${comment.id}`,{body:'Wrong request'},operator,'PATCH')).status).toBe(404)
     expect((await call(statusPath,{body:'Change status?',status:'shipped',publicEta:'2027-Q4'},operator,'PATCH')).status).toBe(400)
+    expect((await call(statusPath,{body:'Correction',reason:'Customer details copied to audit'},operator,'PATCH')).status).toBe(400)
     expect(await detail()).toEqual(before)
     expect((await context()).publishedEdits).toEqual([])
 
     await write(path,proposed,'PATCH')
     await write(`${path}/comments/${comment.id}`,{body:'Corrected operator clarification'},'PATCH')
     await write(`${path}/comments/${requesterComment.id}`,{body:'Corrected customer clarification'},'PATCH')
-    await write(statusPath,{body:'Corrected status wording'},'PATCH')
+    await write(statusPath,{body:'Corrected status wording',reason:'factual_correction'},'PATCH')
     await write(`${path}/attachments/${file.id}/withdraw`,{})
     await write(`${path}/attachments/${file.id}/withdraw`,{})
     await write(path,proposed,'PATCH')
@@ -128,9 +130,10 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
       WHERE action IN ('request.wording_edited','request.comment_edited','request.status_wording_edited','request.attachment_withdrawn')`).all()
     expect(audits.results).toHaveLength(5)
     expect(audits.results).toEqual(expect.arrayContaining([
-      [requestId,'request.wording_edited'],[comment.id,'request.comment_edited'],[requesterComment.id,'request.comment_edited'],
-      [status.id,'request.status_wording_edited'],[file.id,'request.attachment_withdrawn'],
-    ].map(([entity_id,action])=>({actor_id:editorId,entity_id,action,details_json:null}))))
+      [requestId,'request.wording_edited','wording_correction'],[comment.id,'request.comment_edited','wording_correction'],
+      [requesterComment.id,'request.comment_edited','wording_correction'],[status.id,'request.status_wording_edited','factual_correction'],
+      [file.id,'request.attachment_withdrawn','attachment_withdrawal'],
+    ].map(([entity_id,action,reason])=>({actor_id:editorId,entity_id,action,details_json:JSON.stringify({reason})}))))
     const signedOut = await call(`${path}/context`)
     expect(signedOut.status).toBe(401)
     expect(signedOut.headers.get('Cache-Control')).toContain('no-store')
@@ -140,10 +143,25 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
     expect((await context()).publishedEdits).toEqual(expect.arrayContaining([
       expect.objectContaining({previousTitle:changed.title}),expect.objectContaining({previousTitle:original.title}),
     ]))
-    const exported = await json<{archive:{tables:Record<string,unknown[]>}}>(call('/api/operator/data/export',undefined,operator))
+    const exported = await json<{archive:Archive;journal:ErasureJournal}>(call('/api/operator/data/export',undefined,operator))
     expect(exported.archive.tables.penny_published_edits).toHaveLength(6)
+    const finalDetail = await detail(), finalHistory = (await context()).publishedEdits
 
     await call('/api/auth/sign-out',{},operator)
     expect((await call(path,proposed,operator,'PATCH')).status).toBe(401)
+
+    await reset()
+    await applyD1Migrations(env.DB,inject('migrations'))
+    const restored = await owner()
+    expect(await json(call('/api/operator/data/import',exported,restored))).toMatchObject({status:'complete'})
+    expect(await detail()).toEqual(finalDetail)
+    expect((await json<RequestContext>(call(`${path}/context`,undefined,restored))).publishedEdits).toEqual(finalHistory)
+    expect((await call(filePath)).status).toBe(404)
+    expect(new Uint8Array(await (await call(`/api/operator/attachments/${file.id}`,undefined,restored)).arrayBuffer())).toEqual(originalBytes)
+    const roundTrip = await json<{archive:Archive}>(call('/api/operator/data/export',undefined,restored))
+    for (const table of ['penny_published_edits','requests','request_comments','request_status_updates','attachments','evidence_versions']) {
+      expect(roundTrip.archive.tables[table]).toEqual(exported.archive.tables[table])
+    }
+    expect(roundTrip.archive.files).toEqual(exported.archive.files)
   } finally { vi.restoreAllMocks() }
 })

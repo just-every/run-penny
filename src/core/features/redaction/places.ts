@@ -23,6 +23,8 @@ export const places:Place[]=[
  held('native_moderation_events','Native moderation history',history),
  held('request_moderation_events','Request moderation history',history),
  held('request_status_updates','Published status history',history),
+ held('penny_published_edits','Published feedback edit history',history),
+ held('penny_published_roadmap_edits','Published roadmap update edit history',history),
  held('decisions','Decision questions and rationale',history),
  held('candidate_bets','Decision alternatives',history),
  held('decision_revisions','Decision revision rationale',history),

@@ -334,14 +334,17 @@ Keep the expanded schema if rolling source back; do not edit or undo applied SQL
 
 ## Published feedback corrections
 
-Apply additive migration `0114_published_feedback_edits.sql` with `rer setup`
-locally or the existing hosted upgrade path before running this source. In
+Apply additive migrations `0114_published_feedback_edits.sql` and
+`0115_published_roadmap_edits.sql` with `rer setup` locally or the existing hosted
+upgrade path before running this source. In
 **Moderation**, expand **Discussion, status and request controls** on a published
 request. Save corrections there and open **Published feedback history** to see
 the previous wording with the editor and time. Withdrawn attachments remain
 downloadable to operators. Existing request URLs and original evidence stay
-intact. Direct status corrections preserve the original notification payload and
-queue no new delivery. Archives carry the correction history and original files.
+intact. Each correction records a reason code in the audit log. Direct and
+roadmap-published status corrections preserve the original notification payload
+and queue no new delivery. A roadmap-published correction applies to the
+selected request. Archives carry the correction history and original files.
 Keep the additive schema on source rollback. Earlier source displays the
 original status update wording and has no correction history screen.
 

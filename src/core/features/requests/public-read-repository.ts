@@ -1,6 +1,7 @@
 import { nativeProxyPredicate } from './proxy-votes'
 import { publicBoards } from '../categories/public-boards'
 import { publicRequestPredicate } from './publication-predicate'
+import { publishedStatusRows } from './published-status-rows'
 import { requestStatusExpression, requestStatusLabelExpression } from './status-sql'
 import type { PublicBoard, PublicRequestCard, PublicRequestComment, PublicRequestDetail, PublicRequestStatus } from '@/core/shared/api/public'
 import type { DatabaseConnection } from '@/core/platform/database'
@@ -160,12 +161,9 @@ export class PublicRequestsReadRepository {
         WHERE rc.request_id=(SELECT id FROM requests WHERE slug=?) AND rc.moderation_state='approved'
         AND rc.published_at IS NOT NULL AND (requester.id IS NULL OR requester.blocked_at IS NULL)
         ORDER BY rc.published_at,rc.id`).bind(slug),
-      this.connection.binding.prepare(`SELECT id,public_status AS status,COALESCE(corrected_body,body) AS body,pinned,published_at AS publishedAt
-        FROM request_status_updates WHERE request_id=(SELECT id FROM requests WHERE slug=?)
-        UNION ALL SELECT h.id,v.public_status AS status,v.body,0 AS pinned,v.published_at AS publishedAt
-        FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id
-        WHERE h.request_id=(SELECT id FROM requests WHERE slug=?) AND v.published_at IS NOT NULL
-        ORDER BY pinned DESC,publishedAt DESC,id DESC`).bind(slug,slug),
+      this.connection.binding.prepare(`SELECT id,status,body,pinned,publishedAt
+        FROM (${publishedStatusRows('SELECT id FROM requests WHERE slug=?')})
+        ORDER BY pinned DESC,publishedAt DESC,id DESC`).bind(slug),
       this.connection.binding.prepare(`SELECT id,original_filename AS filename,content_type AS contentType FROM attachments
         WHERE request_id=(SELECT id FROM requests WHERE slug=?) AND public_state='published'`).bind(slug),
       this.connection.binding.prepare(`SELECT CASE WHEN b.anonymous_requesters=1 THEN 'Anonymous' ELSE voter.display_name END AS displayName

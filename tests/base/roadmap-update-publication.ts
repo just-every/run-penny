@@ -5,6 +5,9 @@ import {createScheduledController} from 'cloudflare:test'
 import {runNotificationSchedule} from '@/core/features/notifications/scheduled'
 import {createPennyRuntime} from '@/core/app/runtime'
 import {providerMessages} from './provider-messages'
+import type {RequestContext} from '@/core/features/requests/operator-context'
+import type {PublicRequestDetail} from '@/core/shared/api/public'
+import {json} from './decision-loop-fixture'
 
 /** The real publication route fans out history and one coalesced follower email. */
 export async function proveRoadmapPublication(){
@@ -17,7 +20,8 @@ export async function proveRoadmapPublication(){
  const muted=await requester('synthetic-penny-muted-follower')
  for(const r of mapped)expect((await call(`/api/public/requests/${r.slug}/follow`,{},muted)).status).toBe(204)
  expect((await call('/api/public/requester/notifications',{muted:true},muted,'PATCH')).status).toBe(200)
- const histories=async()=>Promise.all(g.requests.map(async r=>(await (await call(`/api/public/requests/${r.slug}`)).json() as {statusUpdates:unknown[]}).statusUpdates))
+ const detail=(slug:string)=>json<PublicRequestDetail>(call(`/api/public/requests/${slug}`))
+ const histories=async()=>Promise.all(g.requests.map(async r=>(await detail(r.slug)).statusUpdates))
  expect(await histories()).toEqual([[],[],[],[]])
  async function publishMove(status:string){
   expect((await call('/api/operator/roadmap/release-item/move',{status,reason:'synthetic-penny-publication',idempotencyKey:crypto.randomUUID()},g.operator)).status).toBe(200)
@@ -32,6 +36,20 @@ export async function proveRoadmapPublication(){
  expect(firstHistories).toEqual([[expect.objectContaining({body:first.body})],[expect.objectContaining({body:first.body})],[],[]])
  const intents=()=>env.DB.prepare('SELECT i.requester_id,i.address_id,e.roadmap_update_version_id FROM notification_intents i JOIN notification_events e ON e.id=i.event_id WHERE e.roadmap_update_version_id IS NOT NULL ORDER BY e.roadmap_update_version_id,i.requester_id').all()
  expect((await intents()).results).toEqual([{requester_id:g.recipient.requesterId,address_id:g.recipient.addressId,roadmap_update_version_id:first.id}])
+ const original=await detail(mapped[0].slug),update=original.statusUpdates[0],intentsBeforeEdit=await intents()
+ const contextPath=`/api/operator/requests/${mapped[0].slug}/context`
+ expect((await json<RequestContext>(call(contextPath,undefined,g.operator))).publishedStatusUpdates)
+  .toEqual([{id:update.id,status:update.status,body:update.body,publishedAt:update.publishedAt}])
+ const editPath=(slug:string)=>`/api/operator/requests/${slug}/status-updates/${update.id}`
+ const corrected='The rollout now starts with two teams.'
+ expect((await call(editPath(mapped[1].slug),{body:corrected},g.operator,'PATCH')).status).toBe(404)
+ await json(call(editPath(mapped[0].slug),{body:corrected},g.operator,'PATCH'))
+ await json(call(editPath(mapped[0].slug),{body:corrected},g.operator,'PATCH'))
+ expect(await detail(mapped[0].slug)).toEqual({...original,statusUpdates:[{...update,body:corrected}]})
+ expect((await detail(mapped[1].slug)).statusUpdates).toEqual(firstHistories[1])
+ expect((await json<RequestContext>(call(contextPath,undefined,g.operator))).publishedEdits)
+  .toEqual([expect.objectContaining({subject:'Status update',subjectId:update.id,previousBody:first.body,editor:'Owner'})])
+ expect(await intents()).toEqual(intentsBeforeEdit)
  const second=await publishMove('planned')
  expect((await intents()).results).toEqual([first.id,second.id].sort().map(id=>({requester_id:g.recipient.requesterId,address_id:g.recipient.addressId,roadmap_update_version_id:id})))
  const bindings={...env,WORKSPACE_TIMEZONE:'UTC'},capture=providerMessages(createPennyRuntime(bindings))!

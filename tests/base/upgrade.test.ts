@@ -128,6 +128,10 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  await applyD1Migrations(env.DB,[correctionMigration])
  expect(await correctionSnapshot()).toEqual(beforeCorrections)
  expect((await env.DB.prepare('SELECT * FROM penny_published_edits').all()).results).toEqual([])
+ const roadmapCorrectionMigration=migrations.find(migration=>migration.name.startsWith('0115_'))!
+ await applyD1Migrations(env.DB,[roadmapCorrectionMigration])
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
+ expect((await env.DB.prepare('SELECT * FROM penny_published_roadmap_edits').all()).results).toEqual([])
  await applyD1Migrations(env.DB,migrations)
  expect(await correctionSnapshot()).toEqual(beforeCorrections)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)

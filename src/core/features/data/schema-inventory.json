@@ -3189,6 +3189,18 @@
       "created_at"
     ]
   },
+  "penny_published_roadmap_edits": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "history_id",
+      "editor_id",
+      "version_number",
+      "previous_body",
+      "body",
+      "created_at"
+    ]
+  },
   "penny_redaction_content": {
     "classification": "installation",
     "columns": [
