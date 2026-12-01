@@ -221,6 +221,7 @@ async function checkPublicRoutes(page, width, requesterEmail) {
     { route: 'public-feedback-withdrawn', path: `/portal/feedback/${routeFixtures.withdrawnRequest}`, status: 410, contains: 'This feedback has been withdrawn.' },
     { route: 'public-feedback-missing', path: '/portal/feedback/no-such-feedback', status: 404, contains: 'This public record is not available.' },
     { route: 'public-submit', path: '/portal/feedback/new', contains: 'Submit feedback' },
+    { route: 'public-widget', path: '/portal/widget', contains: 'Reopen feedback from the host product to sign in.' },
     { route: 'public-unknown-route', path: '/portal/no-such-page', status: 404, contains: 'That page does not exist.' },
     { route: 'worker-not-found', path: '/no-such-page', status: 404, contains: 'That page does not exist.' },
     { route: 'public-docs', path: '/docs', contains: 'Overview' },

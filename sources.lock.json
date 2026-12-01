@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0579cebab08bde7b6248477374eadcff266e6afa6c5e4a84dd76d61616d44477",
+      "sha256": "3a11806bb0b8cf49f0e162701e219c81b0917c7313519cbae4c9c7a7ad2517b4",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9090,7 +9090,7 @@
       "executable": false
     },
     "tests/browser/no-mail-journey.mjs": {
-      "sha256": "0fad0b36f1e7217d87d63362a9a81761571b8a859157fbe6791e4ff74e164f75",
+      "sha256": "d0978ccbe67770d3b4195925aa6b317916524c9b6ac26d10c6e5c784509add68",
       "executable": false
     },
     "tests/browser/operator-completeness-auth.mjs": {
@@ -9278,7 +9278,7 @@
       "executable": false
     },
     "tests/browser/route-review.mjs": {
-      "sha256": "c369725fc07442a740a4104dc9e49dff209f3a12ad40d2955cc2aefc2809bf86",
+      "sha256": "64923d8361d03065e9a8738b9277f824c283e45ddba4049eb25589b63b25deb7",
       "executable": false
     },
     "tests/browser/signin.test.mjs": {
