@@ -7,6 +7,7 @@ import { beforeEach,afterEach,vi, expect,inject,it } from 'vitest'
 import { call,env,owner,requester,mockMail,origin,uploadRequestAttachment,requestMergeCustody } from './support'
 import type { RequestContext } from '@/core/features/requests/operator-context'
 import type { PublicRequestDetail } from '@/core/shared/api/public'
+import type { exportArchive } from '@/core/features/data/archive'
 import { exports } from 'cloudflare:workers'
 import {explicitConsentBoard} from './explicit-consent-board'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()});afterEach(()=>vi.restoreAllMocks())
@@ -102,6 +103,64 @@ it('[REQ-037] public comment routes keep reply scope, original image custody and
  expect((await call(`/api/public/attachments/${heldImage?.id}`)).status).toBe(200)
  expect((await call(`/api/operator/requests/${slug}/unmerge`,{},g.operator)).status).toBe(200)
  expect((await detail()).comments.find(comment=>comment.id===parentId)?.replies?.[0].images?.[0].id).toBe(image.id)
+
+ const exported=await call('/api/operator/data/export',undefined,g.operator)
+ expect(exported.status,await exported.clone().text()).toBe(200)
+ const snapshot=await exported.json() as Awaited<ReturnType<typeof exportArchive>>
+ const published=await detail()
+ await reset();await applyD1Migrations(env.DB,inject('migrations'))
+ const destination=await owner()
+ const restored=await call('/api/operator/data/import',snapshot,destination)
+ expect(restored.status,await restored.clone().text()).toBe(200)
+ expect(await detail()).toEqual(published)
+ expect(new Uint8Array(await (await call(imagePath)).arrayBuffer())).toEqual(bytes)
+})
+
+it('[REQ-037 DATA-001/003] interrupted comment images can be discarded without creating orphan attachments',async()=>{
+ const g=await graph(),slug=await g.submit('Interrupted reply')
+ await g.approve(slug,'Interrupted reply')
+ const requestId=await env.DB.prepare('SELECT id FROM requests WHERE slug=?').bind(slug).first<string>('id')
+ const path='/api/operator/attachment-uploads'
+ const bytes=new TextEncoder().encode('Interrupted original')
+ const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('')
+ const stamp=new Date().toISOString()
+ async function reserve(requesterId:string|null,writing:number){
+  const id=crypto.randomUUID(),key=`requests/${requestId}/${id}`
+  await env.DB.prepare(`INSERT INTO request_attachment_uploads
+   (id,request_id,storage_key,original_filename,content_type,byte_size,sha256,created_at,updated_at,comment_id,writing,requester_id)
+   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,requestId,key,'interrupted.png','image/png',bytes.length,sha256,stamp,stamp,crypto.randomUUID(),writing,requesterId).run()
+  await env.FILES.put(key,bytes)
+  return {id,key}
+ }
+ const {id,key}=await reserve(null,1)
+ expect((await call(`${path}/${id}/discard`,{})).status).toBe(401)
+ expect((await call(`${path}/${id}/discard`,{},{...g.operator,Origin:'https://other.example'})).status).toBe(403)
+ expect((await call(`${path}/${id}/discard`,{},g.operator)).status).toBe(409)
+ expect((await call(`${path}/${id}/recover`,{},g.operator)).status).toBe(409)
+ expect((await call(`${path}/${id}/release-writer`,{priorWriterStopped:true},g.operator)).status).toBe(200)
+ expect((await call(`${path}/${id}/recover`,{},g.operator)).status).toBe(409)
+ expect((await call('/api/operator/data/export',undefined,g.operator)).status).toBe(409)
+ expect((await call(`${path}/${id}/discard`,{},g.operator)).status).toBe(204)
+ expect(await env.FILES.get(key)).toBeNull()
+ expect(await env.DB.prepare('SELECT id FROM attachments WHERE id=?').bind(id).first()).toBeNull()
+ expect(await env.DB.prepare('SELECT id FROM request_attachment_uploads WHERE id=?').bind(id).first()).toBeNull()
+ expect(await env.DB.prepare("SELECT COUNT(*) FROM audit_entries WHERE action='attachment.upload_discarded' AND entity_id=?").bind(id).first('COUNT(*)')).toBe(1)
+ expect((await call('/api/operator/data/export',undefined,g.operator)).status).toBe(200)
+
+ await requester('Erased commenter')
+ const requesterId=(await env.DB.prepare("SELECT id FROM requesters WHERE display_name='Erased commenter'").first<string>('id'))!
+ const erased=await reserve(requesterId,0)
+ const target={table:'requesters',id:requesterId}
+ const preview=await call('/api/operator/data/erasure/preview',target,g.operator)
+ expect(preview.status,await preview.clone().text()).toBe(200)
+ const proof=await preview.json() as {planHash:string;counts:Record<string,number>;fileCount:number}
+ expect(proof).toMatchObject({counts:{request_attachment_uploads:1},fileCount:1})
+ const erasure=await call('/api/operator/data/erasure',{...target,planHash:proof.planHash},g.operator)
+ expect(erasure.status,await erasure.clone().text()).toBe(200)
+ expect(await erasure.json()).toMatchObject({status:'complete'})
+ expect(await env.FILES.get(erased.key)).toBeNull()
+ expect(await env.DB.prepare('SELECT id FROM request_attachment_uploads WHERE id=?').bind(erased.id).first()).toBeNull()
+ expect((await call(`/api/public/requests/${slug}`)).status).toBe(200)
 })
 
 it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts, comments, status and merge reversal with real requester mail',async()=>{

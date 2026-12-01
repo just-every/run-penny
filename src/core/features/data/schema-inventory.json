@@ -1855,7 +1855,8 @@
       "created_at",
       "updated_at",
       "writing",
-      "comment_id"
+      "comment_id",
+      "requester_id"
     ]
   },
   "request_comment_edits": {

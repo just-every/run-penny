@@ -33,7 +33,7 @@ export function requestContextRowsSql(requestIdsSql: string) {
     commentEdits: `SELECT comments.request_id AS contextRequestId,edits.* FROM request_comment_edits edits JOIN request_comments comments ON comments.id=edits.comment_id
       WHERE comments.request_id IN (${requestIdsSql}) ORDER BY edits.created_at,edits.id`,
     appeals: `SELECT request_id AS contextRequestId,* FROM request_moderation_appeals WHERE request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
-    uploads: `SELECT request_id AS contextRequestId,id,original_filename,writing FROM request_attachment_uploads WHERE request_id IN (${requestIdsSql}) ORDER BY created_at`,
+    uploads: `SELECT request_id AS contextRequestId,id,original_filename,writing,comment_id FROM request_attachment_uploads WHERE request_id IN (${requestIdsSql}) ORDER BY created_at`,
     tags: `SELECT ta.request_id AS contextRequestId,t.id,t.name FROM request_tag_assignments ta JOIN tags t ON t.id=ta.tag_id
       WHERE ta.request_id IN (${requestIdsSql}) ORDER BY t.name`,
     votesByAccount: `SELECT v.request_id AS contextRequestId,a.id AS accountId,a.slug,a.name,count(DISTINCT v.requester_id) AS voteCount

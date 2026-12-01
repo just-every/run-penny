@@ -128,7 +128,7 @@ export class RequestWriteRepository {
       values:[request.id,request.id,request.id,...parent.values],
     }
     const actor=requesterAdmission(identity)
-    const image=await prepareCommentImage(this.connection,request.id,id,now,options,{sql:`${actor.sql} AND ${scope.sql}`,values:[...actor.values,...scope.values]})
+    const image=await prepareCommentImage(this.connection,request.id,id,now,options,{sql:`${actor.sql} AND ${scope.sql}`,values:[...actor.values,...scope.values]},identity.requesterId)
     await requesterWrite(this.connection,identity,[
       this.connection.binding.prepare(`
         INSERT INTO request_comments (id,request_id,requester_id,body,moderation_state,created_at,updated_at,parent_comment_id,origin_request_id)

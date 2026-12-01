@@ -6,7 +6,7 @@ import { OwnerControl } from '../../ownership/ui/owner-control'
 import { DeliveryCounts, useMailSuppressed } from '@/core/features/releases/ui/delivery-counts'
 import type { DeliveryCounts as Counts } from '@/core/features/releases/counts'
 import { StatusUpdateForm, type RequestStatusDetails } from './status-update-form'
-import { AttachmentRecovery } from './attachment-recovery'
+import { AttachmentRecovery,type PendingAttachment } from './attachment-recovery'
 import { operatorMutation } from './operator-client'
 import { RequestMetadata } from './request-metadata'
 import { RequestSupporters, type RequestVoter } from './request-supporters'
@@ -34,7 +34,7 @@ function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   if (counts.unknown > 0) parts.push(`${counts.unknown} need review`)
   return parts.length > 0 ? parts.join(', ') : 'No followers to notify.'
 }
-interface Context extends HeldContext,RequestDemandContext {boardId:string;categoryId:string|null; statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
+interface Context extends HeldContext,RequestDemandContext {boardId:string;categoryId:string|null; statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: PendingAttachment[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
 
 export function OperatorRequestControls({ slug }: { slug: string }) {
   const [context, refresh] = usePublicResource<Context>(`/api/operator/requests/${slug}/context`), [message, setMessage] = useState(''), router = useRouter()

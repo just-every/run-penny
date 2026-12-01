@@ -18,6 +18,12 @@ it('[IMP-001][REQ-031][EVID-006] imports each configured input multi-board histo
  const receipt=await(await call(importPath+'/jobs/'+job.id+'/receipt',undefined,operator)).json() as import('@/core/features/imports/receipt').FeedbackReceipt
  for(const row of receipt.destinations)expect(await env.DB.prepare('SELECT COUNT(*) n FROM '+row.table).first('n'),row.table).toBe(row.created)
  expect(receipt.effects).toEqual({mail:0,notifications:0})
+ if(family==='export'){
+  const comment=stableFeedbackId(source.namespace,'comments','comment-1'),parent=stableFeedbackId(source.namespace,'comments','comment-0')
+  expect(await env.DB.prepare('SELECT historical_parent_id,parent_comment_id FROM request_comments WHERE id=?').bind(comment).first()).toEqual({historical_parent_id:parent,parent_comment_id:null})
+  expect(plan.rows.filter(row=>row.kind==='comments').flatMap(row=>row.omissions)).toContainEqual(expect.objectContaining({field:'imageURLs'}))
+  expect(receipt.omissions).toContainEqual(expect.objectContaining({kind:'comments',field:'imageURLs',count:1}))
+ }
  expect(await counts()).toEqual({boards:2,requesters:family==='api'?3:7,requests:4,request_vote_contributions:4,request_votes:3,request_comments:2,request_merges:2,tags:2,evidence_items:4,feedback_import_records:family==='api'?19:23})
  expect((await env.DB.prepare("SELECT COUNT(*) n FROM feedback_import_records WHERE attribution='historical-unverified'").first<{n:number}>())!.n).toBe(family==='api'?19:23)
  for(const table of ['requester_addresses','request_follows','requester_update_permissions','native_requester_sessions','notification_outbox','notification_intents','roadmap_publications','release_versions'])expect((await env.DB.prepare('SELECT COUNT(*) n FROM '+table).first<{n:number}>())!.n).toBe(0)

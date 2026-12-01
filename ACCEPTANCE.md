@@ -2469,8 +2469,8 @@ Core · target · **partial**
 4. A reply to a rejected comment is refused.
 5. A Canny fixture reply lands under its parent with its image.
 
-**Evidence.** `tests/base/board.test.ts`; `tests/browser/comment-threads.mjs` through `tests/browser/requester-board.mjs`
-**Gap.** Native one-level threads, image approval on holding boards, immediate operator replies, permission-bound notification intent and rejected-parent concealment are covered through routes and at 1440 and 390 pixels. Auto-publish (REQ-033), the dedicated remove and restore actions (REQ-041), and imported replies, images and internal notes remain open.
+**Evidence.** `tests/base/board.test.ts`; `tests/browser/comment-threads.mjs` through `tests/browser/requester-board.mjs`; `tests/base/feedback-import.test.ts`
+**Gap.** Native one-level threads, image approval on holding boards, immediate operator replies and rejected-parent concealment are covered through routes and at 1440 and 390 pixels. Route tests also cover notification intent, interrupted image custody and reply and image archive restore. Auto-publish (REQ-033), the dedicated remove and restore actions (REQ-041), and imported threads, images and internal notes remain open. Saved Canny reply links are retained as private history and unmapped image fields are reported in the receipt.
 
 #### REQ-038 — Edit published wording
 

@@ -38,7 +38,7 @@ export async function postOperatorComment(database:DatabaseConnection,slug:strin
  const id=createUlid(),now=new Date().toISOString()
  const parent=await commentParentScope(db,request.id,options.parentId)
  const scope={sql:`${publishedAdmission} AND ${parent.sql}`,values:[request.id,...parent.values]}
- const image=await prepareCommentImage(database,request.id,id,now,options,scope,true)
+ const image=await prepareCommentImage(database,request.id,id,now,options,scope,null)
  const [inserted]=await db.batch([
    db.prepare(`INSERT INTO request_comments (id,request_id,operator_id,body,moderation_state,published_at,public_author_display_name,public_author_kind,created_at,updated_at,parent_comment_id,origin_request_id)
      SELECT ?,?,?,?,'approved',?,?,'operator',?,?,?,${commentOrigin} WHERE ${scope.sql} AND ${image.sql} RETURNING id`)

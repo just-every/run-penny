@@ -9,8 +9,7 @@ import { RequestLifecycleError } from './lifecycle-types'
 import { visibleAttachment } from './comment-visibility'
 import { publicRequestPredicate } from './publication-predicate'
 
-const allowedContentTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'application/pdf'])
-const maximumFileBytes = 10 * 1024 * 1024
+const allowedContentTypes = new Set(seed.limits.uploadTypes)
 // Finished files and outstanding reservations both count, so concurrent uploads cannot overbook a request.
 const requestBytesFit = 'COALESCE((SELECT SUM(byte_size) FROM attachments WHERE request_id=?),0)+COALESCE((SELECT SUM(byte_size) FROM request_attachment_uploads WHERE request_id=?),0)+?<=?'
 
@@ -42,19 +41,19 @@ export class RequestAttachmentService {
     return { id:upload.id }
   }
 
-  async stageCommentImage(requestId:string,commentId:string,file:File,now:string,scope:UploadScope):Promise<UploadRecord> {
+  async stageCommentImage(requestId:string,comment:CommentUpload,file:File,now:string,scope:UploadScope):Promise<UploadRecord> {
     validateAttachment(file,true)
-    return this.reserve(requestId,file,now,scope,commentId)
+    return this.reserve(requestId,file,now,scope,comment)
   }
 
-  private async reserve(requestId:string,file:File,now:string,scope:UploadScope,commentId:string|null=null):Promise<UploadRecord> {
+  private async reserve(requestId:string,file:File,now:string,scope:UploadScope,comment?:CommentUpload):Promise<UploadRecord> {
     const id=createRequestId()
     const key=`requests/${requestId}/${id}`
     const upload:UploadRecord={id,request_id:requestId,storage_key:key,original_filename:file.name,content_type:file.type,byte_size:file.size,sha256:await fileDigest(await file.arrayBuffer()),created_at:now,updated_at:now}
     const total=[requestId,requestId,file.size,seed.limits.uploadBytesPerRequest]
-    const reserved=await this.database.binding.prepare(`INSERT INTO request_attachment_uploads(id,request_id,storage_key,original_filename,content_type,byte_size,sha256,created_at,updated_at,writing,comment_id)
-      SELECT ?,?,?,?,?,?,?,?,?,1,? WHERE ${scope.sql} AND ${requestBytesFit} RETURNING 1 AS affected`)
-      .bind(id,requestId,key,file.name,file.type,file.size,upload.sha256,now,now,commentId,...scope.values,...total).all()
+    const reserved=await this.database.binding.prepare(`INSERT INTO request_attachment_uploads(id,request_id,storage_key,original_filename,content_type,byte_size,sha256,created_at,updated_at,writing,comment_id,requester_id)
+      SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE ${scope.sql} AND ${requestBytesFit} RETURNING 1 AS affected`)
+      .bind(id,requestId,key,file.name,file.type,file.size,upload.sha256,now,now,comment?.id??null,comment?.requesterId??null,...scope.values,...total).all()
     if(reserved.results.length!==1){
       if(!await this.database.binding.prepare(`SELECT ${requestBytesFit} AS fits`).bind(...total).first('fits'))throw new RequestLifecycleError(400, 'attachment_invalid', 'The attachment does not meet the portal file limits.')
       throw new RequestLifecycleError(409,'requester_action_changed','Your identity or request changed. Refresh before uploading.')
@@ -84,10 +83,11 @@ export class RequestAttachmentService {
 }
 
 type UploadScope = {sql:string;values:readonly (string|number|null)[]}
+type CommentUpload = {id:string;requesterId:string|null}
 
 function validateAttachment(file:File,imageOnly=false):void {
   if (!allowedContentTypes.has(file.type) || (imageOnly && !file.type.startsWith('image/')) ||
-    file.size > maximumFileBytes || file.size === 0 || file.name.length > 255) {
+    file.size > seed.limits.uploadBytesPerFile || file.size === 0 || file.name.length > 255) {
     throw new RequestLifecycleError(400, 'attachment_invalid', 'The attachment does not meet the portal file limits.')
   }
 }
