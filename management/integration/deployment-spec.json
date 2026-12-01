@@ -734,6 +734,12 @@
       "name": "0125_release_announcements.sql",
       "sha256": "445f09365e60e3535592a0afb818061fb584d19a8de700b3c365fd0118e2d500",
       "sql": "ALTER TABLE releases ADD COLUMN notify_subscribers INTEGER NOT NULL DEFAULT 1 CHECK (notify_subscribers IN (0, 1));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0126_captured_contact_opt_out.sql",
+      "sha256": "054a2a74c9f3fa2b41826115049b67f770b69dfc07c1561d473c4e520999c0c1",
+      "sql": "-- Keep address-level outreach withdrawal when a requester later resumes ordinary mail.\nALTER TABLE requester_addresses ADD COLUMN captured_mail_unsubscribed_at TEXT;\nWITH withdrawals AS (\n SELECT a.id,MIN(p.muted_at) AS withdrawn_at FROM requester_addresses a\n JOIN requester_notification_preferences p ON p.requester_id=a.requester_id AND p.muted_at IS NOT NULL GROUP BY a.id\n UNION ALL\n SELECT a.id,MIN(m.created_at) FROM requester_addresses a\n JOIN request_notification_mutes m ON m.requester_id=a.requester_id GROUP BY a.id\n UNION ALL\n SELECT requester_address_id,MIN(revoked_at) FROM requester_update_permissions\n WHERE source='subscription' AND revoked_at IS NOT NULL GROUP BY requester_address_id\n), first_withdrawal AS (\n SELECT id,MIN(withdrawn_at) AS withdrawn_at FROM withdrawals GROUP BY id\n)\nUPDATE requester_addresses SET captured_mail_unsubscribed_at=first_withdrawal.withdrawn_at\nFROM first_withdrawal WHERE requester_addresses.id=first_withdrawal.id;\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

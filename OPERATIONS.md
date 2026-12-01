@@ -411,6 +411,21 @@ Apply `0125_release_announcements.sql` through `rer setup` or the existing hoste
 
 In **Releases**, leave the roadmap targets unchecked, choose a public type or label and save the draft. Open it to publish immediately or schedule it in the workspace timezone. **Notify subscribers** defaults to on and uses the existing mail configuration and quiet hours. To publish with an empty recipient snapshot, untick **Notify subscribers** and save the draft before publishing or scheduling. If a targeted draft loses its last roadmap target, publication fails until an operator saves it with a replacement target or explicitly saves it as an announcement.
 
+## Captured contacts on releases
+
+Apply migration `0126_captured_contact_opt_out.sql` through `rer setup` or the existing
+hosted migration path. It carries forward recorded withdrawals and active legacy
+mutes as captured-contact opt-outs. Resuming ordinary email leaves the opt-out
+in place. Keep the expanded schema on source rollback.
+
+In a release draft, open **Preview captured contacts** to see the additional email
+addresses for its mapped public requests. An operator may include them in immediate
+publication once a business postal address is saved. The publish action records the
+choice and recipient counts. Delivery checks quiet hours, suppression, mutes and
+whether the evidence or proxy vote still links the contact to the request. An
+unsubscribe keeps that address out of future captured-contact mail.
+Scheduled publication and correction delivery use their existing subscription rules.
+
 ## Evidence summaries and reply drafts
 
 Expand **Evidence summary** on a request, decision or account, or **Reply draft** on a comment or inbox item. AI-010 selects the capability model, reserves the installation budget and applies the private-context policy. Drafts are editable client state, not stored conversations; only nonpersonal metered usage is retained. Every displayed citation is resolved again against current operator-visible records after the call. Unresolvable references are removed with a notice, and revoked authority or a changed data epoch refuses the result.

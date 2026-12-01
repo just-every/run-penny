@@ -48,7 +48,10 @@ export async function requestReleaseDelivery(db:D1Database,slug:string,versionId
   publicationGuard(db,guard,authority.sql,authority.values),
   db.prepare(`INSERT INTO notification_outbox(id,event_type,subject_id,event_version,requester_id,dedupe_key,payload_json,delivery_state,available_at,address_id,release_snapshot_id,created_at,updated_at)
    SELECT 'release:'||v.id||':'||s.requester_id,'release_version',v.id,v.version_number,s.requester_id,'release:'||v.id||':'||s.requester_id,'{}','queued',?,s.requester_address_id,s.id,?,?
-   FROM release_versions v JOIN release_recipient_snapshots s ON s.release_version_id=COALESCE(v.original_publication_version_id,v.id) WHERE v.id=? AND v.delivery_requested_at IS NULL`).bind(now,now,now,versionId),
+   FROM release_versions v JOIN release_recipient_snapshots s ON s.release_version_id=COALESCE(v.original_publication_version_id,v.id) WHERE v.id=? AND v.delivery_requested_at IS NULL
+   AND NOT EXISTS(SELECT 1 FROM notification_outbox original
+    WHERE original.id='release:'||s.release_version_id||':'||s.requester_id AND original.release_snapshot_id=s.id
+    AND json_extract(original.payload_json,'$.capturedContact')=1)`).bind(now,now,now,versionId),
   db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at) SELECT ?,'operator',?,'release.delivery_requested','release_version',id,?,?,? FROM release_versions WHERE id=? AND delivery_requested_at IS NULL`).bind(createUlid(),authority.actorId,now,now,now,versionId),
   db.prepare('UPDATE release_versions SET delivery_requested_at=? WHERE id=? AND delivery_requested_at IS NULL').bind(now,versionId),
   db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guard),

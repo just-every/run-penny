@@ -125,7 +125,7 @@ export async function expectFollowerQueued(operator, origin, audit) {
   await audit(operator, 'E.1-request-follower-queued')
 }
 
-export async function draftAndPublishRelease(operator, origin, audit) {
+export async function draftAndPublishRelease(operator, origin, audit, capturedEmail) {
   await operator.goto(origin + '/app/releases', { waitUntil: 'networkidle' })
   const editor = operator.locator('form').filter({ has: operator.getByRole('heading', { name: 'Create release draft', exact: true }) })
   await editor.getByLabel('Title', { exact: true }).fill(releaseTitle)
@@ -140,11 +140,22 @@ export async function draftAndPublishRelease(operator, origin, audit) {
   await operator.goto(origin + `/app/releases/${saved.slug}`, { waitUntil: 'networkidle' })
   await audit(operator, 'E.1-release-draft')
   await scheduleAndCancel(operator, 'Release', /^\/api\/operator\/releases\/[^/]+\/schedule$/, audit)
+  await operator.getByRole('button', { name: 'Preview captured contacts' }).click()
+  await expect(operator.getByRole('list', { name: 'Additional release recipients' }).getByRole('listitem')).toHaveText([capturedEmail])
+  const capturedChoice = operator.getByRole('checkbox', { name: 'Also email people linked through captured evidence' })
+  await expect(capturedChoice).not.toBeChecked()
+  await audit(operator, 'NOTIFY-009-captured-recipient-preview')
+  const viewport = operator.viewportSize()
+  await operator.setViewportSize({ width: 390, height: 844 })
+  await expect(capturedChoice).toBeVisible()
+  await audit(operator, 'NOTIFY-009-captured-recipient-preview')
+  await operator.setViewportSize(viewport)
+  await capturedChoice.check()
   const published = operator.waitForResponse(r => r.url().endsWith(`/api/operator/releases/${saved.slug}/publish`) && r.request().method() === 'POST')
   await operator.getByRole('button', { name: 'Publish release', exact: true }).click()
   assert.equal((await published).ok(), true, '[REL-002] release published through the UI')
   await operator.getByText('Release published.', { exact: true }).waitFor()
-  await expect(operator.getByText('Recipient snapshot', { exact: true }).locator('xpath=following-sibling::dd'), '[REL-004] one recipient in the snapshot').toHaveText('1')
+  await expect(operator.getByText('Recipient snapshot', { exact: true }).locator('xpath=following-sibling::dd'), '[REL-004 NOTIFY-009] follower and captured contact in the snapshot').toHaveText('2')
   await operator.getByRole('heading', { name: 'Published wording and delivery versions', exact: true }).waitFor()
   await audit(operator, 'E.1-release-published')
   return saved.slug
@@ -258,7 +269,9 @@ export async function scheduledPublicationJourney({ runtime, origin, operator, j
   const owner = await pageFor({ cookie: operator.Cookie })
   const audit = (page, label) => capture(page, label, label.startsWith('REL-014-') ? page.getByRole('region', { name: label.startsWith('REL-014-status-update-') ? 'Status update publication schedule' : 'Release publication schedule', exact: true }) : undefined)
   await publishStatusUpdate(owner, origin, audit)
-  await draftAndPublishRelease(owner, origin, audit)
+  const capturedEmail = 'captured-onboarding@example.test'
+  await json(`/api/operator/requests/${request.slug}/proxy-votes`, { contact: { displayName: 'Captured customer', email: capturedEmail }, source: 'Customer interview' }, operator)
+  await draftAndPublishRelease(owner, origin, audit, capturedEmail)
 
   const failureTitle = 'Onboarding launch follow-up'
   const draft = await json('/api/operator/releases', { title: failureTitle, body: 'The next onboarding improvements are ready for your team.', releaseType: 'improved', tagIds: [tag.id], publicationDate: now.slice(0, 10), setupUrl: '', targetIds: [itemId], authorOperatorId: actor }, operator, 'POST', 201)

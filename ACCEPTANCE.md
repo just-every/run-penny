@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 82 | 116 | 60 | 258 |
+| Core | 82 | 117 | 59 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 82 | 132 | 67 | 281 |
+| Full target | 82 | 133 | 66 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -952,7 +952,7 @@ Core · published · **partial**
 2. *Policy: `release.recipient-eligibility.v1`; default: a permission record comes only from following a request (REQ-010), subscribing to updates (REL-012), voting on a board with vote subscriptions on (NOTIFY-008), submitting a request on such a board (NOTIFY-011) or an owner-selected migration carry-over (MIG-007, which makes its address eligible for email without verifying it); voting elsewhere and an operator-entered address grant nothing, and an operator's per-update choice to email captured contacts (NOTIFY-009) adds them to that one snapshot without a permission record.*
 
 **Evidence.** `tests/base/release-custody.test.ts`; `tests/base/penny-releases.test.ts` — request mute retains update subscription and global unsubscribe withdraws permission while preserving votes, follows and release snapshots through request merge and roadmap relink; `tests/base/release-snapshot-stability.ts` — captureReleaseSnapshots, changeSnapshotSources and provePendingPreferenceWithdrawal; `tests/base/release-preference-stability.ts` — proveNativePreferenceWithdrawal exercises native global mute, per-request mute and subscription withdrawal with eligible mappings, an unaffected recipient and no replay after opting back in
-**Gap.** Evidence-linked captured-contact snapshot completeness and the complete `release.recipient-eligibility.v1` permission-source policy remain unproved, including MIG-007 carry-over, voting without subscription, operator-entered addresses and NOTIFY-009's one-snapshot addition without a permission record. Native request targets, recipient identities and contexts stay exactly unchanged after request merge, roadmap withdrawal and relink, and preference changes; current withdrawal prevents a pending delivery. Earlier export, restore, in-flight identity-merge fences and follower-erasure proof are retained.
+**Gap.** Immediate release publication supports a one-snapshot captured-contact opt-in with no permission grant, exercised by `tests/base/captured-release-recipients.test.ts`. The remaining `release.recipient-eligibility.v1` proof includes MIG-007 carry-over, voting without subscription, and operator-entered addresses outside the captured-contact choice. Native request targets, recipient identities and contexts stay exactly unchanged after request merge, roadmap withdrawal and relink, and preference changes; current withdrawal prevents a pending delivery. Earlier export, restore, in-flight identity-merge fences and follower-erasure proof are retained.
 
 #### REL-005 — Customer-safe delivery
 
@@ -3077,7 +3077,7 @@ Core · target · **partial** · Register R-6
 
 #### NOTIFY-009 — Notify captured contacts
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** When an operator publishes a status update (REQ-015, ROAD-008), declines a request (REQ-017) or publishes a release (REL-002), they can tick "Also email people linked through captured evidence", as Canny's "Notify users tracked internally" does. Before sending, Penny shows the count and list of contacts with a deliverable address linked to the request through captured evidence (CAP-001–CAP-022) or a proxy vote (CAP-014). Each receives one message per update version, deduplicated with followers and voters; the message says why it was sent, carries only customer-safe wording (REL-005), one-click unsubscribe and the owner's postal address (NOTIFY-014; the box cannot be ticked until it is recorded). Suppression (REL-011), a mute and any earlier unsubscribe from Penny email are respected, and an unsubscribe here stops every later NOTIFY-009 message to that address. Ticking it creates no permission record: each send is the operator's recorded choice, with its recipient count, in the audit log (ROLE-004). A board's setting can make the box ticked by default; it starts unticked.
 
@@ -3087,8 +3087,8 @@ Core · target · **missing**
 3. Neither case creates a permission record.
 4. The audit entry records the choice and the count.
 
-**Evidence.** None.
-**Gap.** With "Also email people linked through captured evidence" ticked, a captured contact linked through Zendesk evidence gets one email, a contact who is also a follower gets one in total, and a suppressed or previously unsubscribed contact gets none; unticked, no captured contact is emailed; neither creates a permission record; the audit entry records the choice and the count.
+**Evidence.** `tests/base/captured-release-recipients.test.ts`; `tests/browser/loopjourney-release.mjs` — captured-contact preview and immediate release publication
+**Gap.** Immediate release publication previews contacts linked by completed browser capture and active proxy votes, deduplicates them with followers, observes quiet hours and withdrawal, records the choice and counts, and grants no email permission. The Worker journey proves that an ordinary portal submission and a superseded proxy vote add no recipients, a removed source suppresses queued mail, and the archive retains capture delivery and opt-out fields. Status updates, declines, board defaults, Zendesk and other connector proofs, and live-provider proof remain open.
 
 #### NOTIFY-010 — Weekly requester digest
 
@@ -3162,7 +3162,7 @@ Core · target · **partial** · From NOTIFY-013
 5. The overview shows the missing address until it is set.
 
 **Evidence.** `tests/base/mail-identity.test.ts` — setup and legacy postal admission journey; `tests/base/weekly-summary-flow.ts` — proveWeeklySummary; `tests/browser/weekly-summary-choice.mjs` — weeklySummaryChoice via `tests/browser/workspace-clock.mjs`; `visual/requester-subscriptions/NOTIFY-013/`; `visual/requester-subscriptions/OPS-005/`
-**Gap.** Company and postal setup, the legacy prompt, postal footer and automatic-subscription admission are implemented. The weekly digest refuses a missing postal address with its reason, changes no settings, audit, permissions or notifications, and enables after native business-settings confirmation, with route and mounted owner-form proof at 1440 and 390. Recovery records one owner-attributed settings audit without granting permission, scheduling notification or sending mail; the native journey also refuses a removed operator and rolls back a failed settings audit. Remaining: MIG-007 carry-over and NOTIFY-009 captured-contact postal refusals; point 4's author-subscription and new-board obligations are outside this weekly-digest slice. R-6 live provider and mailbox qualification and all existing external holds remain open.
+**Gap.** Company and postal setup, the legacy prompt, postal footer and automatic-subscription admission are implemented. The weekly digest refuses a missing postal address with its reason, changes no settings, audit, permissions or notifications, and enables after native business-settings confirmation, with route and mounted owner-form proof at 1440 and 390. Recovery records one owner-attributed settings audit without granting permission, scheduling notification or sending mail; the native journey also refuses a removed operator and rolls back a failed settings audit. Immediate release publication also refuses captured-contact opt-in without the postal address (`tests/base/captured-release-recipients.test.ts`). Remaining: MIG-007 carry-over and captured-contact postal refusals on other publication paths; point 4's author-subscription and new-board obligations are outside this weekly-digest slice. R-6 live provider and mailbox qualification and all existing external holds remain open.
 
 ### Measurement and reporting
 

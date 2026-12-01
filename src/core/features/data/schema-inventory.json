@@ -2169,7 +2169,8 @@
       "suppressed_at",
       "created_at",
       "updated_at",
-      "verification_epoch"
+      "verification_epoch",
+      "captured_mail_unsubscribed_at"
     ]
   },
   "requester_identity_merges": {

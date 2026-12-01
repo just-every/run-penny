@@ -107,13 +107,19 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  // when adding survey capture. Repeat must not rewrite any prior row or SQL.
  await env.DB.prepare("INSERT INTO penny_helpscout_connection(id,mailbox_id,tag,sidebar_user_id,owner_id,owner_version,actor_id,revision,enabled,purge_days,created_at,updated_at) VALUES('upgrade-helpscout',1,'selected',2,?,1,?,1,0,7,?,?)").bind(legacyOwner,legacyOwner,stamp,stamp).run()
  await env.DB.prepare('INSERT INTO penny_helpscout_receipts(source_digest) VALUES(?)').bind('b'.repeat(64)).run()
- const surveyPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
- const surveyPreviousSnapshot=async()=> (await env.DB.batch(surveyPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const snapshotOfPredecessor=async()=>{
+  const tables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+  const queries=await Promise.all(tables.map(async table=>{
+   const columns=(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results
+   return env.DB.prepare(`SELECT ${columns.map(column=>quote(column.name)).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)
+  }))
+  return async()=> (await env.DB.batch(queries)).map(result=>result.results)
+ }
+ const surveyPreviousSnapshot=await snapshotOfPredecessor()
  const surveyPreviousRows=await surveyPreviousSnapshot()
  await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0109'))
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
- const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
- const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const suggestionSnapshot=await snapshotOfPredecessor()
  const suggestionPreviousRows=await suggestionSnapshot()
  const previousModerationHead=migrations.filter(m=>m.name<'0116')
  await applyD1Migrations(env.DB,previousModerationHead)
