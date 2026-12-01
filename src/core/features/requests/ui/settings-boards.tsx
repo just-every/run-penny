@@ -1,3 +1,4 @@
+import { BoardModerationSettings } from './board-moderation-settings'
 import { VoteImportanceSettings } from './vote-importance-settings'
 import { CategorySettings } from '../../categories/category-settings'
 import type { Category } from '../../categories/ui-types'
@@ -38,6 +39,7 @@ export function BoardCard({ board: b, categories, act }: { board: Board; categor
         <label className={checkRowClass}><input name="archived" type="checkbox" defaultChecked={!!b.archived_at} className={checkboxClass} />Archive board</label>
         <button className={primaryButtonClass}>Save board</button>
       </form>
+      {b.visibility === 'public' ? <BoardModerationSettings slug={b.slug}/> : null}
       <VoteImportanceSettings slug={b.slug}/>
       <CategorySettings boardSlug={b.slug} categories={categories.filter(c=>c.board_id===b.id)} act={act}/>
       <BoardSubscriptionSettings key={b.vote_subscription_version} slug={b.slug} enabled={Boolean(b.vote_subscriptions)} version={b.vote_subscription_version} act={act}/>

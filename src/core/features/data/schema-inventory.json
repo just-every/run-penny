@@ -69,7 +69,8 @@
       "show_voters",
       "anonymous_requesters",
       "vote_subscriptions",
-      "vote_subscription_version"
+      "vote_subscription_version",
+      "moderation_mode"
     ]
   },
   "candidate_bet_account_links": {
@@ -1867,7 +1868,10 @@
       "rejection_reason",
       "approved_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "hold_reason",
+      "not_screened",
+      "previous_body"
     ]
   },
   "request_comments": {
@@ -1888,7 +1892,9 @@
       "public_author_kind",
       "origin_request_id",
       "historical_private",
-      "historical_parent_id"
+      "historical_parent_id",
+      "hold_reason",
+      "not_screened"
     ]
   },
   "request_content_submissions": {
@@ -1906,7 +1912,11 @@
       "approved_at",
       "created_at",
       "updated_at",
-      "is_initial"
+      "is_initial",
+      "hold_reason",
+      "not_screened",
+      "previous_title",
+      "previous_description"
     ]
   },
   "request_evidence_contributions": {
@@ -2263,7 +2273,9 @@
       "direct_status_changed_at",
       "mapped_status_changed_at",
       "latest_status_source",
-      "category_id"
+      "category_id",
+      "hold_reason",
+      "not_screened"
     ]
   },
   "rer_dependency_codes": {
