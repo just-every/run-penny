@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -1654,7 +1654,7 @@ Core · target · **partial** · Cites BASE-AUDIT-001, BASE-OPS-005
 
 #### OPS-006 — Saved views and filters
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Every operator list (inbox, requests, features, evidence, accounts, roadmap, releases) filters on any field, custom field, tag, theme, segment, owner and date, chooses its columns and sort, and saves the result as a private or shared view.
 
@@ -1662,8 +1662,8 @@ Core · target · **missing**
 1. A browser test saves a filtered, sorted view, then a second operator opens the shared view and gets the same result set.
 2. A private view is not listed for them.
 
-**Evidence.** None.
-**Gap.** A browser test saves a filtered, sorted view, then a second operator opens the shared view and gets the same result set; a private view is not listed for them.
+**Evidence.** `tests/browser/saved-views.mjs` — two native operators save and reopen evidence and customer feedback views at desktop and mobile widths; `tests/base/saved-views.test.ts` — upgrade, validation, authority, archive and erasure
+**Gap.** The Evidence inbox and Customer feedback queue save the applied filters and sort as named private or shared views. A second operator opens a shared link and sees the same records in the same order. Other operators cannot list or open a creator’s private views. Remaining scope includes other operator lists, selectable columns, and broader field and filter coverage.
 
 #### OPS-007 — Person view
 

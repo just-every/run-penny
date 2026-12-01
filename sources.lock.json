@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3671fef019cc53ff2bb332dae8cb443025ab0db7e8439654011f1e61b93e3dfc",
+      "sha256": "47d0217c475936d20e24e67f73d393a7521e8f6a7af1247501e4422b0eb70b9d",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "5ee7cc0a65e11cdebedca9623d282b26014ebd8f51b68ac08b51f1028450219a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ccced3f9533baad9ebb53a3e81778cbb7dd9a4353204bcc2c32628ee3abd695c",
+      "sha256": "6399b078767d8b1b530e89bffc30d2bd4c8cf564f68cd942cc870b84a89435ba",
       "executable": false
     },
     "DEMO.md": {
@@ -4178,7 +4178,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1e7a30a9ac52ad64aca4a770b89a0062bcae48e5f0d90d7fe84552f50ed61f48",
+      "sha256": "ca427003385dcafe29e8a2cb07f92e117d45ee8c388257ed73dd59f2b82696d0",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -8845,6 +8845,10 @@
       "sha256": "1d31b11531ba58ad9f9d478bf67eea0674abd2a6604364aac0de18d9b49a8600",
       "executable": false
     },
+    "tests/base/saved-views.test.ts": {
+      "sha256": "5533aff97e78b0f22a28587a897c092c6f18bc79611ac112f73abd16a77a8ff9",
+      "executable": false
+    },
     "tests/base/scheduled-publication-fixture.ts": {
       "sha256": "8bb1407bed4ba98bcabfd109dc3c2803311721fcb80c616507a9cd8917961a78",
       "executable": false
@@ -9273,6 +9277,10 @@
       "sha256": "c369725fc07442a740a4104dc9e49dff209f3a12ad40d2955cc2aefc2809bf86",
       "executable": false
     },
+    "tests/browser/saved-views.mjs": {
+      "sha256": "f4307a2ee83af63f42fad1f078e0d06c9f0b586f5d507376f0b661cd473860cc",
+      "executable": false
+    },
     "tests/browser/signin.test.mjs": {
       "sha256": "ff68d60c67bcaa866f94e56cff5721deefca1b0f9bb3ae77b416b9d28516cb66",
       "executable": false
@@ -9546,7 +9554,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "d8db2050dc706da26dfbc5f2e72f190d4721efb76d60d9b66e78f5bf97d13b11",
+      "sha256": "f33e7fb594714d451e23f741f852b35de9c7ae05d5fcf0f42214e7ec1c5fb1ae",
       "executable": false
     },
     "visual/01-landing.jpg": {
