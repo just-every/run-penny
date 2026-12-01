@@ -4,27 +4,34 @@ import { verificationPlan } from './verify-app.mjs'
 
 const root = new URL('../', import.meta.url)
 const json = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'))
-const modifiers = new Set(['each', 'concurrent', 'sequential', 'fails', 'only', 'skip', 'skipIf', 'runIf', 'todo'])
+const testExports = new Set(['it', 'test'])
+const modifiers = new Set(['each', 'for', 'concurrent', 'sequential', 'fails', 'only', 'skip', 'skipIf', 'runIf', 'todo'])
 
 function registrations(path) {
   const source = ts.createSourceFile(path, readFileSync(new URL(path, root), 'utf8'), ts.ScriptTarget.Latest, true)
   const names = new Set()
+  const namespaces = new Set()
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement)) continue
     const framework = statement.moduleSpecifier.text
     if (framework !== 'node:test' && framework !== 'vitest') continue
     const imported = statement.importClause
     if (framework === 'node:test' && imported?.name) names.add(imported.name.text)
-    if (imported?.namedBindings && ts.isNamedImports(imported.namedBindings)) {
-      for (const binding of imported.namedBindings.elements) {
-        if (['it', 'test'].includes((binding.propertyName ?? binding.name).text)) names.add(binding.name.text)
+    const bindings = imported?.namedBindings
+    if (bindings && ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text)
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const binding of bindings.elements) {
+        if (testExports.has((binding.propertyName ?? binding.name).text)) names.add(binding.name.text)
       }
     }
   }
   function registration(expression) {
     if (ts.isIdentifier(expression)) return names.has(expression.text)
     if (ts.isPropertyAccessExpression(expression)) {
-      return modifiers.has(expression.name.text) && registration(expression.expression)
+      const target = expression.expression
+      const name = expression.name.text
+      return modifiers.has(name) && registration(target)
+        || testExports.has(name) && ts.isIdentifier(target) && namespaces.has(target.text)
     }
     return false
   }

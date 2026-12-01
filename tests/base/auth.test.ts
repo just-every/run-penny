@@ -194,7 +194,7 @@ it('[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an 
  expect(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind('raced@example.test').first()).toBeNull()
 })
 
-it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations can bootstrap without mail and refuse development mail',async()=>{
+it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations refuse development mail and owners retain one-time sign-in with mail off',async()=>{
  const app=createPennyApi()
  for(const PENNY_ENVIRONMENT of ['preview','production']){
   if(PENNY_ENVIRONMENT==='production'){await reset();await applyD1Migrations(env.DB,inject('migrations'))}
@@ -217,11 +217,9 @@ it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations can bootstr
   expect((await app.fetch(post('/api/auth/magic-link',{email:'owner@penny.invalid'}),invalid)).status).toBe(503)
   expect(await env.DB.prepare('SELECT count(*) n FROM rer_mail_development_outbox').first('n')).toBe(0)
  }
-})
-
-it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the owner signs in once with the grant `rer signin` writes',async()=>{
- const claimed=await owner(),off={...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined} as typeof env
- const app=createPennyApi(),send=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.7',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),off)
+ // Keep using the production installation after explicitly switching mail off.
+ const off={...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined} as typeof env
+ const send=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',redirect:'manual',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.7',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),off)
  messages.length=0
  expect((await send('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
  expect((await send('/api/public/identity/email',{email:'visitor@example.test',displayName:'Visitor'})).status).toBe(503)
@@ -237,5 +235,4 @@ it('[BASE-ACCESS-001] mail off (MAIL_PROVIDER=none): no link is mailed, and the 
  expect((await send('/api/auth/session',undefined,{Cookie:cookie})).status).toBe(200)
  expect((await send('/api/operator/moderation',undefined,{Cookie:cookie})).status).toBe(200)
  expect((await send('/auth/owner-signin',{token})).status).toBe(400)
- expect(claimed.Cookie).toBeTruthy()
 })

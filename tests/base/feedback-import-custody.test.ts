@@ -191,9 +191,9 @@ it("[IMP-003 IMP-005 DATA-001 DATA-003] saved-history archives preserve original
   for(const table of Object.keys(saved.archive.tables).filter(name=>name.startsWith('ik_')||name.startsWith('feedback_import_')))expect(exported.archive.tables[table],table).toEqual(saved.archive.tables[table])
   const receipt=await call(importPath+'/jobs/'+job.id+'/receipt',undefined,restoredOperator);expect(receipt.status,await receipt.clone().text()).toBe(200);expect(await receipt.json()).toMatchObject({phase:'completed',effects:{mail:0,notifications:0}})
  }
- // Resume paged erasure of oversized legacy history without duplicate effects.
- {
-  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+},120000)
+
+it('[DATA-003 IMP-005] paged legacy import erasure resumes after interruption without applying effects twice',async()=>{
   const {ideasFeedbackFixture,populateFeedback}=await import('./feedback-import-fixture')
   // A legacy job keeps its mapper input beside the normalized plan: a profiles
   // file near the per-file limit becomes a plan of about twenty megabytes.
@@ -245,5 +245,4 @@ it("[IMP-003 IMP-005 DATA-001 DATA-003] saved-history archives preserve original
   for(let step=0;step<50&&undo.status===200&&(await undo.clone().json() as {state:string}).state!=='undone';step++)undo=await call(importPath+'/jobs/'+job.id+'/undo',{},operator)
   expect(undo.status,await undo.clone().text()).toBe(200);expect(await undo.json()).toMatchObject({state:'undone'})
   expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters').first('n')).toBe(0)
- }
-},180000)
+},300000)

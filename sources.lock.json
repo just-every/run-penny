@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e3921a4d5100795a659a0f255ae1438c56df061bd4b6d8e9f67749f65cf8e013",
+      "sha256": "af09b9262f2bb02d08e06e9233a70a1910fc77c4459c8254c06d58d5b2a87d81",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4302,7 +4302,7 @@
       "executable": false
     },
     "scripts/check-test-budget.mjs": {
-      "sha256": "d4c658ef086749a6447eb581bd9edf82ad805c322e4791528b76dfecfc1384d7",
+      "sha256": "c5ca600c333410ff9e3749c0cadbcc891e77acf5906bc37d462cbda84ecdb027",
       "executable": false
     },
     "scripts/ci/chromium-apt-attempt.mjs": {
@@ -8442,7 +8442,7 @@
       "executable": false
     },
     "tests/base/auth.test.ts": {
-      "sha256": "1f999bb0bdbb27c43b0c3f1086d63dfbdb86c48871c8e6da77d84809724c2351",
+      "sha256": "57aaf602374086e3dfbb1c3105af7c2ec28dad94997ace2f05943ee85ace22a4",
       "executable": false
     },
     "tests/base/board-categories.test.ts": {
@@ -8502,7 +8502,7 @@
       "executable": false
     },
     "tests/base/feedback-import-custody.test.ts": {
-      "sha256": "b1dc616782d35be2410968eae2c56c4a307acc3e38645123cd515fc882ef9e8f",
+      "sha256": "91e40be12fdd15e9fa0882ff4b98b3ee643ad0fc6a49774ad5852ae74426b4dd",
       "executable": false
     },
     "tests/base/feedback-import-fixture.ts": {
