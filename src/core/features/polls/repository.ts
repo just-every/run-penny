@@ -1,10 +1,11 @@
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createUlid } from '@/core/shared/ulid'
 import { NativeError } from '../auth/native-tokens'
+import { dataOperationInProgress } from '../data/operation-in-progress'
 import { audit } from '../decisions/write-support'
 import { currentReleasePredicate } from '../releases/public-read-repository'
 import { publicRequestPredicate } from '../requests/publication-predicate'
-import type { RequesterReference } from '../requests/lifecycle-types'
+import { RequestLifecycleError, type RequesterReference } from '../requests/lifecycle-types'
 import { requesterWrite } from '../requests/write-admission'
 import { requesterInSegment } from '../segments/repository'
 import type { PollInput } from './input'
@@ -14,7 +15,7 @@ const targets = {
  requests: {
   key: 'request_id',
   publicFrom: `requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
-   WHERE b.archived_at IS NULL AND ${publicRequestPredicate}`,
+   WHERE ${publicRequestPredicate}`,
  },
  releases: {
   key: 'release_id',
@@ -87,12 +88,18 @@ export async function submitPollAnswer(database: DatabaseConnection, identity: R
  const db = database.binding, poll = await readPublicPoll(db, kind, slug)
  if (!poll || poll.id !== pollId) throw new NativeError('poll_closed', 409)
  if (choice >= poll.choices.length) throw new NativeError('validation_failed', 400)
- await requesterWrite(database, identity, [
-  db.prepare(`INSERT INTO penny_poll_answers(poll_id,requester_id,choice,updated_at) VALUES(?,?,?,?)
-   ON CONFLICT(poll_id,requester_id) DO UPDATE SET choice=excluded.choice,updated_at=excluded.updated_at
-   WHERE choice<>excluded.choice`).bind(poll.id, identity.requesterId, choice, new Date().toISOString()),
- ], {
-  sql: `EXISTS(SELECT 1 FROM penny_polls WHERE id=? AND closed_at IS NULL AND ${targets[kind].key}=(${publicTarget(kind)}))`,
-  values: [poll.id, slug],
- })
+ try {
+  await requesterWrite(database, identity, [
+   db.prepare(`INSERT INTO penny_poll_answers(poll_id,requester_id,choice,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(poll_id,requester_id) DO UPDATE SET choice=excluded.choice,updated_at=excluded.updated_at
+    WHERE choice<>excluded.choice`).bind(poll.id, identity.requesterId, choice, new Date().toISOString()),
+  ], {
+   sql: `EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
+    AND EXISTS(SELECT 1 FROM penny_polls WHERE id=? AND closed_at IS NULL AND ${targets[kind].key}=(${publicTarget(kind)}))`,
+   values: [poll.id, slug],
+  })
+ } catch (error) {
+  if (error instanceof RequestLifecycleError) throw await dataOperationInProgress(db) ?? error
+  throw error
+ }
 }

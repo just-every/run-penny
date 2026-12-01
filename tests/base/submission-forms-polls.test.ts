@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
 import { createUlid } from '@/core/shared/ulid'
 import { opaqueToken } from '@/core/features/auth/native-tokens'
 import type { FormDefinition, Question } from '@/core/features/submission-forms/questions'
-import { call, env, messages, requester } from './support'
+import type { Archive, ErasureJournal } from '@/core/features/data/archive'
+import { call, env, messages, owner, requester } from './support'
 import { graph } from './notification-regression-fixture'
 import { releaseGraph } from './release-fixture'
 import { explicitConsentBoard } from './explicit-consent-board'
@@ -162,4 +163,48 @@ it('[CAP-018] request and release polls accept verified responses and expose onl
  const exported = await json<{ archive: { tables: { penny_polls: unknown[]; penny_poll_answers: unknown[] } } }>('/api/operator/data/export', undefined, g.operator)
  expect(exported.archive.tables.penny_polls).toHaveLength(2)
  expect(exported.archive.tables.penny_poll_answers).toHaveLength(4)
+})
+
+it('[CAP-018 DATA-001 DATA-003] poll and form rows round trip, poll answers respect maintenance and requester custody', async () => {
+ const g = await graph()
+ const q = question('Private process', 'text')
+ const form = await json<FormDefinition>(settings, { revision: null, questions: [q] }, g.operator, 'PUT')
+ const submission = await json<{ slug: string }>('/api/public/requests', {
+  title: 'A new process', description: 'A customer requests a simpler process.', boardSlug: 'regression',
+  idempotencyKey: crypto.randomUUID(), formRevision: form.revision, answers: { [q.id]: privateAnswer },
+ }, g.person, 'POST', 201)
+ const pollPath = `/api/operator/requests/${g.requests[0].slug}/polls`
+ const publicPath = `/api/public/requests/${g.requests[0].slug}/poll`
+ const poll = await json<{ id: string }>(pollPath, { prompt: 'Use this workflow?', choices: ['Yes', 'Later'] }, g.operator, 'POST', 201)
+ const other = await requester('Second poll respondent')
+ const otherId = await env.DB.prepare('SELECT id FROM requesters WHERE display_name=?').bind('Second poll respondent').first<string>('id')
+ const sourceId = g.recipient.requesterId
+ const answer = (who: Headers, choice: number) => call(publicPath, { pollId: poll.id, choice }, who)
+ expect((await answer(other, 0)).status).toBe(204)
+ expect((await answer(g.person, 1)).status).toBe(204)
+ await env.DB.prepare("UPDATE data_state SET phase='locked' WHERE singleton=1").run()
+ try { expect((await answer(other, 1)).status).toBe(409) }
+ finally { await env.DB.prepare("UPDATE data_state SET phase='idle' WHERE singleton=1").run() }
+ await json(`/api/operator/requesters/${sourceId}/merge`, { targetRequesterId: otherId }, g.operator)
+ const report = await json(pollPath, undefined, g.operator)
+ expect(report).toMatchObject({ polls: [{ id: poll.id, totals: [0, 1] }] })
+ const submissionPath = `/api/operator/requests/${submission.slug}/polls`
+ const answerReport = await json(submissionPath, undefined, g.operator)
+ const exported = await json<{ archive: Archive; journal: ErasureJournal }>('/api/operator/data/export', undefined, g.operator)
+
+ await reset(); await applyD1Migrations(env.DB, inject('migrations'))
+ const destination = await owner()
+ await json('/api/operator/data/import', exported, destination)
+ const restored = await json<{ archive: Archive }>('/api/operator/data/export', undefined, destination)
+ for (const table of ['penny_board_submission_forms', 'penny_submission_answers', 'penny_polls', 'penny_poll_answers']) {
+  expect(exported.archive.tables[table]).toHaveLength(1)
+  expect(restored.archive.tables[table]).toEqual(exported.archive.tables[table])
+ }
+ expect(await json(pollPath, undefined, destination)).toEqual(report)
+ expect(await json(submissionPath, undefined, destination)).toEqual(answerReport)
+ expect(await json(settings, undefined, destination)).toMatchObject({ revision: form.revision, questions: [q] })
+
+ const root = { table: 'requesters', id: otherId }
+ const preview = await json<{ planHash: string; counts: Record<string, number> }>('/api/operator/data/erasure/preview', root, destination)
+ expect(preview.counts).toMatchObject({ penny_submission_answers: 1, penny_poll_answers: 1 })
 })

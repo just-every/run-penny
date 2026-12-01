@@ -5,6 +5,7 @@ import { parseInput } from '../auth/native-routes'
 import { NativeError } from '../auth/native-tokens'
 import { ownerMutation } from '../auth/owner-mutation'
 import { requireRequesterIdentity } from '../auth/requester'
+import { dataOperationInProgress } from '../data/operation-in-progress'
 import { integrationOperator } from '../integrations/destinations'
 import { limitPublicWrite } from '../requests/mutation-boundaries'
 import { listSegments } from '../segments/repository'
@@ -32,6 +33,8 @@ export function registerPollRoutes(app: Hono<OperatorMutationEnvironment>) {
   app.post(publicPath, async c => {
    c.header('Cache-Control', 'no-store')
    const runtime = c.get('runtime'), input = await parseInput(c.req.raw, pollAnswer)
+   const maintenance = await dataOperationInProgress(runtime.database.binding)
+   if (maintenance) throw maintenance
    await limitPublicWrite(runtime, c.req.raw)
    const identity = await requireRequesterIdentity(runtime, c.req.raw)
    await limitPublicWrite(runtime, c.req.raw, identity.requesterId)
