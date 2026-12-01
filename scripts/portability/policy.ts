@@ -11,7 +11,7 @@ import { validateLearningArchive } from '../../src/core/features/learning/archiv
 import { GRANT_REVOCATION_CHECKPOINT } from '../../src/core/features/learning/journal'
 import { excludedTable, type ArchivePolicy } from '@runeditrun/rer/modules/portability'
 import inventory from '../../src/core/features/data/schema-inventory.json'
-import { normalize, validateNativeIdentity, canonical, hash as digest, DATA_LIMITS, type Row, type ErasureJournal } from '../../src/core/features/data/archive'
+import { archiveAttachments, normalize, validateNativeIdentity, canonical, hash as digest, DATA_LIMITS, type Row, type ErasureJournal } from '../../src/core/features/data/archive'
 import { validateFeedbackArchive } from '../../src/core/features/imports/archive-custody'
 export const refuse = (reason: string): never => { throw new Error(reason) }
 /** `rer import --journal LATER_ARCHIVE`: the later archive's Penny journal must continue this
@@ -34,7 +34,7 @@ export function policy(journal: ErasureJournal): ArchivePolicy {
     // Restore replaces them with the archive's choices.
     replaceableTables: ['penny_triage_settings','data_state','penny_status_roadmap_settings','penny_mail_identity'],
     requiredConfiguration: ['OPERATOR_EMAIL', 'AUTH_SECRET', 'SETUP_TOKEN', 'APP_ORIGIN', 'MAIL_PROVIDER', 'MAIL_FROM'],
-    // Penny validates references across both attachment tables before exposing an archive and before restore.
+    // Penny validates original-file references before exposing an archive and before restore.
     buckets: { FILES: {} },
     exportRow: (table, row) => normalize(table, productRow(row)),
     async validateStaged({ db, tables, read, manifest }) {
@@ -47,8 +47,7 @@ export function policy(journal: ErasureJournal): ArchivePolicy {
       if (records.length > LOCAL_DATA_LIMITS.rows || new TextEncoder().encode(canonical(records)).byteLength > LOCAL_DATA_LIMITS.recordBytes) refuse('archive_limit')
       validateNativeIdentity(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateCategoryArchive(data); validateMailIdentityArchive(data); validateFeedbackArchive(data); await validateLearningArchive(data)
       if (data.request_attachment_uploads.length || data.evidence_attachment_uploads.length) refuse('unfinished_attachment_uploads')
-      if(data.release_attachments.some(row=>row.state==='writing'))refuse('unfinished_attachment_uploads')
-      const attachments=[...data.attachments,...data.release_attachments]
+      const attachments=archiveAttachments(data)
       if (manifest.payloads.length || manifest.objects.length !== attachments.length || manifest.objects.some(object => object.bucket !== 'FILES' || !attachments.some(row => row.storage_key === object.key))) refuse('invalid_archive_files')
       let fileBytes = 0
       for (const attachment of attachments) {

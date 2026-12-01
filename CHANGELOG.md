@@ -1,7 +1,15 @@
 # Changelog
 
 ## Unreleased
+
+- Append feedback routing, inbox suggestions and portal branding as migrations 0130–0132, preserving earlier migration bytes. The preceding supported JSON backup still restores with the added tables empty and existing branding carried forward. Group related test cases and reuse the signed-in Feedback settings browser journey to stay within the 200-test cap.
 - Share and export the applied roadmap filters and page, including saved view facets. The signed-in share and CSV keep the same title, summary and stage projection.
+
+- Owners and admins can discard stopped branding uploads from Portal branding settings. Discarding clears the unfinished file and reservation so archives can resume, while the selected brand and published versions stay available.
+- Request erasure preserves independently owned portal branding, even when a historical request ID appears inside a brand asset's storage key. Branding text still participates in private-copy checks.
+
+- Owners and admins can save the portal company name, HTTPS website, light, dark or system theme, square company logo and favicon from Feedback settings. The next signed-out page load uses the saved brand, including the browser tab. Migration 0132 preserves existing branding and adds the versioned R2 asset catalogue. Apply migrations before serving the new source, and retain the additive schema on source rollback. The browser journey covers both widths, the default portal header and unchanged branding after refused uploads, including a truncated PNG. Native route tests cover populated upgrade and repeat, write permissions, and refusal of an archive whose favicon points to a logo. Native and local command restore tests cover exact image bytes and appearance settings. INT-007, INT-008 and INT-009 record the remaining cross-surface and role coverage.
+
 
 - Inbox suggestions match the full captured excerpt. Suggestion links between portal submissions preserve each submission's own withdrawal and erasure custody. The Worker journey compares all dismissal fields and the evidence link after archive restore.
 

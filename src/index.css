@@ -101,3 +101,32 @@ select:not([multiple],[size]:not([size="1"])):disabled { --rer-select-ink: color
     padding-inline-end: var(--field-inset, 0.75rem);
   }
 }
+
+/* Keep customer-selected color schemes inside the portal. */
+.public-portal {
+  --paper: light-dark(#faf7ef, #181916);
+  --ink: light-dark(#20211f, #f2eee5);
+  --soft: light-dark(#474a4e, #ded9ce);
+  --muted: light-dark(#66655f, #bcb5a9);
+  --line: light-dark(#d6cbbb, #555148);
+  --sand: light-dark(#f1e2c8, #423729);
+  --copper-text: light-dark(#ad4a1f, #eeac87);
+  --color-penny-paper: var(--paper);
+  --color-penny-ink: var(--ink);
+  --color-penny-soft: var(--soft);
+  --color-penny-muted: var(--muted);
+  --color-penny-line: var(--line);
+  --color-penny-sand: var(--sand);
+  --color-penny-card: light-dark(#fdfbf6, #252620);
+  --color-penny-column: light-dark(#fff, #252620);
+  --color-penny-line-strong: light-dark(#8f8270, #928779);
+  --color-penny-accent: light-dark(var(--penny-brand-accent), color-mix(in srgb, var(--penny-brand-accent) 25%, white));
+  --color-penny-accent-dark: light-dark(#8c3a17, #f0b598);
+  --color-penny-moss: light-dark(#4a6741, #c0d8aa);
+  --color-penny-danger: light-dark(#a3352a, #ffc0b7);
+  --color-penny-moss-wash: light-dark(#e3e8dc, #34422d);
+  --color-penny-danger-wash: light-dark(#f3dcd6, #502b26);
+}
+
+.public-portal.portal-theme-dark { color-scheme: dark; }
+.public-portal.portal-theme-system { color-scheme: light dark; }

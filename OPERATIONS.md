@@ -116,6 +116,10 @@ including detached children that changed directory or outlived their leader; an
 unverifiable owned process is a visible cleanup failure. The summary names the
 private command log.
 
+### Interrupted portal branding uploads
+
+A stopped logo or favicon upload can leave a reservation and an unfinished write in the installation's file store. The current portal brand stays live. Exports refuse until the upload is resolved. Once the original upload has stopped, an owner or admin can open **Settings → Portal branding**, confirm the upload has stopped and discard it. This removes only the listed unfinished uploads and leaves published versions available.
+
 ## Owner-account hosting
 
 Owner-account hosting requires `CLOUDFLARE_ACCOUNT_ID` and
@@ -311,7 +315,11 @@ entry and its shipped guide bytes.
 Settings stores scoped API key hashes and installation-private webhook/tracker
 configuration. Use docs/API.md, docs/INTEGRATIONS.md and docs/TRACKERS.md for
 actual routes, selected events, signing protocols and safe reconciliation.
-Native owners configure public description/accent/logo through Settings.
+Native owners and admins configure the public company name, description, accent,
+HTTPS website, theme, logo and favicon in **Feedback settings → Portal branding**.
+Apply additive migration `0132_portal_brand_assets.sql` before serving this
+version. Product archives retain the selected appearance and original image bytes.
+Keep the expanded schema during a source rollback.
 
 Outbound delivery requires the optional `PENNY_EGRESS` enforcing RPC binding:
 Base's egress service (`base/modules/egress-service`), deployed by the owner and

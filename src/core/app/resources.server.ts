@@ -6,6 +6,7 @@ import { createPennyRuntime } from './runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
 import { failureSummary } from './failure-log'
+import { publicBrandingPath } from '@/core/features/settings/portal-brand'
 import { operatorSnapshot } from './operator-snapshot.server'
 import { roadmapShareApi, roadmapSharePath } from '@/core/features/roadmap/share-view'
 
@@ -36,6 +37,7 @@ async function signInResources(): Promise<Resources> {
 export function publicResources(href: string): Promise<Resources> {
   const url = new URL(href, 'https://document.invalid')
   const path = url.pathname.replace(/\/$/, '') || '/'
+  if (path === '/portal') return read([publicBrandingPath])
   if (path === '/signin') return signInResources()
   if (path === '/' || path === '/portal/feedback') {
     const query = new URLSearchParams()
@@ -49,7 +51,7 @@ export function publicResources(href: string): Promise<Resources> {
     const category=url.searchParams.get('category')
     if(category)query.set('category',category)
     if (sort === 'votes' || sort === 'recent' || sort==='newest' || sort==='trending') query.set('sort', sort)
-    return read([`/api/public/requests${query.size ? `?${query}` : ''}`, '/api/public/boards'])
+    return read([`/api/public/requests${query.size ? `?${query}` : ''}`, '/api/public/boards', ...(path === '/' ? [publicBrandingPath] : [])])
   }
   if (path === '/portal/feedback/new') return read(['/api/public/boards', '/api/auth/capabilities'])
   if (/^\/portal\/roadmap\/[a-z0-9-]+$/.test(path)) return read([path.replace('/portal/roadmap/', '/api/public/roadmap/')])

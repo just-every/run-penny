@@ -6,6 +6,7 @@ import type { Row, Table } from './archive'
 export const previousProductSchema = '7dee83562b69dcada226132d6bfb561836b6e5ca262a3e7b1ebae85201629003'
 
 const addedTables = new Set([
+ 'penny_portal_brand_assets',
  'penny_evidence_suggestion_dismissals',
  'penny_feedback_rules', 'penny_feedback_capture_boards',
  'penny_saved_views', 'penny_published_edits', 'penny_published_roadmap_edits',
@@ -17,6 +18,7 @@ const addedTables = new Set([
 ])
 
 const addedColumns: Record<string, Row> = {
+ penny_portal_branding: {company_name:null, website_url:null, theme:'light', logo_id:null, favicon_id:null},
  attachments: {publication_withdrawn_at:null, comment_id:null},
  boards: {moderation_mode:'hold'},
  releases: {notify_subscribers:1},

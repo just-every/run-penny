@@ -173,6 +173,7 @@ it.each([
   await applyD1Migrations(env.DB, migrations)
   const session = await owner()
   await json('/api/operator/boards', session, { slug: 'prior', name: 'Prior work', visibility: 'public' }, 201)
+  await env.DB.prepare("INSERT INTO penny_portal_branding(singleton,description,accent,show_logo,updated_at) VALUES(1,'Previous portal copy','#173c2b',0,1)").run()
   const prior = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
   const { sha256, ...body } = prior.archive
   expect(sha256).toBe(await hash(body))
@@ -196,5 +197,9 @@ it.each([
   const restored = await json<{ archive: Archive }>(archivePath, destination)
   expect(restored.archive.tables.boards).toEqual(body.tables.boards.map(row=>({...row,moderation_mode:'hold'})))
   expect(restored.archive.tables.penny_saved_views).toEqual([])
+  expect(restored.archive.tables.penny_portal_branding).toEqual(body.tables.penny_portal_branding.map(row=>({
+    ...row, company_name:null, website_url:null, theme:'light', logo_id:null, favicon_id:null,
+  })))
+  expect(restored.archive.tables.penny_portal_brand_assets).toEqual([])
 }]
 ] as const)('%s', async (_name, run) => { await run() })

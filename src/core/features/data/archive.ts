@@ -12,6 +12,7 @@ import {validateDiscordArchive} from '../discord/archive'
 import {assertOriginalFiles} from './original-files'
 import { validateCategoryArchive } from '../categories/archive'
 import {validateMailIdentityArchive} from '../settings/mail-identity-archive'
+import {validateBrandingArchive} from '../settings/branding-archive'
 import {validateLearningArchive} from '../learning/archive'
 import {learningErasureStatements} from '../learning/privacy'
 import {GRANT_REVOCATION_CHECKPOINT} from '../learning/journal'
@@ -172,8 +173,7 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
   if(await eraseExportedSourceOptions(db,id,data,authority)){data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)}
   if(data.request_attachment_uploads?.length||data.evidence_attachment_uploads?.length)fail('unfinished_attachment_uploads')
   const journal=await readErasureJournal(db)
-  if(data.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
-  const attachments=[...data.attachments,...data.release_attachments]
+  const attachments=archiveAttachments(data)
   await assertOriginalFiles(db,bucket)
   const files:Archive['files']=[];let total=0
   for(const attachment of attachments){
@@ -187,6 +187,11 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
   const archive={...body,sha256:await hash(body)};if(new TextEncoder().encode(canonical(archive)).byteLength>DATA_LIMITS.archiveBytes)fail('archive_limit',413)
   await finish(db,id,'complete',authority);return {archive,journal}
  }catch(error){await finish(db,id,'aborted');throw error}
+}
+export function archiveAttachments(data:Record<string,Row[]>):Row[]{
+ if(data.release_attachments.some(row=>row.state==='writing')||data.penny_portal_brand_assets.some(row=>row.state!=='published'))fail('unfinished_attachment_uploads')
+ validateBrandingArchive(data)
+ return [...data.attachments,...data.release_attachments,...data.penny_portal_brand_assets]
 }
 async function bytesHash(bytes:Uint8Array):Promise<string>{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as Uint8Array<ArrayBuffer>))].map(value=>value.toString(16).padStart(2,'0')).join('')}
 // The migration seeds roadmap defaults before any business data exists; an
@@ -221,8 +226,7 @@ async function validated(db:D1Database,value:unknown,journalValue:unknown):Promi
  }
  // Tombstones compare opaque primary-key hashes, never original private wording.
  for(const item of journal.tombstones){if(item.table_name===GRANT_REVOCATION_CHECKPOINT)continue;const table=sourceTables.find(table=>table.name===item.table_name);if(!table)fail('unsupported_journal_schema');for(const row of data[table.name])if(await hash([journal.origin,table.name,rowKey(table,row)])===item.key_hash)fail('erased_archive_record')}
- if(data.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
- const attachments=[...data.attachments,...data.release_attachments]
+ const attachments=archiveAttachments(data)
  const files=new Map(archive.files.map(file=>[file.key,file]));if(files.size!==archive.files.length||files.size!==attachments.length)fail('invalid_archive_files',400)
  let total=0;const bytes:Uint8Array[]=[]
  for(const file of archive.files){

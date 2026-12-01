@@ -7,6 +7,7 @@ import { mkdtemp, mkdir, cp, symlink, readFile, writeFile, rm, stat } from 'node
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { getPlatformProxy } from 'wrangler'
 import { currentClauseGraph } from '../data/current-clause-graph.mjs'
@@ -15,6 +16,14 @@ import { waitForLocalCapacity } from '../browser/local-resource-limits.mjs'
 const execute = promisify(execFile)
 const archiveRows = archive => archive.filter(item => item.kind === 'part').flatMap(part => part.items).filter(item => item.kind === 'row')
 const tableCounts = archive => archiveRows(archive).reduce((counts,item) => ({...counts,[item.table]:(counts[item.table]??0)+1}),{})
+const brandImages = [
+  { id: 'bdd0156d-9a58-4e87-a917-fcb6d51923a2', kind: 'logo', drawing: '<rect width="16" height="16"></rect>' },
+  { id: 'a4e67644-e306-49ad-be22-2e0449f7440a', kind: 'favicon', drawing: '<circle cx="8" cy="8" r="8"></circle>' },
+].map(({ id, kind, drawing }) => ({ id, kind, key: `portal-brand/${id}`, bytes: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${drawing}</svg>` }))
+const branding = {
+  company_name: 'Local backup company', description: 'Review feedback', accent: '#173c2b', show_logo: 0,
+  website_url: 'https://local-backup.example/', theme: 'system', logo_id: brandImages[0].id, favicon_id: brandImages[1].id,
+}
 
 // The nightly journey includes rer's mandatory capacity admission waits (up to
 // twenty minutes on the shared host), in addition to its ten-minute CLI budget.
@@ -24,7 +33,7 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
   const source = resolve(new URL('../../', import.meta.url).pathname)
   const installation = async destination => {
     await mkdir(destination)
-    for (const path of ['scripts','base','src','migrations','wrangler.jsonc','package.json','OPERATIONS.json','OPERATIONS.md','ACCEPTANCE.md','rer-setup.json','tsconfig.json','tsconfig.app.json','.node-version']) await cp(join(source,path),join(destination,path),{recursive:true})
+    for (const path of ['scripts','base','src','migrations','wrangler.jsonc','package.json','seed.json','OPERATIONS.json','OPERATIONS.md','ACCEPTANCE.md','rer-setup.json','tsconfig.json','tsconfig.app.json','.node-version']) await cp(join(source,path),join(destination,path),{recursive:true})
     await symlink(join(source,'node_modules'),join(destination,'node_modules'),'dir')
   }
   await installation(root)
@@ -58,6 +67,13 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
     ])
     await db.prepare("INSERT INTO attachments(id,request_id,storage_key,original_filename,content_type,byte_size,public_state,created_at,updated_at) VALUES('a','r','original','original.txt','text/plain',14,'operator_only','2026-10-10','2026-10-10')").run()
     await files.put('original','original bytes',{httpMetadata:{contentType:'text/plain'}})
+    for (const { id, kind, key, bytes } of brandImages) {
+      const digest = createHash('sha256').update(bytes).digest('hex')
+      await db.prepare("INSERT INTO penny_portal_brand_assets VALUES(?,?,?,'image/svg+xml',?,?,'published')").bind(id, kind, key, Buffer.byteLength(bytes), digest).run()
+      await files.put(key, bytes, { httpMetadata: { contentType: 'image/svg+xml' } })
+    }
+    const fields = Object.keys(branding)
+    await db.prepare(`INSERT INTO penny_portal_branding(singleton,updated_at,${fields.join(',')}) VALUES(1,1,${fields.map(() => '?').join(',')})`).bind(...Object.values(branding)).run()
     await db.prepare("INSERT INTO penny_integration_events(id,event,request_id,created_at,held) VALUES('event','request.created','r',1,0)").run()
   } finally {await proxy.dispose()}
   await writeFile(join(root,'.dev.vars'),'OPERATOR_EMAIL=source-owner@penny.invalid\nWORKSPACE_TIMEZONE=UTC\n',{mode:0o600})
@@ -65,7 +81,7 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
   await writeFile(join(root,'.rer/deploy/retained'),'deployment receipt')
   await run(__rerTestEntryArgs([__rerTestEntry,'export','--output','exports/first.rer']))
   const first=(await readFile(join(root,'exports/first.rer'),'utf8')).trim().split('\n').map(JSON.parse)
-  assert.equal(first[0].objects.length,2)
+  assert.equal(first[0].objects.length,2 + brandImages.length)
   const records=archiveRows(first)
   const expectedCounts={evidence_versions:2,attachments:2,decision_revisions:2,decision_evidence_snapshots:2,decision_bet_snapshots:3,release_versions:2,release_outcomes:2,decision_reviews:1,decision_review_notifications:1,requester_update_permissions:2,penny_scorecards:1,penny_scorecard_versions:1,penny_scorecard_scores:1}
   for(const [table,count] of Object.entries(expectedCounts))assert.equal(records.filter(item=>item.table===table).length,count,`${table} is included with complete history`)
@@ -94,6 +110,13 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
       assert.equal((await db.prepare("SELECT held FROM penny_integration_events WHERE id='event'").first()).held,1)
       assert.equal(await (await files.get('original')).text(),'original bytes')
       assert.deepEqual(new Uint8Array(await (await files.get('prior-original')).arrayBuffer()),originalBytes)
+      const fields = Object.keys(branding).join(',')
+      assert.deepEqual(await db.prepare(`SELECT ${fields} FROM penny_portal_branding WHERE singleton=1`).first(), branding)
+      for (const { key, bytes } of brandImages) {
+        const image = await files.get(key)
+        assert.equal(image.httpMetadata.contentType, 'image/svg+xml')
+        assert.equal(await image.text(), bytes)
+      }
       assert.equal(await db.prepare("SELECT state FROM decision_review_notifications WHERE id='current-review-notification'").first('state'),'held')
       assert.equal(await db.prepare("SELECT delivery_state FROM notification_outbox WHERE id='current-delivery'").first('delivery_state'),'unknown')
       assert.ok(await db.prepare("SELECT revoked_at FROM native_requester_sessions WHERE id='prior-requester-session'").first('revoked_at'),'restored requester capability is revoked')
@@ -136,7 +159,7 @@ test('[DATA-001 DATA-003] local CLI restores original files and held effects int
   const second=(await readFile(join(root,'exports/second.rer'),'utf8')).trim().split('\n').map(JSON.parse)
   assert.deepEqual(tableCounts(second),tableCounts(first))
   assert.equal(first.at(-1).contentHash,second.at(-1).contentHash,'equivalent domain rows and original bytes survive the public command round trip')
-  console.log(JSON.stringify({scope:'literal rer export/reset/import/export',populatedClauseTables:expectedCounts,originalFiles:2,completeTableCountsEqual:true,contentHashEqual:true,restoredReviewMail:'held',restoredCorrectionDelivery:'unknown',sourceAuthorityExcluded:true,destinationAuthorityPreserved:true,erasureJournalEqual:true}))
+  console.log(JSON.stringify({scope:'literal rer export/reset/import/export',populatedClauseTables:expectedCounts,originalFiles:2+brandImages.length,completeTableCountsEqual:true,contentHashEqual:true,restoredReviewMail:'held',restoredCorrectionDelivery:'unknown',sourceAuthorityExcluded:true,destinationAuthorityPreserved:true,erasureJournalEqual:true}))
   await writeFile(join(root,'erase-restored.ts'), `import {getPlatformProxy} from 'wrangler';
 import { planErasure } from './src/core/features/data/archive'
 import { eraseEntity } from './src/core/features/data/operations';
@@ -153,5 +176,10 @@ if((await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AN
   await assert.rejects(run(__rerTestEntryArgs([__rerTestEntry,'import','--input','exports/first.rer','--journal','exports/after-erasure.rer','--yes'])),/erasure_epoch/)
   await run(__rerTestEntryArgs([__rerTestEntry,'import','--input','exports/after-erasure.rer','--journal','exports/after-erasure.rer','--yes']))
   const restored=await open()
-  try { assert.equal(await restored.env.DB.prepare("SELECT COUNT(*) n FROM requests WHERE id='r'").first('n'),0,'the erased request stays erased') } finally { await restored.dispose() }
+  try {
+    const { DB: db, FILES: files } = restored.env
+    assert.equal(await db.prepare("SELECT COUNT(*) n FROM requests WHERE id='r'").first('n'),0,'the erased request stays erased')
+    assert.deepEqual(await db.prepare(`SELECT ${Object.keys(branding).join(',')} FROM penny_portal_branding WHERE singleton=1`).first(), branding)
+    for (const { key, bytes } of brandImages) assert.equal(await (await files.get(key)).text(), bytes)
+  } finally { await restored.dispose() }
 })

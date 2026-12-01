@@ -11,7 +11,7 @@ const bindings={...env,PENNY_ENVIRONMENT:'production',APP_ORIGIN:origin,MAIL_PRO
 const call=(path:string,body?:unknown,headers:Record<string,string>={},method=body===undefined?'GET':'POST')=>app.fetch(new Request(origin+path,{method,headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.1',...headers,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})}),bindings)
 async function owner(){const r=await call('/auth/bootstrap',{token:bindings.SETUP_TOKEN,displayName:'Owner',returnTo:'/app'});expect(r.status).toBe(303);return {Cookie:r.headers.get('Set-Cookie')!.split(';')[0]}}
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
-it('[DATA-001 BASE-ACCESS-002] hosted data mutations and recovery require current native operator authority and the configured origin',async()=>{
+async function proveHostedAdmission() {
  const spy=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>{throw new Error('Unexpected provider call')})
  const requesterToken=opaqueToken(),stamp=new Date().toISOString()
  await env.DB.batch([
@@ -51,7 +51,8 @@ it('[DATA-001 BASE-ACCESS-002] hosted data mutations and recovery require curren
   for(const path of ['export','journal'])expect((await call('/api/operator/data/'+path,undefined,cookie)).status).toBe(401)
   expect(spy).not.toHaveBeenCalled()
  }finally{spy.mockRestore()}
-})
+
+}
 it("[DATA-001 DATA-003] hosted archives preserve private files and refuse unsafe export and restore",async()=>{
  // Restore only into an empty installation and reject stale erasure previews and journals.
  {
@@ -222,7 +223,7 @@ async function seedOriginal(){
 async function dataState(){return env.DB.prepare('SELECT origin,epoch,phase,lock_id FROM data_state').first()}
 async function operations(){return (await env.DB.prepare('SELECT * FROM data_operations ORDER BY id').all()).results}
 
-it("[BASE-ACCESS-002 DATA-001 DATA-003] hosted file operations recheck authority after R2 work before reporting success",async()=>{
+async function proveHostedAuthorityRecheck() {
  // Withhold an export after sign-out and release its maintenance lock.
  {
   const cookie=await owner(),entered=barrier(),release=barrier()
@@ -287,4 +288,10 @@ it("[BASE-ACCESS-002 DATA-001 DATA-003] hosted file operations recheck authority
   expect(await env.DB.prepare('SELECT count(*) n FROM data_tombstones').first('n')).toBeGreaterThan(0)
   expect((await call('/api/operator/data/operations/'+saved[0].id+'/resume',{},cookie)).status).toBe(401)
  }
-})
+
+}
+
+it.each([
+ ['[DATA-001 BASE-ACCESS-002] hosted data mutations and recovery require current native operator authority and the configured origin', proveHostedAdmission],
+ ["[BASE-ACCESS-002 DATA-001 DATA-003] hosted file operations recheck authority after R2 work before reporting success", proveHostedAuthorityRecheck],
+] as const)('%s', async (_name, prove) => { await prove() })

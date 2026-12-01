@@ -7,13 +7,16 @@ export async function limitPublicWrite(runtime:PennyRuntime,request:Request,requ
   await takeRateLimit(runtime.database.binding,requesterId?'public_write_identity':'public_write_ip',requesterId??clientIp(request),requesterId?20:30,60000)
 }
 
-export async function readUploadForm(request:Request):Promise<FormData> {
-  const maximum=25*1024*1024
+export function readUploadForm(request:Request):Promise<FormData> {
+  return readMultipart(request,25*1024*1024,'attachment_invalid')
+}
+
+export async function readMultipart(request:Request,maximum:number,invalid:string):Promise<FormData> {
   const length=request.headers.get('Content-Length')
   if(length && Number(length)>maximum)throw new NativeError('request_too_large',413)
-  if(!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))throw new NativeError('attachment_invalid',400)
+  if(!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))throw new NativeError(invalid,400)
   const reader=request.body?.getReader()
-  if(!reader)throw new NativeError('attachment_invalid',400)
+  if(!reader)throw new NativeError(invalid,400)
   const chunks:Uint8Array<ArrayBuffer>[]=[]
   let size=0
   try {
@@ -25,7 +28,7 @@ export async function readUploadForm(request:Request):Promise<FormData> {
   const bytes=new Uint8Array(size);let offset=0
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
   const form=await new Response(bytes,{headers:{'Content-Type':request.headers.get('Content-Type')!}}).formData().catch(()=>null)
-  if(!form)throw new NativeError('attachment_invalid',400)
+  if(!form)throw new NativeError(invalid,400)
   return form
 }
 

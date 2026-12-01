@@ -1,7 +1,7 @@
 import {learningRedactions} from '../learning/erasure-scope'
 import {NativeError,digest} from '../auth/native-tokens'
 import {canonical,schema,checkSchemaHeaders,schemaPart,type TableHeader,type Row,type Cell,type Table} from './archive'
-import {readErasureFrontier,checkErasureRead,importCustody,type FrontierPage} from './erasure-read'
+import {readErasureFrontier,checkErasureRead,importCustody,installationBrandCopyColumns,type FrontierPage} from './erasure-read'
 import {checkClauseErasureEdges,expandClauseErasure,erasureFiles} from './erasure-dependencies'
 import {keptRequestWords,keptAuthor,keptRedaction,planRedactions,roadmapSearchWords,rowsKey} from './erasure-redaction'
 
@@ -112,6 +112,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
   for(const table of tables){
    if(['operators','operator_sessions','audit_entries','feedback_import_tombstones','host_identity_tombstones','ik_d1_erased_sources','ik_d1_erased_targets'].includes(table.name))continue
    const groups=foreignGroups(table.foreignKeys)
+   const brandColumns=installationBrandCopyColumns(table.name)
    for(const row of data[table.name]){
     if(marked(table,row))continue
     const references=(group:Table['foreignKeys'])=>selected[group[0].table]?.some(parent=>group.every(key=>row[key.from]!==null&&parent[key.to]===row[key.from]))
@@ -122,7 +123,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
      continue
     }
     const referenced=[...groups.values()].some(references)
-    const copied=Object.entries(row).filter(([column])=>!redacted(table.name,row,column)&&(table.name!=='learning_investigations'||!['native_evidence_ids_json','native_request_ids_json'].includes(column))).flatMap(([,value])=>strings(value)).some(text=>[...ids].some(id=>text.includes(id)))
+    const copied=!brandColumns&&Object.entries(row).filter(([column])=>!redacted(table.name,row,column)&&(table.name!=='learning_investigations'||!['native_evidence_ids_json','native_request_ids_json'].includes(column))).flatMap(([,value])=>strings(value)).some(text=>[...ids].some(id=>text.includes(id)))
     // Removing a saved query removes the copied personal terms without exposing its definition in the preview.
     const savedCopy=table.name==='penny_saved_views'&&[row.name,row.filters_json].flatMap(strings).some(text=>[...literals].some(literal=>text.includes(literal)))
     const address=(table.name==='evidence_items'&&(emails.has(String(row.named_speaker))||emails.has(String(row.admitted_sender))))||(table.name==='native_magic_links'&&emails.has(String(row.email)))||(table.name==='local_auth_outbox'&&emails.has(String(row.recipient)))
@@ -155,7 +156,20 @@ export function finishNativeScope(scope:NativeScope){
   (table==='roadmap_update_versions'&&row.published_at!==null&&['title','problem','body'].includes(column)))
  const copies:{table:string;key:string;columns:string[]}[]=[],redacted=learningRedactions(data,selected)
  const keptRow=(table:ErasureTable,row:Row)=>(kept[table.name]??[]).includes(row)
- for(const table of tables){if(['audit_entries','operators','operator_sessions'].includes(table.name))continue;for(const row of data[table.name]){if(marked(table,row))continue;const columns=Object.entries(row).filter(([column,value])=>!redacted(table.name,row,column)&&!(keptRow(table,row)&&column in keptRedaction)&&!['id','created_at','updated_at','token_hash','token','slug','storage_key','subject_hash','key_hash','body_hash'].includes(column)&&copyWords(table.name,column,value).some(text=>[...literals].some(literal=>text.includes(literal)&&!independentPublicPhrase(table.name,row,column,literal)))).map(([column])=>column);if(columns.length)copies.push({table:table.name,key:rowKey(table,row),columns})}}
+ for(const table of tables){
+  if(['audit_entries','operators','operator_sessions'].includes(table.name))continue
+  const brandColumns=installationBrandCopyColumns(table.name)
+  for(const row of data[table.name]){
+   if(marked(table,row))continue
+   const columns=Object.entries(row).filter(([column,value])=>
+    (!brandColumns||brandColumns.includes(column))&&!redacted(table.name,row,column)
+    &&!(keptRow(table,row)&&column in keptRedaction)
+    &&!['id','created_at','updated_at','token_hash','token','slug','storage_key','subject_hash','key_hash','body_hash'].includes(column)
+    &&copyWords(table.name,column,value).some(text=>[...literals].some(literal=>text.includes(literal)&&!independentPublicPhrase(table.name,row,column,literal)))
+   ).map(([column])=>column)
+   if(columns.length)copies.push({table:table.name,key:rowKey(table,row),columns})
+  }
+ }
  const rows=new Map(tables.flatMap(table=>data[table.name].filter(row=>!marked(table,row)).map(row=>[rowsKey(table.name,rowKey(table,row)),row] as const)))
  const {blockedCopies,redactions}=planRedactions(copies,tables.flatMap(table=>(kept[table.name]??[]).map(row=>({table:table.name,key:rowKey(table,row)}))),rows,[...literals])
  for(const row of data.audit_entries)if(!audits.includes(row)&&strings(row.details_json).some(text=>[...ids,...literals].some(literal=>text.includes(literal))))blockedCopies.push({table:'audit_entries',key:rowKey(tables.find(table=>table.name==='audit_entries')!,row),columns:['details_json']})

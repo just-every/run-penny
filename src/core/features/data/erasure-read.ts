@@ -4,6 +4,11 @@ import { NativeError } from '../auth/native-tokens'
 type Table={name:string;columns:{name:string;pk:number}[];foreignKeys:{table:string;from:string;to:string;id:number}[]}
 const quote=(name:string)=>'"'+name.replaceAll('"','""')+'"'
 export const importCustody=(name:string)=>name.startsWith('ik_')||name.startsWith('feedback_import_')&&name!=='feedback_import_records'
+// Generated asset references cannot contain copied requester wording.
+export function installationBrandCopyColumns(table:string):readonly string[]|undefined {
+ if(table==='penny_portal_branding')return ['company_name','description','website_url']
+ if(table==='penny_portal_brand_assets')return []
+}
 const identity=(table:Table,row:Row)=>JSON.stringify((table.columns.some(c=>c.pk)?table.columns.filter(c=>c.pk):table.columns).map(c=>row[c.name]))
 /** Read only the graph frontier and possible private copies. Each SQL query
  * returns bounded native rows; a large unrelated import never enters JS. */
@@ -20,7 +25,9 @@ export async function readErasureFrontier(db:D1Database,tables:Table[],data:Reco
   for(let start=0;start<table.columns.length;start+=15)cells=`json_set(${cells},${table.columns.slice(start,start+15).map(column=>"'$."+column.name+"',n."+quote(column.name)).join(',')})`
   // Compare the original text cells directly. Serializing every unrelated row
   // into JSON just to parse its cells again makes large boards quadratic in bytes.
-  const copied=(field:string)=>`EXISTS(SELECT 1 FROM json_each((SELECT ${field} FROM frontier)) atom WHERE ${table.columns.map(column=>`(typeof(n.${quote(column.name)})='text' AND instr(n.${quote(column.name)},atom.value)>0)`).join(' OR ')})`
+  const columns=table.columns.map(column=>column.name),brandColumns=installationBrandCopyColumns(table.name)
+  const literalColumns=brandColumns??columns
+  const copied=(field:string,names:readonly string[])=>`EXISTS(SELECT 1 FROM json_each((SELECT ${field} FROM frontier)) atom WHERE ${names.map(name=>`(typeof(n.${quote(name)})='text' AND instr(n.${quote(name)},atom.value)>0)`).join(' OR ')})`
   const extra:string[]=[]
   if(table.name==='operators')extra.push('1')
   if(table.name==='releases')extra.push(`n.id IN (SELECT json_extract(p.value,'$.row.release_id') FROM ${parents} p WHERE json_extract(p.value,'$.table')='candidate_release_versions')`)
@@ -35,7 +42,7 @@ export async function readErasureFrontier(db:D1Database,tables:Table[],data:Reco
   if(table.name==='requests')for(const child of ['request_evidence_links','request_evidence_contributions','request_submission_keys'])extra.push(`n.id IN (SELECT request_id FROM ${child} WHERE evidence_id IN (SELECT json_extract(p.value,'$.row.id') FROM ${parents} p WHERE json_extract(p.value,'$.table')='evidence_items' AND json_extract(p.value,'$.row.source_type')='portal_request'))`)
   if(table.name==='penny_published_edits')extra.push(`n.request_id IN (SELECT r.id FROM requests r JOIN ${parents} p
     ON json_extract(p.value,'$.table')='requesters' AND r.author_requester_id IS json_extract(p.value,'$.row.id'))`)
-  const predicate=[...references,copied('ids'),copied('literals'),...extra].join(' OR ')
+  const predicate=[...references,...(brandColumns?[]:[copied('ids',columns)]),...(literalColumns.length?[copied('literals',literalColumns)]:[]),...extra].join(' OR ')||'0'
   return {table,cells,predicate,sql:`SELECT '${table.name}' table_name,${cells} body FROM ${quote(table.name)} n WHERE ${predicate} LIMIT 2001`}
  })
  let changed=false
