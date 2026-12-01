@@ -5,6 +5,7 @@ export interface PennyWidgetOptions {
   metadata?: Record<string, WidgetValue>
   label?: string
   container?: HTMLElement
+  stylesheetUrl?: string
 }
 export interface PennyWidget {
   open(): void

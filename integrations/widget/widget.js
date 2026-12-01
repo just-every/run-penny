@@ -1,6 +1,6 @@
 /** Mount a launcher without contacting the Penny installation until it opens. */
 export function mountPennyWidget({
-  origin, identify, metadata, label = 'Feedback', container = document.body,
+  origin, identify, metadata, label = 'Feedback', container = document.body, stylesheetUrl,
 }) {
   const penny = new URL(origin)
   const loopback = penny.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(penny.hostname)
@@ -12,7 +12,7 @@ export function mountPennyWidget({
   const shadow = host.attachShadow({ mode: 'open' })
   const style = document.createElement('link')
   style.rel = 'stylesheet'
-  style.href = new URL('./widget.css', import.meta.url).href
+  style.href = stylesheetUrl ?? new URL('./widget.css', import.meta.url).href
   const launcher = document.createElement('button')
   launcher.type = 'button'
   launcher.className = 'launcher'
@@ -34,7 +34,7 @@ export function mountPennyWidget({
   shadow.append(style, launcher, panel)
   container.append(host)
 
-  let frame, timeout, opening
+  let frame, timeout, opening, pageUrl
   function onMessage(event) {
     if (!panel.open || !frame || event.source !== frame.contentWindow || event.origin !== origin || event.data?.version !== 1) return
     if (event.data.type === 'penny-widget-close') panel.close()
@@ -42,10 +42,10 @@ export function mountPennyWidget({
     clearTimeout(timeout)
     status.hidden = true
     const { signal } = opening
-    const pageUrl = location.href
+    const context = { pageUrl, metadata }
     const target = event.source
     void Promise.resolve().then(() => identify(signal)).then(identity => {
-      if (!signal.aborted) target.postMessage({ type: 'penny-widget-identity', version: 1, identity, context: { pageUrl, metadata } }, origin)
+      if (!signal.aborted) target.postMessage({ type: 'penny-widget-identity', version: 1, identity, context }, origin)
     }).catch(() => {
       if (!signal.aborted) target.postMessage({ type: 'penny-widget-identity', version: 1 }, origin)
     })
@@ -55,6 +55,7 @@ export function mountPennyWidget({
     if (panel.open || !host.isConnected) return
     reset()
     opening = new AbortController()
+    pageUrl = location.href
     status.textContent = 'Loading feedback…'
     status.hidden = false
     frame = document.createElement('iframe')

@@ -4,6 +4,7 @@ import {beforeEach,afterEach,expect,inject,it,vi} from 'vitest'
 import {createPennyApi} from '@/core/app/api'
 import {base64urlEncode,sign} from '@/core/features/auth/tokens'
 import {hostEmailHash} from '@/core/features/auth/host-custody'
+import type {exportArchive} from '@/core/features/data/archive'
 import {observeD1} from './review-race-storage'
 import {env,origin,owner,call} from './support'
 const secret='test-only-host-server-signing-material',api=createPennyApi()
@@ -168,13 +169,16 @@ it('[WIDGET-001] accepts private host context only for signed requests on an all
  const stamp=new Date().toISOString()
  await env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('widget-board','feedback','Feedback','public',0,?,?)").bind(stamp,stamp).run()
  const signed=await credential()
- const payload={title:'Host request',description:'Customer feedback',boardSlug:'feedback',idempotencyKey:crypto.randomUUID(),widgetContext:{pageUrl:hostOrigin+'/private-page',metadata:{area:'private-widget-area'}}}
+ const metadata={area:'private-widget-area',custom:[{['__proto__']:'custom field',mode:null},false,42]}
+ const payload={title:'Host request',description:'Customer feedback',boardSlug:'feedback',idempotencyKey:crypto.randomUUID(),widgetContext:{pageUrl:hostOrigin+'/private-page',metadata}}
  const submit=(headers:Record<string,string>,body:unknown)=>api.fetch(new Request(origin+'/api/public/requests',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)}),bindings())
  const before=await snapshot()
  expect((await submit({},payload)).status).toBe(401)
+ expect((await submit(await credential({aud:'https://another-penny.example.test'}),payload)).status).toBe(401)
  expect((await submit({...signed,Origin:hostOrigin},payload)).status).toBe(403)
  expect((await submit(signed,{...payload,widgetContext:{...payload.widgetContext,pageUrl:'https://other.example.test/private'}})).status).toBe(403)
  expect((await submit(signed,{...payload,widgetContext:{...payload.widgetContext,pageUrl:'javascript:alert(1)'}})).status).toBe(400)
+ expect((await submit(signed,{...payload,widgetContext:{...payload.widgetContext,metadata:{text:'é'.repeat(2100)}}})).status).toBe(400)
  expect(await snapshot()).toEqual(before)
  const saved=await submit(signed,payload)
  expect(saved.status).toBe(201)
@@ -183,6 +187,18 @@ it('[WIDGET-001] accepts private host context only for signed requests on an all
  expect((await submit(signed,{...payload,widgetContext:{...payload.widgetContext,metadata:{area:'changed'}}})).status).toBe(409)
  const items=await env.DB.prepare('SELECT source_label FROM evidence_items').all<{source_label:string}>()
  expect(items.results).toHaveLength(1)
- expect(items.results[0].source_label).toContain(payload.widgetContext.pageUrl)
- expect(items.results[0].source_label).toContain(payload.widgetContext.metadata.area)
+ const [source,pageUrl,...storedMetadata]=items.results[0].source_label.split('\n')
+ expect(source).toBe('In-app feedback')
+ expect(pageUrl).toBe(payload.widgetContext.pageUrl)
+ expect(JSON.parse(storedMetadata.join('\n'))).toEqual(metadata)
+
+ const archiveResponse=await api.fetch(new Request(origin+'/api/operator/data/export',{headers:operator}),bindings())
+ expect(archiveResponse.status).toBe(200)
+ const bundle=await archiveResponse.json() as Awaited<ReturnType<typeof exportArchive>>
+ expect(bundle.archive.tables.evidence_items[0].source_label).toBe(items.results[0].source_label)
+ await reset();await applyD1Migrations(env.DB,inject('migrations'))
+ const restoredOperator=await owner()
+ const imported=await api.fetch(new Request(origin+'/api/operator/data/import',{method:'POST',headers:{Origin:origin,...restoredOperator,'Content-Type':'application/json'},body:JSON.stringify(bundle)}),bindings())
+ expect(imported.status).toBe(200)
+ expect(await env.DB.prepare('SELECT source_label FROM evidence_items').first()).toEqual(items.results[0])
 })

@@ -14,21 +14,23 @@ const companyName = 'Fixture Product Company'
 const accent = '#164e63'
 const metadata = {area:'private-widget-metadata',filters:{group:['billing',42]}}
 
-async function startHost(pennyOrigin,identity) {
+async function startHost(pennyOrigin,identity,stylesheetUrl) {
+  const moduleUrl = stylesheetUrl ? '/bundled/widget.js' : '/assets/penny/widget.js'
   const assets = {
     '/': ['text/html', '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fixture product</title><main><h1>Product workspace</h1></main><script type="module" src="/feedback.js"></script></html>'],
-    '/feedback.js': ['text/javascript', `import { mountPennyWidget } from '/assets/penny/widget.js'
+    '/feedback.js': ['text/javascript', `import { mountPennyWidget } from ${JSON.stringify(moduleUrl)}
       mountPennyWidget({
         origin: ${JSON.stringify(pennyOrigin)},
         label: 'Product feedback',
         metadata: ${JSON.stringify(metadata)},
+        stylesheetUrl: ${JSON.stringify(stylesheetUrl)},
         identify: async (signal) => {
           const result = await fetch('/feedback/identity', {signal, cache:'no-store'})
           if (!result.ok) throw new Error('Sign-in is unavailable')
           return result.json()
         },
       })`],
-    '/assets/penny/widget.js': ['text/javascript', await widgetFile('widget.js')],
+    [moduleUrl]: ['text/javascript', await widgetFile('widget.js')],
     '/assets/penny/widget.css': ['text/css', await widgetFile('widget.css')],
     '/feedback/identity': ['application/json', JSON.stringify(identity)],
   }
@@ -60,7 +62,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
   const who = {email:`widget-${width}@example.test`,displayName:'Widget customer'}
   const identity = signRequester(who,{secret:hostSecret,appOrigin:origin})
   const signed = {'X-Penny-Identity':identity.claims,'X-Penny-Identity-Signature':identity.signature}
-  const host = await startHost(origin,identity)
+  const host = await startHost(origin,identity,width===390?'/assets/penny/widget.css':undefined)
   const pageUrl = host.origin+`/workspace/private-host-page?item=${width}#billing`
   let context
   try {
@@ -104,6 +106,13 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     const launcher = page.getByRole('button',{name:'Product feedback',exact:true})
     await expect(launcher).toBeVisible()
     assert.equal(requests.some(request=>new URL(request.url()).origin===origin || request.url().endsWith('/feedback/identity')),false)
+    const nextPageUrl=host.origin+'/workspace/next-page'
+    await page.route(origin+'/portal/widget',async route=>{
+      // Host apps can navigate while the panel is loading. Keep the page
+      // where the customer opened feedback as the evidence context.
+      await page.evaluate(url=>history.replaceState(null,'',url),nextPageUrl)
+      await route.continue()
+    },{times:1})
     const widgetDocument = page.waitForResponse(origin+'/portal/widget')
     await launcher.focus()
     await page.keyboard.press('Enter')
@@ -149,6 +158,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     assert.equal((await api('/api/public/requests/'+slug,{status:404})).status,404)
     const privateEvidence = await (await api('/api/operator/evidence',{headers:operator})).text()
     for (const marker of [pageUrl,metadata.area,'billing']) assert.ok(privateEvidence.includes(marker),'operator evidence contains '+marker)
+    assert.ok(!privateEvidence.includes(nextPageUrl))
     await api('/api/operator/evidence',{status:401})
     await approve(slug,'Download invoices in bulk')
     for (const path of ['/api/public/requests','/api/public/requests/'+slug,'/portal/feedback/'+slug]) {
@@ -172,7 +182,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await page.keyboard.press('Escape')
     await expect(page.locator('iframe')).toHaveCount(0)
     await expect(launcher).toBeFocused()
-    assert.equal(page.url(),pageUrl)
+    assert.equal(page.url(),nextPageUrl)
 
     for (const request of requests) {
       const url = new URL(request.url())

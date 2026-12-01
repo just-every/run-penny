@@ -165,7 +165,7 @@ mountPennyWidget({
 })
 ```
 
-The installable package also exports `mountPennyWidget` for bundlers that serve the stylesheet referenced by its module URL as a browser asset. Place the launcher in a specific element with `container`. Set `--penny-widget-accent` and `--penny-widget-ink` in your host stylesheet to match your product's colors. The panel uses the Penny installation's accent.
+With a bundler, import `mountPennyWidget` from `@runeditrun/penny-widget`. Serve the package's `widget.css` as a same-origin static asset and pass its path as `stylesheetUrl`, for example `/assets/penny/widget.css`. Place the launcher in a specific element with `container`. Set `--penny-widget-accent` and `--penny-widget-ink` in your host stylesheet to match your product's colors. The panel uses the Penny installation's accent.
 
 Add the following to the host page's Content Security Policy, merging these sources with its existing directives. Keep the host JS and CSS on the host origin.
 

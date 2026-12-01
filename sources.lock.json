@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c423fdcb7b92ad7602e188aaee0787ebd2c2dba28418f966083e0663a044aaf3",
+      "sha256": "0579cebab08bde7b6248477374eadcff266e6afa6c5e4a84dd76d61616d44477",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3574,7 +3574,7 @@
       "executable": false
     },
     "docs/PORTAL.md": {
-      "sha256": "d5fd2ad8d39e759ffb2bf3153d9751e173bf3b0aed32c9bd7e074af1298808a1",
+      "sha256": "b03470cd232446835ccdf779069c4bc79c86cb5ac92addf5cee269a0d95ee709",
       "executable": false
     },
     "docs/read-spine.md": {
@@ -3710,7 +3710,7 @@
       "executable": false
     },
     "integrations/widget/README.md": {
-      "sha256": "ae9851d9d5fbdd1fc66ac005b8a7759b28f482fb8c0f310e9803f9d61d8ac028",
+      "sha256": "bd0673fd4ebcf9d408667a130a49c30dec3e1ffd409e1e1762a9c6c0abae09d8",
       "executable": false
     },
     "integrations/widget/widget.css": {
@@ -3718,11 +3718,11 @@
       "executable": false
     },
     "integrations/widget/widget.d.ts": {
-      "sha256": "d98340bdadf9f864095aa613437193538a24740b1685ef1daf22317728c1e348",
+      "sha256": "3065c00927d2751428fd94e52d3b881f4a1dc6677567c4097d8f161a6c71c39f",
       "executable": false
     },
     "integrations/widget/widget.js": {
-      "sha256": "d03bc90f74a87b0b8266e6b31f0948a2dff31b79b02aca333a9d720810c98ff9",
+      "sha256": "ec0477eb14e5f7f3ab504df28ec99740dcc0f085273c154639ecb191eab50347",
       "executable": false
     },
     "integrations/zendesk/assets/iframe.html": {
@@ -7346,11 +7346,11 @@
       "executable": false
     },
     "src/core/features/requests/native-routes.ts": {
-      "sha256": "6d66e3384e4548a009ee55343d1ba8fb244f8cb854a9e7bdcce032b4200fd4fc",
+      "sha256": "dc69258ccb41b254df309af449cae49980e1e121162227a1ed30dcb557aa5298",
       "executable": false
     },
     "src/core/features/requests/native-submission.ts": {
-      "sha256": "4ea666a8cc249e16301b2b0c62b972e3f7fe6e708db074abef061aa3ae712d86",
+      "sha256": "ccf3a47d6760efd369511fc41406ba1da69f2d685d46551a7f3cc5d36bec8766",
       "executable": false
     },
     "src/core/features/requests/operator-availability.ts": {
@@ -8574,7 +8574,7 @@
       "executable": false
     },
     "tests/base/host-identity.test.ts": {
-      "sha256": "708665dfb1b871542bb18b776268c3dc9cd081f8d872d9c47e9ece20dc320629",
+      "sha256": "59cdcb875633b407ff59e482039d1f503628fd43dc2b0506aaf8159800991e9a",
       "executable": false
     },
     "tests/base/hosted-export.test.ts": {
@@ -9306,7 +9306,7 @@
       "executable": false
     },
     "tests/browser/widget.mjs": {
-      "sha256": "30eeab597b01974491e4caa3e59d59e4e95673a059f1b35dc751791bfe67df25",
+      "sha256": "a3ee12f0c35c4d3e19b66a48fb33df95e2b3805216c9a36ff45cd95efb9dbe54",
       "executable": false
     },
     "tests/browser/workspace-clock.mjs": {

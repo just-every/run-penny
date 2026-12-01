@@ -15,9 +15,14 @@ import { decisionDatabase } from '../decisions/authority'
 import { moderateNativeRequest } from './native-moderation'
 type Environment={Bindings:AppBindings;Variables:{runtime:PennyRuntime}}
 const title=z.string().trim().min(1).max(200),description=z.string().trim().min(1).max(10000),boardSlug=z.string().trim().min(1).max(160)
+// parseInput has already parsed JSON. Keep all own keys in the opaque metadata
+// object, including keys that a Zod record would strip while rebuilding it.
+const widgetMetadata=z.custom<Record<string,unknown>>(value=>
+  typeof value==='object'&&value!==null&&!Array.isArray(value)&&new TextEncoder().encode(JSON.stringify(value)).byteLength<=4096,
+)
 const widgetContext=z.object({
   pageUrl:z.url({protocol:/^https?$/}).max(2048).refine(value=>{const url=new URL(value);return !url.username&&!url.password}),
-  metadata:z.record(z.string(),z.json()).refine(value=>new TextEncoder().encode(JSON.stringify(value)).byteLength<=4096).optional(),
+  metadata:widgetMetadata.optional(),
 }).strict()
 export function registerNativeRequestRoutes(app:Hono<Environment>):void{
   app.post('/api/public/requests',async c=>{

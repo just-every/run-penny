@@ -14,7 +14,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
   const context=input.widgetContext
   // Keep host context in the evidence's private provenance field. Published
   // wording, requester activity and the moderation copy use separate fields.
-  const sourceLabel=context?['In-app feedback',context.pageUrl,context.metadata&&JSON.stringify(context.metadata,null,2)].filter(Boolean).join('\n'):null
+  const sourceLabel=context?['In-app feedback',context.pageUrl,context.metadata&&JSON.stringify(context.metadata)].filter(Boolean).join('\n'):null
   const captured=await redactCaptured(db,{...input,sourceLabel},['title','description','proposedSolution','impactStatement','sourceLabel']),fence=redactionFence(db,captured.revision)
   const {sourceLabel:privateSource,...redacted}=captured.input
   input=redacted
