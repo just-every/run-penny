@@ -1,3 +1,4 @@
+import { PublicPollCard } from '../../polls/ui/public-poll'
 import { useState } from 'react'
 import { ChangelogFilters,ChangelogLabels } from './changelog-filters'
 import { ReleaseMarkdown } from './release-markdown'
@@ -74,6 +75,7 @@ function ReleaseDetail({ release }: { readonly release: PublicRelease }) {
       <p className="mt-3 text-sm text-penny-muted">{release.authorName}{release.versionNumber > 1 ? ` · Corrected (version ${release.versionNumber})` : null}</p>
       <div className="mt-5"><ReleaseMarkdown body={release.body} slug={release.slug}/></div>
       {release.setupUrl ? <a href={release.setupUrl} className={`${secondaryButtonClass} mt-7`}>Learn more <PortalIcon name="external" /></a> : null}
+      <PublicPollCard kind="releases" slug={release.slug}/>
       {release.hasOutcomeTargets?<ReleaseOutcomeForm slug={release.slug}/>:null}
     </PublicCard>
   )

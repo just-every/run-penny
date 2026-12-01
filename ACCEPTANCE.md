@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 82 | 117 | 59 | 258 |
+| Core | 82 | 118 | 58 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 82 | 133 | 66 | 281 |
+| Full target | 82 | 134 | 65 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -1901,7 +1901,7 @@ Core · target · **partial**
 
 #### CAP-018 — Submission forms and polls
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Owners configure the portal and widget submission form per board: custom questions (text, single or multiple choice, number, rating), required and conditional fields, and a short poll attached to a request or a release ("How important is this to you?"). Answers are evidence linked to the request and filterable by segment. General surveys and NPS stay in Pencil, the sibling forms seed (https://github.com/just-every/run-pencil).
 
@@ -1909,8 +1909,8 @@ Core · target · **missing**
 1. A conditional question renders and validates on the portal and the widget at both widths.
 2. Poll answers aggregate per request and by segment and stay operator-only.
 
-**Evidence.** None.
-**Gap.** A conditional question renders and validates on the portal and the widget at both widths; poll answers aggregate per request and by segment and stay operator-only.
+**Evidence.** `tests/base/submission-forms-polls.test.ts`; `tests/browser/submission-forms-polls.mjs`
+**Gap.** Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. Request and release polls hold signed-out responses for verification, with private totals filterable by current saved segment. The product archive restores the form settings, answer snapshots and poll responses. The separate script-tag widget specified by WIDGET-001 remains open.
 
 #### CAP-019 — Freshdesk
 

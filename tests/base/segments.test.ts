@@ -46,7 +46,7 @@ it('[SEG-006] saved native owner rules follow exact current account membership a
  const tables = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name!='d1_migrations' ORDER BY name").all<{ name: string }>()).results
  const previous = await Promise.all(tables.map(async table => ({ name: table.name, columns: (await env.DB.prepare(`PRAGMA table_info("${table.name}")`).all<{ name: string }>()).results.map(column => `"${column.name}"`) })))
  const priorRows = async () => (await env.DB.batch(previous.map(table => env.DB.prepare(`SELECT ${table.columns.join(',')} FROM "${table.name}" ORDER BY rowid`)))).map(result => result.results)
- const ledger = async () => (await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
+ const ledger = async () => (await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all<{ name: string }>()).results
  const ledgerBefore = await ledger()
  const appliedBefore = new Set(ledgerBefore.map(row => row.name))
  const before = await priorRows()

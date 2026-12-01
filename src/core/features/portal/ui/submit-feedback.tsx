@@ -1,6 +1,8 @@
 import type {WidgetContext} from '../../requests/native-submission'
 import { requesterMutation } from '../../requests/ui/requester-client'
 import type { PublicMutationResult } from '../../requests/lifecycle-types'
+import { SubmissionQuestions } from '../../submission-forms/ui/submission-questions'
+import { readAnswerFields } from '../../submission-forms/questions'
 import {SocialSignIn} from '../../auth/ui/social-signin'
 import {pendingRequesterToken} from '../../auth/requester-pending'
 import {hostRequesterName} from '@/core/features/auth/host-client'
@@ -28,6 +30,7 @@ export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBr
   const [title,setTitle]=useState(''),[boardSlug,setBoardSlug]=useState('')
   const postingBoards=boards.kind==='ready'?boards.data.filter(b=>b.postingPolicy==='requesters'):[]
   const selectedBoard=postingBoards.find(b=>b.slug===boardSlug)||(postingBoards.length===1?postingBoards[0]:undefined)
+  const form=selectedBoard?.submissionForm
   const activeCategories=selectedBoard?.categories.filter(c=>!c.archived&&!selectedBoard.categories.find(p=>p.id===c.parentId)?.archived)??[]
   const hostOnly=Boolean(widget)
   const credentials=hostOnly?'omit':'same-origin'
@@ -50,7 +53,7 @@ export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBr
           const data=new FormData(event.currentTarget)
           const submission={title:data.get('title'),description:data.get('description'),boardSlug:data.get('board'),
             categoryId:data.get('category')||null,proposedSolution:data.get('solution'),impactStatement:data.get('impact'),
-            idempotencyKey:key,emailUpdates:data.get('updates')==='on',subscriptionVersion:selectedBoard?.subscriptionDisclosure?.version,widgetContext:widget?.context}
+            idempotencyKey:key,emailUpdates:data.get('updates')==='on',subscriptionVersion:selectedBoard?.subscriptionDisclosure?.version,widgetContext:widget?.context,formRevision:form?.revision,answers:form?readAnswerFields(data,form.questions):undefined}
           const file=data.get('attachment')
           setBusy(true)
           setMessage('')
@@ -70,6 +73,7 @@ export function SubmitFeedbackForm({widget}:{widget?:{context:WidgetContext;onBr
           <label className={fieldLabelClass}>Problem description<textarea name="description" className={fieldClass} rows={5} required maxLength={10000}/></label>
           <label className={fieldLabelClass}>Board<select name="board" className={fieldClass} required value={selectedBoard?.slug??boardSlug} onChange={e=>setBoardSlug(e.target.value)}><option value="" disabled>Select a board</option>{postingBoards.map(board=><option key={board.slug} value={board.slug}>{board.name}</option>)}</select></label>
           {selectedBoard&&selectedBoard.categoryMode!=='off'?<label className={fieldLabelClass}>Category{selectedBoard.categoryMode==='optional'?' (optional)':''}<select key={selectedBoard.slug} name="category" className={fieldClass} required={selectedBoard.categoryMode==='required'} defaultValue=""><option value="">{selectedBoard.categoryMode==='required'?'Choose a category':'No category'}</option>{activeCategories.map(c=><option key={c.id} value={c.id}>{c.parentId?`${activeCategories.find(p=>p.id===c.parentId)?.name} / `:''}{c.name}</option>)}</select></label>:null}
+          {form ? <SubmissionQuestions key={form.revision} questions={form.questions} /> : null}
           <label className={fieldLabelClass}>Proposed solution (optional)<textarea name="solution" className={fieldClass} rows={2} maxLength={5000}/></label>
           <label className={fieldLabelClass}>Impact (optional)<textarea name="impact" className={fieldClass} rows={2} maxLength={5000}/></label>
           <label className={fieldLabelClass}>Attachment (optional)<input name="attachment" type="file" accept="image/png,image/jpeg,image/gif,application/pdf" className={fieldClass}/></label><p className="text-sm text-penny-muted">{selectedBoard?.autoPublishes?'Images can appear with your feedback. Other files require review.':'Attachments stay private until approved.'} Maximum 10 MB.</p><label className="flex min-h-11 items-center gap-2 text-sm text-penny-ink"><input name="updates" type="checkbox" className="size-4 accent-penny-ink"/>Email me updates</label>

@@ -20,15 +20,19 @@ async function step(raw:D1Database,run:Run){
  if(run.state==='previewing'&&await contentRevision(raw)!==run.content_revision)throw new NativeError('redaction_preview_stale',409)
  const db=guardedDatabase(withoutLiveEffects(raw),{sql:"EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND role='owner' AND status='active') AND EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')",params:[run.operator_id,run.operator_version]})
  const counts=JSON.parse(run.counts_json) as PlaceCount[],bounds=JSON.parse(run.bounds_json) as number[]
+ // Runs previewed before a new place was added finish with their reviewed scope.
+ const lastPlace=counts.length
  let index=run.place_index,after=run.after_row,scanned=run.scanned,changes=run.changes,changed=run.changed
  const statements:D1PreparedStatement[]=[],now=new Date().toISOString()
- while(index<places.length&&(places[index].reason||bounds[index]===0)){scanned+=counts[index].records;index++;after=0}
- if(index<places.length){
+ while(index<lastPlace&&(places[index].reason||bounds[index]===0)){scanned+=counts[index].records;index++;after=0}
+ if(index<lastPlace){
   const place=places[index],rows=(await raw.prepare('SELECT t.rowid AS scan_row,'+place.columns.map(quote).join(',')+' FROM '+quote(place.table)+' t WHERE t.rowid>? AND t.rowid<=?'+(place.where?' AND '+place.where:'')+' ORDER BY t.rowid LIMIT ?').bind(after,bounds[index],PAGE_ROWS).all<Record<string,string|number|null>>()).results
   for(const row of rows){
    const updated:Record<string,string>={}
    for(const column of place.columns)if(typeof row[column]==='string'){
-    const value=redact(row[column] as string,settings);if(value!==row[column])updated[column]=value
+    const original=row[column] as string
+    const value=place.redactCell ? place.redactCell(original,text=>redact(text,settings)) : redact(original,settings)
+    if(value!==original)updated[column]=value
    }
    if(Object.keys(updated).length){
     if(run.state==='previewing'){counts[index].changes!++;changes++}
@@ -41,8 +45,8 @@ async function step(raw:D1Database,run:Run){
   }
   if(rows.length<PAGE_ROWS||after>=bounds[index]){index++;after=0}
  }
- while(index<places.length&&(places[index].reason||bounds[index]===0)){scanned+=counts[index].records;index++;after=0}
- const finished=index===places.length,state=finished?(run.state==='previewing'?'ready':'complete'):run.state
+ while(index<lastPlace&&(places[index].reason||bounds[index]===0)){scanned+=counts[index].records;index++;after=0}
+ const finished=index===lastPlace,state=finished?(run.state==='previewing'?'ready':'complete'):run.state
  const fence=redactionFence(db,run.rules_revision),current=guard(db,"EXISTS(SELECT 1 FROM penny_redaction_runs WHERE id=? AND state=? AND step=?)"+(run.state==='previewing'?' AND (SELECT revision FROM penny_redaction_content WHERE singleton=1)=?':''),[run.id,run.state,run.step,...(run.state==='previewing'?[run.content_revision]:[])])
  await db.batch([fence.before,current.before,...statements,
   db.prepare('UPDATE penny_redaction_runs SET state=?,place_index=?,after_row=?,counts_json=?,changes=?,changed=?,scanned=?,plan_hash=?,step=step+1,updated_at=? WHERE id=?').bind(state,index,after,JSON.stringify(counts),changes,changed,scanned,state==='ready'?await planHash(run,counts):run.plan_hash,now,run.id),

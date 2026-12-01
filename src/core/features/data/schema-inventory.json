@@ -3825,5 +3825,42 @@
       "roadmap_item_id",
       "listed"
     ]
+  },
+  "penny_board_submission_forms": {
+    "classification": "product",
+    "columns": [
+      "board_id",
+      "revision",
+      "questions_json",
+      "updated_at"
+    ]
+  },
+  "penny_submission_answers": {
+    "classification": "product",
+    "columns": [
+      "evidence_id",
+      "answers_json"
+    ]
+  },
+  "penny_polls": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "request_id",
+      "release_id",
+      "prompt",
+      "choices_json",
+      "created_at",
+      "closed_at"
+    ]
+  },
+  "penny_poll_answers": {
+    "classification": "product",
+    "columns": [
+      "poll_id",
+      "requester_id",
+      "choice",
+      "updated_at"
+    ]
   }
 }

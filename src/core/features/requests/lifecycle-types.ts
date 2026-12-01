@@ -10,7 +10,7 @@ export type RequesterReference = {
   readonly verifiedEmail: string
 }
 
-export type SubmissionInput = {
+export type SubmissionInput = import('../submission-forms/questions').SubmissionQuestionInput & {
   readonly title: string
   readonly description: string
   readonly proposedSolution: string | null

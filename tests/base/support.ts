@@ -33,10 +33,10 @@ export function finishFirstRun(cookie:{Cookie:string},timezone='Australia/Brisba
 // The owner signs in with first-run setup finished, so app documents open; pass false to start from an unfinished setup.
 /** Populated-upgrade fixtures use current HTTP admission to create historical
  * product rows. Install its additive auth, integration guard, admission, capture-policy
- * evidence-writer and feedback-moderation prerequisites first; the product/import schema remains at the chosen head.
+ * evidence-writer, submission forms and feedback-moderation prerequisites first; the product/import schema remains at the chosen head.
  * The upgrade still compares every prior table/column and skips applied SQL. */
 async function installCurrentWritePrerequisites(){
- const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('oa_auth_settings','penny_integration_guards','penny_public_admission','penny_redaction_settings')").all<{name:string}>()).results.map(row=>row.name))
+ const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('oa_auth_settings','penny_integration_guards','penny_public_admission','penny_redaction_settings','penny_board_submission_forms')").all<{name:string}>()).results.map(row=>row.name))
  const evidenceColumns=(await env.DB.prepare('PRAGMA table_info(evidence_items)').all<{name:string}>()).results
  const needsProvenance=evidenceColumns.length>0&&!evidenceColumns.some(column=>column.name==='admitted_sender')
  const boardColumns=(await env.DB.prepare('PRAGMA table_info(boards)').all<{name:string}>()).results
@@ -46,6 +46,7 @@ async function installCurrentWritePrerequisites(){
   ||(!tables.has('penny_integration_guards')&&/^002[01]_/.test(migration.name))
   ||(!tables.has('penny_public_admission')&&/^0055_/.test(migration.name))
   ||(!tables.has('penny_redaction_settings')&&/^0090_/.test(migration.name))
+  ||(!tables.has('penny_board_submission_forms')&&/^0127_/.test(migration.name))
   ||(needsProvenance&&/^0091_/.test(migration.name))
   ||(needsModeration&&/^0116_/.test(migration.name)))
  if(prerequisites.length)await applyD1Migrations(env.DB,prerequisites as never)

@@ -1,3 +1,7 @@
+import { captureAnswers } from '../submission-forms/repository'
+import { submissionBoard, submissionBoardAdmission } from '../categories/category-policy'
+import type { PollAnswer, PollTarget } from '../polls/input'
+import { checkOpenPoll, pollAnswerAdmission, submitPollAnswer } from '../polls/repository'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createRequestId, digest } from './lifecycle-ids'
@@ -11,6 +15,7 @@ export type PendingRequesterAction =
   | { readonly type: 'vote'; readonly slug: string; readonly emailUpdates: boolean; readonly subscriptionVersion?:number; readonly importance?:number|null }
   | { readonly type: 'follow'; readonly slug: string }
   | { readonly type: 'comment'; readonly slug: string; readonly body: string }
+  | { readonly type: 'poll'; readonly kind: PollTarget; readonly slug: string; readonly answer: PollAnswer }
 
 export type PendingActionReplayState = 'not_requested' | 'replayed' | 'rejected'
 export interface PendingActionReplayResult {
@@ -56,19 +61,42 @@ export async function holdPendingRequesterAction(
   action: PendingRequesterAction,
   now: string,
 ): Promise<void> {
-  const captured=action.type==='submission'?await redactCaptured(database.binding,{...action.input},['title','description','proposedSolution','impactStatement']):null
-  if(captured&&action.type==='submission')action={...action,input:captured.input}
-  const fence=captured?redactionFence(database.binding,captured.revision):null
+  const db = database.binding
+  const fences: ReturnType<typeof redactionFence>[] = []
+  let scope = { sql: '1', values: [] as (string | number | null)[] }
+  let changed = 'requester_action_changed'
+  if (action.type === 'submission') {
+    const board = await submissionBoard(database, action.input.boardSlug, action.input.categoryId)
+    const form = await captureAnswers(db, board.id, action.input)
+    const captured = await redactCaptured(db, { ...action.input }, ['title','description','proposedSolution','impactStatement'])
+    fences.push(redactionFence(db, captured.revision))
+    if (form.redactionRevision !== undefined) fences.push(redactionFence(db, form.redactionRevision))
+    const categoryId = action.input.categoryId ?? null
+    scope = {
+      sql: `(${submissionBoardAdmission}) AND (SELECT revision FROM penny_board_submission_forms WHERE board_id=?) IS ?`,
+      values: [board.id, categoryId, categoryId, categoryId, board.id, form.revision],
+    }
+    changed = 'submission_form_changed'
+    action = { ...action, input: { ...captured.input, answers: form.answers.length ? form.values : undefined } }
+  } else if (action.type === 'poll') {
+    await checkOpenPoll(db, action.kind, action.slug, action.answer)
+    scope = pollAnswerAdmission(action.kind, action.slug, action.answer.pollId)
+    changed = 'poll_closed'
+  }
   const expiresAt = new Date(new Date(now).getTime() + 24 * 60 * 60 * 1000).toISOString()
   // Replacement is a new immutable action identity. An earlier in-flight replay
   // can only claim, complete or release its captured id, never this new version.
-  const statement=database.binding.prepare(`
+  const statement=db.prepare(`
     INSERT INTO requester_pending_actions (id, pending_token_hash, action_type, payload_json, expires_at, claimed_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+    SELECT ?, ?, ?, ?, ?, NULL, ?, ? WHERE ${scope.sql}
     ON CONFLICT(pending_token_hash, action_type) DO UPDATE SET
       id = excluded.id, payload_json = excluded.payload_json, expires_at = excluded.expires_at, claimed_at = NULL, updated_at = excluded.updated_at
-  `).bind(createRequestId(), await hashPendingRequesterActionToken(pendingToken), action.type, JSON.stringify(action), expiresAt, now, now)
-  if(fence)await database.binding.batch([fence.before,statement,fence.after]);else await statement.run()
+    RETURNING id
+  `).bind(createRequestId(), await hashPendingRequesterActionToken(pendingToken), action.type, JSON.stringify(action), expiresAt, now, now, ...scope.values)
+  const result = fences.length
+    ? (await db.batch([...fences.map(fence => fence.before), statement, ...fences.map(fence => fence.after)]))[fences.length]
+    : await statement.run()
+  if (result.results.length !== 1) throw new NativeError(changed, 409)
 }
 
 export async function replayPendingRequesterAction(
@@ -96,7 +124,7 @@ export async function replayPendingRequesterAction(
   `).bind(now, now, action.id).all()
   if (claimed.results.length !== 1) return { state: 'not_requested' }
   try {
-    await applyPendingAction(new RequestWriteRepository(database), identity, parsePendingAction(action.payloadJson), now)
+    await applyPendingAction(database, identity, parsePendingAction(action.payloadJson), now)
   } catch (error) {
     if (error instanceof RequestLifecycleError || (error instanceof NativeError && [400,403,404,409].includes(error.status))) {
       await database.binding.prepare('DELETE FROM requester_pending_actions WHERE id=?').bind(action.id).run()
@@ -109,7 +137,12 @@ export async function replayPendingRequesterAction(
   return { state: 'replayed' }
 }
 
-async function applyPendingAction(repository: RequestWriteRepository, identity: RequesterReference, action: PendingRequesterAction, now: string): Promise<void> {
+async function applyPendingAction(database: DatabaseConnection, identity: RequesterReference, action: PendingRequesterAction, now: string): Promise<void> {
+  if (action.type === 'poll') {
+    await submitPollAnswer(database, identity, action.kind, action.slug, action.answer)
+    return
+  }
+  const repository = new RequestWriteRepository(database)
   switch (action.type) {
     case 'submission':
       await repository.submit(identity, action.input, now)
@@ -129,7 +162,7 @@ async function applyPendingAction(repository: RequestWriteRepository, identity: 
 function parsePendingAction(value: string): PendingRequesterAction {
   try {
     const action = JSON.parse(value) as PendingRequesterAction
-    if (!action || !['submission', 'vote', 'follow', 'comment'].includes(action.type)) throw new Error('unknown action')
+    if (!action || !['submission', 'vote', 'follow', 'comment', 'poll'].includes(action.type)) throw new Error('unknown action')
     return action
   } catch {
     throw new RequestLifecycleError(409, 'pending_action_invalid', 'The held requester action is invalid.')

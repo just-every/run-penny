@@ -1,3 +1,5 @@
+import { registerSubmissionFormRoutes } from '@/core/features/submission-forms/routes'
+import { registerPollRoutes } from '@/core/features/polls/routes'
 import { registerReportRoutes } from '@/core/features/reports/routes'
 import { registerSegmentRoutes } from '@/core/features/segments/routes'
 import { registerAuditRoutes } from '@/core/features/audit/routes'
@@ -116,6 +118,8 @@ export function createPennyApi(options: PennyAppOptions = {}) {
 
   registerReportRoutes(app)
   registerSegmentRoutes(app)
+  registerSubmissionFormRoutes(app)
+  registerPollRoutes(app)
   registerAuditRoutes(app)
   registerHelpScoutRoutes(app)
   registerBrowserCaptureRoutes(app)

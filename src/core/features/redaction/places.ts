@@ -1,6 +1,8 @@
+import type { CapturedAnswer } from '../submission-forms/questions'
+
 /** Captured wording and its durable copies. Custody-bound places are counted,
  * never silently rewritten: DATA-003's erasure doors remain their privacy path. */
-export interface Place {table:string;label:string;columns:string[];reason?:string;key?:string;where?:string}
+export interface Place {table:string;label:string;columns:string[];reason?:string;key?:string;where?:string;redactCell?:(cell:string,redact:(value:string)=>string)=>string}
 // SQLite materializes this uncorrelated IN set once per bounded page, rather
 // than walking every import's JSON again for every native row.
 const imported=(table:string)=>"t.id IN (SELECT json_extract(k.value,'$.keys.id') FROM feedback_import_records f,json_each(f.row_keys_json) k WHERE json_extract(k.value,'$.table')='"+table+"' AND json_extract(k.value,'$.keys.id') IS NOT NULL)"
@@ -89,4 +91,18 @@ places.push(
  held('penny_browser_captures','Browser source URLs','Canonical source addresses cannot be rewritten here. Review their source in Data.'),
  {table:'penny_discord_jobs',label:'Discord capturer names',columns:['capturer_name']},
  {table:'penny_discord_sources',label:'Discord source attribution',columns:['capturer_name']},
+ {
+  table:'penny_submission_answers',label:'Private board submission answers',columns:['answers_json'],
+  redactCell(cell, redact) {
+   const answers = JSON.parse(cell) as CapturedAnswer[]
+   let changed = false
+   for (const answer of answers) {
+    if (answer.question.type !== 'text' || typeof answer.value !== 'string') continue
+    const previous = answer.value
+    answer.value = redact(previous)
+    changed ||= answer.value !== previous
+   }
+   return changed ? JSON.stringify(answers) : cell
+  },
+ },
 )

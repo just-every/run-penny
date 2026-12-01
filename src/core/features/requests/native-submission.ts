@@ -1,6 +1,8 @@
 import { moderationHold, moderationState, publicRequesterName } from './moderation-policy'
 import { finishedInitialUpload, initialUploadRecord, publishCompletedImage, reserveInitialUpload, storeInitialUpload, type InitialAttachment } from './submission-attachment'
 import type { PublicMutationResult } from './lifecycle-types'
+import { captureAnswers } from '../submission-forms/repository'
+import type { SubmissionQuestionInput } from '../submission-forms/questions'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import { submissionBoard, submissionBoardAdmission } from '../categories/category-policy'
 import {boardConsent,consentScope,grantRequestPermission} from './subscription-consent'
@@ -11,7 +13,7 @@ import type { RequesterIdentity } from '@/core/features/auth/native-service'
 import { digest, NativeError, takeRateLimit } from '@/core/features/auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
 export interface WidgetContext {pageUrl:string;metadata?:Record<string,unknown>}
-export interface Submission {categoryId?:string|null;title:string;description:string;boardSlug:string;proposedSolution?:string;impactStatement?:string;idempotencyKey:string;emailUpdates?:boolean;subscriptionVersion?:number;widgetContext?:WidgetContext}
+export interface Submission extends SubmissionQuestionInput {categoryId?:string|null;title:string;description:string;boardSlug:string;proposedSolution?:string;impactStatement?:string;idempotencyKey:string;emailUpdates?:boolean;subscriptionVersion?:number;widgetContext?:WidgetContext}
 export async function submitNativeRequest(database:DatabaseConnection,identity:RequesterIdentity,input:Submission,attachment?:InitialAttachment,defaultFrameOrigins:readonly string[]=[]):Promise<PublicMutationResult> {
   const db=database.binding,now=new Date().toISOString()
   const context=input.widgetContext
@@ -21,7 +23,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
   const captured=await redactCaptured(db,{...input,sourceLabel},['title','description','proposedSolution','impactStatement','sourceLabel']),fence=redactionFence(db,captured.revision)
   const {sourceLabel:privateSource,...redacted}=captured.input
   input=redacted
-  const canonicalInput={...input,emailUpdates:input.emailUpdates??false}
+  const canonicalInput={...input,emailUpdates:input.emailUpdates??false,answers:input.answers && Object.keys(input.answers).length ? Object.fromEntries(Object.entries(input.answers).sort(([left],[right])=>left.localeCompare(right))) : undefined}
   const keyHash=await digest(`${identity.id}:${input.idempotencyKey}`)
   const fileIdentity=attachment?{hash:attachment.hash,filename:attachment.file.name,type:attachment.file.type}:undefined
   const bodyHash=await digest(JSON.stringify({...canonicalInput,idempotencyKey:undefined,...(fileIdentity?{attachment:fileIdentity}:{})}))
@@ -41,8 +43,10 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
     return {slug:row.slug,moderationState:row.moderationState}
   }
   const saved=await previous();if(saved)return replay(saved)
-  await takeRateLimit(db,'submissions',identity.id,10,3600000)
   const board=await submissionBoard(database,input.boardSlug,input.categoryId)
+  const form=await captureAnswers(db,board.id,input)
+  const answerFence=form.redactionRevision===undefined?null:redactionFence(db,form.redactionRevision)
+  await takeRateLimit(db,'submissions',identity.id,10,3600000)
   const consent=await boardConsent(db,board.id,input.subscriptionVersion),scope=consentScope(consent)
   const frame= context ? {
     sql:" AND EXISTS (SELECT 1 FROM json_each(COALESCE((SELECT public_origin_allowlist FROM penny_frame_settings WHERE singleton=1),?)) WHERE value=?)",
@@ -57,7 +61,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
   // duplicate's unique key violation rolls back its complete graph.
   try {
     await requesterWrite(database,requester,[
-      fence.before,fence.after,
+      fence.before,fence.after,...(answerFence?[answerFence.before,answerFence.after]:[]),
       db.prepare('DELETE FROM request_submission_keys WHERE key_hash=? AND expires_at<=?').bind(keyHash,now),
       db.prepare(`WITH decision AS (SELECT ${reason} AS reason FROM boards b WHERE b.id=?)
         INSERT INTO requests(id,slug,board_id,category_id,author_requester_id,title,description,proposed_solution,impact_statement,
@@ -70,6 +74,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
       ...(upload?[reserveInitialUpload(db,upload)]:[]),
       db.prepare(`INSERT INTO evidence_items(id,source_type,source_label,requester_id,observed_at,review_state,created_at,updated_at) VALUES(?,'portal_request',?,?,?,'unreviewed',?,?)`).bind(evidenceId,privateSource,identity.id,now,now,now),
       db.prepare('INSERT INTO evidence_versions(id,evidence_id,version_number,wording,created_at,updated_at) VALUES(?,?,1,?,?,?)').bind(createUlid(),evidenceId,[input.title,input.description,input.proposedSolution,input.impactStatement].filter(Boolean).join('\n\n'),now,now),
+      ...(form.answers.length?[db.prepare('INSERT INTO penny_submission_answers(evidence_id,answers_json) VALUES(?,?)').bind(evidenceId,JSON.stringify(form.answers))]:[]),
       db.prepare('INSERT INTO request_evidence_links(request_id,evidence_id,created_at) VALUES(?,?,?)').bind(requestId,evidenceId,now),
       db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?)').bind(requestId,evidenceId,now),
       db.prepare('INSERT INTO request_submission_keys(key_hash,body_hash,request_id,evidence_id,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(keyHash,bodyHash,requestId,evidenceId,new Date(Date.now()+30*86400000).toISOString(),now,now),
@@ -81,7 +86,7 @@ export async function submitNativeRequest(database:DatabaseConnection,identity:R
       ...(consent.enabled?grantRequestPermission(db,requestId,{requesterId:identity.id,verifiedEmail:identity.email,displayName:identity.displayName},identity.addressId,'submission','author_subscription',now,consent):[]),
       ...projectContributions(database,[requestId]),
       db.prepare("INSERT INTO audit_entries(id,actor_type,action,entity_type,entity_id,occurred_at,created_at,updated_at) VALUES(?,'system','request.submitted','request',?,?,?,?)").bind(createUlid(),requestId,now,now,now),
-    ],{sql:`(${submissionBoardAdmission}) AND (${scope.sql})${frame.sql}`,values:[board.id,input.categoryId??null,input.categoryId??null,input.categoryId??null,...scope.values,...frame.values]})
+    ],{sql:`(${submissionBoardAdmission}) AND (${scope.sql})${frame.sql} AND (SELECT revision FROM penny_board_submission_forms WHERE board_id=?) IS ?`,values:[board.id,input.categoryId??null,input.categoryId??null,input.categoryId??null,...scope.values,...frame.values,board.id,form.revision]})
   }catch(error){const winner=await previous();if(winner)return replay(winner);throw error}
   if(attachment&&upload){
     await storeInitialUpload(database,attachment,upload)

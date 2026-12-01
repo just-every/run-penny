@@ -1,5 +1,6 @@
 import { readUploadForm } from './mutation-boundaries'
 import { readInitialAttachment } from './submission-attachment'
+import { submissionQuestionShape } from '../submission-forms/questions'
 import { submissionBoard } from '../categories/category-policy'
 import { mailReady } from '@/core/features/auth/mail'
 import { existingVerifiedHostIdentity } from '@/core/features/auth/requester'
@@ -26,7 +27,7 @@ const widgetContext=z.object({
   pageUrl:z.url({protocol:/^https?$/}).max(2048).refine(value=>{const url=new URL(value);return !url.username&&!url.password}),
   metadata:widgetMetadata.optional(),
 }).strict()
-const submissionInput=z.object({title,description,boardSlug,categoryId:z.string().regex(/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/u).nullable().optional(),proposedSolution:z.string().trim().max(5000).optional(),impactStatement:z.string().trim().max(5000).optional(),emailUpdates:z.boolean().optional(),subscriptionVersion:z.number().int().positive().optional(),idempotencyKey:z.string().min(16).max(128),widgetContext:widgetContext.optional()}).strict()
+const submissionInput=z.object({title,description,boardSlug,...submissionQuestionShape,categoryId:z.string().regex(/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/u).nullable().optional(),proposedSolution:z.string().trim().max(5000).optional(),impactStatement:z.string().trim().max(5000).optional(),emailUpdates:z.boolean().optional(),subscriptionVersion:z.number().int().positive().optional(),idempotencyKey:z.string().min(16).max(128),widgetContext:widgetContext.optional()}).strict()
 export function registerNativeRequestRoutes(app:Hono<Environment>):void{
   app.post('/api/public/requests',async c=>{
     const runtime=c.get('runtime')

@@ -1,3 +1,4 @@
+import { OperatorPolls } from '../../polls/ui/operator-polls'
 import {DraftPanel} from '../../ai/ui/draft-panel'
 import { ProxyVoteForm } from './proxy-vote-form'
 import { MergeRequestForm } from './merge-request-form'
@@ -68,6 +69,7 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
           ))}
         </section>
       ) : null}
+      {context.kind === 'ready' ? <OperatorPolls key={slug} kind="requests" slug={slug}/> : null}
       {context.kind === 'ready' && context.data.tags.length > 0 ? <ul className="mt-4 flex list-none flex-wrap gap-2 p-0" aria-label="Private tags">{context.data.tags.map(tag => <li key={tag.id}><Chip tone="sand">{tag.name}</Chip></li>)}</ul> : null}
       {context.kind === 'ready' ? <RequestSupporters voters={context.data.voters} /> : null}
       {context.kind === 'ready' ? <InternalNotes slug={slug} notes={context.data.notes} onSaved={refresh} /> : null}
