@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse scorecard archives with unreachable IDs or invalid version definitions before restore. The native round-trip test compares every scorecard field after export, import and re-export.
+
 - Add PRIO-004 scorecards under Prioritisation. Operators rate requests or features independently against shared weighted criteria on 1–5 or 1–10 scales. Rankings average operators’ normalized weighted results and filter by live saved account-owner segments. Revising criteria starts a new scoring round and leaves previous criteria and ratings readable on each idea. The two-operator browser journey checks ranking, filtering, privacy and revision history at desktop and phone widths. Native route checks cover validation, concurrent revisions and archive restore. Apply additive migration 0114 before starting this revision and keep its tables on source rollback.
 
 - Turn mail on after an install with mail off. A deploy of an installation saved with `MAIL_PROVIDER=none` (or `later`) now accepts a sending provider as a settings change instead of refusing it as `saved-owner-configuration-conflict`: Run Edit Run's relay (`MAIL_PROVIDER=rer` with the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` that `rer business call mail.sender` gives) or the owner's own SendGrid or Resend (`MAIL_PROVIDER`, `MAIL_FROM`, `MAIL_API_KEY`), put in the deploy's environment or `--env-file` and deployed with `rer deploy`. The owner, timezone and any other saved setting must still match, and a switch between two sending providers is still refused. The switch is saved before the upload and is one way: correcting a mistyped sender or key afterwards, or going back to mail off, still needs a deliberate edit of the saved private settings in `.rer/deploy`. No migration.

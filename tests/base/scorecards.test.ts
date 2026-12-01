@@ -1,6 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, expect, inject, it, vi } from 'vitest'
-import type { Archive, ErasureJournal } from '@/core/features/data/archive'
+import { hash, type Archive, type ErasureJournal } from '@/core/features/data/archive'
 import type { ScorecardRanking } from '@/core/features/prioritisation/scorecard-ranking'
 import { graph } from './notification-regression-fixture'
 import { call, env, owner } from './support'
@@ -63,6 +63,25 @@ it('[PRIO-004] validates scores and revisions through native routes and restores
  await reset()
  await applyD1Migrations(env.DB, inject('migrations'))
  const destination = await owner()
+ const invalidCard = structuredClone(source)
+ invalidCard.archive.tables.penny_scorecards[0].id = 'unreachable-card'
+ for (const version of invalidCard.archive.tables.penny_scorecard_versions) version.scorecard_id = 'unreachable-card'
+ const invalidVersion = structuredClone(source)
+ const current = invalidVersion.archive.tables.penny_scorecard_versions.find(row => row.id === revised.current.id)!
+ current.id = 'unusable-version'
+ const invalidCriteria = structuredClone(source)
+ const criteriaVersion = invalidCriteria.archive.tables.penny_scorecard_versions.find(row => row.id === revised.current.id)!
+ criteriaVersion.criteria_json = JSON.stringify([
+  { name: 'Impact', scale: 5, weight: 1 }, { name: 'impact', scale: 10, weight: 2 },
+ ])
+ const invalidRevision = structuredClone(source)
+ invalidRevision.archive.tables.penny_scorecard_versions[0].revision = 1.5
+ for (const invalid of [invalidCard, invalidVersion, invalidCriteria, invalidRevision]) {
+  const { sha256: _, ...body } = invalid.archive
+  invalid.archive.sha256 = await hash(body)
+  expect(await json('/api/operator/data/import', invalid, 'POST', 400, destination)).toEqual({ error: 'invalid_scorecard_archive' })
+ }
+ expect(await json(path, undefined, 'GET', 200, destination)).toEqual([])
  await json('/api/operator/data/import', source, 'POST', 200, destination)
  const restored = await json<ScorecardRanking>(rankingPath, undefined, 'GET', 200, destination)
  expect(restored.history).toEqual(revised.history)
@@ -70,4 +89,9 @@ it('[PRIO-004] validates scores and revisions through native routes and restores
  expect(restored.rows.find(row => row.id === request.id)?.ballots).toEqual([
   expect.objectContaining({ scorer: ranked.rows[0].ballots[0].scorer, ratings: [4], weighted: 80, versionId: original.current.id }),
  ])
+ const exportedAgain = await json<{ archive: Archive }>('/api/operator/data/export', undefined, 'GET', 200, destination)
+ for (const table of ['penny_scorecards', 'penny_scorecard_versions', 'penny_scorecard_scores']) {
+  expect(exportedAgain.archive.tables[table]).toEqual(source.archive.tables[table])
+ }
+ expect((await call(ratingPath, input, fixture.operator, 'PUT')).status).toBe(401)
 })

@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "92d360310a275279ca3e32c36be1ff14eb31dce0680a849efce6e6c20d35c0a7",
+      "sha256": "efdec96b046e4de2e04ace1accdddfac554606e008f5c9c71a9aba41c2f144c6",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7010,7 +7010,7 @@
       "executable": false
     },
     "src/core/features/prioritisation/scorecard-archive.ts": {
-      "sha256": "56e3fa80cc53587b940878d212e31e4b535d4dfccd390182f663a869805ed978",
+      "sha256": "02210900fc95a3469af903e7e3b677bbecaa7eeb138dcbecca159ebbcfde94aa",
       "executable": false
     },
     "src/core/features/prioritisation/scorecard-editor.tsx": {
@@ -7022,7 +7022,7 @@
       "executable": false
     },
     "src/core/features/prioritisation/scorecard-model.ts": {
-      "sha256": "606364c7e6e507ce3efe2bbcac74f22626b078decc2c74299d4b593a2a2bb0ec",
+      "sha256": "3c320d3f95e42730a3eb59d7178588a23a419f1cace79df5936f01a88c6b0e0f",
       "executable": false
     },
     "src/core/features/prioritisation/scorecard-ranking.ts": {
@@ -8858,7 +8858,7 @@
       "executable": false
     },
     "tests/base/scorecards.test.ts": {
-      "sha256": "8b87e652a257f26089e206783e9cd666fd41d2483bd01e16dd9fa77e175dc7cd",
+      "sha256": "0909931b9434b95852155d9448946fbd86762c80e9bd9104f0a9cf9b274ea27d",
       "executable": false
     },
     "tests/base/segments.test.ts": {

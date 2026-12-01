@@ -9,18 +9,21 @@ const criterion = z.object({
  weight: z.number().min(0.01).max(100),
 }).strict()
 export const scorecardCriteria = z.array(criterion).min(1).max(12)
+ .refine(items => new Set(items.map(item => item.name.toLowerCase())).size === items.length)
+export const scorecardName = z.string().trim().min(1).max(120)
+export const scorecardEntity = z.enum(['requests', 'features'])
 const definition = z.object({
- name: z.string().trim().min(1).max(120),
- criteria: scorecardCriteria.refine(items => new Set(items.map(item => item.name.toLowerCase())).size === items.length),
+ name: scorecardName,
+ criteria: scorecardCriteria,
 }).strict()
-export const newScorecard = definition.extend({ entity: z.enum(['requests', 'features']) })
+export const newScorecard = definition.extend({ entity: scorecardEntity })
 export const changeScorecard = definition.extend({ versionId: scorecardId })
 export const scoreRatings = z.array(z.number().int().min(1).max(10)).min(1).max(12)
 export const scoreInput = z.object({ versionId: scorecardId, ratings: scoreRatings }).strict()
 
 export type Criteria = z.infer<typeof scorecardCriteria>
 export type ScorecardDefinition = z.infer<typeof definition>
-export type ScorecardEntity = z.infer<typeof newScorecard>['entity']
+export type ScorecardEntity = z.infer<typeof scorecardEntity>
 
 export function ratingsMatch(criteria: Criteria, ratings: number[]) {
  return ratings.length === criteria.length && criteria.every((item, index) => ratings[index] <= item.scale)
