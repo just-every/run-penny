@@ -1,3 +1,4 @@
+import { requesterProfileHref } from '../accounts/person-profile'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { entitySource, listPredicate } from './list-repository'
 import { PAGE_SIZE, type ListEntity, type ListQuery, type OperatorPage } from './list-query'
@@ -11,11 +12,12 @@ export function snippetBeyondTitle(title: string, snippet: string): string {
  return s.slice(t.length).trim()
 }
 export function recordHref(entity: ListEntity, id: string, slug: string): string {
+ if(entity==='requesters')return requesterProfileHref(id)
  const paths: Record<ListEntity,string>={requests:'/app/moderation',evidence:'/app/feedback',decisions:'/app/decisions',roadmap:'/app/roadmap',releases:'/app/releases',accounts:'/app/customers',requesters:'/app/customers',products:'/app/features',components:'/app/features',features:'/app/features'}
  if(['products','components','features'].includes(entity))return `${paths[entity]}#${entity}-${encodeURIComponent(id)}`
  if(['decisions','releases','accounts'].includes(entity))return `${paths[entity]}/${encodeURIComponent(slug)}`
  const hash=entity==='requests'?`request-${slug}`:`${entity}-${id}`
- return `${paths[entity]}?${entity==='requesters'?'directory=requesters&':''}item=${encodeURIComponent(id)}#${encodeURIComponent(hash)}`
+ return `${paths[entity]}?item=${encodeURIComponent(id)}#${encodeURIComponent(hash)}`
 }
 export async function searchRecords(database: DatabaseConnection,query:ListQuery):Promise<OperatorPage<SearchResult>> {
  const page=query.page??1

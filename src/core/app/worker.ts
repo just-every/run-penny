@@ -72,8 +72,11 @@ async function serveOperatorWorkspace(context: PennyWorkerContext) {
     return context.json({ error: 'not_found' }, 404)
   }
 
+  const profile = context.req.path.startsWith('/app/requesters/')
+  if (profile) context.header('Cache-Control', 'private, no-store')
   const operator = await hasOperatorSession(context.get('runtime'), context.req.raw)
   if (!operator) {
+    if (profile) return context.text('Not found', 404)
     if (context.req.header('Accept')?.includes('text/html')) {
       return context.redirect('/signin', 302)
     }

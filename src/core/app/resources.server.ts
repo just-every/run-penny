@@ -1,11 +1,12 @@
 import { getRequest } from '@tanstack/react-start/server'
-import { redirect } from '@tanstack/react-router'
+import { notFound, redirect } from '@tanstack/react-router'
 import { createPennyApi } from './api'
 import { requestContext } from './request-context.server'
 import { createPennyRuntime } from './runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
 import { failureSummary } from './failure-log'
+import { requesterProfileResource } from '@/core/features/accounts/person-profile'
 import { operatorSnapshot } from './operator-snapshot.server'
 
 export type Json = null | boolean | string | number | Json[] | { [key: string]: Json }
@@ -71,10 +72,15 @@ export async function operatorResources(href: string): Promise<Resources> {
     console.error('Penny session validation failed', JSON.stringify(failureSummary(error)))
     throw new Error('Penny could not validate the operator session.')
   }
-  if (!operator) throw redirect({ to: '/signin' })
-  if (setup) throw redirect({ href: '/setup', reloadDocument: true })
   const operatorUrl = new URL(href, 'https://document.invalid')
   const path = operatorUrl.pathname.replace(/\/$/, '')
+  const requester = /^\/app\/requesters\/([^/]+)$/.exec(path)
+  if (!operator) {
+    if (requester) throw notFound()
+    throw redirect({ to: '/signin' })
+  }
+  if (setup) throw redirect({ href: '/setup', reloadDocument: true })
+  if (requester) return operatorSnapshot(operatorUrl, requesterProfileResource(decodeURIComponent(requester[1])), read)
   const routes: Record<string, string> = { '/app': 'overview', '/app/overview': 'overview', '/app/feedback': 'evidence', '/app/moderation': 'moderation', '/app/decisions': 'decisions', '/app/roadmap': 'roadmap', '/app/releases': 'releases', '/app/customers': operatorUrl.searchParams.get('directory') === 'requesters' ? 'requesters' : 'accounts', '/app/search': 'search', '/app/learning': 'learning' }
   const route = routes[path]
   if (path === '/app/prioritisation') return operatorSnapshot(operatorUrl,'/api/operator/prioritisation',read)

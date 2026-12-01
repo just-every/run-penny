@@ -4922,7 +4922,7 @@
       "executable": false
     },
     "src/core/app/resources.server.ts": {
-      "sha256": "5c72ed7cd03e690ba509a237087a56fe98d9337d4a9c2e5147d3841dc40330fb",
+      "sha256": "001fea4dada74cf65732b94ee9609f55707920ac9c8925c8d27a45e082822a71",
       "executable": false
     },
     "src/core/app/root-layout.tsx": {
@@ -4990,11 +4990,19 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "df6fa4d6dac1ae3d45d3346b98514e5bb1a55086959d5484200f428fa30f7b5d",
+      "sha256": "90151380d2daddc88a7d65f3094d3e8b75ff2d938392624480791a9120786f3f",
       "executable": false
     },
     "src/core/features/accounts/index.ts": {
       "sha256": "5703a9081b71518b03828c463fe8ebee76d99ca59b5d8d08af254e5ded03a358",
+      "executable": false
+    },
+    "src/core/features/accounts/person-profile-read.ts": {
+      "sha256": "482a18a1997e457890c48b09be63fe378d9ad29fa6697376f71d9e0c3225f5b7",
+      "executable": false
+    },
+    "src/core/features/accounts/person-profile.ts": {
+      "sha256": "75812406f2106b9a162bdc7b90ce124389e23a8e4622a532a1bb579db00d208e",
       "executable": false
     },
     "src/core/features/accounts/read-context.ts": {
@@ -5038,11 +5046,15 @@
       "executable": false
     },
     "src/core/features/accounts/ui/account-linked-collections.tsx": {
-      "sha256": "90100630b60d4901141249652bbff948ed680491ca9b02727cff1c8cbe70fecf",
+      "sha256": "7b3b940d058d4e1224cce8227c88565b700efa2a22634717110c783816c1f5cc",
       "executable": false
     },
     "src/core/features/accounts/ui/accounts-page.tsx": {
       "sha256": "27912714ad2ef84a9312e92f7b1691e4529c6ac8292a47c5c517023a2910ad82",
+      "executable": false
+    },
+    "src/core/features/accounts/ui/person-profile-page.tsx": {
+      "sha256": "219302ccebd68b9d72b0adfe437c5ba29c258fc1be7cd23f15bebbf17c517f5e",
       "executable": false
     },
     "src/core/features/accounts/write-service.ts": {
@@ -7478,7 +7490,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/request-supporters.tsx": {
-      "sha256": "c6096d82fef52f5fc15d3bfec57e989a4a57c5f05e51961e6fac6fc3b060fcfd",
+      "sha256": "6b8a0be2e1f14dd06329e44463f88f64c94e781fa23364f81e7abbdc067be5bd",
       "executable": false
     },
     "src/core/features/requests/ui/requester-actions.tsx": {
@@ -7902,11 +7914,11 @@
       "executable": false
     },
     "src/core/features/workspace/routes.ts": {
-      "sha256": "ab07f815f11359b53d4ed1e9b65123009985276c30d89968498ac70927b7117c",
+      "sha256": "03db53f61442b8e87b72d360867e01bbc156dfc1372eac08dd79e4c45133c6e0",
       "executable": false
     },
     "src/core/features/workspace/search-repository.ts": {
-      "sha256": "7119e3ce6d3321cfd6e2a2c3b86752d355e2bf7b2be733659b4cbbb40350664e",
+      "sha256": "9ae954ac977b62049fc9646c519009c0f59c0e7593fe8e97d2751cdadf568fac",
       "executable": false
     },
     "src/core/features/workspace/service.ts": {
@@ -8289,6 +8301,10 @@
       "sha256": "1c54bc67949af47f68ce45fe131e3dd2adb182a7d4bf002a4c84e5f11df797ec",
       "executable": false
     },
+    "src/routes/app.requesters.$requesterId.tsx": {
+      "sha256": "3c6dd7b1c79a0347e017d27c211b23f20e6cc2b4f1219763ae532bcac1df9537",
+      "executable": false
+    },
     "src/routes/app.roadmap.tsx": {
       "sha256": "f535e4cca8d65d093aa75a9cf0a96fc7f6979a9adf376fce9895a95a4cbb8367",
       "executable": false
@@ -8378,7 +8394,7 @@
       "executable": false
     },
     "src/routeTree.gen.ts": {
-      "sha256": "baaeee68c4d0e26c4d606a48de785c7e276feb3737e167b26c46ccd886b6c92d",
+      "sha256": "67b1d49f84625dcc2a1c1d7c69c3971a112f582495c7dd9c5b5347f6d731163f",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -9147,6 +9163,10 @@
     },
     "tests/browser/ownership-journey.mjs": {
       "sha256": "1b37588b82d88a346919e456a4494ad616d53f0b36a923ffbb51ec1a4ae666b7",
+      "executable": false
+    },
+    "tests/browser/person-profile.mjs": {
+      "sha256": "bd4b8327eb20f99eaf8389254ccb652066ec33a243cc239abadd3275f975bb19",
       "executable": false
     },
     "tests/browser/prioritisation.mjs": {

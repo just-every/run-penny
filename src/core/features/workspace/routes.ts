@@ -1,3 +1,5 @@
+import { readPersonProfile } from '../accounts/person-profile-read'
+import { decisionDatabase } from '../decisions/authority'
 import { workspaceClock } from '../settings/workspace-clock'
 import { loopHealthRecords } from './loop-health-read'
 import type { LoopHealthMetric } from './loop-health-types'
@@ -64,6 +66,12 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
   app.get('/api/operator/releases/:slug', async (context) => {
     const release = await workspaceReadService(context.get('runtime').database).findRelease(context.req.param('slug'))
     return release ? context.json(release) : context.json({ error: 'not_found' }, 404)
+  })
+  app.get('/api/operator/requesters/:id', async context => {
+    context.header('Cache-Control', 'private, no-store')
+    const db = await decisionDatabase(context.get('runtime'), context.req.raw)
+    const profile = await readPersonProfile(db, context.req.param('id'))
+    return profile ? context.json(profile) : context.json({ error: 'not_found' }, 404)
   })
   app.get('/api/operator/accounts/:slug', async (context) => {
     const account = await workspaceReadService(context.get('runtime').database).findAccount(context.req.param('slug'))

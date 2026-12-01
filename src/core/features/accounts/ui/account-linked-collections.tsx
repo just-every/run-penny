@@ -1,3 +1,4 @@
+import { requesterProfileHref } from '../person-profile'
 import { Link } from '@tanstack/react-router'
 import type { OperatorAccountDetail } from '@/core/shared/api/operator'
 import { OperatorCard, OperatorDecisionState } from '@/core/app/ui/operator-primitives'
@@ -59,7 +60,7 @@ export function AccountLinkedRequesters({ account }: AccountProps) {
     <CollectionSummary shown={account.requesters.length} total={account.requesterCount} label="linked requesters" href={`/app/customers?directory=requesters&account=${encodeURIComponent(account.slug)}&sort=name`} />
     {account.requesters.length === 0 ? <p className="mt-3 text-sm leading-6 text-penny-muted">No requester identity is linked to this account.</p> :
       <ul className="mt-3 divide-y divide-penny-line">{account.requesters.map(requester => <li key={requester.id} className="py-3 first:pt-0 last:pb-0">
-        <p className="break-words font-semibold text-penny-ink">{requester.displayName}</p>
+        <WorkspaceLink href={requesterProfileHref(requester.id)} className={`${textLinkClass} inline-flex min-h-11 max-w-full items-center [overflow-wrap:anywhere]`}>{requester.displayName}</WorkspaceLink>
         {requester.email ? <p className="mt-1 break-all text-sm text-penny-muted">{requester.email}</p> : null}
         <CustomFieldsEditor entityType="requester" entityId={requester.id} />
       </li>)}</ul>}
