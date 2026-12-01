@@ -25,8 +25,11 @@ async function post(context, origin, path, data, status = 201) {
 
 async function saveView(page, name, visibility) {
   const views = page.getByRole('region', { name: 'Saved views' })
-  const form = views.getByRole('form', { name: 'Save current view' })
-  if (!await form.isVisible()) await views.getByText('Save current view', { exact: true }).click()
+  const form = views.getByRole('form', { name: 'Save current view', includeHidden: true })
+  await expect(form.getByLabel('View name')).toBeEnabled()
+  const disclosure = views.locator('details').filter({ hasText: 'Save current view' })
+  if (!await disclosure.evaluate(details => details.open)) await disclosure.locator('summary').click()
+  await expect(form).toBeVisible()
   await form.getByLabel('View name').fill(name)
   await expect(form.getByLabel('Visibility')).toHaveValue('private')
   if (visibility === 'shared') await form.getByLabel('Visibility').selectOption('shared')

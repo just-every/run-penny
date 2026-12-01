@@ -9278,7 +9278,7 @@
       "executable": false
     },
     "tests/browser/saved-views.mjs": {
-      "sha256": "943b996488d98672865813913abfff74b7e7d37d0068ffaa2e2a9c558c4abb3f",
+      "sha256": "4499d6ae7b5390117a069d8beec84ea27cfd388ad03c66b58b95844346a5687f",
       "executable": false
     },
     "tests/browser/signin.test.mjs": {
