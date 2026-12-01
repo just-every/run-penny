@@ -40,9 +40,14 @@ await moderationJourney('roadmap-sharing', async ({ runtime, origin, operator, s
   assert.equal(shareUrl.searchParams.get('status'), 'planned')
   assert.equal(shareUrl.searchParams.has('updatesQ'), false)
   assert.equal(new URL(editorDownload, origin).search, shareUrl.search)
-  const sharedOwnerDocument = await owner.reload({ waitUntil: 'networkidle' })
-  assert.ok(!(await sharedOwnerDocument.text()).includes(privateReview), 'shared document omits the owner’s decision reminder')
-  assert.equal(await owner.getByRole('region', { name: 'Your mentions' }).count(), 0)
+  for (const path of [shareUrl.pathname, '/app/roadmap/SHARE', '/app/roadmap/%73hare']) {
+    const sharedOwnerDocument = await owner.goto(origin + path + shareUrl.search, { waitUntil: 'networkidle' })
+    assert.equal(sharedOwnerDocument.status(), 200)
+    const items = owner.getByRole('list', { name: 'Roadmap items' })
+    assert.deepEqual(await items.getByRole('heading').allTextContents(), [title])
+    assert.ok(!(await sharedOwnerDocument.text()).includes(privateReview), 'shared document omits the owner’s decision reminder')
+    assert.equal(await owner.getByRole('region', { name: 'Your mentions' }).count(), 0)
+  }
 
   const email = 'roadmap-teammate@example.test'
   await send('/api/operator/settings/operators', { email }, operator, 'POST', 202)

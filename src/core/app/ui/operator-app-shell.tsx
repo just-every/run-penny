@@ -4,12 +4,11 @@ import {PostalAddressPrompt} from '@/core/features/settings/ui/postal-address-pr
 import { ReviewNotifications } from '@/core/features/notifications/ui/review-notifications'
 import { useRef } from 'react'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
-import { Link, Outlet, useLocation } from '@tanstack/react-router'
+import { Link, Outlet, useLocation, useMatch } from '@tanstack/react-router'
 import { publicLandingConfig } from '@/core/app/extension-config'
 import { BrandRoot } from '@/core/ui/app/BrandRoot'
 import { Wordmark } from '@/core/ui/app/Wordmark'
 import { postJson } from '@/core/features/auth/client-mutations'
-import { roadmapSharePath } from '@/core/features/roadmap/share-view'
 import { Icon } from '@/core/ui/app/Icon'
 
 const navigation = [
@@ -35,14 +34,9 @@ const currentClass = 'bg-penny-copper/12 font-semibold text-penny-accent-dark be
 const restClass = 'font-[450] text-penny-soft hover:bg-penny-ink/5 hover:text-penny-ink'
 const sidebarSurface = 'border-r border-penny-line bg-[color-mix(in_srgb,var(--color-penny-sand)_45%,var(--color-penny-paper))]'
 
-function isSharedRoadmap(pathname: string): boolean {
-  return pathname.replace(/\/$/, '') === roadmapSharePath
-}
-
 function activeDestination(pathname: string): string {
   if (pathname.startsWith('/app/decisions')) return '/app/decisions'
   if (pathname.startsWith('/app/releases')) return '/app/releases'
-  if (isSharedRoadmap(pathname)) return '/app/roadmap'
   if (pathname.startsWith('/app/customers')) return '/app/customers'
   return pathname
 }
@@ -51,11 +45,11 @@ async function signOut() {
   try { await postJson('/api/auth/sign-out', {}); location.assign('/signin') } catch { alert('Sign-out failed. Please retry.') }
 }
 
-function NavigationLinks({ onNavigate }: { readonly onNavigate?: () => void }) {
+function NavigationLinks({ onNavigate, sharedRoadmap }: { readonly onNavigate?: () => void; readonly sharedRoadmap: boolean }) {
   const location = useLocation()
-  const active = activeDestination(location.pathname)
+  const active = sharedRoadmap ? '/app/roadmap' : activeDestination(location.pathname)
   // Learning is offered only once this installation can run it.
-  const [learning] = useOperatorResource<{ available: boolean }>(isSharedRoadmap(location.pathname) ? null : '/api/operator/learning/availability')
+  const [learning] = useOperatorResource<{ available: boolean }>(sharedRoadmap ? null : '/api/operator/learning/availability')
   const offered = navigation.filter((item) => item.to !== '/app/learning' || (learning.kind === 'ready' && learning.data.available))
 
   return (
@@ -78,7 +72,7 @@ function Brand({ small = false }: { readonly small?: boolean }) {
 
 export function OperatorAppShell() {
   const menu = useRef<HTMLDetailsElement>(null)
-  const sharedRoadmap = useLocation({ select: ({ pathname }) => isSharedRoadmap(pathname) })
+  const sharedRoadmap = useMatch({ from: '/app/roadmap_/share', shouldThrow: false, select: () => true }) ?? false
 
   return (
     <BrandRoot className="penny-workspace relative">
@@ -87,7 +81,7 @@ export function OperatorAppShell() {
       <aside className={`fixed left-0 top-0 z-20 hidden h-svh w-60 flex-col overflow-y-auto overscroll-y-contain ${sidebarSurface} px-3 py-5 lg:flex`}>
         <div className="px-2"><Brand /></div>
         <p className="mt-10 px-3 text-[11px] font-semibold tracking-[0.12em] text-penny-muted uppercase">Operator workspace</p>
-        <div className="mt-3 shrink-0"><NavigationLinks /></div>
+        <div className="mt-3 shrink-0"><NavigationLinks sharedRoadmap={sharedRoadmap} /></div>
         <div className="mt-4 shrink-0 border-t border-penny-line pt-3"><SignOutButton icon className={`${itemClass} ${restClass} w-full text-left`} /></div>
         <p className="mt-auto shrink-0 px-3 pt-6 text-xs leading-5 text-penny-muted">Customer evidence, accountable decisions, and release outcomes.</p>
       </aside>
@@ -98,7 +92,7 @@ export function OperatorAppShell() {
             <SignOutButton className="inline-flex min-h-11 items-center rounded-full px-2 text-base text-penny-soft transition-colors hover:text-penny-ink sm:px-3" />
             <details ref={menu} className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-penny-ink px-4 text-base font-medium text-penny-ink transition-colors hover:bg-penny-ink/6 [&::-webkit-details-marker]:hidden"><Icon name="menu" className="size-5" />Menu</summary>
-              <div className="absolute right-0 top-[calc(100%+0.5rem)] w-60 rounded-xl border border-penny-line bg-penny-card p-2 shadow-[0_12px_32px_rgb(92_62_32_/_0.14)]"><NavigationLinks onNavigate={() => { if (menu.current) menu.current.open = false }} /></div>
+              <div className="absolute right-0 top-[calc(100%+0.5rem)] w-60 rounded-xl border border-penny-line bg-penny-card p-2 shadow-[0_12px_32px_rgb(92_62_32_/_0.14)]"><NavigationLinks sharedRoadmap={sharedRoadmap} onNavigate={() => { if (menu.current) menu.current.open = false }} /></div>
             </details>
           </div>
         </div>

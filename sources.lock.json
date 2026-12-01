@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1be1fd6973e114cf7cd4733659cf958b796fc5a42aa8c183f657464c2d4cd561",
+      "sha256": "4ad4ffd1221c3a016a6427041ea3d312b7c056f152cb42fde4f09640be0f4d11",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4954,7 +4954,7 @@
       "executable": false
     },
     "src/core/app/ui/operator-app-shell.tsx": {
-      "sha256": "9cf1bc9cc9803e57ce534f8d320d79184c73243a754c32bd868c1a0aacf9c8ef",
+      "sha256": "04008f45839cebb78fef0bead47fd20ee74075f3e69c3809fb3c614aabafaa58",
       "executable": false
     },
     "src/core/app/ui/operator-format.ts": {
@@ -8302,7 +8302,7 @@
       "executable": false
     },
     "src/routes/app.roadmap_.share.tsx": {
-      "sha256": "ad4e4927bb9a997fada31e38ad2adbd54c6de3ca0135946266e52d149d5a2726",
+      "sha256": "b8457b39436d47a70cafe26fa107b7607d678a5d59bc5e83abf1d04bdf8a4c56",
       "executable": false
     },
     "src/routes/app.roadmap.tsx": {
@@ -9258,7 +9258,7 @@
       "executable": false
     },
     "tests/browser/roadmap-sharing.mjs": {
-      "sha256": "314682833a08233f85c2288aba4be727becee01386239f7c11febb9300a4ec72",
+      "sha256": "af1692b31f31cb746118bc3c42c150e03e41aa165197a7cc0baf5669b9cd7a2d",
       "executable": false
     },
     "tests/browser/route-review-data.mjs": {
