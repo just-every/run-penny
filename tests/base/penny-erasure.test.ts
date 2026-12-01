@@ -180,27 +180,62 @@ it('[DATA-003 BASE-DATA-003] erasing a requester keeps evidence someone else gav
  const latest=await call('/api/operator/data/import',{archive:saved.archive,journal:await readErasureJournal(env.DB)},g.operator);expect(latest.status).toBe(409);expect(await latest.json()).toEqual({error:'stale_archive'})
 })
 
-it('[DATA-003 BASE-DATA-003] active evidence writers fence erasure; interrupted original-file removal holds maintenance until authenticated resume',async()=>{
- const g=await graph(),pending=await pendingFile(g,1),target={table:'evidence_items',id:g.evidence.id}
- let preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
- const active=await call('/api/operator/data/erasure',{...target,planHash:preview.planHash},g.operator)
- expect(active.status).toBe(409);expect(await active.json()).toEqual({error:'attachment_writer_active'})
- expect(await rows('data_tombstones')).toHaveLength(0)
- await good(`/api/operator/evidence-uploads/${pending.id}/release-writer`,{confirmPriorWriterStopped:true},g.operator)
- preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
- // The only fault is the R2 edge. Product D1, authority and outbox are real.
- const unavailable=new Proxy(env.FILES,{get(bucket,key){if(key==='delete')return async()=>{throw new Error('Storage unavailable')};const value=Reflect.get(bucket,key);return typeof value==='function'?value.bind(bucket):value}})
- const interrupted=await eraseEntity(env.DB,unavailable,target.table,target.id,preview.planHash)
- expect(interrupted.status).toBe('pending_r2');expect((await env.FILES.list()).objects).toHaveLength(2)
- expect(await env.DB.prepare('SELECT id FROM evidence_items WHERE id=?').bind(g.evidence.id).first()).toBeNull()
- expect((await call('/api/operator/data/export',undefined,g.operator)).status).toBe(409)
- expect((await call(`/api/operator/data/operations/${interrupted.operationId}/abort-pending-erasure`,{confirmPriorRunnerStopped:true},g.operator)).status).toBe(409)
- expect((await call(`/api/operator/data/operations/${interrupted.operationId}/resume`,{})).status).toBe(401)
- const complete=await good(`/api/operator/data/operations/${interrupted.operationId}/resume`,{},g.operator)
- expect(complete.status).toBe('complete');expect((await env.FILES.list()).objects).toHaveLength(0)
- const journal=await readErasureJournal(env.DB)
- expect(await good(`/api/operator/data/operations/${interrupted.operationId}/resume`,{},g.operator)).toEqual(complete)
- expect(await readErasureJournal(env.DB)).toEqual(journal)
+it("[DATA-003 BASE-DATA-003] erasure resumes once after interruption and holds maintenance until recovery",async()=>{
+ // Do not erase during an active write, then resume an interrupted original-file removal.
+ {
+  const g=await graph(),pending=await pendingFile(g,1),target={table:'evidence_items',id:g.evidence.id}
+  let preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
+  const active=await call('/api/operator/data/erasure',{...target,planHash:preview.planHash},g.operator)
+  expect(active.status).toBe(409);expect(await active.json()).toEqual({error:'attachment_writer_active'})
+  expect(await rows('data_tombstones')).toHaveLength(0)
+  await good(`/api/operator/evidence-uploads/${pending.id}/release-writer`,{confirmPriorWriterStopped:true},g.operator)
+  preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
+  // The only fault is the R2 edge. Product D1, authority and outbox are real.
+  const unavailable=new Proxy(env.FILES,{get(bucket,key){if(key==='delete')return async()=>{throw new Error('Storage unavailable')};const value=Reflect.get(bucket,key);return typeof value==='function'?value.bind(bucket):value}})
+  const interrupted=await eraseEntity(env.DB,unavailable,target.table,target.id,preview.planHash)
+  expect(interrupted.status).toBe('pending_r2');expect((await env.FILES.list()).objects).toHaveLength(2)
+  expect(await env.DB.prepare('SELECT id FROM evidence_items WHERE id=?').bind(g.evidence.id).first()).toBeNull()
+  expect((await call('/api/operator/data/export',undefined,g.operator)).status).toBe(409)
+  expect((await call(`/api/operator/data/operations/${interrupted.operationId}/abort-pending-erasure`,{confirmPriorRunnerStopped:true},g.operator)).status).toBe(409)
+  expect((await call(`/api/operator/data/operations/${interrupted.operationId}/resume`,{})).status).toBe(401)
+  const complete=await good(`/api/operator/data/operations/${interrupted.operationId}/resume`,{},g.operator)
+  expect(complete.status).toBe('complete');expect((await env.FILES.list()).objects).toHaveLength(0)
+  const journal=await readErasureJournal(env.DB)
+  expect(await good(`/api/operator/data/operations/${interrupted.operationId}/resume`,{},g.operator)).toEqual(complete)
+  expect(await readErasureJournal(env.DB)).toEqual(journal)
+ }
+ // Complete an erasure even if the caller closes the tab before a response.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()
+  // Evidence with an original file: the erasure has a file-deletion step to stop in.
+  const g=await graph(),target={table:'evidence_items',id:g.evidence.id}
+  const preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
+  // The request stops inside its file-deletion step, as when the tab closes and the Worker is cut off.
+  const entered=barrier(),release=barrier()
+  const stuck=new Proxy(env.FILES,{get(bucket,key){if(key==='delete')return async(...args:Parameters<R2Bucket['delete']>)=>{entered.release();await release.promise;return bucket.delete(...args)};const value=Reflect.get(bucket,key);return typeof value==='function'?value.bind(bucket):value}})
+  const closed=app.fetch(new Request(origin+'/api/operator/data/erasure',{method:'POST',headers:{Host:'127.0.0.1:8787',Origin:origin,'Content-Type':'application/json',...g.operator},body:JSON.stringify({...target,planHash:preview.planHash})}),{...bindings(),FILES:stuck})
+  await entered.promise
+  const [operation]=await rows('data_operations');expect(operation.status).toBe('running_r2')
+  expect(await env.DB.prepare('SELECT id FROM evidence_items WHERE id=?').bind(g.evidence.id).first()).toBeNull()
+  // Coming back while the step's claim is live shows progress, not a state name.
+  const during=await good<{operation:{progress:{state:string;stage:string}}}>('/api/operator/data/overview',undefined,g.operator)
+  expect(during.operation.progress).toMatchObject({state:'working',stage:'files'})
+  // The minute Cron leaves a live claim alone, and takes the work over once its lease has passed.
+  const {runNotificationSchedule}=await import('@/core/features/notifications/scheduled'),{createScheduledController}=await import('cloudflare:test')
+  const cron=()=>runNotificationSchedule(createScheduledController({scheduledTime:Date.now(),cron:'* * * * *'}),bindings())
+  await cron();expect((await rows('data_operations'))[0].status).toBe('running_r2')
+  const now=Date.now();vi.spyOn(Date,'now').mockReturnValue(now+LEASE_MS+1000)
+  await cron()
+  const finished=async()=>({operation:(await rows('data_operations')).map(row=>row.status),state:await env.DB.prepare('SELECT phase,lock_id FROM data_state').first(),files:(await env.FILES.list()).objects.length,erased:(await rows('audit_entries')).filter(row=>String(row.action).startsWith('data.eras')).map(row=>row.action).sort(),journal:await readErasureJournal(env.DB)})
+  const complete=await finished()
+  expect(complete).toMatchObject({operation:['complete'],state:{phase:'idle',lock_id:null},files:0,erased:['data.erased','data.erasure_completed']})
+  // The stopped request resumes late: every write it tries is refused, so nothing applies twice.
+  release.release()
+  const late=await closed;expect(late.status).toBe(409);expect(await late.json()).toEqual({error:'data_runner_superseded'})
+  await cron();expect(await finished()).toEqual(complete)
+  const after=await good<{operation:unknown;recent:{kind:string;result:string}}>('/api/operator/data/overview',undefined,g.operator)
+  expect(after).toMatchObject({operation:null,recent:{kind:'erase',result:'complete'}})
+ }
 })
 
 it('[DATA-003] repeated words are listed with links and redacted or renamed from the preview; sealed public wording stays independent and operator identity still blocks',async()=>{
@@ -249,95 +284,68 @@ it('[DATA-003] repeated words are listed with links and redacted or renamed from
  }
 })
 
-it('[DATA-003 BASE-DATA-003] a removed operator is erased: identity, sign-in and name copies go while their attributed work and everyone else stay',async()=>{
- const g=await graph(),email='former-operator@example.test'
- expect((await call('/api/operator/settings/operators',{email},g.operator)).status).toBe(202)
- const invite=(await providerMessages(runtime())!.list()).find(m=>m.message.to.includes(email))!
- const token=new URL(invite.message.text!.match(/https?:\/\/\S+/)![0]).searchParams.get('token')
- const confirmed=await call('/auth/confirm',{token});expect(confirmed.status,await confirmed.clone().text()).toBe(303)
- const teammate={Cookie:confirmed.headers.get('set-cookie')!.split(';')[0]}
- await good(`/api/operator/requests/${g.request.slug}/notes`,{body:'Teammate private note'},teammate)
- await good(`/api/operator/requests/${g.request.slug}/comments`,{body:'Teammate public reply'},teammate)
- const former=(await env.DB.prepare('SELECT id,display_name FROM operators WHERE email=?').bind(email).first<{id:string;display_name:string}>())!
- const native=(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind(email).first<{id:string}>())!
- const active=await call('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator);expect(active.status).toBe(409);expect(await active.json()).toEqual({error:'erasure_operator_active'})
- expect((await call(`/api/operator/settings/operators/${native.id}`,{},g.operator,'DELETE')).status).toBe(200)
- const saved=await good<{archive:Archive;journal:ErasureJournal}>('/api/operator/data/export',undefined,g.operator)
- const owner=await env.DB.prepare('SELECT * FROM operators WHERE id<>?').bind(former.id).all(),notes=await rows('request_notes'),others=(await rows('request_comments')).filter(row=>row.operator_id!==former.id)
- const preview=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)
- expect(preview.blockedCopies).toEqual([]);expect(preview.counts).toMatchObject({operators:1,oa_operators:1,'request_comments:public_author_display_name':1})
- expect((await good('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash},g.operator)).status).toBe('complete')
- // No table, product or installation, keeps the address or the name.
- for(const {name} of (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results){
-  const dump=JSON.stringify(await rows(name));expect(dump,name).not.toContain(email);expect(dump,name).not.toContain(JSON.stringify(former.display_name))
+it("[DATA-003 BASE-DATA-003] operator erasure clears sign-in and explicitly reviewed name copies while preserving attributed work",async()=>{
+ // Erase a removed member and keep unrelated work.
+ {
+  const g=await graph(),email='former-operator@example.test'
+  expect((await call('/api/operator/settings/operators',{email},g.operator)).status).toBe(202)
+  const invite=(await providerMessages(runtime())!.list()).find(m=>m.message.to.includes(email))!
+  const token=new URL(invite.message.text!.match(/https?:\/\/\S+/)![0]).searchParams.get('token')
+  const confirmed=await call('/auth/confirm',{token});expect(confirmed.status,await confirmed.clone().text()).toBe(303)
+  const teammate={Cookie:confirmed.headers.get('set-cookie')!.split(';')[0]}
+  await good(`/api/operator/requests/${g.request.slug}/notes`,{body:'Teammate private note'},teammate)
+  await good(`/api/operator/requests/${g.request.slug}/comments`,{body:'Teammate public reply'},teammate)
+  const former=(await env.DB.prepare('SELECT id,display_name FROM operators WHERE email=?').bind(email).first<{id:string;display_name:string}>())!
+  const native=(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind(email).first<{id:string}>())!
+  const active=await call('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator);expect(active.status).toBe(409);expect(await active.json()).toEqual({error:'erasure_operator_active'})
+  expect((await call(`/api/operator/settings/operators/${native.id}`,{},g.operator,'DELETE')).status).toBe(200)
+  const saved=await good<{archive:Archive;journal:ErasureJournal}>('/api/operator/data/export',undefined,g.operator)
+  const owner=await env.DB.prepare('SELECT * FROM operators WHERE id<>?').bind(former.id).all(),notes=await rows('request_notes'),others=(await rows('request_comments')).filter(row=>row.operator_id!==former.id)
+  const preview=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)
+  expect(preview.blockedCopies).toEqual([]);expect(preview.counts).toMatchObject({operators:1,oa_operators:1,'request_comments:public_author_display_name':1})
+  expect((await good('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash},g.operator)).status).toBe('complete')
+  // No table, product or installation, keeps the address or the name.
+  for(const {name} of (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results){
+   const dump=JSON.stringify(await rows(name));expect(dump,name).not.toContain(email);expect(dump,name).not.toContain(JSON.stringify(former.display_name))
+  }
+  expect(await env.DB.prepare('SELECT display_name FROM operators WHERE id=?').bind(former.id).first('display_name')).toBe('Erased operator')
+  expect(await rows('request_notes')).toEqual(notes)
+  expect((await rows('request_comments')).find(row=>row.operator_id===former.id)).toMatchObject({body:'Teammate public reply',public_author_display_name:'Erased operator'})
+  expect((await rows('request_comments')).filter(row=>row.operator_id!==former.id)).toEqual(others)
+  expect((await env.DB.prepare('SELECT * FROM operators WHERE id<>?').bind(former.id).all()).results).toEqual(owner.results)
+  expect((await call('/auth/session',undefined,g.operator)).status).toBe(200)
+  const journal=await readErasureJournal(env.DB)
+  const stale=await call('/api/operator/data/import',{archive:saved.archive,journal},g.operator);expect(stale.status).toBe(409);expect(await stale.json()).toEqual({error:'stale_archive'})
+  expect((await call('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)).status).toBe(409)
  }
- expect(await env.DB.prepare('SELECT display_name FROM operators WHERE id=?').bind(former.id).first('display_name')).toBe('Erased operator')
- expect(await rows('request_notes')).toEqual(notes)
- expect((await rows('request_comments')).find(row=>row.operator_id===former.id)).toMatchObject({body:'Teammate public reply',public_author_display_name:'Erased operator'})
- expect((await rows('request_comments')).filter(row=>row.operator_id!==former.id)).toEqual(others)
- expect((await env.DB.prepare('SELECT * FROM operators WHERE id<>?').bind(former.id).all()).results).toEqual(owner.results)
- expect((await call('/auth/session',undefined,g.operator)).status).toBe(200)
- const journal=await readErasureJournal(env.DB)
- const stale=await call('/api/operator/data/import',{archive:saved.archive,journal},g.operator);expect(stale.status).toBe(409);expect(await stale.json()).toEqual({error:'stale_archive'})
- expect((await call('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)).status).toBe(409)
-})
-
-it('[DATA-003] another person\'s audit rows that only repeat a removed operator\'s display name are listed and resolved by the owner, who keeps or clears each',async()=>{
- const g=await graph(),email='sales@example.test'
- expect((await call('/api/operator/settings/operators',{email},g.operator)).status).toBe(202)
- const invite=(await providerMessages(runtime())!.list()).find(m=>m.message.to.includes(email))!
- const confirmed=await call('/auth/confirm',{token:new URL(invite.message.text!.match(/https?:\/\/\S+/)![0]).searchParams.get('token')});expect(confirmed.status).toBe(303)
- expect((await call('/api/auth/session',undefined,{Cookie:confirmed.headers.get('set-cookie')!.split(';')[0]})).status).toBe(200)
- const former=(await env.DB.prepare('SELECT id,display_name FROM operators WHERE email=?').bind(email).first<{id:string;display_name:string}>())!,native=(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind(email).first<{id:string}>())!
- expect(former.display_name).toBe('sales')
- expect((await call(`/api/operator/settings/operators/${native.id}`,{},g.operator,'DELETE')).status).toBe(200)
- expect((await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)).blockedCopies).toEqual([])
- // After the removal, the owner names a field 'sales', then renames it: two of the owner's audit rows repeat the name.
- const field=await good<{id:string}>('/api/operator/settings/custom-fields',{entityType:'request',name:'sales',fieldType:'text'},g.operator)
- const one=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)
- expect(one.blockedCopies).toMatchObject([{table:'audit_entries',action:'custom_field.definition_created',occurredAt:expect.any(String),resolvable:true}])
- expect((await call('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:one.planHash},g.operator)).status).toBe(409)
- await good(`/api/operator/settings/custom-fields/${field.id}`,{name:'pipeline',fieldType:'text'},g.operator,'PATCH')
- const preview=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator),copies=preview.blockedCopies as {key:string;action:string;resolvable?:true}[]
- expect(copies.map(copy=>copy.action).sort()).toEqual(['custom_field.definition_created','custom_field.definition_updated']);expect(copies.every(copy=>copy.resolvable)).toBe(true)
- const id=(action:string)=>JSON.parse(copies.find(copy=>copy.action===action)!.key)[0] as string,created=id('custom_field.definition_created'),updated=id('custom_field.definition_updated')
- const kept=await env.DB.prepare('SELECT * FROM audit_entries WHERE id=?').bind(created).first()
- // Every listed row needs exactly one decision; a partial answer still refuses.
- expect((await call('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash,auditCopies:[{id:created,resolution:'unrelated'}]},g.operator)).status).toBe(409)
- expect((await good('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash,auditCopies:[{id:created,resolution:'unrelated'},{id:updated,resolution:'clear'}]},g.operator)).status).toBe('complete')
- expect(await env.DB.prepare('SELECT * FROM audit_entries WHERE id=?').bind(created).first()).toEqual(kept)
- expect(await env.DB.prepare('SELECT details_json FROM audit_entries WHERE id=?').bind(updated).first('details_json')).toBeNull()
- expect(JSON.parse((await env.DB.prepare("SELECT details_json FROM audit_entries WHERE action='data.erased' ORDER BY occurred_at DESC LIMIT 1").first<string>('details_json'))!)).toMatchObject({auditCopiesConfirmedUnrelated:[created],auditCopiesCleared:[updated]})
- expect(await env.DB.prepare('SELECT display_name FROM operators WHERE id=?').bind(former.id).first('display_name')).toBe('Erased operator')
-})
-
-it('[DATA-003 BASE-DATA-003] a confirmed erasure whose tab closes mid-step finishes on the server once, and the stopped request cannot apply anything again',async()=>{
- // Evidence with an original file: the erasure has a file-deletion step to stop in.
- const g=await graph(),target={table:'evidence_items',id:g.evidence.id}
- const preview=await good<Preview>('/api/operator/data/erasure/preview',target,g.operator)
- // The request stops inside its file-deletion step, as when the tab closes and the Worker is cut off.
- const entered=barrier(),release=barrier()
- const stuck=new Proxy(env.FILES,{get(bucket,key){if(key==='delete')return async(...args:Parameters<R2Bucket['delete']>)=>{entered.release();await release.promise;return bucket.delete(...args)};const value=Reflect.get(bucket,key);return typeof value==='function'?value.bind(bucket):value}})
- const closed=app.fetch(new Request(origin+'/api/operator/data/erasure',{method:'POST',headers:{Host:'127.0.0.1:8787',Origin:origin,'Content-Type':'application/json',...g.operator},body:JSON.stringify({...target,planHash:preview.planHash})}),{...bindings(),FILES:stuck})
- await entered.promise
- const [operation]=await rows('data_operations');expect(operation.status).toBe('running_r2')
- expect(await env.DB.prepare('SELECT id FROM evidence_items WHERE id=?').bind(g.evidence.id).first()).toBeNull()
- // Coming back while the step's claim is live shows progress, not a state name.
- const during=await good<{operation:{progress:{state:string;stage:string}}}>('/api/operator/data/overview',undefined,g.operator)
- expect(during.operation.progress).toMatchObject({state:'working',stage:'files'})
- // The minute Cron leaves a live claim alone, and takes the work over once its lease has passed.
- const {runNotificationSchedule}=await import('@/core/features/notifications/scheduled'),{createScheduledController}=await import('cloudflare:test')
- const cron=()=>runNotificationSchedule(createScheduledController({scheduledTime:Date.now(),cron:'* * * * *'}),bindings())
- await cron();expect((await rows('data_operations'))[0].status).toBe('running_r2')
- const now=Date.now();vi.spyOn(Date,'now').mockReturnValue(now+LEASE_MS+1000)
- await cron()
- const finished=async()=>({operation:(await rows('data_operations')).map(row=>row.status),state:await env.DB.prepare('SELECT phase,lock_id FROM data_state').first(),files:(await env.FILES.list()).objects.length,erased:(await rows('audit_entries')).filter(row=>String(row.action).startsWith('data.eras')).map(row=>row.action).sort(),journal:await readErasureJournal(env.DB)})
- const complete=await finished()
- expect(complete).toMatchObject({operation:['complete'],state:{phase:'idle',lock_id:null},files:0,erased:['data.erased','data.erasure_completed']})
- // The stopped request resumes late: every write it tries is refused, so nothing applies twice.
- release.release()
- const late=await closed;expect(late.status).toBe(409);expect(await late.json()).toEqual({error:'data_runner_superseded'})
- await cron();expect(await finished()).toEqual(complete)
- const after=await good<{operation:unknown;recent:{kind:string;result:string}}>('/api/operator/data/overview',undefined,g.operator)
- expect(after).toMatchObject({operation:null,recent:{kind:'erase',result:'complete'}})
+ // Review separately copied audit display names and keep or clear each one.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()
+  const g=await graph(),email='sales@example.test'
+  expect((await call('/api/operator/settings/operators',{email},g.operator)).status).toBe(202)
+  const invite=(await providerMessages(runtime())!.list()).find(m=>m.message.to.includes(email))!
+  const confirmed=await call('/auth/confirm',{token:new URL(invite.message.text!.match(/https?:\/\/\S+/)![0]).searchParams.get('token')});expect(confirmed.status).toBe(303)
+  expect((await call('/api/auth/session',undefined,{Cookie:confirmed.headers.get('set-cookie')!.split(';')[0]})).status).toBe(200)
+  const former=(await env.DB.prepare('SELECT id,display_name FROM operators WHERE email=?').bind(email).first<{id:string;display_name:string}>())!,native=(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind(email).first<{id:string}>())!
+  expect(former.display_name).toBe('sales')
+  expect((await call(`/api/operator/settings/operators/${native.id}`,{},g.operator,'DELETE')).status).toBe(200)
+  expect((await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)).blockedCopies).toEqual([])
+  // After the removal, the owner names a field 'sales', then renames it: two of the owner's audit rows repeat the name.
+  const field=await good<{id:string}>('/api/operator/settings/custom-fields',{entityType:'request',name:'sales',fieldType:'text'},g.operator)
+  const one=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)
+  expect(one.blockedCopies).toMatchObject([{table:'audit_entries',action:'custom_field.definition_created',occurredAt:expect.any(String),resolvable:true}])
+  expect((await call('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:one.planHash},g.operator)).status).toBe(409)
+  await good(`/api/operator/settings/custom-fields/${field.id}`,{name:'pipeline',fieldType:'text'},g.operator,'PATCH')
+  const preview=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator),copies=preview.blockedCopies as {key:string;action:string;resolvable?:true}[]
+  expect(copies.map(copy=>copy.action).sort()).toEqual(['custom_field.definition_created','custom_field.definition_updated']);expect(copies.every(copy=>copy.resolvable)).toBe(true)
+  const id=(action:string)=>JSON.parse(copies.find(copy=>copy.action===action)!.key)[0] as string,created=id('custom_field.definition_created'),updated=id('custom_field.definition_updated')
+  const kept=await env.DB.prepare('SELECT * FROM audit_entries WHERE id=?').bind(created).first()
+  // Every listed row needs exactly one decision; a partial answer still refuses.
+  expect((await call('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash,auditCopies:[{id:created,resolution:'unrelated'}]},g.operator)).status).toBe(409)
+  expect((await good('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash,auditCopies:[{id:created,resolution:'unrelated'},{id:updated,resolution:'clear'}]},g.operator)).status).toBe('complete')
+  expect(await env.DB.prepare('SELECT * FROM audit_entries WHERE id=?').bind(created).first()).toEqual(kept)
+  expect(await env.DB.prepare('SELECT details_json FROM audit_entries WHERE id=?').bind(updated).first('details_json')).toBeNull()
+  expect(JSON.parse((await env.DB.prepare("SELECT details_json FROM audit_entries WHERE action='data.erased' ORDER BY occurred_at DESC LIMIT 1").first<string>('details_json'))!)).toMatchObject({auditCopiesConfirmedUnrelated:[created],auditCopiesCleared:[updated]})
+  expect(await env.DB.prepare('SELECT display_name FROM operators WHERE id=?').bind(former.id).first('display_name')).toBe('Erased operator')
+ }
 })

@@ -5,6 +5,7 @@
       "browser": true,
       "hosted": true,
       "commands": [
+        "node scripts/check-test-budget.mjs",
         "pnpm run check -- --profile first-party",
         "pnpm run source:check",
         "pnpm run verify:base-source",

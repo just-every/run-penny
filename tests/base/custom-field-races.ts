@@ -36,42 +36,71 @@ function pausedBody(path:string,method:string,input:unknown,cookie:Record<string
  return {reading:reading.promise,response,release:()=>{controller.enqueue(new TextEncoder().encode(JSON.stringify(input)));controller.close()}}
 }
 
-it('[DATA-004 BASE-ACCESS-004] custom-field writes require explicit same origin and reject removal during body read and commit',async()=>{
+it("[DATA-004 BASE-ACCESS-004 BASE-OPS-005] custom-field writes require current authority and cannot recreate erased values",async()=>{
  const first=await owner(),id=await field(first),entity=await account(first)
- const writes=[
-  {path:definitions,method:'POST',input:{entityType:'account',name:'Denied definition',fieldType:'text'},sql:'INSERT INTO custom_field_definitions'},
-  {path:`${definitions}/${id}`,method:'PATCH',input:{name:'Denied rename',fieldType:'text'},sql:'UPDATE custom_field_definitions'},
-  {path:`/api/operator/custom-fields/account/${id}/${entity}`,method:'PUT',input:{value:'Denied value'},sql:'INSERT INTO custom_field_values'},
- ]
- for(const write of writes)for(const suppliedOrigin of [null,'https://foreign.example.test']) {
-  expect((await mutation(write.path,write.method,write.input,first,env.DB,suppliedOrigin)).status).toBe(403)
+ // Reject absent, cross-origin and withdrawn authority while reading or committing the write.
+ {
+  const writes=[
+   {path:definitions,method:'POST',input:{entityType:'account',name:'Denied definition',fieldType:'text'},sql:'INSERT INTO custom_field_definitions'},
+   {path:`${definitions}/${id}`,method:'PATCH',input:{name:'Denied rename',fieldType:'text'},sql:'UPDATE custom_field_definitions'},
+   {path:`/api/operator/custom-fields/account/${id}/${entity}`,method:'PUT',input:{value:'Denied value'},sql:'INSERT INTO custom_field_values'},
+  ]
+  for(const write of writes)for(const suppliedOrigin of [null,'https://foreign.example.test']) {
+   expect((await mutation(write.path,write.method,write.input,first,env.DB,suppliedOrigin)).status).toBe(403)
+  }
+  const delayedPeer=await peer(first)
+  const pending=writes.map(write=>pausedBody(write.path,write.method,write.input,delayedPeer.headers))
+  try {
+   await Promise.all(pending.map(write=>write.reading))
+   expect((await call(`${management}/${delayedPeer.id}`,{},first,'DELETE')).status).toBe(200)
+  } finally { pending.forEach(write=>write.release()) }
+  for(const write of pending)expect((await write.response).status).toBe(401)
+  for(const write of writes) {
+   const actor=await peer(first);let raced=false
+   const db=observeD1(env.DB,{before:async sql=>{
+    if(!raced&&sql.some(statement=>statement.includes(write.sql))) {
+     raced=true
+     expect((await call(`${management}/${actor.id}`,{},first,'DELETE')).status).toBe(200)
+    }
+   }})
+   expect((await mutation(write.path,write.method,write.input,actor.headers,db)).status).toBe(401)
+   expect(raced).toBe(true)
+  }
+  expect(await env.DB.prepare('SELECT name FROM custom_field_definitions WHERE id=?').bind(id).first('name')).toBe('Private race field')
+  expect(await env.DB.prepare("SELECT id FROM custom_field_definitions WHERE name='Denied definition'").first()).toBeNull()
+  expect(await env.DB.prepare('SELECT id FROM custom_field_values WHERE definition_id=?').bind(id).first()).toBeNull()
+  expect(await env.DB.prepare("SELECT id FROM audit_entries WHERE action='custom_field.definition_updated'").first()).toBeNull()
+  const person=await requester()
+  for(const headers of [{},person,delayedPeer.headers]) {
+   expect((await call(definitions,undefined,headers)).status).toBe(401)
+   expect((await call(`/api/operator/custom-fields/account/${entity}`,undefined,headers)).status).toBe(401)
+  }
  }
- const delayedPeer=await peer(first)
- const pending=writes.map(write=>pausedBody(write.path,write.method,write.input,delayedPeer.headers))
- try {
-  await Promise.all(pending.map(write=>write.reading))
-  expect((await call(`${management}/${delayedPeer.id}`,{},first,'DELETE')).status).toBe(200)
- } finally { pending.forEach(write=>write.release()) }
- for(const write of pending)expect((await write.response).status).toBe(401)
- for(const write of writes) {
-  const actor=await peer(first);let raced=false
+ // Roll back unaudited clearing and fence erasure racing an admitted write.
+ {
+  const cookie=first
+  const path=`/api/operator/custom-fields/account/${id}/${entity}`
+  expect((await call(path,{value:'Private retained value'},cookie,'PUT')).status).toBe(200)
+  await env.DB.exec("CREATE TRIGGER test_clear_audit_failure BEFORE INSERT ON audit_entries WHEN NEW.action='custom_field.value_cleared' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END")
+  expect((await call(path,{value:null},cookie,'PUT')).status).toBe(503)
+  expect(await (await call(`/api/operator/custom-fields/account/${entity}`,undefined,cookie)).json()).toMatchObject([{value:'Private retained value'}])
+  await env.DB.exec('DROP TRIGGER test_clear_audit_failure')
+  expect((await call(path,{value:null},cookie,'PUT')).status).toBe(200)
+  expect(await env.DB.prepare("SELECT entity_id FROM audit_entries WHERE action='custom_field.value_cleared'").first('entity_id')).toBe(entity)
+  let erased=false
   const db=observeD1(env.DB,{before:async sql=>{
-   if(!raced&&sql.some(statement=>statement.includes(write.sql))) {
-    raced=true
-    expect((await call(`${management}/${actor.id}`,{},first,'DELETE')).status).toBe(200)
+   if(!erased&&sql.some(statement=>statement.includes('INSERT INTO custom_field_values'))) {
+    erased=true
+    const root={table:'accounts',id:entity}
+    const preview=await call('/api/operator/data/erasure/preview',root,cookie);expect(preview.status).toBe(200)
+    const {planHash}=await preview.json() as {planHash:string}
+    expect((await call('/api/operator/data/erasure',{...root,planHash},cookie)).status).toBe(200)
    }
   }})
-  expect((await mutation(write.path,write.method,write.input,actor.headers,db)).status).toBe(401)
-  expect(raced).toBe(true)
- }
- expect(await env.DB.prepare('SELECT name FROM custom_field_definitions WHERE id=?').bind(id).first('name')).toBe('Private race field')
- expect(await env.DB.prepare("SELECT id FROM custom_field_definitions WHERE name='Denied definition'").first()).toBeNull()
- expect(await env.DB.prepare('SELECT id FROM custom_field_values WHERE definition_id=?').bind(id).first()).toBeNull()
- expect(await env.DB.prepare("SELECT id FROM audit_entries WHERE action='custom_field.definition_updated'").first()).toBeNull()
- const person=await requester()
- for(const headers of [{},person,delayedPeer.headers]) {
-  expect((await call(definitions,undefined,headers)).status).toBe(401)
-  expect((await call(`/api/operator/custom-fields/account/${entity}`,undefined,headers)).status).toBe(401)
+  expect((await mutation(path,'PUT',{value:'Erased private value'},cookie,db)).status).toBe(409)
+  expect(erased).toBe(true)
+  expect((await call(`/api/operator/custom-fields/account/${entity}`,undefined,cookie)).status).toBe(404)
+  expect(await env.DB.prepare('SELECT id FROM custom_field_values WHERE entity_id=?').bind(entity).first()).toBeNull()
  }
 })
 
@@ -147,30 +176,4 @@ it('[DATA-004] concurrent definition edits and value saves cannot commit incompa
  await env.DB.exec('DROP TRIGGER test_definition_audit_failure')
  expect((await call(`${definitions}/${id}`,{name:'Large converted field',fieldType:'boolean'},cookie,'PATCH')).status).toBe(200)
  expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM custom_field_values WHERE definition_id=?').bind(id).first('count')).toBe(retained!.count)
-})
-
-it('[DATA-004 BASE-OPS-005] an erased entity cannot regain a value and clearing rolls back with its audit',async()=>{
- const cookie=await owner(),id=await field(cookie),entity=await account(cookie)
- const path=`/api/operator/custom-fields/account/${id}/${entity}`
- expect((await call(path,{value:'Private retained value'},cookie,'PUT')).status).toBe(200)
- await env.DB.exec("CREATE TRIGGER test_clear_audit_failure BEFORE INSERT ON audit_entries WHEN NEW.action='custom_field.value_cleared' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END")
- expect((await call(path,{value:null},cookie,'PUT')).status).toBe(503)
- expect(await (await call(`/api/operator/custom-fields/account/${entity}`,undefined,cookie)).json()).toMatchObject([{value:'Private retained value'}])
- await env.DB.exec('DROP TRIGGER test_clear_audit_failure')
- expect((await call(path,{value:null},cookie,'PUT')).status).toBe(200)
- expect(await env.DB.prepare("SELECT entity_id FROM audit_entries WHERE action='custom_field.value_cleared'").first('entity_id')).toBe(entity)
- let erased=false
- const db=observeD1(env.DB,{before:async sql=>{
-  if(!erased&&sql.some(statement=>statement.includes('INSERT INTO custom_field_values'))) {
-   erased=true
-   const root={table:'accounts',id:entity}
-   const preview=await call('/api/operator/data/erasure/preview',root,cookie);expect(preview.status).toBe(200)
-   const {planHash}=await preview.json() as {planHash:string}
-   expect((await call('/api/operator/data/erasure',{...root,planHash},cookie)).status).toBe(200)
-  }
- }})
- expect((await mutation(path,'PUT',{value:'Erased private value'},cookie,db)).status).toBe(409)
- expect(erased).toBe(true)
- expect((await call(`/api/operator/custom-fields/account/${entity}`,undefined,cookie)).status).toBe(404)
- expect(await env.DB.prepare('SELECT id FROM custom_field_values WHERE entity_id=?').bind(entity).first()).toBeNull()
 })

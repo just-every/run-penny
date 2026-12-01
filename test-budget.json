@@ -1,5 +1,6 @@
 {
   "cap": 200,
   "maxTests": 200,
-  "reason": "sx-penny-tprune-1 consolidates same-flow public-door journeys and removes repeated viewport execution while retaining protected assertions."
+  "count": 200,
+  "reason": "Same-flow cases share registrations. The count includes standalone journeys in Verify and package scripts."
 }

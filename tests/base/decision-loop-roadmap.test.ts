@@ -6,19 +6,24 @@ beforeAll(async()=>{await applyD1Migrations(env.DB,inject('migrations'));await s
 const publication=(id:string)=>env.DB.prepare('SELECT * FROM roadmap_publications WHERE roadmap_item_id=?').bind(id).first<{id:string;public_slug:string;approved_at:string;updated_at:string;withdrawn_at:string|null}>()
 const move=(id:string,status:string,key=crypto.randomUUID())=>request(`/api/operator/roadmap/${id}/move`,'POST',{status,reason:'Measured delivery reason',idempotencyKey:key})
 describe('Explicit roadmap publication',()=>{
- it('[ROAD-004][ROAD-005][ROAD-006] keeps commitments internal, approves safe identity, withdraws to 404 and reuses the mapping slot without losing history',async()=>{
-  const c=await committed(),r=await publicRequest();expect(await publication(c.itemId)).toBeNull();const internal=await row('roadmap_items',c.itemId);expect(JSON.stringify(await json(request('/api/public/roadmap')))).not.toContain(c.slug)
-  await approve(c.itemId,[r.id]);const p=(await publication(c.itemId))!;expect(p.public_slug).not.toBe(c.slug)
-  expect(await json(request(`/api/public/roadmap/${p.public_slug}`))).toMatchObject({slug:p.public_slug,status:'planned',title:'Safe roadmap title',summary:'Safe roadmap problem',board:{slug:'loop-board',name:'Loop board'}})
-  expect((await document(`/portal/roadmap/${p.public_slug}`)).status).toBe(200)
-  await json(request(`/api/operator/roadmap/${c.itemId}/withdraw`,'POST',{}));expect((await request(`/api/public/roadmap/${p.public_slug}`)).status).toBe(404);expect((await document(`/portal/roadmap/${p.public_slug}`)).status).toBe(404);expect(await row('roadmap_items',c.itemId)).toEqual(internal)
-  const other=await committed();await approve(other.itemId,[r.id]);expect((await env.DB.prepare('SELECT * FROM roadmap_mapping_history WHERE request_id=?').bind(r.id).all()).results).toHaveLength(1)
+ it("[ROAD-004 ROAD-005 ROAD-006] roadmap approval claims one request mapping and releases it on withdrawal",async()=>{
+  // Approve safe wording, then withdraw it and reuse its mapping.
+  {
+   const c=await committed(),r=await publicRequest();expect(await publication(c.itemId)).toBeNull();const internal=await row('roadmap_items',c.itemId);expect(JSON.stringify(await json(request('/api/public/roadmap')))).not.toContain(c.slug)
+   await approve(c.itemId,[r.id]);const p=(await publication(c.itemId))!;expect(p.public_slug).not.toBe(c.slug)
+   expect(await json(request(`/api/public/roadmap/${p.public_slug}`))).toMatchObject({slug:p.public_slug,status:'planned',title:'Safe roadmap title',summary:'Safe roadmap problem',board:{slug:'loop-board',name:'Loop board'}})
+   expect((await document(`/portal/roadmap/${p.public_slug}`)).status).toBe(200)
+   await json(request(`/api/operator/roadmap/${c.itemId}/withdraw`,'POST',{}));expect((await request(`/api/public/roadmap/${p.public_slug}`)).status).toBe(404);expect((await document(`/portal/roadmap/${p.public_slug}`)).status).toBe(404);expect(await row('roadmap_items',c.itemId)).toEqual(internal)
+   const other=await committed();await approve(other.itemId,[r.id]);expect((await env.DB.prepare('SELECT * FROM roadmap_mapping_history WHERE request_id=?').bind(r.id).all()).results).toHaveLength(1)
+  }
+  // Refuse competing and ineligible mappings.
+  {
+   const a=await committed(),b=await committed(),r=await publicRequest();const results=await Promise.all([request(`/api/operator/roadmap/${a.itemId}/approve`,'POST',{publicTitle:'A',publicSummary:'Problem A',boardSlug:'loop-board',requestIds:[r.id]}),request(`/api/operator/roadmap/${b.itemId}/approve`,'POST',{publicTitle:'B',publicSummary:'Problem B',boardSlug:'loop-board',requestIds:[r.id]})]);expect(results.map(r=>r.status).sort()).toEqual([200,409]);expect((await env.DB.prepare('SELECT * FROM roadmap_request_mappings WHERE request_id=? AND withdrawn_at IS NULL').bind(r.id).all()).results).toHaveLength(1)
+   const c=await committed();for(const requestIds of [['missing'],[r.id,r.id]]){expect([409,422]).toContain((await request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'Safe',publicSummary:'Safe',boardSlug:'loop-board',requestIds})).status);expect(await publication(c.itemId)).toBeNull()}
+   const privateRequest=await publicRequest();await env.DB.prepare("UPDATE requests SET moderation_state='awaiting_review',published_at=NULL WHERE id=?").bind(privateRequest.id).run();expect((await request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'Safe',publicSummary:'Safe',boardSlug:'loop-board',requestIds:[privateRequest.id]})).status).toBe(422);expect(await publication(c.itemId)).toBeNull()
+  }
  })
- it('[ROAD-004] refuses second mappings including concurrent approval and rejects private, blocked or nonexistent requests atomically',async()=>{
-  const a=await committed(),b=await committed(),r=await publicRequest();const results=await Promise.all([request(`/api/operator/roadmap/${a.itemId}/approve`,'POST',{publicTitle:'A',publicSummary:'Problem A',boardSlug:'loop-board',requestIds:[r.id]}),request(`/api/operator/roadmap/${b.itemId}/approve`,'POST',{publicTitle:'B',publicSummary:'Problem B',boardSlug:'loop-board',requestIds:[r.id]})]);expect(results.map(r=>r.status).sort()).toEqual([200,409]);expect((await env.DB.prepare('SELECT * FROM roadmap_request_mappings WHERE request_id=? AND withdrawn_at IS NULL').bind(r.id).all()).results).toHaveLength(1)
-  const c=await committed();for(const requestIds of [['missing'],[r.id,r.id]]){expect([409,422]).toContain((await request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'Safe',publicSummary:'Safe',boardSlug:'loop-board',requestIds})).status);expect(await publication(c.itemId)).toBeNull()}
-  const privateRequest=await publicRequest();await env.DB.prepare("UPDATE requests SET moderation_state='awaiting_review',published_at=NULL WHERE id=?").bind(privateRequest.id).run();expect((await request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'Safe',publicSummary:'Safe',boardSlug:'loop-board',requestIds:[privateRequest.id]})).status).toBe(422);expect(await publication(c.itemId)).toBeNull()
- })
+
  it('[ROAD-001][ROAD-003][ROAD-007] projects every forward/backward move within five seconds and snapshots exact approval/mapping witnesses atomically',async()=>{
   const c=await committed(),r=await publicRequest();await approve(c.itemId,[r.id]);const p=(await publication(c.itemId))!,decisionBefore=await row('decisions',c.d.id);let prior='planned'
   for(const status of ['exploring','in_progress','shipped','planned','dropped','exploring']){
@@ -44,24 +49,27 @@ describe('Explicit roadmap publication',()=>{
  })
 })
 
-it('[ROAD-001][ROAD-007] concurrent distinct moves form a truthful transition chain, and unapproved items prepare no draft',async()=>{
- const c=await committed();const responses=await Promise.all([move(c.itemId,'exploring'),move(c.itemId,'shipped')]);expect(responses.map(r=>r.status)).toEqual([200,200]);const transitions=(await env.DB.prepare('SELECT from_status,to_status FROM roadmap_transitions WHERE roadmap_item_id=? ORDER BY rowid').bind(c.itemId).all<{from_status:string;to_status:string}>()).results
- expect(transitions).toHaveLength(2);expect(transitions[0].from_status).toBe('planned');expect(transitions[1].from_status).toBe(transitions[0].to_status);expect(await row('roadmap_items',c.itemId)).toMatchObject({status:transitions[1].to_status});expect((await env.DB.prepare('SELECT * FROM roadmap_update_versions WHERE roadmap_item_id=?').bind(c.itemId).all()).results).toHaveLength(0)
-})
-
-it('[ROAD-004][ROAD-007] a move racing reapproval captures one complete approval and its mappings, while withdrawal cannot leave a partially captured draft',async()=>{
- const c=await committed(),oldRequest=await publicRequest(),newRequest=await publicRequest();await approve(c.itemId,[oldRequest.id])
- const prior=(await publication(c.itemId))!
- const [moved,reapproved]=await Promise.all([move(c.itemId,'in_progress'),request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'New approved problem',publicSummary:'New approved summary',boardSlug:'loop-board',requestIds:[newRequest.id]})])
- expect(reapproved.status).toBe(200);expect(moved.status).toBe(200)
- const transition=await moved.json() as {transitionId:string},draft=await row('roadmap_update_versions',transition.transitionId)
- const current=(await publication(c.itemId))!,usedPrior=draft!.approval_id===prior.id
- expect(draft).toMatchObject(usedPrior?{approval_id:prior.id,title:'Safe roadmap title',problem:'Safe roadmap problem',approval_at:prior.approved_at,approval_updated_at:prior.updated_at}:{approval_id:current.id,title:'New approved problem',problem:'New approved summary',approval_at:current.approved_at,approval_updated_at:current.updated_at})
- expect((await env.DB.prepare('SELECT request_id FROM roadmap_update_targets WHERE version_id=?').bind(transition.transitionId).all()).results).toEqual([{request_id:usedPrior?oldRequest.id:newRequest.id}])
- const [withdrawing,secondMove]=await Promise.all([request(`/api/operator/roadmap/${c.itemId}/withdraw`,'POST',{}),move(c.itemId,'shipped')])
- expect(withdrawing.status).toBe(200);expect(secondMove.status).toBe(200)
- const second=await secondMove.json() as {transitionId:string},secondDraft=await row('roadmap_update_versions',second.transitionId)
- const targets=(await env.DB.prepare('SELECT request_id FROM roadmap_update_targets WHERE version_id=?').bind(second.transitionId).all()).results
- if(secondDraft){expect(secondDraft).toMatchObject({approval_id:current.id,title:'New approved problem'});expect(targets).toEqual([{request_id:newRequest.id}])}else expect(targets).toEqual([])
- expect((await request(`/api/public/roadmap/${current.public_slug}`)).status).toBe(404)
+it("[ROAD-001 ROAD-004 ROAD-007] concurrent moves snapshot one coherent approval and transition chain",async()=>{
+ // Concurrent moves on an internal item retain their order without creating a public draft.
+ {
+  const c=await committed();const responses=await Promise.all([move(c.itemId,'exploring'),move(c.itemId,'shipped')]);expect(responses.map(r=>r.status)).toEqual([200,200]);const transitions=(await env.DB.prepare('SELECT from_status,to_status FROM roadmap_transitions WHERE roadmap_item_id=? ORDER BY rowid').bind(c.itemId).all<{from_status:string;to_status:string}>()).results
+  expect(transitions).toHaveLength(2);expect(transitions[0].from_status).toBe('planned');expect(transitions[1].from_status).toBe(transitions[0].to_status);expect(await row('roadmap_items',c.itemId)).toMatchObject({status:transitions[1].to_status});expect((await env.DB.prepare('SELECT * FROM roadmap_update_versions WHERE roadmap_item_id=?').bind(c.itemId).all()).results).toHaveLength(0)
+ }
+ // On an approved item, racing moves retain either complete approval or no draft after withdrawal.
+ {
+  const c=await committed(),oldRequest=await publicRequest(),newRequest=await publicRequest();await approve(c.itemId,[oldRequest.id])
+  const prior=(await publication(c.itemId))!
+  const [moved,reapproved]=await Promise.all([move(c.itemId,'in_progress'),request(`/api/operator/roadmap/${c.itemId}/approve`,'POST',{publicTitle:'New approved problem',publicSummary:'New approved summary',boardSlug:'loop-board',requestIds:[newRequest.id]})])
+  expect(reapproved.status).toBe(200);expect(moved.status).toBe(200)
+  const transition=await moved.json() as {transitionId:string},draft=await row('roadmap_update_versions',transition.transitionId)
+  const current=(await publication(c.itemId))!,usedPrior=draft!.approval_id===prior.id
+  expect(draft).toMatchObject(usedPrior?{approval_id:prior.id,title:'Safe roadmap title',problem:'Safe roadmap problem',approval_at:prior.approved_at,approval_updated_at:prior.updated_at}:{approval_id:current.id,title:'New approved problem',problem:'New approved summary',approval_at:current.approved_at,approval_updated_at:current.updated_at})
+  expect((await env.DB.prepare('SELECT request_id FROM roadmap_update_targets WHERE version_id=?').bind(transition.transitionId).all()).results).toEqual([{request_id:usedPrior?oldRequest.id:newRequest.id}])
+  const [withdrawing,secondMove]=await Promise.all([request(`/api/operator/roadmap/${c.itemId}/withdraw`,'POST',{}),move(c.itemId,'shipped')])
+  expect(withdrawing.status).toBe(200);expect(secondMove.status).toBe(200)
+  const second=await secondMove.json() as {transitionId:string},secondDraft=await row('roadmap_update_versions',second.transitionId)
+  const targets=(await env.DB.prepare('SELECT request_id FROM roadmap_update_targets WHERE version_id=?').bind(second.transitionId).all()).results
+  if(secondDraft){expect(secondDraft).toMatchObject({approval_id:current.id,title:'New approved problem'});expect(targets).toEqual([{request_id:newRequest.id}])}else expect(targets).toEqual([])
+  expect((await request(`/api/public/roadmap/${current.public_slug}`)).status).toBe(404)
+ }
 })

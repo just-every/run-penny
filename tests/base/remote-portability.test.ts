@@ -138,19 +138,71 @@ it('requires a current native owner, exact origin and job ownership, and never m
  expect(await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')).toBeNull()
  expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%'").all()).results).toHaveLength(0)
 })
-it('recovers an undelivered creation by its durable actor without deleting unrelated snapshots', async () => {
- const cookie = await owner(), journal = await readErasureJournal(env.DB)
- const unrelated = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy: policy(journal) })
- const unrelatedId = await unrelated.exports.create('separate-local-export')
- const retained = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%' ORDER BY name").all()).results
- // Lose the HTTP response: recovery has only Penny's durable operation, not a returned Base job ID.
- const lost = await call(base, {}, cookie); expect(lost.status).toBe(201); await lost.body?.cancel()
- const operationId = await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')
- expect((await call('/api/operator/data/operations/' + operationId + '/abort-export', { confirmPriorRunnerStopped: true }, cookie)).status).toBe(204)
- expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%' ORDER BY name").all()).results).toEqual(retained)
- expect((await unrelated.exports.status(unrelatedId)).phase).toBe('building')
- expect(await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')).toBeNull()
- await unrelated.exports.abort(unrelatedId)
+it("[DATA-001] interrupted export recovery releases writes and leaves unrelated snapshots intact",async()=>{
+ // Recover an export after its creation response is lost.
+ {
+  const cookie = await owner(), journal = await readErasureJournal(env.DB)
+  const unrelated = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy: policy(journal) })
+  const unrelatedId = await unrelated.exports.create('separate-local-export')
+  const retained = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%' ORDER BY name").all()).results
+  // Lose the HTTP response: recovery has only Penny's durable operation, not a returned Base job ID.
+  const lost = await call(base, {}, cookie); expect(lost.status).toBe(201); await lost.body?.cancel()
+  const operationId = await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')
+  expect((await call('/api/operator/data/operations/' + operationId + '/abort-export', { confirmPriorRunnerStopped: true }, cookie)).status).toBe(204)
+  expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%' ORDER BY name").all()).results).toEqual(retained)
+  expect((await unrelated.exports.status(unrelatedId)).phase).toBe('building')
+  expect(await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')).toBeNull()
+  await unrelated.exports.abort(unrelatedId)
+ }
+ // Resume an export after reload, then release a guarded publication.
+ {
+  await reset();await applyD1Migrations(env.DB,inject('migrations'))
+  const cookie = await owner(), stamp = new Date().toISOString()
+  expect((await call('/api/operator/releases/options', undefined, cookie)).status).toBe(200)
+  const author = await env.DB.prepare('SELECT id FROM operators').first<string>('id')
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('csv-board','csv-board','Billing','public',0,?,?)").bind(stamp, stamp),
+   env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,published_at,created_at,updated_at) VALUES('csv-request','csv-request','csv-board','CSV export','Export invoices','approved','shipped',?,?,?)").bind(stamp, stamp, stamp),
+   env.DB.prepare("INSERT INTO tags(id,name,created_at,updated_at) VALUES('csv-tag','Billing',?,?)").bind(stamp, stamp),
+   env.DB.prepare("INSERT INTO decisions(id,slug,title,question,state,rationale,created_at,updated_at) VALUES('csv-decision','csv-decision','CSV','Ship CSV?','committed','Most asked',?,?)").bind(stamp, stamp),
+   env.DB.prepare("INSERT INTO roadmap_items(id,slug,decision_id,title,summary,status,delivery_notes,created_at,updated_at) VALUES('csv-item','csv-item','csv-decision','CSV','Invoices','shipped','Done',?,?)").bind(stamp, stamp),
+   env.DB.prepare("INSERT INTO roadmap_publications(id,roadmap_item_id,public_title,public_summary,public_slug,approved_by_operator_id,approved_at,created_at,updated_at) VALUES('csv-approval','csv-item','CSV export','Invoices as CSV','csv-export',?,?,?,?)").bind(author, stamp, stamp, stamp),
+   env.DB.prepare("INSERT INTO roadmap_request_mappings(roadmap_item_id,request_id,approved_at,created_at,updated_at) VALUES('csv-item','csv-request',?,?,?)").bind(stamp, stamp, stamp),
+  ])
+  const draft = await call('/api/operator/releases', { title: 'CSV export is live', body: 'Export invoices to CSV.', releaseType: 'new', tagIds: ['csv-tag'], publicationDate: '2026-10-15', setupUrl: '', targetIds: ['csv-item'], authorOperatorId: author }, cookie)
+  expect(draft.status, await draft.clone().text()).toBe(201)
+  const publish = `/api/operator/releases/${await env.DB.prepare('SELECT slug FROM releases').first('slug')}/publish`
+  // The browser that created the export closed before advancing it.
+  const id = await create(cookie)
+  const refused = await call(publish, {}, cookie)
+  expect(refused.status).toBe(409)
+  expect((await refused.json() as { error: string }).error).toBe('data_operation_in_progress')
+  const overview = await (await call('/api/operator/data/overview', undefined, cookie)).json() as { ownExport: { jobId: string } | null; operation: { kind: string } | null }
+  expect(overview).toMatchObject({ ownExport: { jobId: id, phase: 'building', completed: 0 }, operation: { kind: 'export' } })
+  // A new request after partial progress (as on document reload) recovers the
+  // same job and its durable part cursor without a browser checkpoint.
+  const advanced = await call(`${base}/${id}/advance`, { expectedPart: 0, maxParts: 1 }, cookie)
+  expect(advanced.status).toBe(200)
+  const progress = await advanced.json() as { completed: number }
+  expect(progress.completed).toBeGreaterThan(0)
+  const reloaded = await (await call('/api/operator/data/overview', undefined, cookie)).json()
+  expect(reloaded).toMatchObject({ ownExport: { jobId: id, completed: progress.completed }, operation: { kind: 'export' } })
+  await complete(id, cookie)
+  const archive = await call(`${base}/${id}/download`, undefined, cookie)
+  expect(archive.status).toBe(200); const saved = await archive.arrayBuffer()
+  // Serving a verified download does not erase recovery state. The owner may
+  // reload before saving, then obtain the exact same completed snapshot.
+  const ready = await (await call('/api/operator/data/overview', undefined, cookie)).json()
+  expect(ready).toMatchObject({ ownExport: { jobId: id, phase: 'complete' }, operation: { kind: 'export' } })
+  const resumed = await call(`${base}/${id}/download`, undefined, cookie)
+  expect(resumed.status).toBe(200); expect(await resumed.arrayBuffer()).toEqual(saved)
+  expect((await call(`${base}/${id}/abort`, {}, cookie)).status).toBe(200)
+  const idle = await (await call('/api/operator/data/overview', undefined, cookie)).json() as { ownExport: unknown; operation: unknown }
+  expect(idle).toMatchObject({ ownExport: null, operation: null })
+  const published = await call(publish, {}, cookie)
+  expect(published.status, await published.clone().text()).toBe(200)
+  expect(await env.DB.prepare('SELECT state FROM releases').first('state')).toBe('published')
+ }
 })
 it('serializes abort with advancement and fences an old runner after owner-confirmed recovery', async () => {
  const cookie = await owner(), stamp = new Date().toISOString()
@@ -180,51 +232,4 @@ it('serializes abort with advancement and fences an old runner after owner-confi
  expect(await env.DB.prepare('SELECT count(*) FROM rer_portability_segments WHERE job=?').bind(id).first('count(*)')).toBe(0)
  expect(await env.DB.prepare('SELECT lock_id FROM data_state').first('lock_id')).toBeNull()
  expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%'").all()).results).toHaveLength(0)
-})
-it('names an interrupted export to guarded writers, offers its owner the job to resume or abort, then releases publication', async () => {
- const cookie = await owner(), stamp = new Date().toISOString()
- expect((await call('/api/operator/releases/options', undefined, cookie)).status).toBe(200)
- const author = await env.DB.prepare('SELECT id FROM operators').first<string>('id')
- await env.DB.batch([
-  env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('csv-board','csv-board','Billing','public',0,?,?)").bind(stamp, stamp),
-  env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,published_at,created_at,updated_at) VALUES('csv-request','csv-request','csv-board','CSV export','Export invoices','approved','shipped',?,?,?)").bind(stamp, stamp, stamp),
-  env.DB.prepare("INSERT INTO tags(id,name,created_at,updated_at) VALUES('csv-tag','Billing',?,?)").bind(stamp, stamp),
-  env.DB.prepare("INSERT INTO decisions(id,slug,title,question,state,rationale,created_at,updated_at) VALUES('csv-decision','csv-decision','CSV','Ship CSV?','committed','Most asked',?,?)").bind(stamp, stamp),
-  env.DB.prepare("INSERT INTO roadmap_items(id,slug,decision_id,title,summary,status,delivery_notes,created_at,updated_at) VALUES('csv-item','csv-item','csv-decision','CSV','Invoices','shipped','Done',?,?)").bind(stamp, stamp),
-  env.DB.prepare("INSERT INTO roadmap_publications(id,roadmap_item_id,public_title,public_summary,public_slug,approved_by_operator_id,approved_at,created_at,updated_at) VALUES('csv-approval','csv-item','CSV export','Invoices as CSV','csv-export',?,?,?,?)").bind(author, stamp, stamp, stamp),
-  env.DB.prepare("INSERT INTO roadmap_request_mappings(roadmap_item_id,request_id,approved_at,created_at,updated_at) VALUES('csv-item','csv-request',?,?,?)").bind(stamp, stamp, stamp),
- ])
- const draft = await call('/api/operator/releases', { title: 'CSV export is live', body: 'Export invoices to CSV.', releaseType: 'new', tagIds: ['csv-tag'], publicationDate: '2026-10-15', setupUrl: '', targetIds: ['csv-item'], authorOperatorId: author }, cookie)
- expect(draft.status, await draft.clone().text()).toBe(201)
- const publish = `/api/operator/releases/${await env.DB.prepare('SELECT slug FROM releases').first('slug')}/publish`
- // The browser that created the export closed before advancing it.
- const id = await create(cookie)
- const refused = await call(publish, {}, cookie)
- expect(refused.status).toBe(409)
- expect((await refused.json() as { error: string }).error).toBe('data_operation_in_progress')
- const overview = await (await call('/api/operator/data/overview', undefined, cookie)).json() as { ownExport: { jobId: string } | null; operation: { kind: string } | null }
- expect(overview).toMatchObject({ ownExport: { jobId: id, phase: 'building', completed: 0 }, operation: { kind: 'export' } })
- // A new request after partial progress (as on document reload) recovers the
- // same job and its durable part cursor without a browser checkpoint.
- const advanced = await call(`${base}/${id}/advance`, { expectedPart: 0, maxParts: 1 }, cookie)
- expect(advanced.status).toBe(200)
- const progress = await advanced.json() as { completed: number }
- expect(progress.completed).toBeGreaterThan(0)
- const reloaded = await (await call('/api/operator/data/overview', undefined, cookie)).json()
- expect(reloaded).toMatchObject({ ownExport: { jobId: id, completed: progress.completed }, operation: { kind: 'export' } })
- await complete(id, cookie)
- const archive = await call(`${base}/${id}/download`, undefined, cookie)
- expect(archive.status).toBe(200); const saved = await archive.arrayBuffer()
- // Serving a verified download does not erase recovery state. The owner may
- // reload before saving, then obtain the exact same completed snapshot.
- const ready = await (await call('/api/operator/data/overview', undefined, cookie)).json()
- expect(ready).toMatchObject({ ownExport: { jobId: id, phase: 'complete' }, operation: { kind: 'export' } })
- const resumed = await call(`${base}/${id}/download`, undefined, cookie)
- expect(resumed.status).toBe(200); expect(await resumed.arrayBuffer()).toEqual(saved)
- expect((await call(`${base}/${id}/abort`, {}, cookie)).status).toBe(200)
- const idle = await (await call('/api/operator/data/overview', undefined, cookie)).json() as { ownExport: unknown; operation: unknown }
- expect(idle).toMatchObject({ ownExport: null, operation: null })
- const published = await call(publish, {}, cookie)
- expect(published.status, await published.clone().text()).toBe(200)
- expect(await env.DB.prepare('SELECT state FROM releases').first('state')).toBe('published')
 })
