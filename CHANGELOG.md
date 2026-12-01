@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Owners and admins can discard stopped branding uploads from Portal branding settings. Discarding clears the unfinished file and reservation so archives can resume, while the selected brand and published versions stay available.
+- Request erasure preserves independently owned portal branding, even when a historical request ID appears inside a brand asset's storage key. Branding text still participates in private-copy checks.
 
 - Owners and admins can save the portal company name, HTTPS website, light, dark or system theme, square company logo and favicon from Feedback settings. The next signed-out page load uses the saved brand, including the browser tab. Migration 0114 preserves existing branding and adds the versioned R2 asset catalogue. Apply migrations before serving the new source, and retain the additive schema on source rollback. The browser journey covers both widths, the name-only default header and unchanged branding after refused uploads, including a truncated PNG. Native route tests cover populated upgrade and repeat, write permissions, and refusal of an archive whose favicon points to a logo. Native and local command restore tests cover exact image bytes and appearance settings. INT-007, INT-008 and INT-009 record the remaining cross-surface and role coverage.
 

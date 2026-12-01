@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "dbf2e545ba62f154848c11ec01ab80459042f4d7ed04379cd3e9654e2ed53019",
+      "sha256": "8a838d4dd809a6edd3de7c5345f9a1b01e65e6f985c5205d8e97ab82edf8fc6a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -5454,11 +5454,11 @@
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
-      "sha256": "252532c890b7a87ae2a2767b28e18f7aa3c54cc5b155de787e9c4b0ed597832a",
+      "sha256": "8aa604516d63416b26321133fe7d90304e4847cb44473b023f08fe4e23ae52b9",
       "executable": false
     },
     "src/core/features/data/erasure-read.ts": {
-      "sha256": "b8fb0da3d0cc7aa3a00bd7b16b387e214f33f8c60f04ac024b9d1836fecd399e",
+      "sha256": "a900fba4588d40e82b99adc2a4c081150849df7981ea0053f71ca5ba3191fdb9",
       "executable": false
     },
     "src/core/features/data/erasure-redaction.ts": {
@@ -8722,7 +8722,7 @@
       "executable": false
     },
     "tests/base/portal-branding.test.ts": {
-      "sha256": "ed3c644ceb5ec20517aea0f7c09550dedbd27d7dbe4ab08bc156dfc8883d35e1",
+      "sha256": "fabf86089d30e522ea4663e4330f1b746b880fc4e3b220b959203da0a03c1c0b",
       "executable": false
     },
     "tests/base/previous-notification-fixture.ts": {
@@ -9510,7 +9510,7 @@
       "executable": false
     },
     "tests/installer/portability.test.mjs": {
-      "sha256": "390d21024e0658dc087d8dc0a13bdad713e39df0d8ed7386e21d3238c95b10e7",
+      "sha256": "7ed159eb890bc1c97533b10c879e6bf602c6f22862f497f323915a8860733eb5",
       "executable": false
     },
     "tests/installer/readme-commands.mjs": {

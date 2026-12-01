@@ -170,5 +170,10 @@ if((await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AN
   await assert.rejects(run(__rerTestEntryArgs([__rerTestEntry,'import','--input','exports/first.rer','--journal','exports/after-erasure.rer','--yes'])),/erasure_epoch/)
   await run(__rerTestEntryArgs([__rerTestEntry,'import','--input','exports/after-erasure.rer','--journal','exports/after-erasure.rer','--yes']))
   const restored=await open()
-  try { assert.equal(await restored.env.DB.prepare("SELECT COUNT(*) n FROM requests WHERE id='r'").first('n'),0,'the erased request stays erased') } finally { await restored.dispose() }
+  try {
+    const { DB: db, FILES: files } = restored.env
+    assert.equal(await db.prepare("SELECT COUNT(*) n FROM requests WHERE id='r'").first('n'),0,'the erased request stays erased')
+    assert.deepEqual(await db.prepare(`SELECT ${Object.keys(branding).join(',')} FROM penny_portal_branding WHERE singleton=1`).first(), branding)
+    for (const { key, bytes } of brandImages) assert.equal(await (await files.get(key)).text(), bytes)
+  } finally { await restored.dispose() }
 })

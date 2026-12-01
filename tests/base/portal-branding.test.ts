@@ -2,7 +2,7 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import { afterEach, expect, inject, it, vi } from 'vitest'
 import { call, env, messages, mockMail, origin, owner } from './support'
-import { hash, type Archive, type ErasureJournal } from '../../src/core/features/data/archive'
+import { hash, planErasure, type Archive, type ErasureJournal } from '../../src/core/features/data/archive'
 
 const settingsPath = '/api/operator/settings/branding'
 const discardPath = `${settingsPath}/discard-uploads`
@@ -163,5 +163,33 @@ it('[INT-007 INT-009] discards a stopped upload without touching published brand
   expect(await env.FILES.head(key)).toBeNull()
   expect(await readBrand()).toEqual(published)
   expect(await (await call(published.logoUrl!)).text()).toBe(svg)
+  expect((await call('/api/operator/data/export', undefined, operator)).status).toBe(200)
+})
+
+it('[DATA-003 INT-009] keeps installation branding when erasing an unrelated request', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const operator = await owner()
+  expect((await upload(operator, replacement, svg, favicon)).status).toBe(200)
+  const published = await readBrand(), now = new Date().toISOString()
+  const privateWording = 'Erase this private wording'
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO boards(id,name,slug,visibility,position,created_at,updated_at) VALUES('board','Ideas','ideas','internal',0,?,?)").bind(now, now),
+    env.DB.prepare(`INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at)
+      VALUES('r','old-request','board','A private request',?,'awaiting_review','unpublished',?,?)`).bind(privateWording, now, now),
+  ])
+  expect((await call(settingsPath, { ...replacement, description: privateWording }, operator, 'PUT')).status).toBe(200)
+  const withCopy = await planErasure(env.DB, 'requests', 'r')
+  expect(withCopy.blockedCopies).toContainEqual({ table: 'penny_portal_branding', key: '[1]', columns: ['description'] })
+  expect((await call(settingsPath, replacement, operator, 'PUT')).status).toBe(200)
+  const plan = await planErasure(env.DB, 'requests', 'r')
+  expect(plan.selected.penny_portal_brand_assets).toEqual([])
+  expect(plan.selected.penny_portal_branding).toEqual([])
+  const erased = await call('/api/operator/data/erasure', { table: 'requests', id: 'r', planHash: plan.planHash }, operator)
+  expect(erased.status, await erased.clone().text()).toBe(200)
+  expect(await env.DB.prepare("SELECT id FROM requests WHERE id='r'").first()).toBeNull()
+  expect(await readBrand()).toEqual(published)
+  expect(await (await call(published.logoUrl!)).text()).toBe(svg)
+  expect(await (await call(published.faviconUrl!)).text()).toBe(favicon)
   expect((await call('/api/operator/data/export', undefined, operator)).status).toBe(200)
 })
