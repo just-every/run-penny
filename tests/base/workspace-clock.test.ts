@@ -41,7 +41,11 @@ it('[OPS-008][OPS-005] requires an IANA timezone before setup commits, retains i
  const adminToken=new URL(messages.findLast(message=>message.to==='clock-admin@example.test')!.url).searchParams.get('token')
  const admin=await call('/auth/confirm',{token:adminToken})
  expect(admin.status).toBe(303)
- expect((await save({Cookie:admin.headers.get('Set-Cookie')!.split(';')[0]},{...clock,timezone:'UTC'})).status).toBe(200)
+ const adminSession={Cookie:admin.headers.get('Set-Cookie')!.split(';')[0]}
+ expect(await (await call('/api/operator/settings/operators',undefined,adminSession)).json()).toMatchObject({
+  operators:expect.arrayContaining([expect.objectContaining({email:'clock-admin@example.test',role:'admin',self:true})]),
+ })
+ expect((await save(adminSession,{...clock,timezone:'UTC'})).status).toBe(200)
 })
 
 it('[OPS-008][NOTIFY-002] sends Eastern daytime updates, holds overnight to 08:00 and applies timezone changes and quiet-hours off to queued mail',async()=>{

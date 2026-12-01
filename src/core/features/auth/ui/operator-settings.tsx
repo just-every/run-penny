@@ -5,6 +5,7 @@ import type { ManagedOperator } from '../operator-management'
 import { useMailSuppressed } from '@/core/features/releases/ui/delivery-counts'
 
 const endpoint='/api/operator/settings/operators'
+const roleLabels: Record<ManagedOperator['role'], string>={owner:'Installation owner',admin:'Admin',member:'Member'}
 const button='min-h-11 rounded-lg border border-penny-accent/50 px-4 py-2 text-sm font-semibold text-penny-accent hover:bg-penny-accent/5 disabled:opacity-50'
 export function OperatorSettings() {
   const [resource,refresh]=usePublicResource<{operators:ManagedOperator[]}>(endpoint)
@@ -27,7 +28,7 @@ export function OperatorSettings() {
   return <section id="settings-operators" aria-labelledby="operators-heading" className="min-w-0 space-y-5">
     <div className="rounded-xl border border-penny-line bg-penny-card p-5 sm:p-6">
       <h2 id="operators-heading" className="text-xl font-bold tracking-tight">Operators</h2>
-      <p className="mt-1 text-sm text-penny-muted">Members can review and publish feedback, manage other members and use the Data screen. The installation owner controls portal branding, workspace time, the embedded editor and hosted streaming export.</p>
+      <p className="mt-1 text-sm text-penny-muted">Members can review and publish feedback, manage other members and use the Data screen. The installation owner controls portal branding, the embedded editor and hosted streaming export. The owner and admins can change workspace time.</p>
       <form onSubmit={invite} className="mt-5 border-t border-penny-line pt-5">
         <h3 className="font-bold">Invite by email</h3>
         <div className="mt-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
@@ -49,7 +50,7 @@ export function OperatorSettings() {
             <div className="min-w-0 flex-1"><p className="break-words font-semibold">{operator.displayName}</p><p className="break-all text-sm text-penny-muted">{operator.email}</p></div>
             <div className="col-span-2 flex flex-wrap gap-2 text-xs sm:col-auto">
               {operator.self?<span className="rounded-full bg-penny-accent px-2.5 py-1 font-semibold text-white">You</span>:null}
-              <span className="rounded-full bg-penny-paper px-2.5 py-1">{operator.installationOwner?'Installation owner':'Member'}</span>
+              <span className="rounded-full bg-penny-paper px-2.5 py-1">{roleLabels[operator.role]}</span>
               {operator.status==='invited'?<span className="rounded-full bg-penny-paper px-2.5 py-1">Pending invitation</span>:null}
             </div>
             {operator.self&&!allowed?null:<button type="button" className={`${button} col-span-2 justify-self-end sm:ml-auto`} disabled={busy||!allowed} aria-label={`${operator.status==='invited'?'Cancel invitation for':'Remove'} ${operator.email}`} onClick={()=>{setRemoving(operator.id);setSuccessorId('')}}>{operator.status==='invited'?'Cancel invitation':'Remove'}</button>}

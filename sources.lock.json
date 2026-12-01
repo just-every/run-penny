@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "633d9b413fa5af32142b21f0d9a13c2de4c892f7462892854c46aba3c4ba4706",
+      "sha256": "e504e406bf00be47f113bccbc3a08d266f64eaccf3a8edb6a9ed46ba35eb01a2",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3574,7 +3574,7 @@
       "executable": false
     },
     "docs/operator-access.md": {
-      "sha256": "02f64f6302e476cc85ed719a3176e04797cf9416fea2b5d49964044d859b3598",
+      "sha256": "96b08364635b56beb0ea9563c9df0ffced588c2e027e6445f557e8a665c7d804",
       "executable": false
     },
     "docs/OVERVIEW.md": {
@@ -5278,7 +5278,7 @@
       "executable": false
     },
     "src/core/features/auth/operator-management.ts": {
-      "sha256": "a601c49045c8ce6634d1cf61e6e6a1f85b0d17363bf8cad187db51d8bbc5be4e",
+      "sha256": "c45a53451aeb32286dd3ed9718d104ae3c760233b74a12fe491de434d3385e23",
       "executable": false
     },
     "src/core/features/auth/operator.ts": {
@@ -5326,7 +5326,7 @@
       "executable": false
     },
     "src/core/features/auth/ui/operator-settings.tsx": {
-      "sha256": "ff1bdc1d6d2a5c7e5484f164e22901b202aa46a77ae68c154c6726b78e90ab1f",
+      "sha256": "73df19f1fd645b80b5185622fe840887f00d8096003e56578efa5fff4a5142a4",
       "executable": false
     },
     "src/core/features/auth/ui/requester-oauth-settings.tsx": {
@@ -8886,7 +8886,7 @@
       "executable": false
     },
     "tests/base/workspace-clock.test.ts": {
-      "sha256": "40996b5e8132328ccb7c475f6827efd2e7a99df790641831c69e2657ba3a33b1",
+      "sha256": "e3580bbfefbf513fefe6bf68ee9c7abc01dba4dc380d1eef71e81b47593c1b09",
       "executable": false
     },
     "tests/browser/acceptance-audit.mjs": {
@@ -9074,7 +9074,7 @@
       "executable": false
     },
     "tests/browser/operator-completeness-auth.mjs": {
-      "sha256": "087d4f3c6f7eceae57987f02acde7c49b888051dd4be70ebd4d63bb52151e3df",
+      "sha256": "3ee10e26bcd5b82de3f651727a22dac25d4e178badc98305a1f376a433f44681",
       "executable": false
     },
     "tests/browser/operator-completeness-data.mjs": {

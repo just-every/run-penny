@@ -33,6 +33,7 @@ and confirmation.
 | Hand over installation ownership | Yes, to an active verified successor | No |
 
 Invite people who are trusted with full product operations, requester records and
-the bounded backup. An assignment in **My queue** helps a teammate find their
-work. It leaves their workspace access unchanged. Penny's full role matrix and
+the bounded backup. These invitations create members. Existing admins can also
+change workspace time and requester quiet hours. An assignment in **My queue**
+helps a teammate find their work. Penny's full role matrix and
 custom-role permissions remain open in [the contract](../CONTRACT.md#ops-001--roles).

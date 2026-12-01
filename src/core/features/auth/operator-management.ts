@@ -1,5 +1,5 @@
 import type { PennyRuntime } from '@/core/app/runtime'
-import type { Session, MailSender } from '../../../../base/modules/operator-auth/index.mjs'
+import type { Role, Session, MailSender } from '../../../../base/modules/operator-auth/index.mjs'
 import { createOperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
 import { authConfig, authenticateOperator, operatorAuth } from './operator'
 import { authMail } from './mail'
@@ -8,7 +8,7 @@ import { sessionGuard } from '../integrations/keys'
 import { guardedDatabase } from '../integrations/guarded-database'
 import { invitationDatabase } from './invitation-database'
 
-export interface ManagedOperator { id: string; email: string; displayName: string; status: 'active'|'invited'|'inactive'; initialOwner: boolean; self: boolean; installationOwner: boolean; canSucceed: boolean }
+export interface ManagedOperator { id: string; email: string; displayName: string; role: Role; status: 'active'|'invited'|'inactive'; initialOwner: boolean; self: boolean; installationOwner: boolean; canSucceed: boolean }
 export async function managementActor(runtime: PennyRuntime, request: Request) {
   if (request.method !== 'GET' && request.headers.get('Origin') !== runtime.configuration.appOrigin) throw new NativeError('forbidden_origin',403)
   const session = await operatorAuth(runtime).getSession(request)
@@ -29,7 +29,7 @@ function managementGuard(session:Session) {
   return guard
 }
 export async function listManagedOperators(runtime: PennyRuntime, session: Session) {
-  const rows = await guardedDatabase(runtime.database.binding,managementGuard(session)).prepare(`SELECT o.id,o.email,o.display_name AS displayName,o.status,
+  const rows = await guardedDatabase(runtime.database.binding,managementGuard(session)).prepare(`SELECT o.id,o.email,o.display_name AS displayName,o.role,o.status,
     EXISTS(SELECT 1 FROM oa_bootstrap b WHERE b.claim_id=o.id) AS initialOwner,
     o.id=? AS self,o.role='owner' AS installationOwner,
     EXISTS(SELECT 1 FROM oa_sessions s WHERE s.operator_id=o.id AND s.kind IN ('native','oidc','password')) AS canSucceed FROM oa_operators o ORDER BY o.created_at,o.id`).bind(session.operatorId).all<Omit<ManagedOperator,'initialOwner'|'self'|'installationOwner'|'canSucceed'>&{initialOwner:number;self:number;installationOwner:number;canSucceed:number}>()

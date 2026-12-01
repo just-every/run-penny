@@ -38,6 +38,7 @@ export async function invitePeer({page,browser,origin,width,capture,runtime,emai
   const members=await (await api(peer,'/api/operator/settings/operators')).json()
   const owner=members.operators.find(row=>row.initialOwner),invitee=members.operators.find(row=>row.email===email)
   assert.equal(invitee.status,'active')
+  assert.equal(invitee.role,'member')
   const member = peer.getByRole('listitem').filter({hasText:email})
   await member.getByText('Member',{exact:true}).waitFor()
   assert.equal((await api(peer,'/api/operator/settings/branding',{description:'Peer override',accent:'#205040',showLogo:false},'PUT')).status(),403,'[INT-009] member cannot write owner branding')
