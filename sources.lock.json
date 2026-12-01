@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f1eade0b774459e77d8e732e14819dfdcb66bec01c88aa8dd6ef1d31fe223451",
+      "sha256": "115a359b25c8d6c69593a371882782d31508c27022071b06c5ae0b68c775baad",
       "executable": false
     },
     "CLAUDE.md": {
@@ -6846,7 +6846,7 @@
       "executable": false
     },
     "src/core/features/notifications/weekly-content.ts": {
-      "sha256": "6b99c64838653f19841b843b8db333f4f8441543b53d624996d37c70df46f308",
+      "sha256": "f4c2a79b80c49d04b4c08e39567d2342597b7e62cd2b8b60a7dfc0ab639252de",
       "executable": false
     },
     "src/core/features/notifications/weekly-delivery.ts": {
@@ -8862,7 +8862,7 @@
       "executable": false
     },
     "tests/base/weekly-summary-flow.ts": {
-      "sha256": "ec182fa847ae1da787b13dadc56a65836956046c3baf2b0c3ede6b0d9963447e",
+      "sha256": "87e0a065d7462d7be272aad5a947724f2654f6243c7c7446e2a6071f1cedd5b3",
       "executable": false
     },
     "tests/base/weekly-summary-portability.ts": {

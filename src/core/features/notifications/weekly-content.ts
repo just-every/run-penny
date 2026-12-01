@@ -39,6 +39,7 @@ export const weeklyContentSql=`WITH recipient AS MATERIALIZED (
  UNION SELECT v.id,v.title,'/portal/updates/'||release.slug,v.body,original.snapshot_sealed_at FROM recipient JOIN releases release
  JOIN release_versions v ON v.id=release.current_version_id AND v.is_portal_current=1 JOIN release_versions original ON original.id=COALESCE(v.original_publication_version_id,v.id)
  WHERE EXISTS(SELECT 1 FROM penny_weekly_publications live WHERE live.version_id=original.id AND live.held=0) AND release.state='published' AND original.snapshot_sealed_at>=MAX(recipient.start,recipient.granted_at,recipient.enabled_at) AND original.snapshot_sealed_at<recipient.end
+ AND EXISTS(SELECT 1 FROM release_targets t WHERE t.release_id=release.id)
  AND (recipient.explicit=1 OR EXISTS(SELECT 1 FROM release_target_snapshots target JOIN followed r ON r.id=target.request_id WHERE target.version_id=original.id)))
  SELECT email,verification_epoch AS verificationEpoch,explicit,(SELECT json_group_array(json_object('title',title,'body',body,'path',path)) FROM (SELECT * FROM changes ORDER BY created_at,id,path)) AS items
  FROM recipient WHERE EXISTS(SELECT 1 FROM changes)`
