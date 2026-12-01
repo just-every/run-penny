@@ -2,12 +2,14 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import { afterEach, expect, inject, it, vi } from 'vitest'
 import { call, env, messages, mockMail, origin, owner } from './support'
+import { hash } from '../../src/core/features/data/archive'
 
 const settingsPath = '/api/operator/settings/branding'
 const brandPath = '/api/public/branding'
 const original = { description: 'Existing public feedback', accent: '#173c2b', showLogo: false }
 const replacement = { ...original, companyName: 'Acme', websiteUrl: 'https://acme.example/', theme: 'system' }
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#173c2b"></rect></svg>'
+const favicon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8"></circle></svg>'
 type Cookie = { Cookie: string }
 
 async function readBrand() {
@@ -16,10 +18,11 @@ async function readBrand() {
   return await response.json() as { logoUrl: string | null; faviconUrl: string | null }
 }
 
-function upload(operator: Cookie, brand = replacement, logo = svg) {
+function upload(operator: Cookie, brand = replacement, logo: string | File = svg, icon?: string) {
   const body = new FormData()
   body.set('settings', JSON.stringify(brand))
-  body.set('logo', new File([logo], 'brand.svg', { type: 'image/svg+xml' }))
+  body.set('logo', typeof logo === 'string' ? new File([logo], 'brand.svg', { type: 'image/svg+xml' }) : logo)
+  if (icon) body.set('favicon', new File([icon], 'icon.svg', { type: 'image/svg+xml' }))
   return exports.default.fetch(new Request(origin + settingsPath, { method: 'PUT', headers: { Origin: origin, ...operator }, body }))
 }
 
@@ -77,25 +80,28 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
   expect((await upload(admin, { ...replacement, websiteUrl: 'http://acme.example/' })).status).toBe(400)
   expect((await upload(admin, replacement, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><image href="https://other.test/asset.png"/></svg>')).status).toBe(400)
   expect((await env.FILES.list()).objects).toHaveLength(0)
-  const firstSave = await upload(admin)
+  const firstSave = await upload(admin, replacement, svg, favicon)
   expect(firstSave.status, await firstSave.clone().text()).toBe(200)
   const first = await readBrand()
   expect(first).toMatchObject(replacement)
   expect((await call(first.logoUrl!.replace('/logo/', '/favicon/'))).status).toBe(404)
   expect((await call(first.logoUrl!, undefined, {}, 'HEAD')).status).toBe(200)
+  const header = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 32, 0, 0, 0, 32, 8, 6, 0, 0, 0, 115, 122, 122, 244])
+  expect((await upload(admin, replacement, new File([header], 'incomplete.png', { type: 'image/png' }))).status).toBe(400)
+  expect(await readBrand()).toEqual(first)
 
   const updatedSvg = svg.replaceAll('#173c2b', '#287042')
   await env.DB.prepare(`CREATE TRIGGER refuse_brand_audit BEFORE INSERT ON audit_entries
     WHEN NEW.action='portal.branding_replaced' BEGIN SELECT RAISE(ABORT,'brand_audit_failure'); END`).run()
   expect((await upload(admin, replacement, updatedSvg)).status).toBe(503)
   expect(await readBrand()).toEqual(first)
-  expect((await env.FILES.list()).objects).toHaveLength(1)
+  expect((await env.FILES.list()).objects).toHaveLength(2)
   await env.DB.prepare('DROP TRIGGER refuse_brand_audit').run()
   expect((await upload(admin, replacement, updatedSvg)).status).toBe(200)
-  expect((await call(settingsPath, { ...replacement, websiteUrl: null }, admin, 'PUT')).status).toBe(200)
   const saved = await readBrand()
-  expect(saved).toMatchObject({ ...replacement, websiteUrl: null })
+  expect(saved).toMatchObject(replacement)
   expect(saved.logoUrl).not.toBe(first.logoUrl)
+  expect(saved.faviconUrl).toBe(first.faviconUrl)
   expect(await (await call(first.logoUrl!)).text()).toBe(svg)
   expect(await (await call(saved.logoUrl!)).text()).toBe(updatedSvg)
 
@@ -105,9 +111,25 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
   await reset()
   await applyD1Migrations(env.DB, migrations)
   const freshOwner = await owner()
-  expect(await readBrand()).toMatchObject({ logoUrl: null })
+  expect(await readBrand()).toMatchObject({ companyName: 'Test business', logoUrl: null, faviconUrl: null })
+  expect((await call(saved.logoUrl!)).status).toBe(404)
+  expect((await call(saved.faviconUrl!)).status).toBe(404)
+
+  const tampered = structuredClone(archived)
+  tampered.archive.tables.penny_portal_branding[0].favicon_id = tampered.archive.tables.penny_portal_branding[0].logo_id
+  const { sha256: previousHash, ...contents } = tampered.archive
+  expect(previousHash).toBe(archived.archive.sha256)
+  tampered.archive.sha256 = await hash(contents)
+  const wrongKind = await call('/api/operator/data/import', tampered, freshOwner)
+  expect(wrongKind.status).toBe(400)
+  expect((await env.FILES.list()).objects).toHaveLength(0)
+
   const restored = await call('/api/operator/data/import', archived, freshOwner)
   expect(restored.status, await restored.clone().text()).toBe(200)
   expect(await readBrand()).toEqual(saved)
   expect(await (await call(saved.logoUrl!)).text()).toBe(updatedSvg)
+  expect(await (await call(saved.faviconUrl!)).text()).toBe(favicon)
+  expect(await (await call(first.logoUrl!)).text()).toBe(svg)
+  expect((await call(settingsPath, { ...replacement, websiteUrl: null }, freshOwner, 'PUT')).status).toBe(200)
+  expect(await readBrand()).toMatchObject({ ...saved, websiteUrl: null })
 })

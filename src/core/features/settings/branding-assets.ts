@@ -2,18 +2,11 @@ import seed from '../../../../seed.json'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { NativeError } from '../auth/native-tokens'
 import { guardedDatabase, type AuthorityGuard } from '../integrations/guarded-database'
-import { matchesBrandImage } from './branding-images'
+import { brandAssetId, brandImageTypes, matchesBrandImage, type BrandAssetKind } from './branding-images'
 import { staticBrandSvg } from './branding-svg'
 import { publicBrandingPath } from './portal-brand'
 
-export type BrandAssetKind = 'logo' | 'favicon'
-
-const contentTypes: Record<BrandAssetKind, readonly string[]> = {
-  logo: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
-  favicon: ['image/x-icon', 'image/png', 'image/svg+xml'],
-}
 const svgType = 'image/svg+xml'
-const assetId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
 export const brandAssetUrl = (kind: BrandAssetKind, id: string) => `${publicBrandingPath}/${kind}/${id}`
 
 export async function readBrandAsset(file: File, kind: BrandAssetKind) {
@@ -23,7 +16,7 @@ export async function readBrandAsset(file: File, kind: BrandAssetKind) {
   const invalid = () => new NativeError('brand_asset_invalid', 400, kind === 'logo'
     ? 'Choose a square PNG, JPEG, WebP or static SVG logo.'
     : 'Choose an ICO, PNG or static SVG favicon.')
-  if (!file.size || !contentTypes[kind].includes(type)) throw invalid()
+  if (!file.size || !brandImageTypes[kind].includes(type)) throw invalid()
 
   let bytes = await file.arrayBuffer()
   if (type === svgType) {
@@ -85,10 +78,10 @@ export async function storeBrandAssets(runtime: PennyRuntime, guard: AuthorityGu
 
 export async function brandAssetResponse(runtime: PennyRuntime, kind: string, id: string) {
   const notFound = () => new Response(null, { status: 404 })
-  if ((kind !== 'logo' && kind !== 'favicon') || !assetId.test(id)) return notFound()
+  if ((kind !== 'logo' && kind !== 'favicon') || !brandAssetId.test(id)) return notFound()
   const row = await runtime.database.binding.prepare(`SELECT storage_key,content_type FROM penny_portal_brand_assets
     WHERE id=? AND kind=? AND state='published'`).bind(id, kind).first<{ storage_key: string; content_type: string }>()
-  if (!row || !contentTypes[kind].includes(row.content_type)) return notFound()
+  if (!row || !brandImageTypes[kind].includes(row.content_type)) return notFound()
   const object = await runtime.blobs.get(row.storage_key)
   if (!object) return notFound()
   return new Response(object.body, { headers: {

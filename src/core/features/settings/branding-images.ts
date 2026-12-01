@@ -1,9 +1,27 @@
 type Dimensions = readonly [width: number, height: number]
 
+export const brandImageTypes = {
+  logo: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
+  favicon: ['image/x-icon', 'image/png', 'image/svg+xml'],
+}
+export type BrandAssetKind = keyof typeof brandImageTypes
+export const brandAssetId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/
+
 function png(data: DataView): Dimensions | undefined {
-  if (data.byteLength >= 33 && data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a &&
-      data.getUint32(8) === 13 && data.getUint32(12) === 0x49484452) {
-    return [data.getUint32(16), data.getUint32(20)]
+  if (data.byteLength < 33 || data.getUint32(0) !== 0x89504e47 || data.getUint32(4) !== 0x0d0a1a0a ||
+      data.getUint32(8) !== 13 || data.getUint32(12) !== 0x49484452) return
+
+  let hasPixels = false
+  for (let offset = 33; offset + 12 <= data.byteLength;) {
+    const length = data.getUint32(offset)
+    const chunk = data.getUint32(offset + 4)
+    offset += 12 + length
+    if (offset > data.byteLength) return
+    if (chunk === 0x49444154 && length > 0) hasPixels = true // IDAT
+    if (chunk === 0x49454e44) { // IEND
+      if (length === 0 && offset === data.byteLength && hasPixels) return [data.getUint32(16), data.getUint32(20)]
+      return
+    }
   }
 }
 

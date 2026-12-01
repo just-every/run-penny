@@ -86,7 +86,10 @@ try {
       assert.deepEqual(await visitor.cookies(), [])
       assert.equal((await publicPage.goto(runtime.origin + '/')).status(), 200)
       await expect(publicPage).toHaveTitle('Example Company')
-      await expect(publicPage.getByRole('link', { name: 'Example Company feedback portal' })).toHaveAttribute('href', '/')
+      const defaultBrand = publicPage.getByRole('link', { name: 'Example Company feedback portal' })
+      await expect(defaultBrand).toHaveAttribute('href', '/')
+      await expect(defaultBrand.locator('img, svg')).toHaveCount(0)
+      await expect(publicPage.locator('footer .pl-mark')).toBeVisible()
       const defaultIcon = await publicPage.locator('head link[rel="icon"]').getAttribute('href')
       const neutral = await fetch(new URL(defaultIcon, runtime.origin))
       assert.equal(neutral.status, 200)
@@ -128,6 +131,7 @@ try {
 
       for (const [file, status] of [
         [{ name: 'wrong.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') }, 400],
+        [{ name: 'incomplete.png', mimeType: 'image/png', buffer: png.subarray(0, 33) }, 400],
         [{ name: 'large.png', mimeType: 'image/png', buffer: Buffer.concat([png, Buffer.alloc(limits.uploadBytesPerFile)]) }, 413],
         [{ name: 'active.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><script>console.log(1)</script></svg>') }, 400],
       ]) {

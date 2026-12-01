@@ -7,6 +7,7 @@ import {validateDiscordArchive} from '../discord/archive'
 import {assertOriginalFiles} from './original-files'
 import { validateCategoryArchive } from '../categories/archive'
 import {validateMailIdentityArchive} from '../settings/mail-identity-archive'
+import {validateBrandingArchive} from '../settings/branding-archive'
 import {validateLearningArchive} from '../learning/archive'
 import {learningErasureStatements} from '../learning/privacy'
 import {GRANT_REVOCATION_CHECKPOINT} from '../learning/journal'
@@ -184,6 +185,7 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
 }
 export function archiveAttachments(data:Record<string,Row[]>):Row[]{
  if(data.release_attachments.some(row=>row.state==='writing')||data.penny_portal_brand_assets.some(row=>row.state!=='published'))fail('unfinished_attachment_uploads')
+ validateBrandingArchive(data)
  return [...data.attachments,...data.release_attachments,...data.penny_portal_brand_assets]
 }
 async function bytesHash(bytes:Uint8Array):Promise<string>{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as Uint8Array<ArrayBuffer>))].map(value=>value.toString(16).padStart(2,'0')).join('')}

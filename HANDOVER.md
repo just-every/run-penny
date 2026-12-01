@@ -125,9 +125,9 @@ uncertain effects explicitly.
   documents. Base's
   default font does not apply, and the type stacks are declared in
   `src/core/ui/brand/tokens.css`.
-- Operators are equals; only native owners configure the embedded editor and portal
-  branding. SendGrid has no provider duplicate suppression, so ambiguous sends stay
-  unknown and are never retried automatically (REL-006/REL-007).
+- Native owners configure the embedded editor. Native owners and admins configure
+  portal branding. SendGrid has no provider duplicate suppression, so ambiguous
+  sends stay unknown and are never retried automatically (REL-006/REL-007).
 
 ## Integrations
 

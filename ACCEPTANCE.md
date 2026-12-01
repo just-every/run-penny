@@ -1571,7 +1571,7 @@ Core · published · **partial** · From INT-007
 5. Without a logo the header shows the name alone and the tab shows a neutral default icon, never a customer's.
 
 **Evidence.** `tests/browser/portal-branding.mjs`; `tests/base/portal-branding.test.ts`
-**Gap.** The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set and uses a neutral default icon. The widget, feeds, SSO sign-in and requester and release email brand headers remain open.
+**Gap.** The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set, shows the company name alone in the header when no logo is set, and uses a neutral default icon when no favicon is set. The widget, feeds, SSO sign-in and requester and release email brand headers remain open.
 
 #### INT-009 — Branding permissions and portability
 
@@ -1583,8 +1583,8 @@ Core · published · **partial** · From INT-007 · Cites BASE-ROLE-001, BASE-DA
 1. Product managers, Contributors and Viewers are refused branding writes.
 2. Branding (name, files, colors, theme, link) participates in product archives (DATA-001): an archive export and restore keeps the logo bytes and settings.
 
-**Evidence.** `tests/base/portal-branding.test.ts`
-**Gap.** The native branding route admits owners and admins, refuses members and revoked sessions, and the authenticated archive journey restores the settings and versioned logo bytes. The wider role model and a brand-specific local archive command journey remain open.
+**Evidence.** `tests/base/portal-branding.test.ts`; `tests/installer/portability.test.mjs`
+**Gap.** The native branding route admits owners and admins and refuses members and revoked sessions. The authenticated archive and local command journeys restore the settings and exact versioned logo and favicon bytes. An archive that assigns a logo to the favicon slot is refused. The wider role model remains open.
 
 ### Target: Operators
 

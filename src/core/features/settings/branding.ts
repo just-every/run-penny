@@ -1,5 +1,4 @@
 import { createUlid } from '@/core/shared/ulid'
-import { z } from 'zod'
 import type { Hono } from 'hono'
 import type { OperatorMutationEnvironment } from '@/core/app/operator-mutations'
 import type { PennyRuntime } from '@/core/app/runtime'
@@ -9,29 +8,9 @@ import { sessionGuard } from '../integrations/keys'
 import { NativeError } from '../auth/native-tokens'
 import { parseInput } from '../auth/native-routes'
 import { readMultipart } from '../requests/mutation-boundaries'
-import { businessInput } from './mail-identity'
 import { brandAssetResponse, brandAssetUrl, readBrandAsset, storeBrandAssets } from './branding-assets'
-import { brandingSettingsPath, defaultPortalBrand, portalThemes, publicBrandingPath, type PortalBrand } from './portal-brand'
-
-function readableAccent(hex: string) {
-  const values = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
-    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
-  return 1.05 / (.2126 * values[0] + .7152 * values[1] + .0722 * values[2] + .05) >= 4.5
-}
-
-const httpsWebsite = z.string().trim().max(2048).pipe(z.url({ protocol: /^https$/ })).refine(value => {
-  const url = new URL(value)
-  return !url.username && !url.password && /^https:\/\//i.test(value)
-}).transform(value => new URL(value).href)
-
-const brandingInput = z.object({
-  description: z.string().trim().min(1).max(300),
-  accent: z.string().regex(/^#[a-fA-F0-9]{6}$/).refine(readableAccent, 'Choose an accent with enough contrast.'),
-  showLogo: z.boolean(),
-  companyName: businessInput.shape.companyName.optional(),
-  websiteUrl: httpsWebsite.nullable().optional(),
-  theme: z.enum(portalThemes).optional(),
-}).strict()
+import { brandingInput } from './branding-input'
+import { brandingSettingsPath, defaultPortalBrand, publicBrandingPath, type PortalBrand } from './portal-brand'
 
 type BrandingRow = {
   companyName: string | null
@@ -85,7 +64,7 @@ export function registerBrandingRoutes(app: Hono<OperatorMutationEnvironment>) {
   app.get(`${publicBrandingPath}/:kind/:id`, c => brandAssetResponse(c.get('runtime'), c.req.param('kind'), c.req.param('id')))
   app.get(brandingSettingsPath, async c => {
     const runtime = c.get('runtime'), { session } = await integrationOperator(runtime, c.req.raw)
-    return c.json({ ...await portalBranding(runtime), canEdit: canEditBranding(session.operator.role) }, 200, { 'Cache-Control': 'no-store' })
+    return c.json({ ...await portalBranding(runtime), owner: session.operator.role === 'owner', canEdit: canEditBranding(session.operator.role) }, 200, { 'Cache-Control': 'no-store' })
   })
   app.put(brandingSettingsPath, async c => {
     const runtime = c.get('runtime'), { session, actor } = await integrationOperator(runtime, c.req.raw)

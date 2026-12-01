@@ -33,9 +33,7 @@ export function PublicPortalLayout({ content, children }: { readonly content: Pu
   const appearance = resource.kind === 'ready' ? resource.data : defaultPortalBrand
   const brandLabel = `${appearance.companyName} feedback portal`
   const wordmark = <>
-    {appearance.logoUrl
-      ? <img src={appearance.logoUrl} alt="" className="size-8 shrink-0 object-contain" />
-      : appearance.showLogo ? <CoinMark className="shrink-0 [--coin-slot:2rem]" /> : null}
+    {appearance.logoUrl ? <img src={appearance.logoUrl} alt="" className="size-8 shrink-0 object-contain" /> : null}
     <span data-rer-name className="min-w-0 break-words">{appearance.companyName}</span>
   </>
   return (
@@ -62,7 +60,7 @@ export function PublicPortalLayout({ content, children }: { readonly content: Pu
         <div className="flex min-h-18 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-penny-line py-4 text-xs font-medium text-penny-muted">
           <p className="min-w-0 break-words">{appearance.description}</p>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {appearance.logoUrl && appearance.showLogo ? <CoinMark className="shrink-0 [--coin-slot:1rem]" /> : null}
+            {appearance.showLogo ? <CoinMark className="shrink-0 [--coin-slot:1rem]" /> : null}
             {content.showPoweredByCredit ? <><span>Powered by {appearance.companyName}</span><span aria-hidden="true">·</span><a href="https://runeditrun.com" className={footerLinkClass}>runeditrun.com</a></> : null}
             {content.showPoweredByCredit ? <span aria-hidden="true">·</span> : null}
             <Link to="/signin" className={footerLinkClass}>Operator sign in</Link>

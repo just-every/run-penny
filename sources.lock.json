@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2bbd8da130e55f0c71aea41bc1014cbcf8286eaa89ddc06927a6daf3760fde2b",
+      "sha256": "c9f392d161351106803ee8d2ea8f9b90f4bc6b16ce4c8c3c3015fe28b6f97df0",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9d0cbdc6b96263abb4d00a702a3afcfac29666227b9d1e02c45ebc91bdc273bf",
+      "sha256": "c36d774032726a8e1db2eae32f387f6052997ba43a6711f0d011e0d09b78944d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a6c0a6e6c0739a9676643c100de6712c8fc3767712e9d242fc7bdbfe59da2135",
+      "sha256": "c0f9f750bb2ca7b1f8d66535867c6fb03fdd2a00c52ab71d17df0344410b9a8d",
       "executable": false
     },
     "DEMO.md": {
@@ -3666,7 +3666,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "af5fb2a44eb3f0b56fc66b8f0319e2ca9bb9552cd44baa80a9d5e602d58b9871",
+      "sha256": "16408e74acd08700ac4143dc4657cb5dd525ef161e3044904d1e5283f6cd6ea6",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -5438,7 +5438,7 @@
       "executable": false
     },
     "src/core/features/data/archive.ts": {
-      "sha256": "e64589baecfb7e4463ea2ef1367e7bbc91407e92c81fb94e29fb405e69a2c923",
+      "sha256": "35ecb3997a55ff5e3336cc364afffc8db0362f8c2414a83aecbf800b71a3c6e9",
       "executable": false
     },
     "src/core/features/data/authority.ts": {
@@ -6974,7 +6974,7 @@
       "executable": false
     },
     "src/core/features/portal/ui/public-portal-layout.tsx": {
-      "sha256": "903e1b17890175bcf1af5b03672515c8920bc1e1c7031ebe91ec3620fb002977",
+      "sha256": "e4e999d9cb7f6284b57ee5e96340546956657639e16bab996e9b49209e32ba94",
       "executable": false
     },
     "src/core/features/portal/ui/public-primitives.tsx": {
@@ -7693,12 +7693,20 @@
       "sha256": "899c5dc4b81e874b37e7a91c52c27680f32342390d5f8f2557c547e3619b159e",
       "executable": false
     },
+    "src/core/features/settings/branding-archive.ts": {
+      "sha256": "5f7c33283da92e0b09727b2990de6502eae57573c0d0f5cda45a858de89eaeee",
+      "executable": false
+    },
     "src/core/features/settings/branding-assets.ts": {
-      "sha256": "1cbcd584aa770d73d8eb2640d01839e12378fe4b0df72cf9b88d8a3f52326fd0",
+      "sha256": "cc557371c0e550eb65f5a1368af8ec6e22172e81cca0582374afdc9bdab41ae1",
       "executable": false
     },
     "src/core/features/settings/branding-images.ts": {
-      "sha256": "2108d030a455bdacd0d102c168c4bdd9329d97136a356208ee4e953d354ec4a6",
+      "sha256": "e2b86a7c226abf4eb1b7434e30d449d53eebf55286d517cd3e307cf2896ee982",
+      "executable": false
+    },
+    "src/core/features/settings/branding-input.ts": {
+      "sha256": "36493ae8490026966ba40afe909568a2afec642cd6cafc1215d673a76cbd5966",
       "executable": false
     },
     "src/core/features/settings/branding-svg.ts": {
@@ -7706,7 +7714,7 @@
       "executable": false
     },
     "src/core/features/settings/branding.ts": {
-      "sha256": "16b86dd9a56cbd363c2aa13210c5b10efe8079a7418064b4b2f71cebf4c6fd31",
+      "sha256": "92ae9ebe4b0f8e09e4063f6b77987da3c237ef10e4e0f64720dc37110fbbdca4",
       "executable": false
     },
     "src/core/features/settings/custom-field-compatibility.ts": {
@@ -8714,7 +8722,7 @@
       "executable": false
     },
     "tests/base/portal-branding.test.ts": {
-      "sha256": "afe25cf767bf81a878954470a1b24e82ee89bd97adc546a0afc2cb6a129d78b1",
+      "sha256": "406708695b190f492e1b1757de0a2b8da64145fe95c1818e6f473fd429627d96",
       "executable": false
     },
     "tests/base/previous-notification-fixture.ts": {
@@ -9182,7 +9190,7 @@
       "executable": false
     },
     "tests/browser/portal-branding.mjs": {
-      "sha256": "267555ce6e7695199002c8317992d223bfa4fdb4410a3602c4daf7d5daf7945e",
+      "sha256": "08f3c6a59c40c8ee0dc64f07a347099c32b17647826346cdb66920a0f1804522",
       "executable": false
     },
     "tests/browser/prioritisation.mjs": {
@@ -9502,7 +9510,7 @@
       "executable": false
     },
     "tests/installer/portability.test.mjs": {
-      "sha256": "833e1c88b2b0de0ca75c8f5097a092f0b9134b22c8a18d119025ecf9f5054004",
+      "sha256": "390d21024e0658dc087d8dc0a13bdad713e39df0d8ed7386e21d3238c95b10e7",
       "executable": false
     },
     "tests/installer/readme-commands.mjs": {
