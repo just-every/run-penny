@@ -25,6 +25,7 @@ export function listPredicate(entity: ListEntity, query: ListQuery): { sql: stri
  if(query.item) add('x.id=?',query.item)
  if(query.tag) add(`EXISTS(SELECT 1 FROM tags t WHERE t.id IN (${tagRelation(entity)}) AND (t.id=? OR t.name=?))`,query.tag),values.push(query.tag)
  if(entity==='requests') {
+  add('x.permanently_deleted_at IS NULL')
   if(query.moderation)add('x.moderation_state=?',query.moderation)
   if(query.board)add('EXISTS(SELECT 1 FROM boards b WHERE b.id=x.board_id AND (b.id=? OR b.slug=?))',query.board),values.push(query.board)
   if(query.status)add('(SELECT status FROM penny_request_status WHERE request_id=x.id)=?',query.status)

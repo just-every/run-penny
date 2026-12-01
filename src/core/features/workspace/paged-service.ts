@@ -25,7 +25,7 @@ export async function pagedList(database:DatabaseConnection,entity:ListEntity,qu
 export async function pagedModeration(database:DatabaseConnection,query:ListQuery) {
  // Account continuations, explicit withdrawn status and focused items include history; ordinary
  // moderation uses the same eligibility predicate as overview and verdicts.
- const page=await pagedList(database,'requests',query,query.account||query.status==='withdrawn'||query.item?undefined:currentModerationRequest('x'))
+ const page=await pagedList(database,'requests',query,query.account||query.status==='withdrawn'||query.item ? undefined : `${currentModerationRequest('x')} OR x.removed_publication_at IS NOT NULL`)
  const details=await database.binding.prepare(`SELECT r.id,${moderationAvailabilitySql('r')} AS moderationAvailability,
  (SELECT reason FROM request_moderation_events e WHERE e.subject_type='request' AND e.subject_id=r.id ORDER BY e.rowid DESC LIMIT 1) AS reason
  FROM requests r WHERE r.id IN (${page.items.length?page.items.map(()=>'?').join(','):'NULL'}) LIMIT 25`).bind(...page.items.map(row=>row.id)).all<{id:string;reason:string|null;moderationAvailability:ModerationAvailability}>()

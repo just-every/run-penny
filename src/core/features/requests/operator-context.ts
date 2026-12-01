@@ -5,8 +5,8 @@ import { createRequestSlug } from './lifecycle-ids'
 import { requestContexts } from './request-context-read'
 export { requestContexts, type RequestContext } from './request-context-read'
 
-export async function requestContext(database: DatabaseConnection, slug: string) {
-  const contexts = await requestContexts(database, [slug])
+export async function requestContext(database: DatabaseConnection, slug: string, canDelete = false) {
+  const contexts = await requestContexts(database, [slug], canDelete)
   const context = Object.hasOwn(contexts, slug) ? contexts[slug] : undefined
   if (!context) throw new MutationError(404, 'Request not found.')
   return context
@@ -29,9 +29,11 @@ export async function createOperatorRequest(database: DatabaseConnection, input:
 
 export async function postOperatorComment(database:DatabaseConnection,slug:string,body:string,operator:{id:string;displayName:string}){
  const db=database.binding
- const request=await db.prepare("SELECT r.id FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.slug=? AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL").bind(slug).first<{id:string}>()
- if(!request)throw new MutationError(404,'Published request not found.')
  const id=createUlid();const now=new Date().toISOString()
- await db.prepare("INSERT INTO request_comments (id,request_id,operator_id,requester_id,body,moderation_state,published_at,public_author_display_name,public_author_kind,created_at,updated_at) VALUES (?,?,?,NULL,?,'approved',?,?,'operator',?,?)").bind(id,request.id,operator.id,body,now,operator.displayName,now,now).run()
+ const result=await db.prepare(`INSERT INTO request_comments (id,request_id,operator_id,requester_id,body,moderation_state,published_at,public_author_display_name,public_author_kind,created_at,updated_at)
+  SELECT ?,r.id,?,NULL,?,'approved',?,?,'operator',?,? FROM requests r JOIN boards b ON b.id=r.board_id
+  WHERE r.slug=? AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL
+  RETURNING id`).bind(id,operator.id,body,now,operator.displayName,now,now,slug).first()
+ if(!result)throw new MutationError(404,'Published request not found.')
  return {id}
 }

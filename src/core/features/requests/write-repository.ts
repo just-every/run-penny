@@ -131,7 +131,7 @@ export class RequestWriteRepository {
   async editOwnRequest(identity: RequesterReference, slug: string, input: RequestEditInput, now: string): Promise<PublicMutationResult> {
     const request = await this.connection.binding.prepare(`
       SELECT id
-      FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL
+      FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL AND removed_publication_at IS NULL
       LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
@@ -170,7 +170,7 @@ export class RequestWriteRepository {
 
   async withdraw(identity: RequesterReference, slug: string, now: string): Promise<void> {
     const request = await this.connection.binding.prepare(`
-      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL LIMIT 1
+      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND removed_publication_at IS NULL LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
     await requesterWrite(this.connection,identity,[
@@ -182,7 +182,7 @@ export class RequestWriteRepository {
       `).bind(now, now, request.id),
       ...projectContributions(this.connection,[request.id]),
       this.connection.binding.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at) VALUES(?,'system',?,'request.withdrawn','request',?,?,'{"actorType":"requester","feature":"portal.withdraw"}',?,?)`).bind(createRequestId(),identity.requesterId,request.id,now,now,now),
-    ],{sql:'EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=? AND withdrawn_at IS NULL)',values:[request.id,identity.requesterId]})
+    ],{sql:'EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=? AND withdrawn_at IS NULL AND removed_publication_at IS NULL)',values:[request.id,identity.requesterId]})
   }
 
   async appeal(identity: RequesterReference, slug: string, subjectType: 'request' | 'request_edit' | 'comment' | 'comment_edit', subjectId: string, body: string, now: string): Promise<void> {

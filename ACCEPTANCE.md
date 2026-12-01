@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2490,7 +2490,7 @@ Core · target · **missing**
 
 #### REQ-041 — Remove and restore published content
 
-Core · target · **missing** · From REQ-038
+Core · target · **partial** · From REQ-038
 
 **Requirement.** As Canny's delete does, a Product manager, Admin or Owner can remove a published request or comment, with a reason, on any board; this is REQ-033's takedown, available on every board. Removal is reversible: an operator restores it with its earlier state, votes and follows. An Owner or Admin can delete a removed request permanently, which deletes its public content, votes, comments and follows, keeps its evidence item and leaves an audit entry with no customer wording (DATA-003); a merge (REQ-008) is offered instead when the removal names a duplicate.
 
@@ -2502,8 +2502,8 @@ Core · target · **missing** · From REQ-038
 5. An Owner or Admin permanently deletes a removed request: its public content, votes, comments and follows are gone, its evidence item stays, and the audit entry holds no customer wording.
 6. Removing a request whose reason names a duplicate offers a merge instead.
 
-**Evidence.** None.
-**Gap.** There is no route to remove or restore published content (`src/core/features/requests/operator-routes.ts`). A removed published request answers 404 and leaves the vote total, category counts, search and the status roadmap column within 5 seconds, and restoring it brings each back; a removed requester comment leaves the portal and its author's activity view shows the reason; removing a status update leaves the status unchanged; permanent delete keeps the evidence item.
+**Evidence.** `tests/base/request-takedown.test.ts`; `tests/browser/request-takedown.mjs`
+**Gap.** Reasoned request takedown and restore work through the operator controls on holding boards. Public request URLs, search, board and category counts and the status roadmap reflect the change immediately. Owner and Admin deletion strips the request's wording and engagement and retains its evidence and a wording-free audit. Individual comment and status-update takedowns, auto-publish-board journeys, and sitemap, feeds and widget-list proof remain open.
 
 #### REQ-042 — Notice and accountability for edits and removals
 

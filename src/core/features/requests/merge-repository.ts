@@ -23,8 +23,8 @@ export class RequestMergeRepository {
     await this.connection.binding.batch([
       this.connection.binding.prepare(`
         INSERT INTO request_merges (id, source_request_id, target_request_id, actor_operator_id, merged_at, unmerged_at, unmerged_by_operator_id, created_at, updated_at)
-        VALUES (?, (SELECT id FROM requests WHERE id=? AND merged_into_request_id IS NULL),
-          (SELECT t.id FROM requests t JOIN boards tb ON tb.id=t.board_id JOIN requests s ON s.id=? JOIN boards sb ON sb.id=s.board_id WHERE t.id=? AND t.merged_into_request_id IS NULL AND tb.visibility=sb.visibility), ?, ?, NULL, NULL, ?, ?)
+        VALUES (?, (SELECT id FROM requests WHERE id=? AND merged_into_request_id IS NULL AND removed_publication_at IS NULL AND permanently_deleted_at IS NULL),
+          (SELECT t.id FROM requests t JOIN boards tb ON tb.id=t.board_id JOIN requests s ON s.id=? JOIN boards sb ON sb.id=s.board_id WHERE t.id=? AND t.merged_into_request_id IS NULL AND t.removed_publication_at IS NULL AND t.permanently_deleted_at IS NULL AND tb.visibility=sb.visibility), ?, ?, NULL, NULL, ?, ?)
       `).bind(mergeId, source.id, source.id, target.id, operatorId, now, now, now),
       ...captureMergeNotice(this.connection.binding,mergeId,source.id,target.id,notifySubscribers,now),
       this.connection.binding.prepare(`
@@ -87,16 +87,16 @@ export class RequestMergeRepository {
   }
 
   private async findUnmergedRequest(slug: string): Promise<{ id: string } | null> {
-    return this.connection.binding.prepare(`SELECT id FROM requests WHERE slug = ? AND merged_into_request_id IS NULL LIMIT 1`).bind(slug).first<{ id: string }>()
+    return this.connection.binding.prepare(`SELECT id FROM requests WHERE slug = ? AND merged_into_request_id IS NULL AND removed_publication_at IS NULL AND permanently_deleted_at IS NULL LIMIT 1`).bind(slug).first<{ id: string }>()
   }
 
   private async resolveCanonical(slug: string): Promise<{ id: string } | null> {
-    let current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE slug = ? LIMIT 1`).bind(slug).first<{ id: string; mergedIntoRequestId: string | null }>()
+    let current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE slug = ? AND removed_publication_at IS NULL AND permanently_deleted_at IS NULL LIMIT 1`).bind(slug).first<{ id: string; mergedIntoRequestId: string | null }>()
     const seen = new Set<string>()
     while (current?.mergedIntoRequestId) {
       if (seen.has(current.id)) throw new RequestLifecycleError(409, 'merge_cycle', 'The merge history contains a cycle.')
       seen.add(current.id)
-      current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE id = ? LIMIT 1`).bind(current.mergedIntoRequestId).first<{ id: string; mergedIntoRequestId: string | null }>()
+      current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE id = ? AND removed_publication_at IS NULL AND permanently_deleted_at IS NULL LIMIT 1`).bind(current.mergedIntoRequestId).first<{ id: string; mergedIntoRequestId: string | null }>()
     }
     return current ? { id: current.id } : null
   }

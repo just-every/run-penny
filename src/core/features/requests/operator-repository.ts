@@ -39,20 +39,21 @@ export class RequestOperatorRepository {
       SELECT update_row.id AS id, update_row.request_id AS requestId, update_row.previous_public_state AS previousState
       FROM request_status_updates update_row
       INNER JOIN requests request_row ON request_row.id = update_row.request_id
-      WHERE request_row.slug = ? AND request_row.public_state='declined' AND update_row.public_status = 'declined' AND update_row.previous_public_state!='declined'
+      WHERE request_row.slug = ? AND request_row.removed_publication_at IS NULL AND request_row.public_state='declined' AND update_row.public_status = 'declined' AND update_row.previous_public_state!='declined'
       ORDER BY update_row.publication_version DESC, update_row.published_at DESC, update_row.id DESC LIMIT 1
     `).bind(slug).first<{ id: string; requestId: string; previousState: string | null }>()
     if (!decline?.previousState) throw new RequestLifecycleError(409, 'decline_not_reversible', 'There is no active decline to reverse.')
-    await this.connection.binding.batch([
+    const [updated] = await this.connection.binding.batch([
       this.connection.binding.prepare(`UPDATE requests SET public_state = ?, declined_reason = NULL,
         latest_status_source=CASE WHEN latest_status_source='roadmap' THEN 'roadmap' ELSE COALESCE((SELECT previous_status_source FROM request_status_updates WHERE id=?),'direct') END,
         direct_status_changed_at=(SELECT previous_direct_status_changed_at FROM request_status_updates WHERE id=?),
-        internal_status_id=(SELECT previous_internal_status_id FROM request_status_updates WHERE id=?),updated_at = ? WHERE id = ?`).bind(decline.previousState,decline.id,decline.id,decline.id, now, decline.requestId),
+        internal_status_id=(SELECT previous_internal_status_id FROM request_status_updates WHERE id=?),updated_at = ? WHERE id = ? AND removed_publication_at IS NULL AND public_state='declined' RETURNING id`).bind(decline.previousState,decline.id,decline.id,decline.id, now, decline.requestId),
       this.connection.binding.prepare(`
         INSERT INTO audit_entries (id, actor_type, actor_id, action, entity_type, entity_id, occurred_at, details_json, created_at, updated_at)
-        VALUES (?, 'operator', ?, 'request.decline_reversed', 'request', ?, ?, NULL, ?, ?)
+        SELECT ?, 'operator', ?, 'request.decline_reversed', 'request', ?, ?, NULL, ?, ? WHERE changes()=1
       `).bind(createRequestId(), operatorId, decline.requestId, now, now, now),
     ])
+    if (!updated.results.length) throw new RequestLifecycleError(409, 'decline_not_reversible', 'There is no active decline to reverse.')
   }
 
   async addNote(slug: string, operatorId: string, body: string, now: string): Promise<void> {

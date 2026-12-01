@@ -6,6 +6,8 @@ import { decisionDatabase } from '@/core/features/decisions/authority'
 import { fieldSnapshot } from '@/core/features/settings/field-snapshot'
 import { evidenceSnapshot } from '@/core/features/evidence/read-snapshot'
 import { roadmapContexts } from '@/core/features/roadmap/read-contexts'
+import { operatorSession } from '@/core/features/auth/operator'
+import { canPermanentlyDeleteRequest } from '@/core/features/requests/published-removal'
 import { requestContexts } from '@/core/features/requests/operator-context'
 
 type Read = (paths:string[])=>Promise<Resources>
@@ -46,7 +48,9 @@ export async function operatorSnapshot(url:URL, primary:string|undefined, read:R
     if(path==='/app/feedback')tasks.push(fieldSnapshot(db,'evidence',ids),evidenceSnapshot(db,ids))
     if(path==='/app/roadmap')tasks.push(fieldSnapshot(db,'roadmapItem',ids),roadmapContexts(db,ids).then(contexts=>Object.fromEntries(Object.entries(contexts).map(([id,data])=>[`/api/operator/roadmap/${id}/context`,result(data)]))))
     if(path==='/app/moderation'){
-      tasks.push(fieldSnapshot(db,'request',ids),requestContexts({binding:db},rows.map(row=>row.slug)).then(contexts=>Object.fromEntries(Object.entries(contexts).map(([slug,data])=>[`/api/operator/requests/${slug}/context`,result(data)]))))
+      const session=await operatorSession(runtime,getRequest())
+      const canDelete=Boolean(session && canPermanentlyDeleteRequest(session.operator.role))
+      tasks.push(fieldSnapshot(db,'request',ids),requestContexts({binding:db},rows.map(row=>row.slug),canDelete).then(contexts=>Object.fromEntries(Object.entries(contexts).map(([slug,data])=>[`/api/operator/requests/${slug}/context`,result(data)]))))
       tasks.push(db.prepare('SELECT request_id AS entityId,id,provider,issue_url,state,source_updated_at FROM penny_tracker_links WHERE request_id IN (SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(JSON.stringify(ids)).all<{entityId:string}>().then(links=>Object.fromEntries(ids.map(id=>[`/api/operator/integrations/trackers/request/${id}`,result({links:links.results.filter(link=>link.entityId===id).map(({entityId:_,...link})=>link)})]))))
     }
     if(path.startsWith('/app/decisions/')){

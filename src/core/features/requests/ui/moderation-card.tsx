@@ -20,8 +20,9 @@ export interface QueueRequest extends Pick<OperatorRequestCard, 'slug' | 'title'
 }
 
 const stateTones: Record<string, ChipTone> = { awaiting_review: 'copper', approved: 'moss', rejected: 'muted' }
-const historyLabels = { withdrawn: 'Withdrawn', merged: 'Merged', inactive_author: 'Inactive author' }
+const historyLabels = { removed: 'Removed', withdrawn: 'Withdrawn', merged: 'Merged', inactive_author: 'Inactive author' }
 const historyDescriptions = {
+  removed: 'This request was removed from the portal. You can restore it from the request controls.',
   withdrawn: 'This feedback request was withdrawn. Its private context is retained; moderation is unavailable.',
   merged: 'This feedback request was merged into another request. Its private context is retained; moderation is unavailable while it remains merged.',
   inactive_author: 'The author is blocked or their identity was merged. Private context is retained; moderation is unavailable.',

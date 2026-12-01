@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 20 | 70 | 75 | 165 |
+| All | 79 | 126 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3455,7 +3455,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `REQ-036` | Set a request's status | target | partial | `tests/base/request-status-workflow.test.ts`; `visual/request-status-workflow/REQ-036/` | Six direct statuses, optional comments, public month/quarter ETA, internal statuses, templates and unchanged-save deduplication are proved through the API and browser at 1440/390. Vote/author subscriptions (NOTIFY-008/011), captured-contact sends and bulk status actions remain separate gaps. |
 | `REQ-037` | Comment replies and images | target | missing |  | At both widths: a requester's reply to an operator comment is held, then shown under its parent once approved; an operator's reply is public at once and notifies followers once; a comment image on a holding board stays hidden until approved and on an auto-publish board publishes with the comment; a reply to a rejected comment is refused; a Canny fixture reply lands under its parent with its image. |
 | `REQ-038` | Edit published wording | target | missing |  | Before publication, edit-then-approve under REQ-030 ships today; there is no route to edit published content (`src/core/features/requests/operator-routes.ts`). On a holding board and an auto-publish board: a retitled published request shows the new title in the request page, board list, search and API within 5 seconds while the old title appears only in the operator history; an edited operator comment shows the new wording marked Edited and keeps the old for operators; editing a status update leaves its status and ETA. |
-| `REQ-041` | Remove and restore published content | target | missing |  | There is no route to remove or restore published content (`src/core/features/requests/operator-routes.ts`). A removed published request answers 404 and leaves the vote total, category counts, search and the status roadmap column within 5 seconds, and restoring it brings each back; a removed requester comment leaves the portal and its author's activity view shows the reason; removing a status update leaves the status unchanged; permanent delete keeps the evidence item. |
+| `REQ-041` | Remove and restore published content | target | partial | `tests/base/request-takedown.test.ts`; `tests/browser/request-takedown.mjs` | Reasoned request takedown and restore work through the operator controls on holding boards. Public request URLs, search, board and category counts and the status roadmap reflect the change immediately. Owner and Admin deletion strips the request's wording and engagement and retains its evidence and a wording-free audit. Individual comment and status-update takedowns, auto-publish-board journeys, and sitemap, feeds and widget-list proof remain open. |
 | `REQ-042` | Notice and accountability for edits and removals | target | missing |  | No action sends mail except one author notice when ticked; a Contributor is refused each action with 403; each action has one audit entry. None of this exists while edits and removals of published content are unbuilt. |
 | `REQ-039` | Social sign-in for requesters | target | done | `tests/base/auth.test.ts`; `tests/browser/operator-pages.mjs` |  |
 | `REQ-040` | Board participation and display settings | target | done | `tests/base/board-categories.test.ts`; `tests/base/import-board-policy.test.ts`; `tests/browser/import-board-policy.mjs`; `visual/board-categories/REQ-040/` |  |

@@ -31,7 +31,7 @@ export const publishedAdmission = `EXISTS(SELECT 1 FROM requests r JOIN boards b
   AND b.visibility='public' AND r.public_state NOT IN ('unpublished','withdrawn') AND (author.id IS NULL OR author.blocked_at IS NULL))`
 export const votingAdmission = `${publishedAdmission} AND EXISTS(SELECT 1 FROM requests r WHERE r.id=? AND ${requestStatusExpression} IN ('open','under_review','planned','in_progress'))`
 export const ownRequestAdmission = `EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=?
-  AND withdrawn_at IS NULL AND merged_into_request_id IS NULL)`
+  AND withdrawn_at IS NULL AND merged_into_request_id IS NULL AND removed_publication_at IS NULL)`
 
 /** The transient assertion and all effects execute in one D1 transaction. */
 export async function requesterWrite(database: DatabaseConnection, identity: RequesterReference,

@@ -7,14 +7,14 @@ export async function readRequesterActivity(connection: DatabaseConnection, iden
   const [requests, votes, follows, comments] = await Promise.all([
     connection.binding.prepare(`
       SELECT id, slug, title, description, proposed_solution AS proposedSolution, impact_statement AS impactStatement,
-        moderation_state AS moderationState, (SELECT status FROM penny_request_status WHERE request_id=requests.id) AS publicState, withdrawn_at AS withdrawnAt,
+        moderation_state AS moderationState, (SELECT status FROM penny_request_status WHERE request_id=requests.id) AS publicState, withdrawn_at AS withdrawnAt, removal_reason AS removalReason,
         CASE WHEN moderation_state = 'rejected' THEN (
           SELECT event.reason FROM request_moderation_events event
           WHERE event.subject_type = 'request' AND event.subject_id = requests.id
           ORDER BY event.created_at DESC, event.id DESC LIMIT 1
         ) ELSE NULL END AS rejectionReason
       FROM requests WHERE author_requester_id = ? AND EXISTS(SELECT 1 FROM boards WHERE boards.id=requests.board_id AND visibility='public') ORDER BY updated_at DESC, id ASC
-    `).bind(identity.requesterId).all<{ id: string; slug: string; title: string; description: string; proposedSolution: string | null; impactStatement: string | null; moderationState: string; publicState: string; withdrawnAt: string | null; rejectionReason: string | null }>(),
+    `).bind(identity.requesterId).all<{ id: string; slug: string; title: string; description: string; proposedSolution: string | null; impactStatement: string | null; moderationState: string; publicState: string; withdrawnAt: string | null; removalReason: string | null; rejectionReason: string | null }>(),
     connection.binding.prepare(`
       SELECT DISTINCT CASE WHEN ${publicRequestPredicate} THEN r.slug ELSE original.slug END AS slug,
         CASE WHEN ${publicRequestPredicate} THEN r.public_title END AS title,

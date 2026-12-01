@@ -8,6 +8,7 @@ import { requestContextRowsSql, type RequestContextRowName } from './request-con
 export type RequestContext = Record<RequestContextRowName, Record<string, unknown>[]> & {
   statusDetails: Pick<RequestAvailabilityRow,'status'|'statusSource'|'publicEta'|'internalStatusId'|'internalStatusName'>
   requestId: string
+  publication: { canRemove: boolean; canDelete: boolean; removalReason: string | null }
   importanceLabels:readonly string[]
   boardId:string
   boardSlug:string
@@ -29,7 +30,7 @@ function groupByRequest<T extends { requestId: string }>(rows: T[]) {
 }
 
 /** Read one visible list page in one D1 roundtrip. Missing slugs are omitted. */
-export async function requestContexts(database: DatabaseConnection, slugs: string[]): Promise<Record<string, RequestContext>> {
+export async function requestContexts(database: DatabaseConnection, slugs: string[], canDelete: boolean): Promise<Record<string, RequestContext>> {
   const selected = [...new Set(slugs)]
   if (selected.length === 0) return {}
   if (selected.length > 50) throw new MutationError(400, 'Request context is limited to one page of 50 requests.')
@@ -40,7 +41,7 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
   const settings=await db.prepare('SELECT board_id,labels_json FROM penny_vote_importance_settings WHERE board_id IN(SELECT board_id FROM requests WHERE slug IN ('+placeholders+'))').bind(...selected).all<{board_id:string;labels_json:string}>()
   const importanceLabels=new Map(settings.results.map(row=>[row.board_id,JSON.parse(row.labels_json) as string[]]))
   const results = await db.batch<Record<string, unknown>>([
-    db.prepare(`${requestAvailabilitySql} WHERE r.slug IN (${placeholders})`).bind(...selected),
+    db.prepare(`${requestAvailabilitySql} WHERE r.slug IN (${placeholders}) AND r.permanently_deleted_at IS NULL`).bind(...selected),
     ...rowQueries.map(([, sql]) => db.prepare(sql).bind(...selected)),
     db.prepare(requestVersionDeliverySql(requestIdsSql)).bind(...selected),
     db.prepare(requestDeliverySql(requestIdsSql)).bind(...selected),
@@ -53,6 +54,7 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
   for (const request of requests) {
     contextsById.set(request.id, {
       requestId: request.id,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
+      publication: { canRemove: Boolean(request.canRemove), canDelete, removalReason: request.removalReason },
       statusVersions: [], deliveryCounts: emptyCounts(),
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
       voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],

@@ -5,6 +5,7 @@ import { requestCategoryCsv } from '../categories/request-csv'
 import { CategoriesRepository } from '../categories/repository'
 import { statusPublicationSchema } from './status-schema'
 import {integrationOperator} from '../integrations/destinations'
+import { canPermanentlyDeleteRequest, registerPublishedRemovalRoutes } from './published-removal'
 import { readAttachment } from './mutation-boundaries'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { recoverAttachment,releaseInterruptedAttachmentWriter } from './attachment-upload'
@@ -39,6 +40,7 @@ const requesterMergeSchema = z.object({ targetRequesterId: identifier }).strict(
 const moveSchema = z.object({ boardSlug: slug }).strict()
 
 export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironment>): void {
+  registerPublishedRemovalRoutes(app)
   registerProxyVoteRoutes(app)
   registerVoteImportanceSettings(app)
   app.get('/api/operator/requests/export.csv',async context=>operatorMutation(context,async()=>requestCategoryCsv(context.get('runtime').database)))
@@ -87,7 +89,7 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
       return context.json(await postOperatorComment(context.get('runtime').database,context.req.param('slug'),input.body,operator),201)
     })
   })
-  app.get('/api/operator/requests/:slug/context' , async context => operatorMutation(context, async () => context.json(await requestContext(context.get('runtime').database, context.req.param('slug')))))
+  app.get('/api/operator/requests/:slug/context' , async context => operatorMutation(context, async (_operator, role) => context.json(await requestContext(context.get('runtime').database, context.req.param('slug'), canPermanentlyDeleteRequest(role)))))
   app.post('/api/operator/requests', async context => {
     const input = await parseMutationBody(context, z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: slug, evidenceIds: z.array(identifier).max(100).default([]) }).strict())
     if (!input || new Set(input.evidenceIds).size !== input.evidenceIds.length) return invalid(context)
@@ -257,13 +259,13 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
   })
 }
 
-async function operatorMutation(context: Context<OperatorMutationEnvironment>, action: (operator: NonNullable<Awaited<ReturnType<typeof requireOperator>>>) => Promise<Response>): Promise<Response> {
+async function operatorMutation(context: Context<OperatorMutationEnvironment>, action: (operator: NonNullable<Awaited<ReturnType<typeof requireOperator>>>, role: string) => Promise<Response>): Promise<Response> {
   const operator = await requireOperator(context)
   if (!operator) return context.json({ authenticated: false }, 401)
   try {
-    const runtime=context.get('runtime'),{db}=await integrationOperator(runtime,context.req.raw)
+    const runtime=context.get('runtime'),{db,session}=await integrationOperator(runtime,context.req.raw)
     context.set('runtime',{...runtime,database:{binding:db}})
-    return await action(operator)
+    return await action(operator, session.operator.role)
   } catch (error) {
     if (error instanceof NativeError && error.hint) return context.json({ error: error.code, message: error.hint }, error.status)
     if (error instanceof RequestLifecycleError || error instanceof NativeError) return context.json({ error: error.code }, error.status)

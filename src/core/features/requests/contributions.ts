@@ -13,13 +13,13 @@ export function projectContributions(database: DatabaseConnection, roots: readon
       SELECT r.canonical_id,c.requester_id,MIN(c.created_at),MAX(c.updated_at)
       FROM request_vote_contributions c JOIN requests origin ON origin.id=c.request_id AND origin.withdrawn_at IS NULL
       JOIN request_canonical_roots r ON r.origin_id=c.request_id
-      WHERE r.canonical_id IN (${canonical}) GROUP BY r.canonical_id,c.requester_id`).bind(...roots),
+      WHERE r.canonical_id IN (${canonical}) AND EXISTS(SELECT 1 FROM requests target WHERE target.id=r.canonical_id AND target.permanently_deleted_at IS NULL) GROUP BY r.canonical_id,c.requester_id`).bind(...roots),
     db.prepare(`DELETE FROM request_follows WHERE request_id IN (${origins})`).bind(...roots),
     db.prepare(`INSERT INTO request_follows(request_id,requester_id,permission_granted_at,muted_at,created_at,updated_at)
       SELECT r.canonical_id,c.requester_id,MIN(c.permission_granted_at),
         CASE WHEN COUNT(*)=COUNT(c.muted_at) THEN MAX(c.muted_at) ELSE NULL END,MIN(c.created_at),MAX(c.updated_at)
       FROM request_follow_contributions c JOIN request_canonical_roots r ON r.origin_id=c.request_id
-      WHERE r.canonical_id IN (${canonical}) AND (
+      WHERE r.canonical_id IN (${canonical}) AND EXISTS(SELECT 1 FROM requests target WHERE target.id=r.canonical_id AND target.permanently_deleted_at IS NULL) AND (
         NOT EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=c.request_id AND p.requester_id=c.requester_id) OR
         EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=c.request_id AND p.requester_id=c.requester_id AND p.revoked_at IS NULL)) GROUP BY r.canonical_id,c.requester_id`).bind(...roots),
     db.prepare(`DELETE FROM request_evidence_links WHERE request_id IN (${origins})`).bind(...roots),

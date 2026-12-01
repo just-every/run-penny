@@ -16,7 +16,7 @@ export function requireRejectionReason(input: VerdictInput): void {
 export const activeModerationAuthor = (id: string): string => `(${id} IS NULL OR EXISTS(
   SELECT 1 FROM requesters author WHERE author.id=${id} AND author.blocked_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=author.id)))`
-export const currentModerationRequest = (alias: string): string => `${alias}.withdrawn_at IS NULL AND ${alias}.merged_into_request_id IS NULL AND ${activeModerationAuthor(`${alias}.author_requester_id`)}`
+export const currentModerationRequest = (alias: string): string => `${alias}.removed_publication_at IS NULL AND ${alias}.permanently_deleted_at IS NULL AND ${alias}.withdrawn_at IS NULL AND ${alias}.merged_into_request_id IS NULL AND ${activeModerationAuthor(`${alias}.author_requester_id`)}`
 export const lastModeration = (type: ModerationSubject, id: string): string => `(SELECT id FROM request_moderation_events WHERE subject_type='${type}' AND subject_id=${id} ORDER BY rowid DESC LIMIT 1)`
 
 type Snapshot = { id: string; requestId: string } & Record<string, string | number | null>
