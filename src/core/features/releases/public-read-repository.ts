@@ -4,7 +4,7 @@ import type { ReleaseRichFields } from './rich-content'
 import type { ReleaseFilters } from './rich-repository'
 import { publicReleaseAudience } from './widget-audience'
 
-export type CurrentPublicRelease=PublicRelease & ReleaseRichFields & {versionNumber:number;isCurrent:true;hasOutcomeTargets:boolean}
+export type CurrentPublicRelease=PublicRelease & ReleaseRichFields & {versionNumber:number;isCurrent:true;hasOutcomeTargets?:false}
 type ReleaseRow=Omit<CurrentPublicRelease,'isCurrent'|'labels'|'products'|'hasOutcomeTargets'>&{labelsJson:string;productsJson:string;hasOutcomeTargets:number}
 export const publishedReleaseFrom = (join = '') => `FROM releases r
  JOIN release_versions rv ON rv.id=r.current_version_id AND rv.is_portal_current=1
@@ -18,7 +18,7 @@ const currentReleases=`SELECT r.slug AS slug,rv.version_number AS versionNumber,
  ${publishedReleaseFrom()} AND ${publicReleaseAudience}`
 function publicRelease({labelsJson,productsJson,hasOutcomeTargets,...row}:ReleaseRow):CurrentPublicRelease{
  const publicNames=(value:string)=>(JSON.parse(value) as {id:string;name:string}[]).map(({id,name})=>({id,name}))
- return {...row,labels:publicNames(labelsJson),products:publicNames(productsJson),isCurrent:true,hasOutcomeTargets:Boolean(hasOutcomeTargets)}
+ return {...row,labels:publicNames(labelsJson),products:publicNames(productsJson),isCurrent:true,...(hasOutcomeTargets?{}:{hasOutcomeTargets:false})}
 }
 export class PublicReleasesReadRepository {
  private readonly connection:DatabaseConnection

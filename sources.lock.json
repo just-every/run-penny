@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ee5926de266f98a26b5880c08cd704fad5a791e3b5b3d50a4b2ffbc8ee0c723d",
+      "sha256": "3a2aa53de3e04d276217a94703c01e8870614d8b1923f56c7531dc286588d87f",
       "executable": false
     },
     "agent-surface.json": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9e18ef63033dbe38d83ee9a9e2dc882ecf379fd65e36c4d6d5a5cbbd85468426",
+      "sha256": "237ab0ca810f0b9967058885d0ee8f5b6c6faf02557df9f061aa04b51f4a37f5",
       "executable": false
     },
     "DEMO.md": {
@@ -6370,7 +6370,7 @@
       "executable": false
     },
     "src/core/features/integrations/openapi/responses.ts": {
-      "sha256": "05296138693cbfb2678e57d1868d5e38a1cd63949f3e479c2bf404a5a94e5201",
+      "sha256": "c4c29c6a86df48e497d8879f00cc3a5986b88d73725d6640168d4309df52d70f",
       "executable": false
     },
     "src/core/features/integrations/raw-body.ts": {
@@ -7134,7 +7134,7 @@
       "executable": false
     },
     "src/core/features/releases/public-read-repository.ts": {
-      "sha256": "27e308140a6ae8b038bfbb48968b181c49864bbee108c524bac17df504e7822c",
+      "sha256": "d4ef4269e48c52dd698855f39c17cfd65034d4900911347b3a45c1ae78757e3d",
       "executable": false
     },
     "src/core/features/releases/publication-actor.ts": {
@@ -7146,7 +7146,7 @@
       "executable": false
     },
     "src/core/features/releases/publication.ts": {
-      "sha256": "d48d2bc42caca5e842fd0f92c56ea737a1b19d445f1e6f64160113758af8c62c",
+      "sha256": "7e13c1decd013450900771ce3e033ddd2c08eea4b21ea2bbfa460867b6fcc606",
       "executable": false
     },
     "src/core/features/releases/read-repository.ts": {
@@ -7206,7 +7206,7 @@
       "executable": false
     },
     "src/core/features/releases/ui/public-release-pages.tsx": {
-      "sha256": "fdfd8b2b1daf3e6d5f8f680eea5b25e3af96e4d8a815fcde5d314a4ccad1cf84",
+      "sha256": "127f2e98c77c5a05423336a6b02051742f4cfaa214e4938eca6e0cd4b4be1270",
       "executable": false
     },
     "src/core/features/releases/ui/publication-schedule.tsx": {
@@ -9338,11 +9338,11 @@
       "executable": false
     },
     "tests/browser/widget-changelog-proof.mjs": {
-      "sha256": "2d7d51905b3bfe08292a56f7b9bfad4507b253d305293c341149ce01a78fa5f6",
+      "sha256": "7d08369813a933cd0277c14e4351a2204971c97d93d8dbc970b22809163d293e",
       "executable": false
     },
     "tests/browser/widget.mjs": {
-      "sha256": "ddd4dcb12692d0c88be906960b633e1ff9088b1b56e8a3ffee04c9f1baaca2aa",
+      "sha256": "9ade33423825eaae201e1e469226630bc9c9333237357171442c8f1ace002945",
       "executable": false
     },
     "tests/browser/workspace-clock.mjs": {

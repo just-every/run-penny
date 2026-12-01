@@ -75,7 +75,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     async function api(path,{body,method=body===undefined?'GET':'POST',headers={},status=200}={}) {
       const form = body instanceof URLSearchParams
       const response = await fetch(origin+path,{method,redirect:'manual',headers:{
-        Origin:origin,...(body===undefined?{}:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}),...headers,
+        Origin:origin,Connection:'close',...(body===undefined?{}:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}),...headers,
       },body:body===undefined?undefined:form?body:JSON.stringify(body)})
       assert.equal(response.status,status,`${method} ${path}: ${await response.clone().text()}`)
       return response

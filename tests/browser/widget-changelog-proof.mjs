@@ -71,7 +71,7 @@ export async function prepareWidgetChangelog({ api, operator, origin, identity, 
   const form = new FormData()
   const imageBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXXkAAAAASUVORK5CYII=', 'base64')
   form.set('file', new File([imageBytes], 'preview.png', { type: 'image/png' }))
-  const uploaded = await fetch(origin + attachments, { method: 'POST', headers: { Origin: origin, ...operator }, body: form })
+  const uploaded = await fetch(origin + attachments, { method: 'POST', headers: { Origin: origin, Connection: 'close', ...operator }, body: form })
   assert.equal(uploaded.status, 201, await uploaded.clone().text())
   const media = await uploaded.json()
   await api(attachments + '/' + media.id + '/approve', { headers: operator, body: {} })

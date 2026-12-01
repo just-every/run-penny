@@ -53,6 +53,6 @@ export const responses = {
 const release = z.object({
   slug: text, versionNumber: z.number().int(), title: text, releaseType: z.enum(['new', 'improved', 'fixed']),
   body: text, publicationDate: text, setupUrl: nullableText, authorName: text,
-  labels: z.array(named), products: z.array(named), isCurrent: z.literal(true), hasOutcomeTargets: z.boolean(),
+  labels: z.array(named), products: z.array(named), isCurrent: z.literal(true), hasOutcomeTargets: z.literal(false).optional(),
 }).strict()
 export const releaseResponses = { Release: release, Releases: z.array(release) }

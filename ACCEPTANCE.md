@@ -2010,7 +2010,7 @@ Core · target · **done**
 3. An unpublished release never appears.
 
 **Evidence.** `tests/browser/widget.mjs`; `tests/base/penny-releases.test.ts`; `tests/base/upgrade.test.ts`
-**Gap.** At both widths the fixture-host launcher shows published releases and notes, clears identified readers' unread badge after viewing, saves and removes reactions across widget sessions, and excludes drafts. Current saved-segment membership controls widget-only announcement notes and images. Anonymous and nonmatching visitors cannot read or react to them, including by direct URL. Ordinary roadmap releases also appear. Migration preserves existing publications, and account erasure removes that person's engagement while retaining other readers' reactions.
+**Gap.** At both widths the fixture-host launcher shows published releases and notes, clears identified readers' unread badge after viewing, saves and removes reactions across widget sessions, and excludes drafts. Current saved-segment membership controls widget-only announcement notes and images. Anonymous and nonmatching visitors cannot read or react to them, including by direct URL. Ordinary roadmap releases also appear. Migration preserves existing publications, and requester erasure removes that person's engagement while retaining other readers' reactions.
 
 #### WIDGET-004 — Mobile SDKs
 

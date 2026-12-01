@@ -54,6 +54,6 @@ export async function publishRelease(db:D1Database,slug:string,now=new Date().to
   db.prepare("UPDATE releases SET state='published',published_at=?,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM release_versions WHERE id=? AND publication_claim=?)").bind(now,now,release.id,versionId,claim),
   db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at) SELECT ?,?,?,'release.published','release',?,?,?,? WHERE EXISTS(SELECT 1 FROM release_versions WHERE id=? AND publication_claim=?)`).bind(createUlid(),...publicationActor(actorId,'release.publication'),release.id,now,now,now,versionId,claim),
   db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(claim),
- ])}catch(error){if(String(error).includes('requester_write_admitted')||String(error).includes('permitted'))throw new MutationError(409,'The release draft or its approved images or roadmap targets changed. Review the draft before publishing.');throw error}
+ ])}catch(error){if(String(error).includes('requester_write_admitted')||String(error).includes('permitted'))throw new MutationError(409,'Release targets, announcement audience, approved wording, images or mappings changed. Review the draft before publishing.');throw error}
  return {id:release.id,versionId}
 }
