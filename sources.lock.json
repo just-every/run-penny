@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8684de1bc168fa7d413ef28f3b9a6d739dd5981d4293235c4078fdb1d31dbb46",
+      "sha256": "ff3e82b4fb0a164fd122773f9c2c40aeb1512f0f5128edef98ca05cc7d53430e",
       "executable": false
     },
     "CLAUDE.md": {
@@ -6378,11 +6378,11 @@
       "executable": false
     },
     "src/core/features/imports/productboard-mapping.ts": {
-      "sha256": "e1a205214a3dba1cc333e0ed41f08449780ac40708fb94be343ff2e8f276d022",
+      "sha256": "ffc8cb56e19f8999fa720534ed025d10a78d658be7bd68779dc98a80816d76c9",
       "executable": false
     },
     "src/core/features/imports/productboard-source.ts": {
-      "sha256": "7b88a40d27ecc21d82cda82ba0258c0f8e1d41c63cc81614bb3a5e3ecbd321f8",
+      "sha256": "fc2783b1731fdbb74fb969ef4e4b4ae5485571447efdddac68240a67d7b2e351",
       "executable": false
     },
     "src/core/features/imports/receipt-read.ts": {
@@ -6390,7 +6390,7 @@
       "executable": false
     },
     "src/core/features/imports/receipt.ts": {
-      "sha256": "b7d76705f6d13dac529fac399bbdd5adc4bf177b02092d0936a39d3fa00a65b3",
+      "sha256": "b685e9e1ce82140709d2b08c3af2eccc788a4ac0f589c74695babbe53607bdfa",
       "executable": false
     },
     "src/core/features/imports/redaction-policy.ts": {
@@ -9062,7 +9062,7 @@
       "executable": false
     },
     "tests/base/import-productboard.test.ts": {
-      "sha256": "38aaa21af3f84b6c9e70972b08dc21626d2dce27316030bdadbbac7eacf3a901",
+      "sha256": "93170e7ef597500a74bcf7f37e2b79862b4668abdbadef563039fdc505ff631e",
       "executable": false
     },
     "tests/base/import-roadmap.test.ts": {

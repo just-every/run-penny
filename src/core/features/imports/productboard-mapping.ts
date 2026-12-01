@@ -86,7 +86,7 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
     const identity = recordKey(record)
     const kind = record.kind.slice('productboard-'.length), key = record.sourceId
     const unmapped = Array.isArray(p.omissions) ? [...p.omissions as { field: string; reason: string }[]] : []
-    if (kind === 'response' || kind === 'unsupported') return { effects: [], unmapped }
+    if (kind === 'response' || kind === 'unsupported' || kind === 'repeated-note') return { effects: [], unmapped }
     if (invalid.has(identity)) return { effects: [], rejection: 'Unresolved Productboard relationships; see the receipt.', unmapped }
     if (repeatedLinks.has(identity)) return { effects: [], unmapped: [...unmapped, { field: 'featureId', reason: 'A note already links to this feature through its other source ID.' }] }
     const hasCreationDate = p.created !== null && p.created !== ''

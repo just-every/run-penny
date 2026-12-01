@@ -73,6 +73,11 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   expect(previewReceipt.omissions.map(item => item.field)).toEqual(expect.arrayContaining(format === 'CSV'
     ? ['Custom rank', 'user_email', 'company_name', 'total_votes', 'comment']
     : ['Custom rank', 'status.id', 'user.email', 'company', 'features[].importance', 'features[].text', 'totalVotes', 'comment', 'links']))
+  const notes = previewReceipt.sources.find(source => source.kind === 'productboard-notes')
+  expect(notes).toMatchObject({ read: format === 'CSV' ? 2 : 1, eligible: 1 })
+  if (format === 'CSV') {
+    expect(previewReceipt.omissions.find(item => item.kind === 'productboard-notes' && item.field === 'user_email')).toMatchObject({ count: 2 })
+  }
   expect(previewReceipt.effects).toEqual({ mail: 0, notifications: 0 })
   expect((await call(importPath + '/apply', { source: input, fingerprint: '0'.repeat(64) }, operator)).status).toBe(409)
   const job = await apply(input, operator)

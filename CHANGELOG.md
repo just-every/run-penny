@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Productboard linked-feedback receipts count each CSV row and its omitted fields. Repeated rows for the same note still create one evidence item with each supplied feature link.
+
 - Append feedback routing, inbox suggestions and portal branding as migrations 0130–0132, preserving earlier migration bytes. The preceding supported JSON backup still restores with the added tables empty and existing branding carried forward. Group related test cases and reuse the signed-in Feedback settings browser journey to stay within the 200-test cap.
 - Share and export the applied roadmap filters and page, including saved view facets. The signed-in share and CSV keep the same title, summary and stage projection.
 

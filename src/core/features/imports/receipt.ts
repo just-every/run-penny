@@ -26,6 +26,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
  const history=uservoiceAccumulator(),parents=new Map<string,string>(),votes:{request:string;requester:string;owned:boolean;reversed:boolean}[]=[]
  const importanceCounts=new Map<string,NonNullable<FeedbackReceipt['voteImportance']>[number]>()
  let originalsRetained=true
+ const receiptKind=(kind:string)=>kind==='productboard-repeated-note'?'productboard-notes':kind
  const sourceKind=(kind:string)=>{const source=sources.get(kind)??{kind,read:0,generated:0,eligible:0,applied:0,reused:0,skipped:[]};sources.set(kind,source);return source}
  const skipped=(source:FeedbackReceipt['sources'][number],reason:string)=>{const prior=source.skipped.find(item=>item.reason===reason);if(prior)prior.count++;else source.skipped.push({reason,count:1})}
  const add=(plan:ImportPlan)=>{
@@ -35,7 +36,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
   // Base keeps every original source record while deduplicating applied entries.
   // Read counts, aggregate cells and retained-only omissions belong to each row.
   for(const record of plan.source.records){
-   const kind=record.kind,source=sourceKind(kind),identity=key(record),entry=entries.get(identity)
+   const kind=receiptKind(record.kind),source=sourceKind(kind),identity=key(record),entry=entries.get(identity)
    const generated=record.location.pointer?.startsWith('penny:generated:')||kind==='productboard-note-links'||kind==='users'&&record.sourceId.startsWith('csv-author:')&&record.location.artifact.endsWith('.csv')||record.location.artifact==='owner-board-mapping.json'
    source.read+=Number(!generated);source.generated+=Number(generated)
    if(seen.has(identity))skipped(source,'Identical duplicate source row; one native entry retained.')
@@ -44,10 +45,10 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
    aggregateRecord(record,aggregates);history.add(record)
   }
   for(const entry of plan.entries){
-   const source=sourceKind(entry.source.kind);source.eligible+=Number(entry.effects.length>0&&!entry.rejection)
+   const source=sourceKind(receiptKind(entry.source.kind));source.eligible+=Number(entry.effects.length>0&&!entry.rejection)
    const state=committed.get(entry.identity)
    if(state){if(state.owned)source.applied+=Number(entry.effects.length>0);else source.reused++}
-   if(entry.rejection||!entry.effects.length)skipped(source,entry.rejection??entry.unmapped[0]?.reason??'No mapped effects')
+   if(entry.rejection||!entry.effects.length)skipped(source,entry.rejection??(entry.source.kind==='productboard-repeated-note'?'Repeated note; one evidence item retained.':entry.unmapped[0]?.reason??'No mapped effects'))
    for(const effect of entry.effects)for(const row of (effect.value as unknown as NativeImportValue).rows){
     if(row.table==='requests'&&row.values.merged_into_request_id)parents.set(String(row.values.id),String(row.values.merged_into_request_id))
     if(row.table==='request_vote_contributions')votes.push({request:String(row.values.request_id),requester:String(row.values.requester_id),owned:Boolean(state?.owned),reversed:Boolean(state?.reversed)})

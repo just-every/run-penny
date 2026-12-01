@@ -195,7 +195,15 @@ export function readProductboardFile(file: File, original: Buffer, namespace: st
         const prior = notes.get(first.sourceId)
         if (prior !== undefined && prior !== signature) throw new Error('Repeated feedback rows disagree about the same note.')
         notes.set(first.sourceId, signature)
-        if (prior !== undefined) records.shift()
+        if (prior !== undefined) {
+          // Keep the physical CSV row in the receipt. Streaming plans require
+          // distinct source identities, while only the first row owns the note.
+          records[0] = {
+            kind: 'productboard-repeated-note',
+            sourceId: canonicalJson([file.name, at.row]),
+            payload: { omissions: asObject(first.payload).omissions },
+          }
+        }
       }
       collector.add(records, at, hash)
     }
