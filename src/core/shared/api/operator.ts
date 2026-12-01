@@ -72,6 +72,7 @@ export interface OperatorRoadmapCard {
   readonly summary: string
   readonly status: OperatorRoadmapStatus
   readonly targetWindow: string | null
+  readonly releaseDate: string | null
   readonly deliveryNotes: string | null
   readonly confidence: 'low' | 'medium' | 'high' | null
   readonly owner: OperatorReference | null

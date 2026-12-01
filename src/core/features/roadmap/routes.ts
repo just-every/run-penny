@@ -1,3 +1,4 @@
+import { registerRoadmapViewRoutes } from './view-routes'
 import { roadmapContexts } from './read-contexts'
 import { MutationError } from '@/core/app/operator-mutations'
 import type { Hono } from 'hono'
@@ -9,6 +10,7 @@ import { getOperatorRoadmapSettings, publicRoadmapSettings, saveStatusRoadmapSet
 import { approvePublicEta } from './public-eta'
 const nullable=z.string().max(20000).nullable()
 export function registerRoadmapRoutes(app:Hono<OperatorMutationEnvironment>){
+ registerRoadmapViewRoutes(app)
  app.get('/api/operator/settings/status-roadmap',getOperatorRoadmapSettings)
  app.put('/api/operator/settings/status-roadmap',saveStatusRoadmapSettings)
  app.get('/api/public/roadmap/settings',async c=>{c.header('Cache-Control','no-store');return c.json(await publicRoadmapSettings(c.get('runtime').database.binding))})

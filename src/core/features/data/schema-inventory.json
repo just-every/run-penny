@@ -2964,6 +2964,15 @@
       "updated_at"
     ]
   },
+  "penny_roadmap_views": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "name",
+      "definition_json",
+      "created_at"
+    ]
+  },
   "penny_release_plans": {
     "classification": "product",
     "columns": [

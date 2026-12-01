@@ -42,9 +42,14 @@ export function listPredicate(entity: ListEntity, query: ListQuery): { sql: stri
  else if(entity!=='requests' && (query.status || query.account)) throw new ListQueryError('Unsupported filter for this list')
  return {sql:clauses.length?` WHERE ${clauses.join(' AND ')}`:'',values}
 }
-export async function listIds(database: DatabaseConnection, entity: ListEntity, query: ListQuery, extra?: string) {
+export type ListPredicate = { sql: string; values: (string | number)[] }
+
+export async function listIds(database: DatabaseConnection, entity: ListEntity, query: ListQuery, extra?: string | ListPredicate) {
  const source=entitySource[entity], predicate=listPredicate(entity,query), page=query.page??1
- if(extra)predicate.sql += `${predicate.sql ? ' AND ' : ' WHERE '}(${extra})`
+ if (extra) {
+  predicate.sql += `${predicate.sql ? ' AND ' : ' WHERE '}(${typeof extra === 'string' ? extra : extra.sql})`
+  if (typeof extra !== 'string') predicate.values.push(...extra.values)
+ }
  if(query.sort==='observed' && entity!=='evidence')throw new ListQueryError('Observed time sort requires evidence')
  if(query.sort==='votes' && entity!=='requests')throw new ListQueryError('Votes sort requires requests')
  let order=`${source.title} COLLATE NOCASE ASC`

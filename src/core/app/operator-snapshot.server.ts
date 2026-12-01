@@ -1,3 +1,4 @@
+import { roadmapViewsPath } from '@/core/features/roadmap/view-query'
 import { getRequest } from '@tanstack/react-start/server'
 import { requestContext } from './request-context.server'
 import { createPennyRuntime } from './runtime'
@@ -21,7 +22,7 @@ export async function operatorSnapshot(url:URL, primary:string|undefined, read:R
   if(primary)paths.push(primary)
   if(['/app/feedback','/app/decisions','/app/roadmap','/app/customers','/app/learning'].includes(path)||path.startsWith('/app/decisions/'))paths.push('/api/operator/loop/options')
   if(path==='/app/learning'||path.startsWith('/app/decisions/'))paths.push('/api/operator/evidence')
-  if(path==='/app/roadmap')paths.push('/api/operator/evidence?q=&page=1')
+  if(path==='/app/roadmap')paths.push('/api/operator/evidence?q=&page=1', roadmapViewsPath)
   if(path==='/app/moderation')paths.push('/api/operator/settings/request-statuses','/api/public/boards','/api/auth/capabilities','/api/operator/catalog/settings','/api/operator/integrations/trackers')
   if(path.startsWith('/app/decisions/'))paths.push('/api/operator/integrations/trackers')
   if(path==='/app/releases')paths.push('/api/operator/releases/options')

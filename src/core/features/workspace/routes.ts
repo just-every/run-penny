@@ -29,7 +29,7 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
     await next()
   })
 
-  for (const entity of ['evidence','requests','decisions','roadmap','releases','accounts','requesters'] as ListEntity[]) {
+  for (const entity of ['evidence','requests','decisions','releases','accounts','requesters'] as ListEntity[]) {
     app.get(`/api/operator/${entity}`, async context => {
       try { return context.json(await pagedList(context.get('runtime').database, entity, validateListSearch(context.req.query()))) }
       catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }

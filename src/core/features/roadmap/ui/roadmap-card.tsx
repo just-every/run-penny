@@ -22,7 +22,8 @@ export function RoadmapCard({ item, onSaved }: { readonly item: OperatorRoadmapC
       <p className="mt-1 text-sm leading-6 text-penny-muted">{item.summary}</p>
       <dl className="mt-4 space-y-2 border-t border-penny-line pt-3">
         <Row label="Owner">{item.owner?.displayName ?? 'No owner'}</Row>
-        <Row label="Target">{item.targetWindow ?? 'Not scheduled'}</Row>
+        <Row label="Target">{item.targetWindow ?? 'No target window'}</Row>
+        {item.releaseDate ? <Row label="Release plan">{item.releaseDate}</Row> : null}
         <Row label="Evidence">{item.evidenceCount}</Row>
         {item.decision ? (
           <DataField label="Decision" className="pt-1" valueClassName="flex flex-wrap items-center gap-2 text-sm font-semibold">

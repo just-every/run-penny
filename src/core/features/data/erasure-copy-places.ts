@@ -13,6 +13,7 @@ const lookups: Record<string, Lookup> = {
  decisions: { sql: 'SELECT COALESCE(title,question) label,slug FROM decisions WHERE id=?', href: row => `/app/decisions/${row.slug}` },
  decision_revisions: { sql: 'SELECT d.question label,d.slug FROM decision_revisions v JOIN decisions d ON d.id=v.decision_id WHERE v.id=?', href: row => `/app/decisions/${row.slug}` },
  decision_reviews: { sql: 'SELECT d.question label,d.slug FROM decision_reviews v JOIN decisions d ON d.id=v.decision_id WHERE v.id=?', href: row => `/app/decisions/${row.slug}` },
+ penny_roadmap_views: { sql: 'SELECT name label,id FROM penny_roadmap_views WHERE id=?', href: row => `/app/roadmap?view=${row.id}` },
  roadmap_items: { sql: 'SELECT title label,id FROM roadmap_items WHERE id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },
  roadmap_publications: { sql: 'SELECT i.title label,i.id FROM roadmap_publications p JOIN roadmap_items i ON i.id=p.roadmap_item_id WHERE p.id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },
  roadmap_transitions: { sql: 'SELECT i.title label,i.id FROM roadmap_transitions t JOIN roadmap_items i ON i.id=t.roadmap_item_id WHERE t.id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },

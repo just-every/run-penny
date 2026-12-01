@@ -13,7 +13,9 @@ export class RoadmapReadRepository {
     const result = await this.connection.binding.prepare(`
       SELECT
         ri.id AS id, ri.slug AS slug, ri.title AS title, ri.summary AS summary, ri.status AS status,
-        ri.target_window AS targetWindow, ri.delivery_notes AS deliveryNotes, ri.confidence AS confidence,
+        ri.target_window AS targetWindow,
+        (SELECT MIN(p.release_date) FROM penny_release_plan_items l
+         JOIN penny_release_plans p ON p.id=l.plan_id WHERE l.roadmap_item_id=ri.id) AS releaseDate, ri.delivery_notes AS deliveryNotes, ri.confidence AS confidence,
         owner.id AS ownerId, owner.display_name AS ownerName,
         d.slug AS decisionSlug, d.title AS decisionTitle, d.state AS decisionState, CASE WHEN d.selected_candidate_bet_id=ri.candidate_bet_id THEN 'selected' WHEN d.selected_candidate_bet_id IS NOT NULL AND ri.candidate_bet_id IS NOT NULL THEN 'declined' END AS decisionDisposition,
         (SELECT COUNT(*) FROM (SELECT evidence_id FROM candidate_bet_evidence_links WHERE candidate_bet_id=ri.candidate_bet_id UNION SELECT evidence_id FROM roadmap_evidence_links WHERE roadmap_item_id=ri.id)) AS evidenceCount,
@@ -27,13 +29,13 @@ export class RoadmapReadRepository {
       LIMIT 25
     `).bind(...(ids ?? [])).all<{
       readonly id: string; readonly slug: string; readonly title: string; readonly summary: string; readonly status: OperatorRoadmapCard['status']
-      readonly targetWindow: string | null; readonly deliveryNotes: string | null; readonly confidence: OperatorRoadmapCard['confidence']
+      readonly targetWindow: string | null; readonly releaseDate: string | null; readonly deliveryNotes: string | null; readonly confidence: OperatorRoadmapCard['confidence']
       readonly ownerId: string | null; readonly ownerName: string | null; readonly decisionSlug: string | null; readonly decisionTitle: string | null; readonly decisionState: OperatorDecisionListItem['state'] | null
       readonly decisionDisposition:'selected'|'declined'|null; readonly evidenceCount: number; readonly publicStatus: OperatorRoadmapCard['publicStatus']
     }>()
     return result.results.map((row) => ({
       id: row.id, slug: row.slug, title: row.title, summary: row.summary, status: row.status,
-      targetWindow: row.targetWindow, deliveryNotes: row.deliveryNotes, confidence: row.confidence,
+      targetWindow: row.targetWindow, releaseDate: row.releaseDate, deliveryNotes: row.deliveryNotes, confidence: row.confidence,
       owner: row.ownerId && row.ownerName ? { id: row.ownerId, displayName: row.ownerName } : null,
       decision: row.decisionSlug && row.decisionTitle && row.decisionState ? { slug: row.decisionSlug, title: row.decisionTitle, state: row.decisionState } : null,
       decisionDisposition:row.decisionDisposition,evidenceCount: Number(row.evidenceCount), publicStatus: row.publicStatus,
