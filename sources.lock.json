@@ -3734,7 +3734,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "ffb27c4a4f1144fab9a90ba7521e99f2403b32268964610fbb9111531195c9db",
+      "sha256": "7ddaf8d8df9f5040e3b0387343188077e2f2e25cbcac965cebb61b7f11eaa3f7",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
@@ -4174,7 +4174,7 @@
       "executable": false
     },
     "migrations/core/0115_pending_poll_responses.sql": {
-      "sha256": "12355c9f291c8b31feb59011f34c959d1c86c11984191514b044994b14d171c6",
+      "sha256": "80cea9107928de2eca5976675962f274fba128d1d6ab1f9cc03f29724ae94d92",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -8894,7 +8894,7 @@
       "executable": false
     },
     "tests/base/upgrade.test.ts": {
-      "sha256": "32bda21775819ec2aafc7620122156d87e53974bdde2f4d350852fce9b11a433",
+      "sha256": "ead8aac5f7e7a22e5f22e798723f6366225c453627f323df317f1c003a7d0f0d",
       "executable": false
     },
     "tests/base/uservoice-fixture.ts": {

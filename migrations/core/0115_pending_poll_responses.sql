@@ -1,5 +1,9 @@
--- Widen the held-action kinds while retaining rows, claim state and write fences.
-ALTER TABLE requester_pending_actions RENAME TO requester_pending_actions_previous;
+-- Widen the held-action kinds using the portability reader's preserving CHECK
+-- rebuild. Copy the rowids and every column so an earlier archive can bridge it.
+CREATE TABLE requester_pending_actions_previous AS
+ SELECT rowid,id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at
+ FROM requester_pending_actions;
+DROP TABLE requester_pending_actions;
 
 CREATE TABLE requester_pending_actions (
   id TEXT PRIMARY KEY NOT NULL,
@@ -13,9 +17,9 @@ CREATE TABLE requester_pending_actions (
   UNIQUE(pending_token_hash, action_type)
 );
 
-INSERT INTO requester_pending_actions
- SELECT id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at
- FROM requester_pending_actions_previous ORDER BY rowid;
+INSERT INTO requester_pending_actions (rowid,id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at)
+ SELECT rowid,id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at
+ FROM requester_pending_actions_previous;
 DROP TABLE requester_pending_actions_previous;
 CREATE INDEX requester_pending_actions_expiry_idx ON requester_pending_actions(expires_at, claimed_at);
 

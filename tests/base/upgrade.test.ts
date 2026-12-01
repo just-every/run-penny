@@ -128,7 +128,7 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const board = await env.DB.prepare('SELECT id FROM boards ORDER BY id LIMIT 1').first<string>('id')
  await env.DB.batch([
   env.DB.prepare("INSERT INTO penny_board_submission_forms(board_id,revision,questions_json,updated_at) VALUES(?,'previous-form','[]',?)").bind(board,stamp),
-  env.DB.prepare("INSERT INTO requester_pending_actions(id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at) VALUES('previous-action','previous-session','vote',?,?,NULL,?,?)")
+  env.DB.prepare("INSERT INTO requester_pending_actions(rowid,id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at) VALUES(42,'previous-action','previous-session','vote',?,?,NULL,?,?)")
    .bind(JSON.stringify({type:'vote',slug:'sample-request',emailUpdates:false}), '2099-01-01', stamp, stamp),
  ])
  const heldPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
@@ -138,6 +138,7 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const previousLedger = await ledger()
  await applyD1Migrations(env.DB,migrations)
  expect(await heldPreviousSnapshot()).toEqual(heldPreviousRows)
+ expect(await env.DB.prepare("SELECT rowid FROM requester_pending_actions WHERE id='previous-action'").first('rowid')).toBe(42)
  const upgradedLedger = await ledger()
  expect(upgradedLedger).toEqual([...previousLedger,...migrations.filter(migration=>migration.name>='0115').map(({name})=>({name}))])
  await applyD1Migrations(env.DB,migrations)
