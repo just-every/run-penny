@@ -67,7 +67,7 @@ try {
  const owner = await harness.operator(1440)
  watch(owner.page)
  await api('/api/operator/settings/frames', { publicOriginAllowlist: [hostOrigin] }, owner.page.request, 'PUT')
- await api('/api/operator/boards', { name: 'Conditional feedback', slug: board, visibility: 'public' }, owner.page.request)
+ await api('/api/operator/boards', { name: 'Conditional feedback', slug: board, visibility: 'public', moderationMode: 'hold' }, owner.page.request)
  await harness.explicitConsentBoard(board, owner.page.request)
  await owner.page.goto(origin + '/app/settings')
  const boardCard = owner.page.locator('div').filter({ has: owner.page.getByText(`URL name: ${board}`, { exact: false }) }).filter({

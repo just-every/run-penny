@@ -1,3 +1,4 @@
+import { previousArchiveTables, previousProductSchema, upgradePreviousArchive } from './archive-previous'
 import { validateSavedViewArchive } from '../workspace/saved-view-archive'
 import { validateRoadmapViewArchive } from '../roadmap/archive'
 import { validateObjectiveArchive } from '../hierarchy/objectives/archive'
@@ -205,12 +206,10 @@ async function validated(db:D1Database,value:unknown,journalValue:unknown):Promi
  if(current.origin===journal.origin&&current.epoch>journal.epoch)fail('stale_archive')
  await assertPlatformLedger(db)
  const tables=await schema(db)
- // Migration 0115 adds one empty product table to earlier backups. Keep the
- // original hashed backup intact for staging and apply the added table at restore.
- const beforeSavedViews=!Object.hasOwn(archive.tables,'penny_saved_views')
- const sourceTables=beforeSavedViews?tables.filter(table=>table.name!=='penny_saved_views'):tables
- if(await schemaHash(sourceTables)!==archive.schemaHash||canonical(Object.keys(archive.tables).sort())!==canonical(sourceTables.map(table=>table.name).sort()))fail('unsupported_archive_schema')
- const data=beforeSavedViews?{...archive.tables,penny_saved_views:[]}:archive.tables
+ const previous=archive.schemaHash===previousProductSchema
+ const sourceTables=previous?previousArchiveTables(tables):tables
+ if((!previous&&await schemaHash(sourceTables)!==archive.schemaHash)||canonical(Object.keys(archive.tables).sort())!==canonical(sourceTables.map(table=>table.name).sort()))fail('unsupported_archive_schema')
+ const data=previous?upgradePreviousArchive(tables,archive.tables):archive.tables
  limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateCategoryArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
  if(data.request_attachment_uploads.length||data.evidence_attachment_uploads.length)fail('unfinished_attachment_uploads')
  for(const table of tables){

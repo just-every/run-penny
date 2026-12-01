@@ -220,11 +220,11 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const announcementPreviousRows=await announcementSnapshot()
  const existingReleases=(await env.DB.prepare('SELECT id FROM releases ORDER BY id').all<{id:string}>()).results
  expect(existingReleases.length).toBeGreaterThan(0)
- await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0127'))
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0126'))
  expect(await announcementSnapshot()).toEqual(announcementPreviousRows)
  const notificationPolicy=await env.DB.prepare('SELECT id,notify_subscribers FROM releases ORDER BY id').all()
  expect(notificationPolicy.results).toEqual(existingReleases.map(row=>({...row,notify_subscribers:1})))
- await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0127'))
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0126'))
  expect(await announcementSnapshot()).toEqual(announcementPreviousRows)
  await applyD1Migrations(env.DB,migrations.filter(migration=>migration.name<'0127'))
  const formPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results

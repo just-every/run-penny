@@ -15,7 +15,7 @@ it('[REQ-038] corrects published feedback in place while preserving evidence, hi
   mockMail()
   try {
     const customer = await requester('Feedback author')
-    await write('/api/operator/boards',{slug:'reporting',name:'Reporting',visibility:'public'},'POST',201)
+    await write('/api/operator/boards',{slug:'reporting',name:'Reporting',visibility:'public',moderationMode:'hold'},'POST',201)
     await write('/api/operator/boards/reporting',{categoryMode:'optional'},'PATCH')
     await write('/api/operator/boards',{slug:'other',name:'Other board',visibility:'public'},'POST',201)
     const foreignRequest = await write('/api/operator/requests',{title:'Other request',description:'An unrelated request.',boardSlug:'other'},'POST',201)

@@ -1,6 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
-import { hash, schema, type Archive, type ErasureJournal } from '@/core/features/data/archive'
+import { hash, type Archive, type ErasureJournal } from '@/core/features/data/archive'
 import { call, env, messages, mockMail, owner, requester } from './support'
 
 const views = '/api/operator/views/requests'
@@ -37,7 +37,8 @@ beforeEach(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-it('[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid native saved views', async () => {
+it.each([
+ {name: '[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid native saved views', run: async () => {
   const session = await owner()
   const { peer, nativeId } = await invite(session)
   const customer = await requester()
@@ -49,16 +50,18 @@ it('[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid nativ
   const tables = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name!='d1_migrations' ORDER BY name").all<{ name: string }>()).results
   const priorRows = async () => (await env.DB.batch(tables.map(({ name }) => env.DB.prepare(`SELECT * FROM "${name}" ORDER BY rowid`)))).map(result => result.results)
   const ledger = async () => (await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
+  const savedViewMigration = inject('migrations').filter(migration => migration.name === '0115_saved_views.sql')
   const before = await priorRows(), beforeLedger = await ledger()
-  await applyD1Migrations(env.DB, inject('migrations'))
+  await applyD1Migrations(env.DB, savedViewMigration)
   expect(await priorRows()).toEqual(before)
   const upgradedLedger = await ledger()
   expect(upgradedLedger.slice(0, beforeLedger.length)).toEqual(beforeLedger)
   expect(upgradedLedger).toHaveLength(beforeLedger.length + 1)
-  await applyD1Migrations(env.DB, inject('migrations'))
+  await applyD1Migrations(env.DB, savedViewMigration)
   expect(await priorRows()).toEqual(before)
   expect(await ledger()).toEqual(upgradedLedger)
 
+  await applyD1Migrations(env.DB, inject('migrations'))
   const shared = await save(session, 'Review together', 'shared')
   const privateId = await save(session, 'My queue', 'private')
   const visible = await call(views, undefined, peer)
@@ -94,9 +97,8 @@ it('[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid nativ
   }
   expect((await json<{ id: string }[]>(views, session)).map(view => view.id).sort()).toEqual([shared, privateId].sort())
   expect(await json('/api/operator/views/evidence', session)).toEqual([])
-})
-
-it('[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure removes the former operator’s private views', async () => {
+}},
+ {name: '[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure removes the former operator’s private views', run: async () => {
   await applyD1Migrations(env.DB, inject('migrations'))
   const session = await owner()
   const { peer, actor } = await invite(session)
@@ -131,9 +133,8 @@ it('[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure r
   expect(updated.journal.tombstones.some(row => row.table_name === 'penny_saved_views')).toBe(true)
   expect(await json(openView(shared), destination)).toMatchObject({ savedView: { id: shared } })
   expect((await call('/api/operator/data/import', { archive: source.archive, journal: updated.journal }, destination)).status).toBe(409)
-})
-
-it('[DATA-003] erases saved definitions that repeat the erased evidence without listing them in the preview', async () => {
+}},
+ {name: '[DATA-003] erases saved definitions that repeat the erased evidence without listing them in the preview', run: async () => {
   await applyD1Migrations(env.DB, inject('migrations'))
   const session = await owner()
   const { peer } = await invite(session)
@@ -159,18 +160,24 @@ it('[DATA-003] erases saved definitions that repeat the erased evidence without 
   expect(after.archive.tables.penny_saved_views.map(row => row.id)).toEqual([unrelated])
   expect(after.journal.tombstones).toContainEqual(expect.objectContaining({ table_name: 'penny_saved_views' }))
   expect(after.archive.tables.audit_entries.some(row => row.entity_id === matching)).toBe(false)
-})
-
-it('[DATA-001] restores the previous JSON backup schema and refuses unrelated omissions', async () => {
-  await applyD1Migrations(env.DB, inject('migrations'))
+}},
+ {name: '[DATA-001] restores the previous JSON backup schema and refuses unrelated omissions', run: async () => {
+  const migrations = inject('migrations')
+  await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < '0115'))
+  const earlier = (await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' ORDER BY name").all<{name:string;sql:string}>()).results
+  const earlierColumns = (await env.DB.prepare("SELECT t.name AS tableName,p.name AS columnName FROM sqlite_master t,pragma_table_info(t.name) p WHERE t.type='table'").all<{tableName:string;columnName:string}>()).results
+  await applyD1Migrations(env.DB, migrations)
   const session = await owner()
   await json('/api/operator/boards', session, { slug: 'prior', name: 'Prior work', visibility: 'public' }, 201)
   const prior = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
-  const sql = (await schema(env.DB)).filter(table => table.name !== 'penny_saved_views').map(({ name, sql }) => ({ name, sql }))
+  const sql = earlier.filter(({name}) => Object.hasOwn(prior.archive.tables,name))
   const { sha256, ...body } = prior.archive
   expect(sha256).toBe(await hash(body))
   body.schemaHash = await hash(sql)
-  delete body.tables.penny_saved_views
+  body.tables = Object.fromEntries(sql.map(({name}) => {
+    const columns = new Set(earlierColumns.filter(column=>column.tableName===name).map(column=>column.columnName))
+    return [name,body.tables[name].map(row=>Object.fromEntries(Object.entries(row).filter(([key])=>columns.has(key))))]
+  }))
 
   await reset()
   await applyD1Migrations(env.DB, inject('migrations'))
@@ -184,6 +191,7 @@ it('[DATA-001] restores the previous JSON backup schema and refuses unrelated om
     archive: { ...body, sha256: await hash(body) }, journal: prior.journal,
   })).toMatchObject({ status: 'complete' })
   const restored = await json<{ archive: Archive }>(archivePath, destination)
-  expect(restored.archive.tables.boards).toEqual(body.tables.boards)
+  expect(restored.archive.tables.boards).toEqual(body.tables.boards.map(row=>({...row,moderation_mode:'hold'})))
   expect(restored.archive.tables.penny_saved_views).toEqual([])
-})
+}}
+])('$name', async ({run}) => { await run() })

@@ -130,7 +130,8 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   expect(await count('penny_vote_importance')).toBe(0)
 })
 
-it('[MIG-002] refuses an unresolved link and unknown importance before any write', async () => {
+it.each([
+ {name: '[MIG-002] refuses an unresolved link and unknown importance before any write', run: async () => {
   const operator = await owner(), input = fixture('CSV')
   input.files = input.files.map(file => file.kind === 'productboard-votes'
     ? csv('votes', votesCsv.replace('Critical', 'Urgent')) : file.kind === 'productboard-notes'
@@ -143,9 +144,8 @@ it('[MIG-002] refuses an unresolved link and unknown importance before any write
   expect((await call(importPath + '/apply', { source: input, fingerprint: plan.fingerprint }, operator)).status).toBe(422)
   expect(await count('ik_jobs')).toBe(0)
   expect(await count('requests')).toBe(0)
-})
-
-it('[MIG-002 DATA-003] erases an imported note independently of its feature requests', async () => {
+}},
+ {name: '[MIG-002 DATA-003] erases an imported note independently of its feature requests', run: async () => {
   const operator = await owner(), input = fixture('saved API')
   const job = await apply(input, operator)
   const id = await env.DB.prepare('SELECT id FROM evidence_items WHERE requester_id IS NOT NULL').first<string>('id')
@@ -174,9 +174,8 @@ it('[MIG-002 DATA-003] erases an imported note independently of its feature requ
   expect((await json<FeedbackReceipt>(importPath + '/jobs/' + job.id + '/receipt', operator)).originalsRetained).toBe(false)
   const replay = await preview(input, operator)
   expect((await call(importPath + '/apply', { source: input, fingerprint: replay.fingerprint }, operator)).status).toBe(422)
-})
-
-it('[MIG-002] previews undated API records with an explicit owner date and names skipped subfeature fields', async () => {
+}},
+ {name: '[MIG-002] previews undated API records with an explicit owner date and names skipped subfeature fields', run: async () => {
   const operator = await owner()
   const input: SavedFeedbackInput = {
     namespace: 'productboard.undated',
@@ -205,4 +204,5 @@ it('[MIG-002] previews undated API records with an explicit owner date and names
   const job = await apply(reviewed, operator)
   expect(await env.DB.prepare('SELECT created_at FROM requests').first('created_at')).toBe('2024-07-08T00:00:00Z')
   expect((await apply(reviewed, operator)).id).toBe(job.id)
-})
+}}
+])('$name', async ({run}) => { await run() })

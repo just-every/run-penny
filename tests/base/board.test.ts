@@ -20,7 +20,8 @@ async function graph(){
  return {operator,person,submit,approve}
 }
 
-it('[REQ-037] public comment routes keep reply scope, original image custody and the notification audience',async()=>{
+it.each([
+ {name: '[REQ-037] public comment routes keep reply scope, original image custody and the notification audience', run: async()=>{
  const g=await graph(),slug=await g.submit('Thread'),other=await g.submit('Other thread')
  await g.approve(slug,'Thread');await g.approve(other,'Other thread')
  const commenter=await requester('Reply writer'),follower=await requester('Another follower')
@@ -114,9 +115,8 @@ it('[REQ-037] public comment routes keep reply scope, original image custody and
  expect(restored.status,await restored.clone().text()).toBe(200)
  expect(await detail()).toEqual(published)
  expect(new Uint8Array(await (await call(imagePath)).arrayBuffer())).toEqual(bytes)
-})
-
-it('[REQ-037 DATA-001/003] interrupted comment images can be discarded without creating orphan attachments',async()=>{
+}},
+ {name: '[REQ-037 DATA-001/003] interrupted comment images can be discarded without creating orphan attachments', run: async()=>{
  const g=await graph(),slug=await g.submit('Interrupted reply')
  await g.approve(slug,'Interrupted reply')
  const requestId=await env.DB.prepare('SELECT id FROM requests WHERE slug=?').bind(slug).first<string>('id')
@@ -161,9 +161,8 @@ it('[REQ-037 DATA-001/003] interrupted comment images can be discarded without c
  expect(await env.FILES.get(erased.key)).toBeNull()
  expect(await env.DB.prepare('SELECT id FROM request_attachment_uploads WHERE id=?').bind(erased.id).first()).toBeNull()
  expect((await call(`/api/public/requests/${slug}`)).status).toBe(200)
-})
-
-it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts, comments, status and merge reversal with real requester mail',async()=>{
+}},
+ {name: '[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts, comments, status and merge reversal with real requester mail', run: async()=>{
  const g=await graph(),a=await g.submit('Private source'),b=await g.submit('Private target')
  expect((await call(`/api/public/requests/${a}`)).status).toBe(404)
  await g.approve(a,'Source');await g.approve(b,'Target')
@@ -253,8 +252,8 @@ it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts
  const published=await (await call(`/api/public/requests/${a}`)).text();expect(published).toContain('Held comment');expect(published).toContain('Reviewing this request.');expect(published).not.toContain('Private first-post wording')
  const actor=await env.DB.prepare('SELECT id FROM operators WHERE email=?').bind('owner@penny.invalid').first<{id:string}>();expect(actor!.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
  expect((await env.DB.prepare('SELECT count(*) AS n FROM operator_sessions').first<{n:number}>())!.n).toBe(0)
-})
-it('[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves private tags, separate file approval and the per-request attachment total',async()=>{
+}},
+ {name: '[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves private tags, separate file approval and the per-request attachment total', run: async()=>{
  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(vi.getRealSystemTime()).setUTCHours(12,0,0,0))
  try{
  const g=await graph(),slug=await g.submit('With attachment');await g.approve(slug,'Public attachment request')
@@ -272,9 +271,8 @@ it('[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves privat
  expect(await (await call(`/api/public/requests/${slug}`)).text()).not.toContain('Private enterprise context')
  await proveInternalBoardExclusion({...g,slug,file})
  }finally{vi.useRealTimers()}
-})
-
-it('[BASE-OPS-005 REQ-027] catalog destruction, board withdrawal and configuration revocation commit durable actor audits or roll back',async()=>{
+}},
+ {name: '[BASE-OPS-005 REQ-027] catalog destruction, board withdrawal and configuration revocation commit durable actor audits or roll back', run: async()=>{
  const g=await graph(),slug=await g.submit('Audited request');await g.approve(slug,'Approved request')
  const requestId=await env.DB.prepare('SELECT id FROM requests WHERE slug=?').bind(slug).first<string>('id')
  const makeTag=async(name:string)=>{const response=await call('/api/operator/catalog/tags',{name},g.operator);expect(response.status).toBe(201);return (await response.json() as {id:string}).id}
@@ -311,9 +309,8 @@ it('[BASE-OPS-005 REQ-027] catalog destruction, board withdrawal and configurati
  expect((await call(`/api/operator/integrations/keys/${key.credential.id}`,undefined,g.operator,'DELETE')).status).toBe(200)
  expect(await env.DB.prepare("SELECT actor_id,entity_id FROM audit_entries WHERE action='integration.key_revoked'").first()).toEqual({actor_id:actor,entity_id:key.credential.id})
  await proveAuditReadExport()
-})
-
-it('[BASE-OPS-005] publication and real scheduled mail retain feature outcomes; an unavailable audit prevents publication',async()=>{
+}},
+ {name: '[BASE-OPS-005] publication and real scheduled mail retain feature outcomes; an unavailable audit prevents publication', run: async()=>{
  await proveRoadmapPublication()
  await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()
  const {releaseGraph}=await import('./release-fixture'),g=await releaseGraph(1)
@@ -341,4 +338,5 @@ it('[BASE-OPS-005] publication and real scheduled mail retain feature outcomes; 
  const receipts=await env.DB.prepare("SELECT actor_id,action,entity_id,occurred_at FROM audit_entries WHERE action LIKE 'release_mail.attempt.%' OR action LIKE 'request_mail.attempt.%'").all<{actor_id:string;action:string;entity_id:string;occurred_at:string}>()
  expect(receipts.results.some(row=>row.action.endsWith('.accepted'))).toBe(true)
  expect(receipts.results.every(row=>row.actor_id&&row.entity_id&&Number.isFinite(Date.parse(row.occurred_at)))).toBe(true)
-})
+}}
+])('$name', async ({run}) => { await run() })

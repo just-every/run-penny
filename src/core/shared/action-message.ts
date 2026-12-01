@@ -15,7 +15,6 @@ const messages: Record<string, string> = {
   attachment_original_missing: 'Choose the original file, then try recovery again.',
   attachment_original_mismatch: 'This file does not match the original upload. Choose the original file and try again.',
   comment_parent_unavailable: 'This comment is no longer available for replies. Refresh the discussion.',
-  attachment_invalid: 'Choose a supported file within the upload limits.',
   comment_upload_incomplete: 'Discard the unfinished image and submit the comment again.',
   comment_upload_discard_unavailable: 'Wait for the upload to stop or refresh the request.',
 }

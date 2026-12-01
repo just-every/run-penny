@@ -12,7 +12,8 @@ import type { CapturedRecipientPreview } from '@/core/features/releases/recipien
 
 afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks()})
 
-it('[NOTIFY-009] previews and publishes a one-time, quiet-hours release update',async()=>{
+it.each([
+ {name: '[NOTIFY-009] previews and publishes a one-time, quiet-hours release update', run: async()=>{
  await reset()
  await applyD1Migrations(env.DB,inject('migrations'))
  vi.useFakeTimers({toFake:['Date']})
@@ -160,9 +161,8 @@ it('[NOTIFY-009] previews and publishes a one-time, quiet-hours release update',
  for(const table of ['requester_addresses','release_recipient_snapshots','release_recipient_contexts','notification_outbox']){
   expect(restored.archive.tables[table],table).toEqual(archive.archive.tables[table])
  }
-})
-
-it('[BASE-OPS-002] preserves populated address and permission records across the opt-out upgrade and repeat',async()=>{
+}},
+ {name: '[BASE-OPS-002] preserves populated address and permission records across the opt-out upgrade and repeat', run: async()=>{
  await reset()
  const migrations=inject('migrations')
  const old=migrations.filter(migration=>migration.name<'0126')
@@ -186,4 +186,5 @@ it('[BASE-OPS-002] preserves populated address and permission records across the
  await applyD1Migrations(env.DB,migrations)
  expect(await rows('requester_addresses')).toEqual(expected)
  expect(await rows('requester_update_permissions')).toEqual(permissions)
-})
+}}
+])('$name', async ({run}) => { await run() })

@@ -1,6 +1,5 @@
 import { ReleasePlanning } from '@/core/features/planning/panel'
 import { useState } from 'react'
-import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import type { ObjectiveOption } from '@/core/features/hierarchy/objectives/repository'
 import { ObjectiveBoard } from './objective-board'
 import { StatusDrafts } from '@/core/features/releases/ui/status-drafts'

@@ -14,7 +14,8 @@ const publicPath = (slug: string) => `/api/public/requests/${slug}`
 
 afterEach(() => vi.restoreAllMocks())
 
-it('[REQ-033] upgrades populated boards and applies current policy to verified feedback through the native routes', async () => {
+it.each([
+ {name: '[REQ-033] upgrades populated boards and applies current policy to verified feedback through the native routes', run: async () => {
   await reset()
   const migrations = inject('migrations')
   const moderationMigration = migrations.find(migration => migration.name.startsWith('0116_'))!
@@ -118,9 +119,8 @@ it('[REQ-033] upgrades populated boards and applies current policy to verified f
     expect(restored.archive.tables[table]).toEqual(archive.tables[table])
   }
   expect(await detail()).toMatchObject({title:'Reviewed request edit',comments:[{body:'Edited comment'}]})
-})
-
-it('[REQ-033] keeps a PDF submission and its original bytes private, including on retry', async () => {
+}},
+ {name: '[REQ-033] keeps a PDF submission and its original bytes private, including on retry', run: async () => {
   await reset()
   await applyD1Migrations(env.DB, inject('migrations'))
   mockMail()
@@ -161,9 +161,8 @@ it('[REQ-033] keeps a PDF submission and its original bytes private, including o
   expect(new TextDecoder().decode(await (await call(`/api/operator/attachments/${file.id}`,undefined,destination)).arrayBuffer())).toBe(original)
   expect((await call(`/api/public/attachments/${file.id}`)).status).toBe(404)
   expect((await call(publicPath(result.slug))).status).toBe(404)
-})
-
-it('[REQ-033] refuses publication through either moderation route while the original file is reserved', async () => {
+}},
+ {name: '[REQ-033] refuses publication through either moderation route while the original file is reserved', run: async () => {
   await reset()
   await applyD1Migrations(env.DB,inject('migrations'))
   mockMail()
@@ -181,9 +180,8 @@ it('[REQ-033] refuses publication through either moderation route while the orig
   expect((await call(`/api/operator/moderation/${slug}`,{...verdict,displayName:'Customer'},operator)).status).toBe(409)
   expect((await call(`/api/operator/requests/${slug}/moderate`,{...verdict,publicAuthorDisplayName:'Customer'},operator)).status).toBe(409)
   expect((await call(publicPath(slug))).status).toBe(404)
-})
-
-it('[REQ-002 REQ-033] keeps email-like requester names out of published authors and voters', async () => {
+}},
+ {name: '[REQ-002 REQ-033] keeps email-like requester names out of published authors and voters', run: async () => {
   await reset()
   await applyD1Migrations(env.DB, inject('migrations'))
   mockMail()
@@ -198,4 +196,5 @@ it('[REQ-002 REQ-033] keeps email-like requester names out of published authors 
   const detail = await good<PublicRequestDetail>(publicPath(slug))
   expect(detail).toMatchObject({authorDisplayName:'Customer',voters:[{displayName:'Customer'}],comments:[{author:{displayName:'Customer'}}]})
   expect(JSON.stringify(detail)).not.toContain('first-address@example.test')
-})
+}}
+])('$name', async ({run}) => { await run() })

@@ -10,61 +10,6 @@ import { call,env,owner,mockMail,messages,origin } from './support'
 import { observeD1 } from './review-race-storage'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()})
 afterEach(()=>vi.restoreAllMocks())
-it('[BASE-ACCESS-001/002/004] Base bootstrap, real cookie, private API and generated Start authorization, sign-out',async()=>{
- await importPennySample(createDatabaseConnection(env.DB),sample)
- expect((await call('/app',undefined,{Accept:'text/html'})).status).not.toBe(200)
- const cookie=await owner();expect(cookie.Cookie).toMatch(/^__Host-operator_session=[A-Za-z0-9_-]{43}$/)
- expect((await call('/api/operator/moderation',undefined,cookie)).status).toBe(200)
- const page=await call('/app/overview',undefined,{...cookie,Accept:'text/html'});expect(page.status).toBe(200);expect(await page.text()).toContain('Overview')
- const wire=inject('generatedTransport') as Record<string,string>
- const headers={...cookie,'x-tsr-serverFn':'true',Accept:'application/json','Sec-Fetch-Site':'same-origin'}
- const rpc=await call(wire.loadOperatorResources,undefined,headers);expect(rpc.status).toBe(200);expect(await rpc.text()).toContain('Northstar Health')
- expect((await call('/api/auth/sign-out',{}, {...cookie,Origin:'https://evil.test'})).status).toBe(403)
- expect((await call('/api/auth/sign-out',{},cookie)).status).toBe(204)
- expect((await call('/api/operator/moderation',undefined,cookie)).status).toBe(401)
- const denied=await call(wire.loadOperatorResources,undefined,headers);expect(await denied.text()).not.toContain('Northstar Health')
- expect((await call('/api/operator/moderation',undefined,{Cookie:'penny_operator_session=legacy'})).status).toBe(401)
-})
-it('[BASE-ACCESS-001/003] SendGrid mail uses Base, admission does not enumerate, GET preview cannot consume, confirmation races once',async()=>{
- await owner()
- for(const email of ['unknown@example.test','owner@penny.invalid']){const r=await call('/api/auth/magic-link',{email,returnTo:'/app'});expect(r.status).toBe(202);expect(await r.json()).toEqual({status:'accepted'})}
- expect(messages).toHaveLength(1);const url=new URL(messages[0].url),token=url.searchParams.get('token')!
- expect(url.pathname).toBe('/auth/confirm');expect((await call(url.pathname+url.search)).status).toBe(200)
- expect(await env.DB.prepare('SELECT consumed_at FROM oa_tokens').first()).toEqual({consumed_at:null})
- expect((await call('/auth/confirm',{token},{Origin:'https://evil.test'})).status).toBe(403)
- const results=await Promise.all(Array.from({length:4},()=>call('/auth/confirm',{token})))
- expect(results.map(r=>r.status).sort()).toEqual([303,400,400,400]);expect((await call('/auth/confirm',{token})).status).toBe(400)
- expect((await call('/api/auth/magic-link/consume?token='+token)).status).toBe(404)
-})
-it('[BASE-ACCESS-001/002 OPS-001] link and session expiry deny access; configuration changes retain admitted operators',async()=>{
- const cookie=await owner();await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
- const token=new URL(messages[0].url).searchParams.get('token')!
- await env.DB.prepare('UPDATE oa_tokens SET expires_at=1').run();expect((await call('/auth/confirm',{token})).status).toBe(400)
- for(const {operatorAllowlist,operatorEmail} of [
-  {operatorAllowlist:['other@example.test'],operatorEmail:'other@example.test'},
-  {operatorAllowlist:['owner@penny.invalid'],operatorEmail:'new-owner@example.test'},
- ]){
-  const app=createPennyApi({runtimeConfiguration:{operatorAllowlist,workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}})
-  expect((await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:operatorEmail})).status).toBe(200)
- }
- await env.DB.prepare('UPDATE oa_sessions SET expires_at=1').run();expect((await call('/api/auth/session',undefined,cookie)).status).toBe(401)
-})
-it('[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider edge without cookies or operator authority; missing mail fails closed',async()=>{
- const app=createPennyApi();for(const path of ['/api/auth/magic-link','/api/public/identity/email']){
-  const response=await app.fetch(new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(path.includes('public')?{email:'test@example.test',displayName:'Test'}:{email:'owner@penny.invalid'})}),{...env,MAIL_API_KEY:undefined,PENNY_AUTH_TRANSPORT:'local-outbox'})
-  expect(response.status).toBe(503)
- }
- expect(messages).toHaveLength(0)
- await proveRequesterOAuth()
-})
-
-it('[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator and requester verification links',async()=>{
- await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
- expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
- expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
- expect((await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})).status).toBe(503)
- expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
-})
 
 const management='/api/operator/settings/operators'
 async function invited(cookie:Record<string,string>,email:string){
@@ -80,7 +25,63 @@ async function invited(cookie:Record<string,string>,email:string){
  const operators=(await listing.json() as {operators:{id:string;email:string}[]}).operators
  return {cookie:operator,id:operators.find(o=>o.email===email)!.id,token,operators}
 }
-it('[OPS-001/002] equal native invitees operate and manage peers; removal revokes cookies, links, generated functions and keys with durable audit',async()=>{
+
+it.each([
+ {name: '[BASE-ACCESS-001/002/004] Base bootstrap, real cookie, private API and generated Start authorization, sign-out', run: async()=>{
+ await importPennySample(createDatabaseConnection(env.DB),sample)
+ expect((await call('/app',undefined,{Accept:'text/html'})).status).not.toBe(200)
+ const cookie=await owner();expect(cookie.Cookie).toMatch(/^__Host-operator_session=[A-Za-z0-9_-]{43}$/)
+ expect((await call('/api/operator/moderation',undefined,cookie)).status).toBe(200)
+ const page=await call('/app/overview',undefined,{...cookie,Accept:'text/html'});expect(page.status).toBe(200);expect(await page.text()).toContain('Overview')
+ const wire=inject('generatedTransport') as Record<string,string>
+ const headers={...cookie,'x-tsr-serverFn':'true',Accept:'application/json','Sec-Fetch-Site':'same-origin'}
+ const rpc=await call(wire.loadOperatorResources,undefined,headers);expect(rpc.status).toBe(200);expect(await rpc.text()).toContain('Northstar Health')
+ expect((await call('/api/auth/sign-out',{}, {...cookie,Origin:'https://evil.test'})).status).toBe(403)
+ expect((await call('/api/auth/sign-out',{},cookie)).status).toBe(204)
+ expect((await call('/api/operator/moderation',undefined,cookie)).status).toBe(401)
+ const denied=await call(wire.loadOperatorResources,undefined,headers);expect(await denied.text()).not.toContain('Northstar Health')
+ expect((await call('/api/operator/moderation',undefined,{Cookie:'penny_operator_session=legacy'})).status).toBe(401)
+}},
+ {name: '[BASE-ACCESS-001/003] SendGrid mail uses Base, admission does not enumerate, GET preview cannot consume, confirmation races once', run: async()=>{
+ await owner()
+ for(const email of ['unknown@example.test','owner@penny.invalid']){const r=await call('/api/auth/magic-link',{email,returnTo:'/app'});expect(r.status).toBe(202);expect(await r.json()).toEqual({status:'accepted'})}
+ expect(messages).toHaveLength(1);const url=new URL(messages[0].url),token=url.searchParams.get('token')!
+ expect(url.pathname).toBe('/auth/confirm');expect((await call(url.pathname+url.search)).status).toBe(200)
+ expect(await env.DB.prepare('SELECT consumed_at FROM oa_tokens').first()).toEqual({consumed_at:null})
+ expect((await call('/auth/confirm',{token},{Origin:'https://evil.test'})).status).toBe(403)
+ const results=await Promise.all(Array.from({length:4},()=>call('/auth/confirm',{token})))
+ expect(results.map(r=>r.status).sort()).toEqual([303,400,400,400]);expect((await call('/auth/confirm',{token})).status).toBe(400)
+ expect((await call('/api/auth/magic-link/consume?token='+token)).status).toBe(404)
+}},
+ {name: '[BASE-ACCESS-001/002 OPS-001] link and session expiry deny access; configuration changes retain admitted operators', run: async()=>{
+ const cookie=await owner();await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
+ const token=new URL(messages[0].url).searchParams.get('token')!
+ await env.DB.prepare('UPDATE oa_tokens SET expires_at=1').run();expect((await call('/auth/confirm',{token})).status).toBe(400)
+ for(const {operatorAllowlist,operatorEmail} of [
+  {operatorAllowlist:['other@example.test'],operatorEmail:'other@example.test'},
+  {operatorAllowlist:['owner@penny.invalid'],operatorEmail:'new-owner@example.test'},
+ ]){
+  const app=createPennyApi({runtimeConfiguration:{operatorAllowlist,workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}})
+  expect((await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:operatorEmail})).status).toBe(200)
+ }
+ await env.DB.prepare('UPDATE oa_sessions SET expires_at=1').run();expect((await call('/api/auth/session',undefined,cookie)).status).toBe(401)
+}},
+ {name: '[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider edge without cookies or operator authority; missing mail fails closed', run: async()=>{
+ const app=createPennyApi();for(const path of ['/api/auth/magic-link','/api/public/identity/email']){
+  const response=await app.fetch(new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(path.includes('public')?{email:'test@example.test',displayName:'Test'}:{email:'owner@penny.invalid'})}),{...env,MAIL_API_KEY:undefined,PENNY_AUTH_TRANSPORT:'local-outbox'})
+  expect(response.status).toBe(503)
+ }
+ expect(messages).toHaveLength(0)
+ await proveRequesterOAuth()
+}},
+ {name: '[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator and requester verification links', run: async()=>{
+ await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
+ expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
+ expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
+ expect((await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})).status).toBe(503)
+ expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
+}},
+ {name: '[OPS-001/002] equal native invitees operate and manage peers; removal revokes cookies, links, generated functions and keys with durable audit', run: async()=>{
  const first=await owner(),peer=await invited(first,'peer@example.test')
  for(const path of ['/api/operator/settings/requester-oauth','/api/operator/settings/redaction']){const read=await call(path,undefined,peer.cookie);expect(read.status).toBe(200);expect(await read.json()).toMatchObject({canConfigure:false});expect((await call(path,{},peer.cookie,'PUT')).status).toBe(403)}
  expect((await call('/api/operator/settings/email-capture',undefined,peer.cookie)).status).toBe(403)
@@ -131,8 +132,8 @@ it('[OPS-001/002] equal native invitees operate and manage peers; removal revoke
  // A new explicit invitation may restore a peer, but their old links/cookies do not return.
  const restored=await invited(first,'peer@example.test');expect(restored.id).toBe(peer.id)
  expect((await call(management,undefined,peer.cookie)).status).toBe(401)
-})
-it('[OPS-002] only the owner can hand over to a named verified successor and the transfer revokes old authority',async()=>{
+}},
+ {name: '[OPS-002] only the owner can hand over to a named verified successor and the transfer revokes old authority', run: async()=>{
  const first=await owner(),initial=(await (await call(management,undefined,first)).json() as {operators:{id:string}[]}).operators[0]
  expect((await call(`${management}/${initial.id}`,{},first,'DELETE')).status).toBe(409)
  expect((await call(management,{email:'pending-owner@example.test'},first)).status).toBe(202)
@@ -167,8 +168,8 @@ it('[OPS-002] only the owner can hand over to a named verified successor and the
  expect((await call('/api/v1/requests',undefined,{Authorization:`Bearer ${key.token}`})).status).toBe(200)
  // The former owner can be invited back as an equal operator.
  expect((await invited(successor,'owner@penny.invalid')).id).toBe(initial.id)
-})
-it('[OPS-002 BASE-OPS-005] management refuses maintenance and audit failure without leaving membership changes',async()=>{
+}},
+ {name: '[OPS-002 BASE-OPS-005] management refuses maintenance and audit failure without leaving membership changes', run: async()=>{
  const first=await owner(),peer=await invited(first,'retained@example.test')
  await env.DB.prepare("UPDATE data_state SET phase='locked' WHERE singleton=1").run()
  expect((await call(management,{email:'maintenance@example.test'},first)).status).toBe(409)
@@ -181,9 +182,8 @@ it('[OPS-002 BASE-OPS-005] management refuses maintenance and audit failure with
  expect((await call(management,{email:'no-audit@example.test'},first)).status).toBe(503)
  expect(messages.length).toBe(count)
  expect(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind('no-audit@example.test').first()).toBeNull()
-})
-
-it('[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an invitation',async()=>{
+}},
+ {name: '[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an invitation', run: async()=>{
  const first=await owner();let raced=false
  const db=observeD1(env.DB,{before:async sql=>{
   if(!raced&&sql.some(statement=>statement.includes('INSERT INTO oa_operators'))){raced=true;await env.DB.prepare('UPDATE oa_sessions SET revoked_at=1').run()}
@@ -192,9 +192,8 @@ it('[OPS-002 BASE-ACCESS-004] an actor revoked after admission cannot commit an 
  const response=await app.fetch(new Request(origin+management,{method:'POST',headers:{...first,Origin:origin,'CF-Connecting-IP':'192.0.2.240','Content-Type':'application/json'},body:JSON.stringify({email:'raced@example.test'})}),{...env,DB:db})
  expect(raced).toBe(true);expect(response.status).toBe(401);expect(messages).toHaveLength(0)
  expect(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind('raced@example.test').first()).toBeNull()
-})
-
-it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations refuse development mail and owners retain one-time sign-in with mail off',async()=>{
+}},
+ {name: '[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations refuse development mail and owners retain one-time sign-in with mail off', run: async()=>{
  const app=createPennyApi()
  for(const PENNY_ENVIRONMENT of ['preview','production']){
   if(PENNY_ENVIRONMENT==='production'){await reset();await applyD1Migrations(env.DB,inject('migrations'))}
@@ -235,4 +234,5 @@ it('[BASE-ACCESS-001 BASE-SECRET-002 REQ-023] deployed installations refuse deve
  expect((await send('/api/auth/session',undefined,{Cookie:cookie})).status).toBe(200)
  expect((await send('/api/operator/moderation',undefined,{Cookie:cookie})).status).toBe(200)
  expect((await send('/auth/owner-signin',{token})).status).toBe(400)
-})
+}}
+])('$name', async ({run}) => { await run() })
