@@ -12,6 +12,7 @@ const axe = await readFile(new URL('../../node_modules/axe-core/axe.min.js',impo
 const widgetFile = name => readFile(new URL('../../integrations/widget/'+name,import.meta.url))
 const companyName = 'Fixture Product Company'
 const accent = '#164e63'
+const longTitle = 'ProductReference'.repeat(10)
 const metadata = {area:'private-widget-metadata',filters:{group:['billing',42]}}
 
 async function startHost(pennyOrigin,identity,stylesheetUrl) {
@@ -89,7 +90,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     }
     const seed = signRequester({email:'seed-customer@example.test',displayName:'Seed customer'},{secret:hostSecret,appOrigin:origin})
     const seedHeaders = {'X-Penny-Identity':seed.claims,'X-Penny-Identity-Signature':seed.signature}
-    for (const title of ['Scheduled exports','Keyboard shortcuts']) {
+    for (const title of ['Scheduled exports','Keyboard shortcuts',longTitle]) {
       const {slug} = await (await api('/api/public/requests',{headers:seedHeaders,body:submission(title),status:201})).json()
       await approve(slug,title)
     }
@@ -124,6 +125,12 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await expect(widget.getByRole('heading',{name:companyName+' feedback'})).toBeVisible()
     assert.equal(await widget.locator('.public-portal').evaluate(element=>getComputedStyle(element).getPropertyValue('--penny-brand-accent').trim()),accent)
     await expect(widget.getByRole('button',{name:'Keyboard shortcuts'})).toBeVisible()
+    const longResult=widget.getByRole('button',{name:longTitle,exact:true})
+    await expect(longResult).toBeVisible()
+    assert.ok(await longResult.evaluate(element=>{
+      const {left,right}=element.getBoundingClientRect()
+      return left>=0&&right<=innerWidth
+    }),'a long result title fits inside the panel')
     await widget.getByRole('searchbox',{name:'Search feedback'}).fill('scheduled exports')
     await widget.getByRole('button',{name:'Search',exact:true}).click()
     await expect(widget.getByRole('button',{name:'Keyboard shortcuts'})).toHaveCount(0)

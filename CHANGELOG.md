@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Capture the host page when feedback opens, preserve every accepted JSON metadata field in private evidence, and let bundled widget installs point to their own static stylesheet. The browser fixture covers host navigation during loading. The Base fixture checks the stored context through export and restore. No migration is required.
-- Cover the widget in the mounted-route smoke test. The no-mail requester journey now checks the author vote and the absence of email permission in stored data.
+- Wrap long feedback titles within the widget and cover the widget in the mounted-route smoke test. The no-mail requester journey now checks the author vote and the absence of email permission in stored data.
 
 - Embed the Penny feedback launcher in an allowed product origin with the source-installable npm package or the self-hosted snippet. Signed customers can search, submit, vote, comment and follow. Submissions and comments use the native review workflow. The host page and metadata appear only in operator evidence. The desktop and mobile fixture test checks CSP, accessible controls and privacy. Existing portal embeds also retain their live signed grant through portal navigation, which prevents a replacement assertion from interrupting reads. WIDGET-001 remains partial for automatic publication and custom uploaded branding. No migration is required.
 

@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3a11806bb0b8cf49f0e162701e219c81b0917c7313519cbae4c9c7a7ad2517b4",
+      "sha256": "e53449e79742667d2c8375460309e6d45a8cc00696c44c9904dfa7dc2951c4a0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7002,7 +7002,7 @@
       "executable": false
     },
     "src/core/features/portal/ui/request-suggestions.tsx": {
-      "sha256": "a861e6df93285da377fd4b48767a968d098236aa39350e5816b27809f38f15eb",
+      "sha256": "fe7ccb83a333d5c8fdb09b209c455304ae6a6b578562cb8f0b43695a2165cdf7",
       "executable": false
     },
     "src/core/features/portal/ui/submit-feedback.tsx": {
@@ -7498,7 +7498,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/public-request-card.tsx": {
-      "sha256": "c6a3ad5611f7440b634d849a95da37323fb522c026829feda3a62e731d457f48",
+      "sha256": "2f7c4f7377fd41103cefd0a2e4ef5b8d6b8028f6a9d1a983ea67656396b43cf5",
       "executable": false
     },
     "src/core/features/requests/ui/request-demand.tsx": {
@@ -9306,7 +9306,7 @@
       "executable": false
     },
     "tests/browser/widget.mjs": {
-      "sha256": "a3ee12f0c35c4d3e19b66a48fb33df95e2b3805216c9a36ff45cd95efb9dbe54",
+      "sha256": "6305bf2b3477e4c0027298026b2b08be5d73c2be0e6bf993087c26534e1df0f6",
       "executable": false
     },
     "tests/browser/workspace-clock.mjs": {
