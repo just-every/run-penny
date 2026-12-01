@@ -129,9 +129,9 @@ async function servePublicReleaseDetail(context: PennyWorkerContext): Promise<Re
 
 async function servePublicRoadmapDetail(context: PennyWorkerContext): Promise<Response> {
   const slug = context.req.param('slug')
-  if (!slug) return renderDocumentWithStatus(context, 404)
-  const item = await portalReadService(context.get('runtime').database).getRoadmapItem(slug)
-  return item ? renderDocument(context) : renderDocumentWithStatus(context, 404)
+  const item = slug && await portalReadService(context.get('runtime').database).getRoadmapItem(slug)
+  const response = await renderPrivateRoadmapDocument(context)
+  return item ? response : new Response(response.body, { status: 404, headers: response.headers })
 }
 
 async function renderPrivateRoadmapDocument(context: PennyWorkerContext) {

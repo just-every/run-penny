@@ -97,9 +97,21 @@ await moderationJourney('named-roadmaps', async ({ runtime, origin, operator, se
   return page
  }
 
- const outsider = await verifyCustomer('outsider@example.test', 'Verified outsider')
+ const outsiderAddress = 'outsider@example.test'
+ const outsider = await verifyCustomer(outsiderAddress, 'Verified outsider')
+ const peerAddress = 'account-owner@example.test'
+ await send('/api/operator/settings/operators', { email: peerAddress }, operator, 'POST', 202)
+ const invitation = runtime.outbox.findLast(message => message.email === peerAddress)
+ const peer = await send('/auth/confirm', { token: new URL(invitation.url).searchParams.get('token') }, {}, 'POST', 303)
+ await send('/api/auth/session', undefined, { Cookie: peer.headers.get('set-cookie').split(';')[0] })
+ const peerId = await runtime.db.prepare('SELECT id FROM operators WHERE email=?').bind(peerAddress).first('id')
+ const outsiderAccount = await json('/api/operator/accounts', { name: 'Other customer company', internalOwnerId: peerId }, operator, 'POST', 201)
+ await runtime.db.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) SELECT requester_id,?,? FROM requester_addresses WHERE email=?')
+  .bind(outsiderAccount.id, new Date().toISOString(), outsiderAddress).run()
  for (const page of [visitor, outsider]) {
   assert.equal((await page.context().cookies()).some(cookie => cookie.name.endsWith('penny_roadmap_session')), false)
+  const directory = await (await page.request.get(origin + '/api/public/roadmaps')).json()
+  assert.deepEqual(directory.map(roadmap => roadmap.slug), ['reporting', 'workflow'])
   for (const path of restricted) {
    const document = await page.goto(origin + path, { waitUntil: 'domcontentloaded' })
    assert.equal(document.status(), 404)
@@ -114,12 +126,17 @@ await moderationJourney('named-roadmaps', async ({ runtime, origin, operator, se
 
  const memberAddress = 'member@example.test'
  const memberSession = await person(memberAddress, 'Verified member')
+ const member = await verifyCustomer(memberAddress, 'Verified member')
+ assert.equal((await member.context().cookies()).some(cookie => cookie.name.endsWith('penny_roadmap_session')), false)
  // The account link is the saved business relationship normally supplied by
  // the signed host identity integration.
  const requesterId = await runtime.db.prepare('SELECT requester_id FROM requester_addresses WHERE email=?').bind(memberAddress).first('requester_id')
  await runtime.db.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) VALUES(?,?,?)')
   .bind(requesterId, account.id, new Date().toISOString()).run()
- const member = await verifyCustomer(memberAddress, 'Verified member')
+ // An already signed-in customer can follow a shared link after qualifying.
+ const firstSharedLink = await member.goto(origin + restricted[1], { waitUntil: 'domcontentloaded' })
+ assert.equal(firstSharedLink.status(), 404)
+ await member.getByRole('heading', { name: beta.title }).waitFor()
  const firstVisit = await member.goto(origin + restricted[0], { waitUntil: 'domcontentloaded' })
  assert.equal(firstVisit.status(), 200)
  await member.getByRole('link', { name: beta.title }).waitFor()
@@ -134,8 +151,24 @@ await moderationJourney('named-roadmaps', async ({ runtime, origin, operator, se
  const memberApi = await member.request.get(origin + api('early-access'))
  assert.equal(memberApi.status(), 200)
  assert.deepEqual((await memberApi.json()).items.map(item => item.title), [beta.title])
+ assert.equal((await member.request.get(origin + '/api/public/identity/session')).status(), 401)
  for (const privateValue of ['Private rollout cohort', segment.id, account.id]) assert.ok(!(await member.content()).includes(privateValue))
- await verifyCustomer('outsider@example.test', 'Verified outsider', member)
+ const customerWithLink = await pageFor()
+ assert.equal((await customerWithLink.goto(origin + restricted[0], { waitUntil: 'domcontentloaded' })).status(), 404)
+ await customerWithLink.getByText('Verify your email', { exact: true }).click()
+ await customerWithLink.getByLabel('Display name').fill('Verified member')
+ await customerWithLink.getByLabel('Email', { exact: true }).fill(memberAddress)
+ await customerWithLink.getByRole('button', { name: 'Send verification link' }).click()
+ await customerWithLink.getByText('Check your email for a verification link.').waitFor()
+ await customerWithLink.goto(runtime.outbox.findLast(message => message.email === memberAddress).url, { waitUntil: 'domcontentloaded' })
+ await customerWithLink.getByRole('button', { name: 'Verify email', exact: true }).click()
+ await customerWithLink.getByRole('link', { name: 'Back to the roadmap' }).click()
+ await customerWithLink.getByRole('link', { name: beta.title }).waitFor()
+ await json(`/api/operator/accounts/${account.id}`, { name: 'Private beta account', internalOwnerId: peerId }, operator, 'PATCH')
+ assert.equal((await member.request.get(origin + restricted[0])).status(), 404)
+ assert.equal((await member.request.get(origin + restricted[1].replace('/portal/', '/api/public/'))).status(), 404)
+ await json(`/api/operator/accounts/${account.id}`, { name: 'Private beta account', internalOwnerId: actor }, operator, 'PATCH')
+ await verifyCustomer(outsiderAddress, 'Verified outsider', member)
  assert.equal((await member.context().cookies()).some(cookie => cookie.name.endsWith('penny_roadmap_session')), false)
  assert.equal((await member.request.get(origin + restricted[0])).status(), 404)
  const memberHeaders = { Authorization: `Bearer ${memberSession.token}` }

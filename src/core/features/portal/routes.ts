@@ -39,12 +39,16 @@ export function registerPortalRoutes(app: Hono<PortalRouteEnvironment>): void {
     if (result.kind === 'found') return context.json(result.request)
     return result.kind === 'withdrawn' ? context.json({ error: 'withdrawn' }, 410) : context.json({ error: 'not_found' }, 404)
   })
-  app.get('/api/public/roadmap', async (context) => context.json(await portalReadService(context.get('runtime').database).listRoadmap()))
+  app.get('/api/public/roadmap', async (context) => {
+    context.header('Cache-Control', 'no-store')
+    return context.json(await portalReadService(context.get('runtime').database).listRoadmap())
+  })
   app.get('/api/public/roadmap/settings', async (context) => {
     context.header('Cache-Control', 'no-store')
     return context.json(await publicRoadmapSettings(context.get('runtime').database.binding))
   })
   app.get('/api/public/roadmap/:slug', async (context) => {
+    context.header('Cache-Control', 'no-store')
     const item = await portalReadService(context.get('runtime').database).getRoadmapItem(context.req.param('slug'))
     return item ? context.json(item) : context.json({ error: 'not_found' }, 404)
   })

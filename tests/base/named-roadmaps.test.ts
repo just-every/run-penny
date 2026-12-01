@@ -61,6 +61,17 @@ it('[ROAD-010] preserves populated legacy publications, keeps removed placements
   expect(legacy.title).toBe('Weekly exports')
   const endpoint = '/api/operator/settings/named-roadmaps'
   const input = { slug: 'reports-beta', name: 'Reports beta', segmentId, settings: approved, itemIds: [itemId] }
+  const statuses = {
+   ...settings, source: 'request_statuses' as const, boardSlugs: ['reports'], shippedDays: 90 as const,
+   columns: settings.columns.map(column => column.status === 'planned' ? { ...column, label: 'On the schedule' } : column),
+  }
+  const statusInput = { slug: 'reports-status', name: 'Report requests', segmentId: null, settings: statuses }
+  await json(endpoint, { ...statusInput, itemIds: [itemId] }, operator, 'POST', 422)
+  expect(await json('/api/public/roadmap')).toEqual([legacy])
+  await json(endpoint, { ...statusInput, itemIds: [] }, operator, 'POST', 201)
+  expect(await json('/api/public/roadmaps/reports-status')).toMatchObject({
+   source: 'request_statuses', columns: expect.arrayContaining([{ status: 'planned', label: 'On the schedule' }]),
+  })
   expect((await call(endpoint, input, viewer)).status).toBe(401)
   expect((await call(endpoint, input, { ...operator, Origin: 'https://wrong.test' })).status).toBe(403)
   expect((await call(endpoint, { ...input, itemIds: ['unavailable'] }, operator)).status).toBe(422)
@@ -73,7 +84,8 @@ it('[ROAD-010] preserves populated legacy publications, keeps removed placements
   expect((await call('/api/public/roadmaps/session', {}, { ...viewer, Origin: 'https://wrong.test' })).status).toBe(403)
   expect((await call('/api/public/roadmaps/session', {})).headers.has('set-cookie')).toBe(false)
 
-  const { roadmaps: [record] } = await json<OperatorNamedRoadmaps>(endpoint, undefined, operator)
+  const { roadmaps } = await json<OperatorNamedRoadmaps>(endpoint, undefined, operator)
+  const record = roadmaps.find(roadmap => roadmap.slug === input.slug)!
   const { slug, settings: selectedSettings, name, updatedAt } = record
   const edited: NamedRoadmapInput & { updatedAt: string } = { name, segmentId, settings: selectedSettings, itemIds: [], updatedAt }
   await json(`${endpoint}/${slug}`, edited, operator, 'PUT')
@@ -84,13 +96,21 @@ it('[ROAD-010] preserves populated legacy publications, keeps removed placements
   expect((await call('/api/public/roadmap/' + legacy.slug)).status).toBe(404)
 
   const portable = await json<{ archive: Archive; journal: ErasureJournal }>('/api/operator/data/export', undefined, operator)
-  expect(portable.archive.tables.penny_named_roadmaps).toMatchObject([{ slug, audience: 'segment', segment_id: segmentId }])
+  expect(portable.archive.tables.penny_named_roadmaps).toEqual(expect.arrayContaining([
+   expect.objectContaining({ slug, audience: 'segment', segment_id: segmentId }),
+   expect.objectContaining({ slug: statusInput.slug, board_slugs_json: '["reports"]', shipped_days: 90 }),
+  ]))
   expect(portable.archive.tables.penny_named_roadmap_items).toEqual([{ roadmap_slug: slug, roadmap_item_id: itemId, listed: 0 }])
   await reset()
   await applyD1Migrations(env.DB, migrations)
-  await json('/api/operator/data/import', portable, await owner())
+  const restoredOwner = await owner()
+  await json('/api/operator/data/import', portable, restoredOwner)
   expect((await call(publicPath, undefined, viewer)).status).toBe(404)
   expect(await json('/api/public/roadmap')).toEqual([])
+  const restored = await json<typeof portable>('/api/operator/data/export', undefined, restoredOwner)
+  for (const table of ['penny_named_roadmaps', 'penny_named_roadmap_items']) {
+   expect(restored.archive.tables[table]).toEqual(portable.archive.tables[table])
+  }
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
  } finally {
   vi.restoreAllMocks()

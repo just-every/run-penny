@@ -8,7 +8,7 @@ export const loadPublicResources = createServerFn({ method: 'GET' })
   .validator(documentInput)
   .handler(async ({ data }) => {
     const path = new URL(data, 'https://document.invalid').pathname.replace(/\/$/, '')
-    if (path === '/portal/roadmap' || path.startsWith('/portal/roadmaps/')) setResponseHeader('Cache-Control', 'private, no-store')
+    if (path === '/portal/roadmap' || path.startsWith('/portal/roadmap/') || path.startsWith('/portal/roadmaps/')) setResponseHeader('Cache-Control', 'private, no-store')
     const { publicResources } = await import('./resources.server')
     return publicResources(data)
   })

@@ -78,6 +78,9 @@ export async function saveNamedRoadmap(c: Context<OperatorMutationEnvironment>) 
  const input = updating ? await parseInput(c.req.raw, editInput) : await parseInput(c.req.raw, createInput)
  const slug = 'slug' in input ? input.slug : namedRoadmapSlug.safeParse(c.req.param('slug')).data
  if (!slug) throw new NativeError('validation_failed', 400)
+ if (input.settings.source === 'request_statuses' && input.itemIds.length) {
+  throw new NativeError('roadmap_selection_unavailable', 422, 'Choose Approved roadmap items before selecting items.')
+ }
 
  const native = runtime.database.binding
  const selection = JSON.stringify(input.itemIds), boards = JSON.stringify(input.settings.boardSlugs)
@@ -110,9 +113,11 @@ export async function saveNamedRoadmap(c: Context<OperatorMutationEnvironment>) 
   updating
    ? db.prepare('UPDATE penny_named_roadmaps SET name=?,source=?,board_slugs_json=?,columns_json=?,shipped_days=?,audience=?,segment_id=?,updated_at=? WHERE slug=?').bind(...values, now, slug)
    : db.prepare('INSERT INTO penny_named_roadmaps(name,source,board_slugs_json,columns_json,shipped_days,audience,segment_id,slug,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(...values, slug, now, now),
-  db.prepare('UPDATE penny_named_roadmap_items SET listed=0 WHERE roadmap_slug=? AND listed=1 AND roadmap_item_id NOT IN (SELECT value FROM json_each(?))').bind(slug, selection),
-  db.prepare(`INSERT INTO penny_named_roadmap_items(roadmap_slug,roadmap_item_id,listed)
+  ...(settings.source === 'approved_items' ? [
+   db.prepare('UPDATE penny_named_roadmap_items SET listed=0 WHERE roadmap_slug=? AND listed=1 AND roadmap_item_id NOT IN (SELECT value FROM json_each(?))').bind(slug, selection),
+   db.prepare(`INSERT INTO penny_named_roadmap_items(roadmap_slug,roadmap_item_id,listed)
    SELECT ?,value,1 FROM json_each(?) WHERE true ON CONFLICT(roadmap_slug,roadmap_item_id) DO UPDATE SET listed=1`).bind(slug, selection),
+  ] : []),
   audit(db, actor.id, 'named_roadmap', slug, updating ? 'roadmap.named_updated' : 'roadmap.named_published', now),
  ])
  c.header('Cache-Control', 'no-store')

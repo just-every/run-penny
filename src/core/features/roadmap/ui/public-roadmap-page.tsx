@@ -10,17 +10,15 @@ import { PortalIcon, PublicCard, PublicEmpty, PublicStatus, ResourceFailure, Res
 import { PortalBackLink } from '@/core/features/portal/ui/portal-back-link'
 import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
+import { RoadmapUnavailable } from './roadmap-audience-access'
+import { useAudienceRoadmapResource } from './use-audience-roadmap-resource'
 import { dataLabelClass, ledeClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 import type { PublicRoadmapSettings } from '../status-roadmap-settings'
 
 export function PublicRoadmapPage({ content }: { readonly content: PublicPortalContent }) {
   const [roadmap, retry] = usePublicResource<readonly PublicRoadmapItem[]>('/api/public/roadmap')
   const [settings, retrySettings] = usePublicResource<PublicRoadmapSettings>('/api/public/roadmap/settings')
-  const [directory, retryDirectory] = usePublicResource<PublicRoadmapReference[]>('/api/public/roadmaps')
-  useEffect(() => {
-    window.addEventListener('penny-roadmap-session-ready', retryDirectory)
-    return () => window.removeEventListener('penny-roadmap-session-ready', retryDirectory)
-  }, [retryDirectory])
+  const [directory] = useAudienceRoadmapResource<PublicRoadmapReference[]>('/api/public/roadmaps')
   useEffect(() => {
     if (roadmap.kind === 'loading') return
     const timer = window.setTimeout(retry, 4000)
@@ -54,7 +52,7 @@ export function PublicRoadmapPage({ content }: { readonly content: PublicPortalC
 }
 
 export function NamedPublicRoadmapPage({ content, slug }: { content: PublicPortalContent; slug: string }) {
-  const [roadmap, retry] = usePublicResource<PublicNamedRoadmap>(`/api/public/roadmaps/${encodeURIComponent(slug)}`)
+  const [roadmap, retry] = useAudienceRoadmapResource<PublicNamedRoadmap>(`/api/public/roadmaps/${encodeURIComponent(slug)}`)
   useEffect(() => {
     if (roadmap.kind !== 'ready') return
     const timer = window.setTimeout(retry, 4000)
@@ -63,7 +61,7 @@ export function NamedPublicRoadmapPage({ content, slug }: { content: PublicPorta
   return <PublicPortalLayout content={content}>
     <PortalBackLink to="/portal/roadmap">All roadmaps</PortalBackLink>
     {roadmap.kind === 'loading' ? <ResourceLoading label="Loading the roadmap…" /> : null}
-    {roadmap.kind === 'error' ? <ResourceFailure status={roadmap.status} onRetry={retry} /> : null}
+    {roadmap.kind === 'error' ? <RoadmapUnavailable status={roadmap.status} onRetry={retry} /> : null}
     {roadmap.kind === 'ready' ? <HydrationUnit><section aria-labelledby="named-roadmap-heading">
       <PageTitle id="named-roadmap-heading" eyebrow="Roadmap" className="mt-3">{roadmap.data.name}</PageTitle>
       <div className="mt-8">

@@ -54,7 +54,7 @@ export function VerifyRequester({ content }: { readonly content: PublicPortalCon
           <p className="leading-7 text-penny-ink">Continue to verify your email and create this browser’s requester session. This does not subscribe you to email updates.</p>
           {!verified
             ? <button className={`${buttonClass} mt-5`} disabled={busy || !hydrated} onClick={() => void verify()}>{busy ? 'Verifying…' : 'Verify email'}</button>
-            : back ? <div className="mt-5 flex flex-wrap items-center gap-4"><a href={back} className={buttonClass}>Back to the feedback you were reading</a><Link to="/portal/feedback/new" className={textLinkClass}>Submit new feedback</Link></div>
+            : back ? <div className="mt-5 flex flex-wrap items-center gap-4"><a href={back} className={buttonClass}>{back.startsWith('/portal/roadmaps/') ? 'Back to the roadmap' : 'Back to the feedback you were reading'}</a><Link to="/portal/feedback/new" className={textLinkClass}>Submit new feedback</Link></div>
             : <Link to="/portal/feedback/new" className={`${buttonClass} mt-5`}>Continue to submit feedback</Link>}
           <p role="status" className="mt-4 text-sm leading-6 text-penny-ink">{message}</p>
         </PublicCard>

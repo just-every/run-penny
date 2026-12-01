@@ -1,11 +1,13 @@
 import { fieldLabelClass } from '@/core/ui/app/classes'
 import { fieldClass } from '@/core/features/auth/client-mutations'
 import { checkboxClass, checkRowClass } from '@/core/features/requests/ui/form-classes'
-import type { OperatorRoadmapSettings } from '../status-roadmap-settings'
+import type { OperatorRoadmapSettings, StatusRoadmapSettings } from '../status-roadmap-settings'
 
-export function RoadmapSourceFields({ settings, boards }: Pick<OperatorRoadmapSettings,'settings'|'boards'>) {
+export function RoadmapSourceFields({ settings, boards, onSourceChange }: Pick<OperatorRoadmapSettings,'settings'|'boards'> & {
+ onSourceChange?: (source: StatusRoadmapSettings['source']) => void
+}) {
  return <>
-    <label className={fieldLabelClass}>Roadmap source<select name="source" defaultValue={settings.source} className={fieldClass}><option value="request_statuses">Request statuses</option><option value="approved_items">Approved roadmap items</option></select></label>
+    <label className={fieldLabelClass}>Roadmap source<select name="source" defaultValue={settings.source} className={fieldClass} onChange={event => onSourceChange?.(event.target.value as StatusRoadmapSettings['source'])}><option value="request_statuses">Request statuses</option><option value="approved_items">Approved roadmap items</option></select></label>
     <p className="text-sm leading-6 text-penny-muted">The board, column and Shipped settings below apply when the source is request statuses.</p>
     <fieldset className="min-w-0"><legend className="text-sm font-semibold text-penny-ink">Public boards</legend><p className="mt-1 text-sm text-penny-muted">Leave every board unchecked to include all public boards.</p>
      <div className="mt-2 space-y-1">{boards.map(board => <label key={board.slug} className={checkRowClass}><input type="checkbox" name="boardSlugs" value={board.slug} defaultChecked={settings.boardSlugs.includes(board.slug)} className={checkboxClass} /><span className="min-w-0 break-words">{board.name}</span></label>)}</div>

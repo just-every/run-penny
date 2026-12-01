@@ -54,6 +54,7 @@ function NamedRoadmapForm({ roadmap, boards, settings, choices, disabled, onSubm
  choices: OperatorNamedRoadmaps; disabled: boolean; onSubmit: (data: FormData) => void
 }) {
  const unavailableAudience = roadmap?.audience === 'segment' && !roadmap.segmentId
+ const [source, setSource] = useState(settings.source)
  return <form aria-label="Named roadmap settings" onSubmit={event => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)) }}>
   <fieldset className="min-w-0 space-y-5" disabled={disabled}>
    <label className={fieldLabelClass}>Roadmap name<input name="name" defaultValue={roadmap?.name} required maxLength={120} className={fieldClass} /></label>
@@ -63,8 +64,8 @@ function NamedRoadmapForm({ roadmap, boards, settings, choices, disabled, onSubm
     <option value="public">Everyone</option>
     {choices.segments.map(segment => <option key={segment.id} value={segment.id}>{segment.name}</option>)}
    </select></label>
-   <RoadmapSourceFields settings={settings} boards={boards} />
-   <fieldset className="min-w-0">
+   <RoadmapSourceFields settings={settings} boards={boards} onSourceChange={setSource} />
+   <fieldset className="min-w-0" hidden={source !== 'approved_items'} disabled={source !== 'approved_items'}>
     <legend className={fieldLabelClass}>Roadmap items</legend>
     <p className="my-2 text-sm text-penny-muted">Select items to place them on named roadmaps and remove them from the default approved-items roadmap. Only approved items appear on the published roadmap.</p>
     {choices.items.length === 0 ? <p className="text-sm text-penny-muted">Commit a decision to create a roadmap item.</p> : null}
