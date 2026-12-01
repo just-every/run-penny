@@ -110,6 +110,15 @@ it('[NOTIFY-009] previews and publishes a one-time, quiet-hours release update',
  const publicRelease=await accepted(call(`/api/public/releases/${g.draft.slug}`))
  expect(await publicRelease.text()).not.toContain(evidence.email)
 
+ const corrected=await accepted(call(`${endpoint()}/corrections`,{
+  expectedVersionId:g.draft.versionId,title:'Corrected release',body:'Updated public wording.',
+ },g.operator),201)
+ const correction=await corrected.json() as {versionId:string}
+ const delivery=await accepted(call(`${endpoint()}/versions/${correction.versionId}/deliver`,{},g.operator))
+ expect(await delivery.json()).toMatchObject({deliveryCounts:{queued:1}})
+ await cron()
+ expect(recipients()).toEqual([g.recipient.email,g.recipient.email,evidence.email,proxyEmail,newEmail].sort())
+
  await unsubscribe(captured.headers['List-Unsubscribe'].slice(1,-1))
  await mute(evidence,false)
  const next=await accepted(call('/api/operator/releases',{...g.input,title:'A separate improvement'},g.operator),201)
@@ -118,7 +127,7 @@ it('[NOTIFY-009] previews and publishes a one-time, quiet-hours release update',
  await accepted(publish(undefined,untouched.slug))
  expect(await audit(untouched.id)).toEqual({capturedContactOptIn:false,capturedRecipientCount:0,recipientCount:1})
  await cron()
- expect(recipients()).toEqual([g.recipient.email,g.recipient.email,evidence.email,proxyEmail,newEmail].sort())
+ expect(recipients()).toEqual([g.recipient.email,g.recipient.email,g.recipient.email,evidence.email,proxyEmail,newEmail].sort())
  expect(await rows('requester_update_permissions')).toEqual(permissions)
 })
 

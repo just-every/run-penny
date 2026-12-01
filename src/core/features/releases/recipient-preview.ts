@@ -26,7 +26,7 @@ export interface CapturedRecipientPreview {
 }
 
 async function readCapturedRecipientPreview(db:D1Database,slug:string){
- const preview=await db.prepare(`SELECT r.id,v.id AS versionId,v.updated_at AS revision,${postalAddressRecorded} AS available,
+ const preview=await db.prepare(`SELECT v.id AS versionId,v.updated_at AS revision,${postalAddressRecorded} AS available,
   CASE WHEN ${postalAddressRecorded} THEN (${capturedAudienceSql}) ELSE '[]' END AS audience
   FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.slug=? AND r.state='draft'`)
   .bind(slug).first<PreviewRow>()
@@ -34,7 +34,7 @@ async function readCapturedRecipientPreview(db:D1Database,slug:string){
  return preview
 }
 
-interface PreviewRow {id:string;versionId:string;revision:string;available:number;audience:string}
+interface PreviewRow {versionId:string;revision:string;available:number;audience:string}
 const tokenFor = (preview:PreviewRow) => digest(JSON.stringify([preview.versionId,preview.revision,preview.audience]))
 
 export async function capturedRecipientPreview(db:D1Database,slug:string):Promise<CapturedRecipientPreview>{

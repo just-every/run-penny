@@ -388,8 +388,9 @@ YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog document
 ## Captured contacts on releases
 
 Apply migration `0114_captured_contact_opt_out.sql` through `rer setup` or the existing
-hosted migration path. It records existing withdrawal and mute signals on their
-addresses. Keep the expanded schema on source rollback.
+hosted migration path. It carries forward recorded withdrawals and active legacy
+mutes as captured-contact opt-outs. Resuming ordinary email leaves the opt-out
+in place. Keep the expanded schema on source rollback.
 
 In a release draft, open **Preview captured contacts** to see the additional email
 addresses for its mapped public requests. An operator may include them in immediate
