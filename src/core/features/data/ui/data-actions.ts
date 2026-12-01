@@ -10,7 +10,10 @@ export const copyId = (copy: BlockedCopy) => copy.table + ':' + copy.key
 export const choicesComplete = (copies: BlockedCopy[], choices: CopyChoices) => copies.every(copy => { const choice = choices[copyId(copy)]; return !!choice && (choice.resolution === 'redact' || copy.columns.every(name => choice.values?.[name]?.trim())) })
 export type Plan = { table: string; id: string; planHash: string; counts: Record<string, number>; kept?: Record<string, number>; fileCount: number; importCount: number; blockedCopies: BlockedCopy[] }
 export type Receipt = { operationId: string; status: string }
+export const backupByteLimit = 32 * 1024 * 1024
 const messages: Record<string, string> = {
+  archive_limit: 'This workspace exceeds the JSON backup limits. Use a streaming workspace export for larger backups.',
+  erasure_journal_limit: 'The erasure journal exceeds the JSON backup limits.',
   restore_requires_empty_target: 'This workspace already has records. Restore into an empty, migrated workspace.',
   restore_requires_empty_bucket: 'This workspace already has files. Restore into an empty file store.',
   stale_archive: 'This backup predates the supplied erasure journal. Export a fresh backup.',
@@ -46,9 +49,13 @@ export class DataActionError extends Error {
   constructor(code: string, status: number) { super(messages[code] ?? `Data action could not complete (${code}).`); this.code = code; this.status = status }
 }
 async function request(path: string, value?: unknown): Promise<Response> {
+  const body = value === undefined ? undefined : JSON.stringify(value)
+  if (path === 'import' && body && new Blob([body]).size > backupByteLimit) {
+    throw new Error('The JSON backup and journal exceed the 32 MiB restore limit. Use a streaming archive instead.')
+  }
   const response = await fetch('/api/operator/data/' + path, {
     method: value === undefined ? 'GET' : 'POST',
-    ...(value === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) }),
+    ...(value === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body }),
   })
   if (!response.ok) {
     const result = await response.json() as { error?: string }

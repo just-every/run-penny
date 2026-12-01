@@ -52,7 +52,7 @@ delivery.
 
 You install nothing first. This one line fetches `rer`, the Run Edit Run command, clones
 Penny's `main` branch (the newest source, which can be ahead of the latest release) and
-starts it; to start it again later, run `cd run-penny && rer dev`. `rer` downloads the
+starts it; to start it again later, run `cd run-penny && npx -y @runeditrun/rer dev`. `rer` downloads the
 exact Node (22.20.0) and pnpm (10.12.4) this checkout pins into its own cache and never
 changes your global tools, so you do not install pnpm:
 
@@ -89,8 +89,17 @@ npx -y @runeditrun/rer dev
 claims the owner and exits; a repeat keeps the owner, the data, the saved origin
 and the private settings. Its `--port` (first run only) picks the address.
 If setup or start is interrupted, repeat the same command from this folder.
-If the command reports a problem obtaining the pinned Node runtime, follow its
-printed recovery command first; that runtime is maintained by rer.
+If automatic downloads cannot reach the tool host but npm is reachable, install
+the Node and pnpm versions listed in `package.json` into a directory beside
+the checkout. From the Penny checkout, this example uses the current pins:
+
+```bash
+npm install --prefix ../penny-tools --no-save --no-package-lock node@22.20.0 pnpm@10.12.4
+export PATH="$(cd ../penny-tools && pwd)/node_modules/.bin:$PATH"
+pnpm install --frozen-lockfile
+pnpm exec rer setup --owner-email you@example.com
+pnpm exec rer dev
+```
 
 `rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
@@ -110,14 +119,12 @@ sign-in and anything made in a dev session answer 404 or are refused, even
 through a tunnel or proxy; `reset --yes` makes a new key and the old one stops
 working.
 
-Verify and move data from the same root:
+Stop dev before verification and export:
 
 ```bash
-rer verify
-rer export --output exports/penny.rer
-rer import --input exports/penny.rer --yes
-rer deploy --dry-run
-rer describe
+pnpm exec rer dev --stop
+pnpm exec rer verify
+pnpm exec rer export --output exports/penny.rer
 ```
 
 Stop dev first with `rer dev --stop`: `verify`, `reset`, `export`, `import` and
@@ -126,8 +133,9 @@ Stop dev first with `rer dev --stop`: `verify`, `reset`, `export`, `import` and
 first make and verify a backup, then use `rer reset --yes`. It removes local data,
 owner, generated settings and installer state and keeps exports, source and
 deployment receipts. `export` produces a private archive and
-`penny.rer.erasure-journal.json` beside it. `import` restores both into an
-empty installation (run `setup` afterwards for a fresh owner). If the latest journal records an
+`penny.rer.erasure-journal.json` beside it. Follow the
+[restore procedure](docs/data-ownership.md#rehearse-a-local-streaming-restore)
+in a separate empty checkout. If the latest journal records an
 erasure after the archive, restore refuses it. Take a new archive and journal
 together after erasure. Unknown or pending effects stay
 held, and source operator authority, first-run state, outbox and provider

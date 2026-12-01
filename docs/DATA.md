@@ -4,7 +4,9 @@ Your Penny data is yours, and you can take a copy of it. This page covers the pr
 
 ## What the archive holds
 
-The archive holds your business data and the original bytes of every request and evidence attachment. Hosted **Export workspace** and `rer export` produce a `penny.rer` archive and a separate erasure journal for `rer import`. The authenticated `data:export` command below writes a JSON archive for `data:import`. **Data → Download backup** bundles that JSON archive with its journal on local and hosted copies. In **Feedback settings → Boards**, the separate requests CSV is for spreadsheet work. It covers every table Penny classifies as product data, including wording and commitment revisions, release versions and outcomes, subscription permissions, review notes and notifications, and the audit trail. Each file is stored with its checksum, type and size. Penny checks all of it before it will restore anything.
+The archive holds your business data and the original bytes of request and evidence attachments. It covers the tables Penny classifies as product data, including wording and commitment revisions, release versions and outcomes, subscription permissions, review notes, notifications and the audit trail. Each file is stored with its checksum, type and size. Penny checks these before restoring.
+
+Hosted **Export workspace** and `rer export` produce a `penny.rer` archive and a separate erasure journal for `rer import`. The authenticated `data:export` command below writes a bounded JSON archive and a separate journal for `data:import`. **Data → Download backup** bundles that JSON archive with its journal on local and hosted copies. In **Feedback settings → Boards**, the requests CSV contains request rows and categories for spreadsheet work.
 
 The **erasure journal** records which personal data has been erased. Keep the latest journal with the archive. After an erasure, collect a fresh archive and journal together. A brand-new destination depends on you to supply the latest journal.
 
@@ -25,7 +27,7 @@ The authenticated JSON archive has these bounded review limits, not tested produ
 - 2,000 business rows and 4 MiB of record JSON
 - 20,000 erasure records and 24 MiB of erasure journal JSON
 - 10 MiB per file and 20 MiB of original files in total
-- 32 MiB for the archive when sent or received
+- 32 MiB for the JSON archive and journal together, including the restore request
 
 The maintained `rer` archive used by hosted **Export workspace** instead permits up to 500,000 business rows and 512 MiB record JSON, with the same original-file limits. Neither format is a tested production capacity claim.
 

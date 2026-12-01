@@ -2,15 +2,15 @@
 
 ## Run it locally
 
-Everything runs through one dispatcher, `rer`, from the checkout
-root. It selects the pinned Node (22.20.0; pnpm 10.12.4 comes from
-`packageManager`), never changes global tools, and every command accepts
-`--help`, `--json` and `--non-interactive`.
+Everything runs through `rer` from the checkout root. Bootstrap it with
+`npx`, then use the checkout's pinned dispatcher through `pnpm exec rer`.
+See [Run it on your computer](README.md#run-it-on-your-computer) for pinned
+tool recovery. Commands accept `--help`, `--json` and `--non-interactive`.
 
 ```bash
-rer install
-rer setup --owner-email you@example.com
-rer dev
+npx -y @runeditrun/rer install
+pnpm exec rer setup --owner-email you@example.com
+pnpm exec rer dev
 ```
 
 `install` is the frozen dependency install. `setup` builds, applies every
@@ -29,21 +29,20 @@ outbox. Mail is suppressed silently, and sign-in is one click. `--as teammate`
 or `--as signed-out` selects another dev persona. Without the key, dev sign-in
 and dev credentials are refused, and dev credentials are never exported.
 
-Then, from the same root:
+Stop dev before verification or export:
 
 ```bash
-rer verify
-rer export --output exports/penny.rer
-rer import --input exports/penny.rer --yes
-rer deploy --dry-run
-rer describe
+pnpm exec rer dev --stop
+pnpm exec rer verify
+pnpm exec rer export --output exports/penny.rer
 ```
 
 `verify` is the full verification (stop dev first with `dev --stop`).
 Use `rer reset --yes` only to intentionally clear local data after checking
 your backup. It removes the local data, owner, generated settings and installer
-state and keeps source, exports and `.rer/deploy` receipts. `export` writes an archive and its erasure journal;
-`import` restores both into an empty installation, which then needs `setup`.
+state and keeps source, exports and `.rer/deploy` receipts. Follow
+[backup and restore](docs/data-ownership.md#rehearse-a-local-streaming-restore)
+to restore the archive and its journal into a separate empty checkout.
 `deploy` is the owner-account deployment described in OPERATIONS.md; without
 `--dry-run` it changes the Cloudflare account its inputs name. `describe` lists
 every other command, flag and effect. `pnpm run VERB -- FLAGS` is the same

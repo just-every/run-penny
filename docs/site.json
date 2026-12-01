@@ -51,6 +51,8 @@
     { "source": "docs/base-adoption.md", "reason": "Inventory of adopted shared Base sources and their proof boundary, for maintainers" },
     { "source": "docs/data-foundation.md", "reason": "Design record of the first D1 migration and data foundation, for maintainers" },
     { "source": "docs/data-ownership.md", "reason": "Archive custody and recovery implementation notes with test evidence; the operator guide is Export and restore" },
+    { "source": "docs/downstream-upgrades.md", "reason": "Git and migration rehearsal for agents maintaining a business copy" },
+    { "source": "docs/operator-access.md", "reason": "Invitation and permission checks for agents adapting a business copy" },
     { "source": "docs/decision-loop-acceptance.md", "reason": "Acceptance record for the decision loop change, for maintainers" },
     { "source": "docs/delivery-preparation.md", "reason": "Managed delivery packaging notes, for maintainers" },
     { "source": "docs/disposable-install.md", "reason": "Maintainer notes for disposable workers.dev proof installations" },

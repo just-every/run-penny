@@ -29,7 +29,7 @@ and confirmation.
 | Download the bounded JSON backup and access data operations | Yes | Yes |
 | Change saved portal branding or configure the embedded editor | Yes | No |
 | Change workspace time and requester quiet hours | Yes | No |
-| Use the hosted streaming export | With a native email session | No |
+| Use the hosted streaming export | With email sign-in or `rer signin` when mail is off | No |
 | Hand over installation ownership | Yes, to an active verified successor | No |
 
 Invite people who are trusted with full product operations, requester records and

@@ -179,8 +179,11 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
    files.push({key:String(attachment.storage_key),bytes:btoa(binary),sha256:await bytesHash(bytes),contentType:String(attachment.content_type),size:bytes.byteLength})
   }
   const body={format:'penny-data' as const,version:1 as const,schemaHash:await schemaHash(tables),origin:journal.origin,epoch:journal.epoch,journalHash:journal.sha256,tables:Object.fromEntries(tables.map(table=>[table.name,data[table.name].map(row=>normalize(table.name,row))])),files}
-  const archive={...body,sha256:await hash(body)};if(new TextEncoder().encode(canonical(archive)).byteLength>DATA_LIMITS.archiveBytes)fail('archive_limit',413)
-  await finish(db,id,'complete',authority);return {archive,journal}
+  const archive={...body,sha256:await hash(body)}
+  const bundle={archive,journal}
+  // Leave room for the restore operation ID when the same bundle is resubmitted.
+  if(new TextEncoder().encode(JSON.stringify({...bundle,resumeOperationId:id})).byteLength>DATA_LIMITS.archiveBytes)fail('archive_limit',413)
+  await finish(db,id,'complete',authority);return bundle
  }catch(error){await finish(db,id,'aborted');throw error}
 }
 async function bytesHash(bytes:Uint8Array):Promise<string>{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as Uint8Array<ArrayBuffer>))].map(value=>value.toString(16).padStart(2,'0')).join('')}

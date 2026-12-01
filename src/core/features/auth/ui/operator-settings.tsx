@@ -14,8 +14,7 @@ export function OperatorSettings() {
   async function invite(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();const form=event.currentTarget
     setBusy(true);setMessage('');setError(false)
-    const email=String(new FormData(form).get('email')??'').trim().toLowerCase()
-    try {await operatorMutation(endpoint,{email});form.reset();setMessage(mailSuppressed?`Invitation recorded without email. In your local checkout, stop dev and restart with rer dev --as ${email}. Open the new sign-in link in a separate browser profile.`:'Invitation sent. Ask the operator to open their email and confirm sign-in.');refresh()}
+    try {await operatorMutation(endpoint,{email:new FormData(form).get('email')});form.reset();setMessage(mailSuppressed?'Invitation recorded without email. In your checkout, stop dev and restart with pnpm exec rer dev --as followed by the invited address. Open the new sign-in link in a separate browser profile.':'Invitation sent. Ask the operator to open their email and confirm sign-in.');refresh()}
     catch(e){setError(true);setMessage(e instanceof Error?e.message:'Could not invite operator.')}
     finally{setBusy(false)}
   }
@@ -28,7 +27,7 @@ export function OperatorSettings() {
   return <section id="settings-operators" aria-labelledby="operators-heading" className="min-w-0 space-y-5">
     <div className="rounded-xl border border-penny-line bg-penny-card p-5 sm:p-6">
       <h2 id="operators-heading" className="text-xl font-bold tracking-tight">Operators</h2>
-      <p className="mt-1 text-sm text-penny-muted">Members can review and publish feedback, manage other members and download the JSON backup. The installation owner also controls portal branding, the embedded editor and hosted streaming export.</p>
+      <p className="mt-1 text-sm text-penny-muted">Members can review and publish feedback, manage other members and use the Data screen. The installation owner controls portal branding, workspace time, the embedded editor and hosted streaming export.</p>
       <form onSubmit={invite} className="mt-5 border-t border-penny-line pt-5">
         <h3 className="font-bold">Invite by email</h3>
         <div className="mt-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">

@@ -16,11 +16,12 @@ use private/no-store headers.
 | Review or move request rows to a spreadsheet | **Feedback settings → Boards → Export requests with categories (CSV)** | Use the CSV for analysis or map it to the receiving system. It contains request rows and category names. |
 | Back up a small workspace in the browser | **Data → Download backup** saves one `.json` bundle with product records, original files and an embedded erasure journal. | Finish setup on an empty destination, then use **Data → Restore a backup**. Add the source's separately saved latest journal if the bundle's journal might be old. |
 | Take the streaming archive from a stopped local copy | `pnpm exec rer export --output exports/penny.rer` writes an archive and a `.rer.erasure-journal.json` sidecar. | Install dependencies in a fresh checkout and run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` **before setup**. Keep the sidecar beside the archive, with matching filename. Inside the checkout, streaming output belongs under `exports/`; for a private directory elsewhere, use an absolute path. |
-| Take the streaming archive from a running hosted copy | In a native email sign-in session as installation owner, use **Data → Export workspace**. Save the `.rer` archive and journal, then click **Finish export** to release the workspace. | Use the same local `rer import` procedure as for a stopped local copy. |
+| Take the streaming archive from a running hosted copy | As installation owner, sign in by email or use `rer signin` if mail is off. Use **Data → Export workspace**, save both files, then click **Finish export** to release the workspace. | Use the same local `rer import` procedure as for a stopped local copy. |
 | Script a bounded JSON export | `npm run data:export` writes a JSON archive and separate journal. | Use `npm run data:import` against a running empty, migrated destination with its own sign-in session, or select both JSON files in **Data → Restore a backup**. |
 
-The two backup formats include the declared product tables, saved settings and
-original R2 objects, subject to the limits below. Keep the archive, latest
+The two backup formats include the classified product records, saved portal
+appearance, and original R2 objects within their limits. The portal name comes
+from source configuration. Keep the archive, latest
 journal and exact source revision under private custody. Retain business source
 changes, deployment receipts and private installation configuration separately.
 The destination needs its own owner and member invitations, provider credentials
@@ -47,8 +48,9 @@ pnpm exec rer dev
 ```
 
 Open the destination's private sign-in link and finish first-run setup. The
-restored company name and postal address are prefilled. Enter the timezone
-and quiet hours you recorded from the source, or select the destination's policy. Check a known request and its category, the
+restored mail identity supplies the prefilled company name and postal address.
+Enter the timezone and quiet hours you recorded from the source, or select the
+destination's policy. Check a known request and its category, the
 portal appearance, and the contents of a known original attachment before
 reconnecting providers. Reinvite the team and reconcile held work. Keep each
 archive with its latest source journal. If the source has erased records since
@@ -152,8 +154,9 @@ so rate admission and durable mail receipts continue during product maintenance.
 The mail history retains only an opaque attempt reference, feature, transport,
 outcome and timestamps; product exports do not transfer this authentication custody.
 
-Authenticated archive limits: 2,000 business rows, 4 MiB record JSON, 10 MiB per file, 20 MiB original
-files total, 32 MiB request/archive input and 33 MiB combined CLI response. These are bounded local review limits,
+Authenticated JSON backup limits: 2,000 business rows, 4 MiB record JSON, 10 MiB
+per file, 20 MiB original files total, and 32 MiB for the complete restore
+request including the archive and journal. These are bounded local review limits,
 not tested production capacities. Reads stop on an overflow row; no truncated success is returned. Unknown versions/schema, invalid keys/FKs,
 corrupt/missing bytes and unsafe native public slugs fail before application.
 The separate erasure journal refuses above 20,000 tombstones or 24 MiB JSON.

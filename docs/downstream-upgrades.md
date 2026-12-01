@@ -13,9 +13,10 @@ substitute that name.
    [the changelog](../CHANGELOG.md) at the incoming tag. Check the minimum version,
    new installation settings, pinned tools and any special migration steps.
 2. Take a product archive and its current erasure journal before changing source.
-   For a local copy, stop the Worker and use `rer export --output exports/penny.rer`. For a hosted copy, the
-   installation owner can use **Data → Export workspace** with a native email
-   sign-in session. Keep the current source revision, archive and journal, and
+   For a local copy, stop the Worker and use `pnpm exec rer export --output exports/penny.rer`.
+   For a hosted copy, sign in as the installation owner by email or with
+   `rer signin` if mail is off, then use **Data → Export workspace**.
+   Keep the current source revision, archive and journal, and
    your private configuration and deployment receipts separately. Record the source
    timezone and quiet hours so you can apply them to the rehearsal installation. A product
    archive carries business data and saved product settings. Keep any full
@@ -26,8 +27,7 @@ substitute that name.
    your **current** business revision and restore the archive into that
    worktree before setup. Claim a rehearsal owner there, complete first-run
    setup with the recorded clock values, and check the restored data with mail
-   suppressed. Stop dev before
-   replacing the source.
+   suppressed. Stop dev before replacing the source.
 
    ```bash
    git worktree add -b upgrade/penny-review ../penny-review HEAD
@@ -102,12 +102,14 @@ paragraph conflicted with the upstream paragraph and its `sources.lock.json`
 entry. Taking the incoming README and regenerating the source lock preserved
 the standalone business files and passed the source and Base custody checks.
 
-With dev stopped, run `pnpm exec rer setup` **twice** in the rehearsal. The first
+If the merge changed the tool pins or dependencies, switch to the incoming pins
+and run `pnpm install --frozen-lockfile` before continuing. With dev stopped,
+run `pnpm exec rer setup` **twice** in the rehearsal. The first
 run applies the new migrations in place. The second confirms that repeating setup
 keeps the owner, saved settings and data. Start dev again. Verify a known record
 and original attachment, the public portal and a representative teammate
 operation. Take a fresh export and test its restore in another empty worktree.
-Run your changed-flow checks and `pnpm exec rer verify`, then commit the reviewed
+Stop dev, run your changed-flow checks and `pnpm exec rer verify`, then commit the reviewed
 merge and record the incoming tag or commit for the next upgrade.
 
 Once the rehearsal passes, follow the incoming release's operation sequence for

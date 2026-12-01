@@ -18,7 +18,7 @@ does not provision it or a custom domain. Outbound actions remain visibly
 disabled until configured. Requirements and proposed journeys are not receipts.
 
 Follow README.md and OPERATIONS.json for actual command effects and required
-configuration. Run the app with `rer install`, `setup`, `dev`:
+configuration. Run the app with the [checkout's setup commands](README.md#run-it-on-your-computer):
 setup starts empty, sign-in is one click and mail is silently suppressed; the owner finishes
 first-run setup at `/setup`. Owner deploy/health use `deploy.json`,
 explicit account inputs and private durable owner files. The retained artifact
@@ -49,8 +49,8 @@ for the invitation path and member permissions.
 Run focused checks, the full gate and real affected browser journeys before
 adoption. Passing local/provider-fixture tests do not establish hosted mail,
 Cron, registry admission or public release. Prepare updates separately from the
-live installation with the [upgrade rehearsal](docs/downstream-upgrades.md). This guide ships at its own path;
-AGENTS.md remains the source-maintenance instructions.
+live installation with the [upgrade rehearsal](docs/downstream-upgrades.md).
+See AGENTS.md for source-maintenance instructions.
 
 Integration tokens, provider keys, destinations and signing material stay in
 installation custody and are excluded from portable archives. Product events,
