@@ -151,7 +151,7 @@ Do not use raw database imports. They skip the journal and the other safeguards.
 
 ## Erase personal data
 
-You can erase a requester, a request, an evidence item or an account. Erasing an operator is not supported, and an erasure that would touch an operator stops.
+You can erase a requester, a request, an evidence item or an account. For a removed operator, preview the `operators` root to review attributed records and any ambiguous copies. A current operator must first be removed in Settings.
 
 ```bash
 npm run data:erase-preview -- requesters <id> private/plan.json --origin http://localhost:15300 --session-file private/session.json

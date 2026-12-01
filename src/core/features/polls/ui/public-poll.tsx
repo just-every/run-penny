@@ -7,17 +7,17 @@ import { pendingRequesterToken } from '../../auth/requester-pending'
 import { rememberReturn } from '../../auth/requester-return'
 import type { PollTarget, PublicPoll } from '../input'
 
-export function PublicPollCard({ kind, slug }: { kind: PollTarget; slug: string }) {
+export function PublicPollCard({ kind, slug, hostOnly = false }: { kind: PollTarget; slug: string; hostOnly?: boolean }) {
  const path = `/api/public/${kind}/${encodeURIComponent(slug)}/poll`
  const [resource, refresh] = usePublicResource<{ poll: PublicPoll | null }>(path)
  if (resource.kind === 'error') return <p className="mt-4 text-sm text-penny-muted">Could not check for a poll. <button
   className={textLinkClass} onClick={refresh}>Try again</button></p>
  const poll = resource.kind === 'ready' && resource.data.poll
  const returnTo = `/portal/${kind === 'requests' ? 'feedback' : 'updates'}/${encodeURIComponent(slug)}`
- return poll ? <PollForm key={poll.id} poll={poll} path={path} returnTo={returnTo} /> : null
+ return poll ? <PollForm key={poll.id} poll={poll} path={path} returnTo={returnTo} hostOnly={hostOnly} /> : null
 }
 
-function PollForm({ path, poll, returnTo }: { path: string; poll: PublicPoll; returnTo: string }) {
+function PollForm({ path, poll, returnTo, hostOnly }: { path: string; poll: PublicPoll; returnTo: string; hostOnly: boolean }) {
  const [busy, setBusy] = useState(false), [message, setMessage] = useState('')
  return <section className="mt-7 border-t border-penny-line pt-5" aria-label="Feedback poll">
   <form className="space-y-3" onSubmit={async event => {
@@ -28,12 +28,16 @@ function PollForm({ path, poll, returnTo }: { path: string; poll: PublicPoll; re
    setMessage('')
    try {
     const send = (headers: Record<string, string>) => fetch(path, {
-     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+     method: 'POST', credentials: hostOnly ? 'omit' : 'same-origin', headers: { ...headers, 'Content-Type': 'application/json' },
      body: JSON.stringify({ pollId: poll.id, choice: Number(choice) }),
     })
-    const headers = requesterHeaders()
+    const headers = requesterHeaders(hostOnly)
     const hold = () => send({ 'X-Penny-Pending-Token': pendingRequesterToken() })
-    let response = Object.keys(headers).length ? await send(headers) : await hold()
+    let response = hostOnly || Object.keys(headers).length ? await send(headers) : await hold()
+    if (hostOnly && (response.status === 401 || response.status === 202)) {
+     setMessage('Reopen feedback from the host product to sign in.')
+     return
+    }
     if (response.status === 401) response = await hold()
     if (response.status === 202) {
      rememberReturn(returnTo)

@@ -13,6 +13,7 @@ const widgetFile = name => readFile(new URL('../../integrations/widget/'+name,im
 const companyName = 'Fixture Product Company'
 const accent = '#164e63'
 const longTitle = 'ProductReference'.repeat(10)
+const privateAnswer = 'Finance operations in the host product'
 const metadata = {area:'private-widget-metadata',filters:{group:['billing',42]}}
 
 async function startHost(pennyOrigin,identity,stylesheetUrl) {
@@ -69,9 +70,10 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
   try {
     async function api(path,{body,method=body===undefined?'GET':'POST',headers={},status=200}={}) {
       const form = body instanceof URLSearchParams
+      const upload = body instanceof FormData
       const response = await fetch(origin+path,{method,redirect:'manual',headers:{
-        Origin:origin,...(body===undefined?{}:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}),...headers,
-      },body:body===undefined?undefined:form?body:JSON.stringify(body)})
+        Origin:origin,...(body===undefined||upload?{}:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}),...headers,
+      },body:body===undefined?undefined:form||upload?body:JSON.stringify(body)})
       assert.equal(response.status,status,`${method} ${path}: ${await response.clone().text()}`)
       return response
     }
@@ -81,9 +83,18 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
       confirm:'yes',companyName,postalAddress:'1 Fixture Street',timezone:'UTC',quietStart:'20',quietEnd:'8',
     })})
     await api('/api/operator/settings/frames',{headers:operator,method:'PUT',body:{publicOriginAllowlist:[host.origin]}})
-    await api('/api/operator/settings/branding',{headers:operator,method:'PUT',body:{description:'Fixture product feedback',accent,showLogo:true}})
-    await api('/api/operator/boards',{headers:operator,body:{name:'Product feedback',slug:'feedback',visibility:'public'},status:201})
+    const appearance = new FormData()
+    appearance.set('settings', JSON.stringify({description:'Fixture product feedback',accent,showLogo:true,theme:'dark'}))
+    const logo = await readFile(new URL('../../public/brand/portal-icon.png',import.meta.url))
+    appearance.set('logo',new File([logo],'company.png',{type:'image/png'}))
+    await api('/api/operator/settings/branding',{headers:operator,method:'PUT',body:appearance})
+    const {logoUrl} = await (await api('/api/public/branding')).json()
+    await api('/api/operator/boards',{headers:operator,body:{name:'Product feedback',slug:'feedback',visibility:'public',moderationMode:'hold'},status:201})
     await explicitConsentBoard(origin,'feedback',operator.Cookie)
+    await api('/api/operator/boards',{headers:operator,body:{name:'Ideas',slug:'ideas',visibility:'public'},status:201})
+    const area = {id:'01KAA000000000000000000001',type:'single',label:'Work area',choices:['Finance','Other'],when:null,required:true}
+    const question = {id:'01KAA000000000000000000002',type:'text',label:'Which team uses this?',choices:[],when:{questionId:area.id,equals:'Finance'},required:true}
+    await api('/api/operator/boards/ideas/submission-form',{headers:operator,method:'PUT',body:{revision:null,questions:[area,question]}})
     const submission = title => ({boardSlug:'feedback',title,description:'Feedback from the product workspace.',idempotencyKey:crypto.randomUUID()})
     async function approve(slug,title) {
       await api('/api/operator/moderation/'+slug,{headers:operator,body:{verdict:'approved',title,description:'Approved customer wording.',boardSlug:'feedback',displayName:'Reviewed customer'}})
@@ -93,6 +104,9 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     for (const title of ['Scheduled exports','Keyboard shortcuts',longTitle]) {
       const {slug} = await (await api('/api/public/requests',{headers:seedHeaders,body:submission(title),status:201})).json()
       await approve(slug,title)
+      if(title==='Scheduled exports') await api('/api/operator/requests/'+slug+'/polls',{
+        headers:operator,body:{prompt:'How important are exports?',choices:['Essential','Optional']},status:201,
+      })
     }
 
     context = await browser.newContext({viewport:{width,height:width===390?844:900}})
@@ -123,6 +137,10 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     const frame = page.frames().find(frame=>frame.url()===origin+'/portal/widget')
     assert.ok(frame)
     await expect(widget.getByRole('heading',{name:companyName+' feedback'})).toBeVisible()
+    await expect(widget.locator('.public-portal')).toHaveCSS('color-scheme','dark')
+    const image = widget.locator('header img')
+    await expect(image).toHaveAttribute('src',logoUrl)
+    await expect.poll(()=>image.evaluate(node=>node.complete && node.naturalWidth>0)).toBe(true)
     assert.equal(await widget.locator('.public-portal').evaluate(element=>getComputedStyle(element).getPropertyValue('--penny-brand-accent').trim()),accent)
     await expect(widget.getByRole('button',{name:'Keyboard shortcuts'})).toBeVisible()
     const longResult=widget.getByRole('button',{name:longTitle,exact:true})
@@ -136,6 +154,10 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await expect(widget.getByRole('button',{name:'Keyboard shortcuts'})).toHaveCount(0)
     await widget.getByRole('button',{name:'Scheduled exports',exact:true}).click()
     await expect(widget.getByRole('heading',{name:'Scheduled exports',exact:true})).toBeVisible()
+    const poll = widget.getByRole('region',{name:'Feedback poll'})
+    await poll.getByRole('combobox').selectOption({label:'Essential'})
+    await poll.getByRole('button',{name:'Send poll response'}).click()
+    await expect(poll.getByRole('status')).toHaveText('Your response was saved.')
     await widget.getByRole('button',{name:'Vote',exact:true}).click()
     await expect(widget.getByText('Vote saved.',{exact:true})).toBeVisible()
     await widget.getByRole('button',{name:'Follow',exact:true}).click()
@@ -149,11 +171,16 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await audit(frame)
     const activity = await (await api('/api/public/requester/activity',{headers:signed})).json()
     assert.equal(activity.votes.length,1)
+    const pollResults = await (await api('/api/operator/requests/'+activity.votes[0].slug+'/polls',{headers:operator})).json()
+    assert.deepEqual(pollResults.polls[0].totals,[1,0])
+    const publicPoll = await (await api('/api/public/requests/'+activity.votes[0].slug+'/poll')).json()
+    assert.equal(Object.hasOwn(publicPoll.poll,'totals'),false)
     assert.equal(activity.follows[0].slug,activity.votes[0].slug)
     await widget.getByRole('button',{name:'All feedback'}).click()
     await widget.getByRole('button',{name:'Submit feedback'}).click()
     await expect(widget.getByLabel('Title',{exact:true})).toBeVisible()
     await audit(frame)
+    await widget.getByRole('combobox',{name:/^Board/}).selectOption('feedback')
     await widget.getByLabel('Title',{exact:true}).fill('Download invoices in bulk')
     await widget.getByLabel('Problem description').fill('Monthly invoice records need a single download.')
     const submitted = page.waitForResponse(response=>response.url()===origin+'/api/public/requests' && response.request().method()==='POST')
@@ -178,6 +205,31 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await widget.getByRole('button',{name:'Search',exact:true}).click()
     await expect(widget.getByRole('button',{name:'Download invoices in bulk',exact:true})).toBeVisible()
 
+    await widget.getByRole('button',{name:'Submit feedback',exact:true}).click()
+    await widget.getByRole('combobox',{name:/^Board/}).selectOption('ideas')
+    await widget.getByLabel('Title',{exact:true}).fill('Quarterly billing charts')
+    await widget.getByLabel('Problem description').fill('Show trends in quarterly spend.')
+    const answer = widget.getByLabel('Which team uses this? (required)')
+    await expect(answer).toHaveCount(0)
+    await widget.getByRole('combobox',{name:/^Work area/}).selectOption('Finance')
+    await expect(answer).toHaveAttribute('required','')
+    await answer.fill(privateAnswer)
+    const published = page.waitForResponse(reply=>reply.url()===origin+'/api/public/requests' && reply.request().method()==='POST')
+    await widget.getByRole('button',{name:'Submit feedback',exact:true}).click()
+    const publication = await published
+    assert.equal(publication.status(),201)
+    const live = await publication.json()
+    assert.equal(live.moderationState,'approved')
+    await expect(widget.getByRole('heading',{name:'Feedback is published'})).toBeVisible()
+    const report = await (await api('/api/operator/requests/'+live.slug+'/polls',{headers:operator})).json()
+    assert.deepEqual(report.submissions[0].answers.map(answer=>answer.value),['Finance',privateAnswer])
+    const detail = await (await api('/api/public/requests/'+live.slug)).text()
+    for(const marker of [privateAnswer,pageUrl,metadata.area,who.email]) assert.ok(!detail.includes(marker))
+    await widget.getByRole('button',{name:'All feedback'}).click()
+    await widget.getByRole('searchbox',{name:'Search feedback'}).fill('Quarterly billing charts')
+    await widget.getByRole('button',{name:'Search',exact:true}).click()
+    await expect(widget.getByRole('button',{name:'Quarterly billing charts',exact:true})).toBeVisible()
+
     assert.deepEqual(errors,[])
     // axe injects its own stylesheet, which the fixture's CSP blocks. Keep
     // auditing the app's console outside the accessibility tool's injection.
@@ -198,7 +250,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
       assert.ok(!request.url().includes('private-host-page'))
       assert.ok(!(await request.headerValue('referer'))?.includes('private-host-page'))
       assert.equal(await request.headerValue('cookie'),null)
-      if (request!==response.request()) {
+      if (request!==response.request() && request!==publication.request()) {
         assert.ok(!request.postData()?.includes('private-host-page'))
         assert.ok(!request.postData()?.includes(metadata.area))
       }

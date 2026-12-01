@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
-import branding from '@/branding.json'
+import { defaultPortalBrand, publicBrandingPath, type PortalBrand } from '../../settings/portal-brand'
 import { BrandRoot } from '@/core/ui/app/BrandRoot'
 import { CoinMark } from '@/core/ui/brand/CoinMark'
 import type { PublicBoard, PublicRequestCard, PublicRequestDetail } from '@/core/shared/api/public'
@@ -15,9 +15,8 @@ type View = {kind:'browse'|'submit'} | {kind:'detail';slug:string}
 
 export function FeedbackWidget() {
   const host = useWidgetHost()
-  const [appearance] = usePublicResource<{companyName:string;accent:string;showLogo:boolean}>('/api/public/branding')
-  const brand = appearance.kind === 'ready'
-    ? appearance.data : {companyName:branding.name,accent:branding.accent,showLogo:branding.logo === 'penny-mark'}
+  const [appearance] = usePublicResource<PortalBrand>(publicBrandingPath)
+  const brand = appearance.kind === 'ready' ? appearance.data : defaultPortalBrand
   const [boards] = usePublicResource<PublicBoard[]>('/api/public/boards')
   const [view,setView] = useState<View>({kind:'browse'})
   const [query,setQuery] = useState('')
@@ -31,9 +30,9 @@ export function FeedbackWidget() {
   const open = useCallback((slug:string) => go({kind:'detail',slug}), [go])
   const canSubmit = host.kind === 'ready' && boards.kind === 'ready' && boards.data.some(board => board.postingPolicy === 'requesters')
 
-  return <BrandRoot className="public-portal min-h-svh" style={{'--penny-brand-accent':brand.accent} as CSSProperties}>
+  return <BrandRoot className={`public-portal portal-theme-${brand.theme} min-h-svh`} style={{'--penny-brand-accent':brand.accent} as CSSProperties}>
     <header className="flex flex-wrap items-center gap-3 border-b border-penny-line px-4 py-3 sm:px-6">
-      {brand.showLogo?<CoinMark className="shrink-0 [--coin-slot:2rem]" />:null}
+      {brand.logoUrl ? <img src={brand.logoUrl} alt="" className="size-8 shrink-0 object-contain" /> : brand.showLogo?<CoinMark className="shrink-0 [--coin-slot:2rem]" />:null}
       <h1 className="min-w-0 break-words text-xl font-bold text-penny-ink">{brand.companyName} feedback</h1>
     </header>
     <main ref={main} tabIndex={-1} aria-label="Feedback" className="min-w-0 space-y-4 px-4 py-4 sm:px-6">

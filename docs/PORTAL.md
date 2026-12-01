@@ -27,21 +27,23 @@ Visitors can search request titles and descriptions, filter by status and sort b
 
 ## Submitting a request
 
-A visitor chooses **Submit feedback**. Before anything else, Penny asks them to verify their email address.
+A visitor chooses **Submit feedback**. A verified requester or a customer identified by the host product can start writing immediately. A new visitor verifies their email first.
 
 1. **Verify.** The visitor gives a display name and an email address. Penny emails a single-use link, which expires after 30 minutes. Once it is used, that browser stays verified for 30 days. The display name is what the public will see. The email address is never shown.
 2. **Write the request.** A title, a problem description and a board are required. A proposed solution, an impact statement and one attachment are optional. Attachments can be PNG, JPEG, GIF or PDF, up to 10 MB.
-3. **Send for review.** The request is saved and waits for an operator. It is not public.
+3. **Submit.** The form shows the selected board’s policy. On a review board, choose **Send for review**. On an auto-publish board, choose **Submit feedback**. Penny confirms whether the request was published or held.
 
-If email delivery is not configured on your deployment, new visitors cannot verify, so they cannot submit. Public reading keeps working.
+With email delivery unconfigured, new visitors cannot verify by email. Public reading and already verified requester sessions continue to work.
 
-### Moderation comes first
+### Board moderation
 
-Nothing a visitor submits goes public on its own. An operator reviews each new request in **Moderation** and approves the public title, description, board and display name, or rejects it with a reason. Attachments are private until an operator approves each file separately. Rejecting a file does not reject the request.
+Owners and admins choose moderation per public board in **Feedback settings**. Existing boards keep review on upgrade. New public boards default to auto-publishing verified requests, comments and edits. An eligible image appears after its upload completes. A PDF or a board requiring unavailable screening holds the submission for review.
+
+For held requests, an operator reviews the title, description, board and display name in **Moderation** and approves the public version or rejects it with a reason. Files held for review need separate approval. Rejecting a file leaves the request available for its own review.
 
 Each submission also becomes an evidence item for your team, with the visitor's original wording, whether or not it is ever published. See [The decision loop](/docs/decisions).
 
-The visitor can follow what happens on **Your feedback**. It shows their request as awaiting review, published or not published, and gives the reason when one is recorded. A visitor can edit or withdraw their own request, and can ask for another review of anything that was rejected. An edit to published text goes back through moderation, and the approved text stays public until the edit is approved.
+The visitor can follow what happens on **Your feedback**. It shows their request as awaiting review, published or not published, and gives the reason when one is recorded. A visitor can edit or withdraw their own request, and can ask for another review of anything that was rejected. On a review board the previous public wording stays visible while an edit awaits approval. On an auto-publish board an eligible edit appears immediately and operators retain its history.
 
 ### Duplicate suggestions
 
@@ -51,13 +53,13 @@ As the visitor types a title, Penny suggests similar published requests and name
 
 A verified visitor can vote on a request once and can remove the vote. A request can take votes until it is Shipped or Declined.
 
-Voting alone grants no permission to email anyone. Each vote and submission form has an **Email me updates** box, unticked by default. Following a request, or ticking that box, records the visitor's permission to be emailed about it. Release updates also accept a separate subscription from Updates; that permission is described below.
+A board with vote subscriptions enabled discloses before a vote or submission that the requester will receive updates and how to stop them. On other boards the requester can follow or choose **Email me updates** to grant permission. Release updates also accept a separate subscription from Updates; that permission is described below.
 
 Visitors can unfollow, mute a single request, or mute all requester email from **Your feedback**, and every email carries a one-click unsubscribe link. What they are sent, and when, is covered in [Email and notifications](/docs/email).
 
 ## Comments
 
-Verified visitors can comment on a published request. A visitor's comment is held until an operator approves it, and the visitor sees it marked as awaiting review in the meantime. Operator replies are public when posted. Held and rejected comments never appear in the portal and never go out in email.
+Verified visitors can comment on a published request. The board’s moderation policy applies to comments and replies. Visitors see a confirmation when a comment is published or held for review. Operator replies are public when posted. Held and rejected comments never appear in the portal and never go out in email.
 
 ## Statuses
 
@@ -143,9 +145,9 @@ work described in [data ownership](data-ownership.md); AI-008 remains partial.
 
 ### In-app feedback launcher
 
-Add a **Feedback** button to your product so signed-in customers can search published requests, vote, comment, follow and submit without leaving the page. Penny holds new submissions and comments for review and applies the board's posting, commenting and subscription settings.
+Add a **Feedback** button to your product so signed-in customers can search published requests, vote, comment, follow and submit without leaving the page. The panel applies each board’s posting, commenting, moderation and subscription settings. Board questions appear in the submission form. Answers and host page context are visible to the feedback team.
 
-1. Save your product's exact origin in **Feedback settings → Portal embedding**. Set the panel's accent and mark in **Feedback settings → Portal branding**.
+1. Save your product's exact origin in **Feedback settings → Portal embedding**. Set the panel's company name, logo, accent and theme in **Feedback settings → Portal branding**.
 2. On your product server, expose a same-origin endpoint for signed-in customers that returns the existing [Penny host identity](HOST-IDENTITY.md) as `{ claims, signature }`. Resolve the current customer from your own session. Keep `PORTAL_IDENTITY_SECRET` on the server and use the exact Penny origin as the token audience. Penny verifies the signature for host sign-in. Provisioning a first-time host customer requires configured mail transport.
 3. From a Penny checkout, run `npm pack ./integrations/widget`. Install the resulting tarball in your product with `npm install /path/to/runeditrun-penny-widget-0.2.2.tgz`. Copy `widget.js` and `widget.css` from the package to the same directory under your product's static assets, for example `/assets/penny/`.
 4. Add `<script type="module" src="/feedback.js"></script>` to your product. Serve the following as `/feedback.js` on that same origin.
@@ -165,7 +167,7 @@ mountPennyWidget({
 })
 ```
 
-With a bundler, import `mountPennyWidget` from `@runeditrun/penny-widget`. Serve the package's `widget.css` as a same-origin static asset and pass its path as `stylesheetUrl`, for example `/assets/penny/widget.css`. Place the launcher in a specific element with `container`. Set `--penny-widget-accent` and `--penny-widget-ink` in your host stylesheet to match your product's colors. The panel uses the Penny installation's accent.
+With a bundler, import `mountPennyWidget` from `@runeditrun/penny-widget`. Serve the package's `widget.css` as a same-origin static asset and pass its path as `stylesheetUrl`, for example `/assets/penny/widget.css`. Place the launcher in a specific element with `container`. Set `--penny-widget-accent` and `--penny-widget-ink` in your host stylesheet to match your product's colors. The panel uses the installation’s saved appearance whenever a customer opens it.
 
 Add the following to the host page's Content Security Policy, merging these sources with its existing directives. Keep the host JS and CSS on the host origin.
 

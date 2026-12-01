@@ -1,6 +1,6 @@
 # Penny implementation and release status
 
-Penny is a 0.0.0 customer-feedback decision source candidate. Its requester
+This checkout builds on Penny 0.2.2. Its requester
 board, the operator evidence → decision → approved roadmap → status → changelog
 loop, saved-feedback import, native owner claim and host sign-in, scoped API keys
 and tracker/webhook/Slack composition, and a bounded product archive are
@@ -33,12 +33,12 @@ Penny's state-placement refusal and credential-free install live in its seed
 adapter (`scripts/installer/placement.mjs`), which `rer` loads before any verb
 acts. The retained Base copies (native modules under `base/`, the delivery
 producer, schema, authoring tools and the first-run runtime `src/base/`) record
-their own revisions in `base-copies.json`; the vendored modules are refreshed together from Base `11f94fec479228d71ba6d7dd6ea7796c0d42c544` (rer 0.2.80).
+their own revisions in `base-copies.json`; the corresponding upstream revisions are recorded per copy. The CLI is pinned to rer 0.2.113.
 Shared tests and fixtures stay in Base; Penny keeps its product and adapter
 checks. `edition.json`, the per-copy hashes and modes, the comparison archives and
 `sources.lock.json` identify the shipped source; public readers can verify the
 bytes offline. The public repository is `https://github.com/just-every/run-penny`,
-version 0.0.0 ([source provenance](docs/SOURCE-PROVENANCE.md),
+with its release history in Git ([source provenance](docs/SOURCE-PROVENANCE.md),
 [releasing](RELEASE.md), [Base adoption](docs/base-adoption.md)).
 
 The first release is a parentless export of the exact verified tree with the
@@ -89,17 +89,10 @@ uncertain effects explicitly.
 
 ## Product decisions recorded by the owner
 
-- The public board is `/portal/feedback`; `/` is the product landing and `/portal`
-  redirects. A `/` request with the board's old `q`, `status`, `board` or `sort`
-  redirects there with the same query. First-party documentation is `/docs`, the
-  Markdown `docs/site.json` publishes, rendered at build time with every other
-  in-scope Markdown file listed there as GitHub-only. `pnpm test:docs` checks
-  coverage, link resolution and that a broken link fails the build. Known
-  cosmetic defect: when an absolute machine path ends a paragraph, the build
-  message includes the closing `</p>` in the reported path; the build still fails.
+- The installed public board is `/`. The compatibility route `/portal/feedback` shows the same board and filters, and `/portal` redirects to the root with its query. The Vite build renders first-party guides from `docs/site.json` for `/docs`. The separate Run site carries the product landing page.
 - Penny's mark is a hand-inked copper penny alone (no thought bubbles, no ¢, no
   cloud). It is the one `CoinMark`
-  component in `src/core/ui/brand`, the only logo on every surface, drawn as inline
+  component in `src/core/ui/brand`. Owners can upload a company logo for the portal and widget. The Penny mark is drawn as inline
   SVG in tiers: `full` for the landing drawings' large coins (via the single
   `CoinSprite` symbol, which throws if missing so a page cannot silently draw
   nothing), `medium` for the header, footer, portal, sign-in, 404 and operator
@@ -118,7 +111,7 @@ uncertain effects explicitly.
   `#ad4a1f`) and the owner's portal branding. `/auth/confirm` and `/setup`
   wear Penny's look through Base's theme hook (`public/rer-theme.css`, which
   holds only rer's theme grammar) and link `public/fonts/fonts.css` for the mark's
-  sizing; `/__dev/outbox` keeps Base's layout.
+  sizing. Local mail is suppressed and `/__dev/outbox` returns 404.
 - Fonts are Penny's own: Inter Tight (and Kalam for the drawings), self-hosted in
   `public/fonts`, linked from the root document, the first-run page and Base's `/auth`
   documents. Base's
@@ -142,8 +135,7 @@ email permission or operator authority (docs/HOST-IDENTITY.md,
 examples/host-identity).
 
 API keys are hashed, revocable and scope-selected per route, and never admit
-operator documents, generated functions, exports or owner configuration. Public
-snapshots still require deliberate approval. Delivery uses native D1 and Cron with
+operator documents, generated functions, exports or owner configuration. Public roadmap and release snapshots still require deliberate approval. Requester submissions follow each board’s moderation policy. Delivery uses native D1 and Cron with
 Base's repository and DeliveryService; unknown effects stay uncertain for explicit
 reconciliation, import batches suppress enqueue in the same transaction, and
 portable restores hold events/commands and never carry installation credentials.
@@ -156,7 +148,7 @@ implements that port; outbound services stay disabled until the owner deploys it
 and declares the `PENNY_EGRESS` service binding with its receipt grant
 (docs/INTEGRATIONS.md).
 
-The saved-file importer reads Canny v2 comments, derives merge relationships from
+The saved-file importer supports Productboard CSV and saved API v1 files, UserVoice CSVs and saved Canny exports. It reads Canny v2 comments, derives merge relationships from
 saved `mergeHistory` only with complete source and target posts, and needs an
 explicit Tags-cell mapping for classic CSV (docs/CANNY-MIGRATION.md). Imported
 history sends no mail and cannot manufacture verification, consent, operator
@@ -188,12 +180,7 @@ requirements remain excluded or unmet as CONTRACT.md records. Hosted health,
 provider inbox and Cron delivery, applicable-prefix teardown, registry admission, platform signing-key
 transport and later release inspection need their own receipts.
 
-Owner-only and unperformed: custom-domain or egress provisioning, Resend sender
-configuration, stage installation, preview and production deployment, registry
-admission and any release after `v0.0.0`. The source is public at
-`just-every/run-penny` with tag `v0.0.0`, and every push to `main` redeploys the
-run-penny.com marketing site through the Run site workflow; no product
-installation has been deployed from this source.
+Git tags record Penny releases through `v0.2.2`. Custom-domain and egress provisioning, provider configuration, registry admission and product deployment require installation-specific receipts. A push to `main` can publish the marketing site when the repository has enabled the Run site workflow’s deployment setting.
 
 ## Bounded cancellation learning source
 

@@ -1554,8 +1554,8 @@ Core · published · **partial** · Cites BASE-INPUT-003 · Register R-7, R-12
 3. A PDF, an oversize PNG and an SVG with a script are refused before storage.
 4. The accent, description, theme, website link and Penny mark controls save and apply to the next page load.
 
-**Evidence.** `tests/browser/triage-aging.mjs`; `tests/base/portal-branding.test.ts`
-**Gap.** Settings apply the company name, versioned R2 logo and favicon, HTTPS website link, theme, accent, description and Penny mark on the next portal load. Signed-out desktop and phone journeys cover the dark portal and tab, same-origin assets, and unchanged branding after refused uploads. The widget theme and the wider installation-name projection remain open.
+**Evidence.** `tests/browser/widget.mjs`; `tests/browser/triage-aging.mjs`; `tests/base/portal-branding.test.ts`
+**Gap.** Settings apply the company name, versioned R2 logo and favicon, HTTPS website link, theme, accent, description and Penny mark on the next portal load. Signed-out desktop and phone journeys cover the dark portal and tab, same-origin assets, and unchanged branding after refused uploads. The widget panel uses the saved theme, accent, logo and name. The wider installation-name projection remains open.
 
 #### INT-008 — Brand on every customer surface
 
@@ -1570,8 +1570,8 @@ Core · published · **partial** · From INT-007
 4. A status email to a follower carries "Acme" and the logo from the installation's origin.
 5. Without a logo the header shows the name alone and the tab shows a neutral default icon, never a customer's.
 
-**Evidence.** `tests/browser/triage-aging.mjs`; `tests/base/portal-branding.test.ts`
-**Gap.** The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set, shows the company name alone in the header when no logo is set, and uses a neutral default icon when no favicon is set. The widget, feeds, SSO sign-in and requester and release email brand headers remain open.
+**Evidence.** `tests/browser/widget.mjs`; `tests/browser/triage-aging.mjs`; `tests/base/portal-branding.test.ts`
+**Gap.** The portal and Updates share the saved name, logo, website link and tab branding. The board links back to itself when no website is set, shows the company name alone in the header when no logo is set, and uses a neutral default icon when no favicon is set. The in-app feedback panel uses the saved name, logo, theme and accent. The host launcher, feeds, SSO sign-in and requester and release email brand headers have wider branding obligations.
 
 #### INT-009 — Branding permissions and portability
 
@@ -1909,8 +1909,8 @@ Core · target · **partial**
 1. A conditional question renders and validates on the portal and the widget at both widths.
 2. Poll answers aggregate per request and by segment and stay operator-only.
 
-**Evidence.** `tests/base/submission-forms-polls.test.ts`; `tests/browser/submission-forms-polls.mjs`
-**Gap.** Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. Request and release polls hold signed-out responses for verification, with private totals filterable by current saved segment. The product archive restores the form settings, answer snapshots and poll responses. The separate script-tag widget specified by WIDGET-001 remains open.
+**Evidence.** `tests/browser/widget.mjs`; `tests/base/submission-forms-polls.test.ts`; `tests/browser/submission-forms-polls.mjs`
+**Gap.** Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. Request and release polls hold signed-out responses for verification, with private totals filterable by current saved segment. The product archive restores the form settings, answer snapshots and poll responses. The installed JavaScript widget also renders the conditional board form at both widths, saves private answers and records a signed host customer’s response to a request poll.
 
 #### CAP-019 — Freshdesk
 
@@ -1983,7 +1983,7 @@ Core · target · **partial** · Cites BASE-PUBLIC-001
 3. The documented CSP directives suffice.
 
 **Evidence.** `integrations/widget`; `docs/PORTAL.md`; `tests/browser/widget.mjs`; `tests/base/host-identity.test.ts`
-**Gap.** The source-installable launcher uses signed host identity and the native held workflow. Desktop and mobile fixture journeys cover search, submit, vote, comment and follow, the documented host CSP, and private page URL and metadata without requester cookies. Immediate listing on auto-publish boards still depends on REQ-033. Custom uploaded branding remains tracked in INT-008.
+**Gap.** The source-installable launcher uses signed host identity and native board moderation. Desktop and mobile fixture journeys cover search, submit, vote, comment and follow, the documented host CSP, and private page URL and metadata without requester cookies. The same journey covers immediate listing on an auto-publish board, a held post and comment on a review board, and the saved company logo and theme in the panel. Host launcher branding remains configurable in the host stylesheet.
 
 #### WIDGET-002 — SSO identify
 
@@ -2405,8 +2405,8 @@ Core · target · **partial**
 5. With the model unavailable, posts publish marked not screened, or are held when the board chooses hold.
 6. With the setting off, REQ-003's holding applies unchanged.
 
-**Evidence.** `tests/base/feedback-moderation.test.ts`; `tests/base/no-mail-identity.test.ts`; `tests/browser/feedback-moderation.mjs`; `tests/browser/host-identity.mjs`
-**Gap.** Email-verified posts, comments and edits and signed host posts publish under the board policy, including from the embedded portal. Legacy boards hold by default; new public boards auto-publish by default. PDF submissions and boards requiring unavailable screening hold with reasons. Images on eligible posts publish with their original bytes. Operators see not-screened markers and previous wording. An archive round trip retains board policy, moderation history and held originals. Standalone widget publication, AI flags, automation hold rules, per-requester always-moderate and reasoned operator takedown remain open.
+**Evidence.** `tests/browser/widget.mjs`; `tests/base/feedback-moderation.test.ts`; `tests/base/no-mail-identity.test.ts`; `tests/browser/feedback-moderation.mjs`; `tests/browser/host-identity.mjs`
+**Gap.** Email-verified posts, comments and edits and signed host posts publish under the board policy, including from the embedded portal. Legacy boards hold by default; new public boards auto-publish by default. PDF submissions and boards requiring unavailable screening hold with reasons. Images on eligible posts publish with their original bytes. Operators see not-screened markers and previous wording. An archive round trip retains board policy, moderation history and held originals. The standalone widget journey covers immediate listing of a host-identified post. AI flags, automation hold rules, per-requester always-moderate and reasoned operator takedown remain open.
 
 #### REQ-034 — Public categories
 
