@@ -94,6 +94,12 @@ substitute that name.
   pnpm run verify:base-source
   ```
 
+In the Fernleaf 0.2.1 to 0.2.2 rehearsal, the example files and the applied
+`src/branding.json` merged cleanly. An intentional edit to the README release
+paragraph conflicted with the upstream paragraph and its `sources.lock.json`
+entry. Taking the incoming README and regenerating the source lock preserved
+the standalone business files and passed the source and Base custody checks.
+
 With dev stopped, run `pnpm exec rer setup` **twice** in the rehearsal. The first
 run applies the new migrations in place. The second confirms that repeating setup
 keeps the owner, saved settings and data. Start dev again. Verify a known record
