@@ -491,3 +491,36 @@ Keep the expanded schema on source rollback. An interrupted initial file upload
 stays private with an upload reservation. Use the existing attachment recovery
 control after the writer stops, then review the post or have the requester
 retry the original submission. No provider configuration is required.
+
+## Named public roadmaps
+
+Apply additive migration `0122_named_roadmaps.sql` through `rer setup` or
+the existing hosted deployment path. The default roadmap keeps its URL, source,
+columns and existing unassigned items.
+
+In **Settings → Named roadmaps**, enter a customer-facing name and address,
+choose a source and select an audience. With **Approved roadmap items**, choose
+which items belong to the roadmap. Assign audience-only items before approving
+their wording on **Roadmap**. Items assigned to named roadmaps leave the default
+approved-items view. Removing a placement keeps the item out of the default view. Select it again
+to republish it on a named roadmap. Request-status roadmaps use their own
+public board and column settings. Switching to request statuses keeps any
+previous item selection for when the owner switches back. Approved public
+feedback and changelog entries retain their independent publication settings.
+
+Choose **Everyone** or a saved segment. Existing segments use the native
+account-owner rule and are managed at `/api/operator/segments`. Verified
+requesters qualify through their saved account links, which signed host identity
+can establish. The portal checks current membership on each read. A segment
+removed by erasure leaves its roadmap unavailable until the owner chooses a new
+audience. Customers opening a shared link can verify their email from the
+unavailable page and return to the same link. A verified member's browser can
+obtain a read-only session cookie so a direct roadmap URL works. Anonymous reads
+set no cookies. Public roadmap
+directory and audience responses use private, no-store caching.
+
+Archives include named roadmap settings and item placements. Requester sessions
+stay with the installation. Retain the expanded schema on source rollback.
+Before running an older version, withdraw approval for items that must stay
+audience-only because older versions show all approvals on the default
+approved-items roadmap.

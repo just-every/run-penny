@@ -38,6 +38,7 @@ try{
    await page.getByLabel('Host password').fill(password);await page.getByRole('button',{name:'Sign in to host',exact:true}).click()
    const frame=page.frameLocator('iframe[data-penny]')
    await frame.getByRole('link',{name:'Signed in as Host customer',exact:true}).waitFor()
+   await frame.getByRole('button',{name:'Use email instead',exact:true}).waitFor()
    await frame.getByLabel('Title',{exact:true}).fill('A host customer problem')
    await frame.getByLabel('Problem description',{exact:true}).fill('Original feedback from the signed host application.')
    await frame.locator('select[name=board]').selectOption('feedback')

@@ -226,7 +226,7 @@
     "A script-tag feedback widget or in-app capture SDK beyond the embeddable portal in REQ-027",
     "Bidirectional synchronisation with delivery trackers",
     "Portfolio capacity planning, Gantt charts, sprint management, and public delivery estimates",
-    "Account-specific public roadmaps",
+    "Automatically generated roadmaps for individual accounts",
     "Native mobile applications"
   ],
   "externals": [
@@ -488,6 +488,8 @@
       "/api/public/requests/",
       "/api/public/roadmap",
       "/api/public/roadmap/",
+      "/api/public/roadmaps",
+      "/api/public/roadmaps/",
       "/api/public/releases",
       "/api/public/releases/",
       "/portal",

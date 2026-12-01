@@ -42,6 +42,22 @@ export class PortalReadService {
     return this.roadmap.list()
   }
 
+  listNamedRoadmaps(sessionHash: string | null) {
+    return this.roadmap.directory(sessionHash)
+  }
+
+  hasNamedRoadmap(slug: string, sessionHash: string | null) {
+    return this.roadmap.hasNamed(slug, sessionHash)
+  }
+
+  getNamedRoadmap(slug: string, sessionHash: string | null) {
+    return this.roadmap.named(slug, sessionHash)
+  }
+
+  getRoadmapItem(slug: string, roadmapSlug: string | null = null, sessionHash: string | null = null) {
+    return this.roadmap.find(slug, roadmapSlug, sessionHash)
+  }
+
   listReleases(filters:ReleaseFilters={}) {
     return this.releases.list(filters)
   }

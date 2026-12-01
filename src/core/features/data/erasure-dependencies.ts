@@ -40,6 +40,7 @@ const edges = [
  ['penny_publication_schedules','roadmap_update_id','roadmap_update_versions'],
  ['release_attachments','release_id','releases'],
  ['penny_release_plan_items','roadmap_item_id','roadmap_items'],
+ ['penny_named_roadmap_items','roadmap_item_id','roadmap_items'],
  ['penny_roadmap_dependencies','blocker_id','roadmap_items'],
  ['penny_roadmap_dependencies','dependent_id','roadmap_items'],
  ['penny_feature_requests','request_id','requests'],

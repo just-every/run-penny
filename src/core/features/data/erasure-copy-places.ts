@@ -16,6 +16,7 @@ const lookups: Record<string, Lookup> = {
  penny_roadmap_themes: { sql: 'SELECT r.title label,r.id FROM penny_roadmap_themes t JOIN roadmap_items r ON r.id=t.roadmap_item_id WHERE t.roadmap_item_id=?', href: row => `/app/roadmap?item=${row.id}#roadmap-item-${row.id}` },
  penny_roadmap_views: { sql: 'SELECT name label,id FROM penny_roadmap_views WHERE id=?', href: row => `/app/roadmap?view=${row.id}` },
  roadmap_items: { sql: 'SELECT title label,id FROM roadmap_items WHERE id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },
+ penny_named_roadmaps: { sql: 'SELECT name label FROM penny_named_roadmaps WHERE slug=?', href: () => '/app/settings#named-roadmaps-heading' },
  roadmap_publications: { sql: 'SELECT i.title label,i.id FROM roadmap_publications p JOIN roadmap_items i ON i.id=p.roadmap_item_id WHERE p.id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },
  roadmap_transitions: { sql: 'SELECT i.title label,i.id FROM roadmap_transitions t JOIN roadmap_items i ON i.id=t.roadmap_item_id WHERE t.id=?', href: row => `/app/roadmap#roadmap-item-${row.id}` },
  evidence_items: { sql: "SELECT COALESCE(source_label,named_speaker,replace(source_type,'_',' ')) label,id FROM evidence_items WHERE id=?", href: row => `/app/feedback#evidence-${row.id}` },

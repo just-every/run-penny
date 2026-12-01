@@ -51,6 +51,8 @@ import { Route as PortalRoadmapIndexRouteImport } from './routes/portal.roadmap.
 import { Route as PortalRoadmapRoadmapSlugRouteImport } from './routes/portal.roadmap.$roadmapSlug'
 import { Route as PortalUpdatesIndexRouteImport } from './routes/portal.updates.index'
 import { Route as PortalUpdatesReleaseSlugRouteImport } from './routes/portal.updates.$releaseSlug'
+import { Route as PortalRoadmapsNamedRoadmapSlugIndexRouteImport } from './routes/portal.roadmaps.$namedRoadmapSlug.index'
+import { Route as PortalRoadmapsNamedRoadmapSlugItemsItemSlugRouteImport } from './routes/portal.roadmaps.$namedRoadmapSlug.items.$itemSlug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -266,6 +268,18 @@ const PortalUpdatesReleaseSlugRoute =
     path: '/$releaseSlug',
     getParentRoute: () => PortalUpdatesRoute,
   } as any)
+const PortalRoadmapsNamedRoadmapSlugIndexRoute =
+  PortalRoadmapsNamedRoadmapSlugIndexRouteImport.update({
+    id: '/roadmaps/$namedRoadmapSlug/',
+    path: '/roadmaps/$namedRoadmapSlug/',
+    getParentRoute: () => PortalRoute,
+  } as any)
+const PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute =
+  PortalRoadmapsNamedRoadmapSlugItemsItemSlugRouteImport.update({
+    id: '/roadmaps/$namedRoadmapSlug/items/$itemSlug',
+    path: '/roadmaps/$namedRoadmapSlug/items/$itemSlug',
+    getParentRoute: () => PortalRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -310,6 +324,8 @@ export interface FileRoutesByFullPath {
   '/portal/feedback/': typeof PortalFeedbackIndexRoute
   '/portal/roadmap/': typeof PortalRoadmapIndexRoute
   '/portal/updates/': typeof PortalUpdatesIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug/': typeof PortalRoadmapsNamedRoadmapSlugIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug': typeof PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -346,6 +362,8 @@ export interface FileRoutesByTo {
   '/portal/feedback': typeof PortalFeedbackIndexRoute
   '/portal/roadmap': typeof PortalRoadmapIndexRoute
   '/portal/updates': typeof PortalUpdatesIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug': typeof PortalRoadmapsNamedRoadmapSlugIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug': typeof PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -391,6 +409,8 @@ export interface FileRoutesById {
   '/portal/feedback/': typeof PortalFeedbackIndexRoute
   '/portal/roadmap/': typeof PortalRoadmapIndexRoute
   '/portal/updates/': typeof PortalUpdatesIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug/': typeof PortalRoadmapsNamedRoadmapSlugIndexRoute
+  '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug': typeof PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -437,6 +457,8 @@ export interface FileRouteTypes {
     | '/portal/feedback/'
     | '/portal/roadmap/'
     | '/portal/updates/'
+    | '/portal/roadmaps/$namedRoadmapSlug/'
+    | '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -473,6 +495,8 @@ export interface FileRouteTypes {
     | '/portal/feedback'
     | '/portal/roadmap'
     | '/portal/updates'
+    | '/portal/roadmaps/$namedRoadmapSlug'
+    | '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug'
   id:
     | '__root__'
     | '/'
@@ -517,6 +541,8 @@ export interface FileRouteTypes {
     | '/portal/feedback/'
     | '/portal/roadmap/'
     | '/portal/updates/'
+    | '/portal/roadmaps/$namedRoadmapSlug/'
+    | '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -824,6 +850,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalUpdatesReleaseSlugRouteImport
       parentRoute: typeof PortalUpdatesRoute
     }
+    '/portal/roadmaps/$namedRoadmapSlug/': {
+      id: '/portal/roadmaps/$namedRoadmapSlug/'
+      path: '/roadmaps/$namedRoadmapSlug'
+      fullPath: '/portal/roadmaps/$namedRoadmapSlug/'
+      preLoaderRoute: typeof PortalRoadmapsNamedRoadmapSlugIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug': {
+      id: '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug'
+      path: '/roadmaps/$namedRoadmapSlug/items/$itemSlug'
+      fullPath: '/portal/roadmaps/$namedRoadmapSlug/items/$itemSlug'
+      preLoaderRoute: typeof PortalRoadmapsNamedRoadmapSlugItemsItemSlugRouteImport
+      parentRoute: typeof PortalRoute
+    }
   }
 }
 
@@ -962,6 +1002,8 @@ interface PortalRouteChildren {
   PortalVerifyRoute: typeof PortalVerifyRoute
   PortalWidgetRoute: typeof PortalWidgetRoute
   PortalIndexRoute: typeof PortalIndexRoute
+  PortalRoadmapsNamedRoadmapSlugIndexRoute: typeof PortalRoadmapsNamedRoadmapSlugIndexRoute
+  PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute: typeof PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
@@ -971,6 +1013,10 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalVerifyRoute: PortalVerifyRoute,
   PortalWidgetRoute: PortalWidgetRoute,
   PortalIndexRoute: PortalIndexRoute,
+  PortalRoadmapsNamedRoadmapSlugIndexRoute:
+    PortalRoadmapsNamedRoadmapSlugIndexRoute,
+  PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute:
+    PortalRoadmapsNamedRoadmapSlugItemsItemSlugRoute,
 }
 
 const PortalRouteWithChildren =

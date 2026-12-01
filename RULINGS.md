@@ -85,3 +85,9 @@ NOTIFY-004’s no-handler sentence is superseded by the dedicated-handler wordin
 **Reason:** One sentence had been split at “Aha!” into two acceptance points. They are joined into the single API-fixture point it always was.
 
 **Proof boundary:** Text only. All migration duties, D-5 and R-9, and MIG-003's status, Evidence, Gap and counts are preserved; no proof is added or re-judged.
+
+### RL-104 — Audience roadmap sessions
+
+**Date:** 2026-12-01 · **Ruled by:** ROAD-010 implementation · **Clauses governed:** ROAD-010, REQ-023.
+
+Opening an audience roadmap directly needs a credential on the document request. The portal can issue a signed, HTTP-only cookie after the existing browser-local requester session proves current membership in a saved segment with a roadmap. Only roadmap reads accept the cookie. Anonymous visitors receive no cookie, and requester writes still require the existing identity checks. Membership and session revocation are checked on every scoped read.

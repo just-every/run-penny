@@ -6,14 +6,17 @@ import { z } from 'zod'
 import { parseMutationBody,type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
 import { loopMutation } from '@/core/app/loop-mutation'
 import { approveRoadmap,editRoadmap,moveRoadmap,withdrawRoadmap } from './write-service'
-import { getOperatorRoadmapSettings, publicRoadmapSettings, saveStatusRoadmapSettings } from './status-roadmap-settings'
+import { getOperatorRoadmapSettings, saveStatusRoadmapSettings } from './status-roadmap-settings'
 import { approvePublicEta } from './public-eta'
+import { listNamedRoadmapSettings, saveNamedRoadmap } from './named-roadmap-settings'
 const nullable=z.string().max(20000).nullable()
 export function registerRoadmapRoutes(app:Hono<OperatorMutationEnvironment>){
  registerRoadmapViewRoutes(app)
  app.get('/api/operator/settings/status-roadmap',getOperatorRoadmapSettings)
  app.put('/api/operator/settings/status-roadmap',saveStatusRoadmapSettings)
- app.get('/api/public/roadmap/settings',async c=>{c.header('Cache-Control','no-store');return c.json(await publicRoadmapSettings(c.get('runtime').database.binding))})
+ app.get('/api/operator/settings/named-roadmaps',listNamedRoadmapSettings)
+ app.post('/api/operator/settings/named-roadmaps',saveNamedRoadmap)
+ app.put('/api/operator/settings/named-roadmaps/:slug',saveNamedRoadmap)
  app.get('/api/operator/roadmap/:id/context',c=>loopMutation(c,async()=>{
  const db=c.get('runtime').database.binding,id=c.req.param('id')
  const contexts=await roadmapContexts(db,[id]),context=contexts[id]
@@ -25,5 +28,4 @@ export function registerRoadmapRoutes(app:Hono<OperatorMutationEnvironment>){
  app.put('/api/operator/roadmap/:id/public-eta',c=>loopMutation(c,async(actor,now)=>{const input=await parseMutationBody(c,z.object({publicEta:z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2]|Q[1-4])$/).nullable(),approvalId:z.string().min(1).max(128)}).strict());if(!input)return c.json({error:'validation_failed'},400);return c.json(await approvePublicEta(c.get('runtime').database.binding,c.req.param('id'),input,actor,now))}))
  app.post('/api/operator/roadmap/:id/withdraw',c=>loopMutation(c,async(actor,now)=>{await withdrawRoadmap(c.get('runtime').database.binding,c.req.param('id'),actor,now);return c.json({ok:true})}))
  app.post('/api/operator/roadmap/:id/move',c=>loopMutation(c,async(actor,now)=>{const input=await parseMutationBody(c,z.object({status:z.enum(['exploring','planned','in_progress','shipped','dropped']),reason:z.string().trim().min(1).max(2000),idempotencyKey:z.string().min(1).max(128)}).strict());if(!input)return c.json({error:'validation_failed'},400);return c.json(await moveRoadmap(c.get('runtime').database.binding,c.req.param('id'),input.status,input.reason,input.idempotencyKey,actor,now))}))
- app.get('/api/public/roadmap/:slug',async c=>{const {PublicRoadmapReadRepository}=await import('./public-read-repository');const item=(await new PublicRoadmapReadRepository(c.get('runtime').database).list()).find(i=>i.slug===c.req.param('slug'));return item?c.json(item):c.json({error:'not_found'},404)})
 }

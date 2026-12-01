@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { hostRequesterName } from '@/core/features/auth/host-client'
-import { requesterStorageKey } from '@/core/features/auth/client-mutations'
+import { prepareRoadmapSession, requesterStorageKey } from '@/core/features/auth/client-mutations'
 
 /** The verified customer's name for the portal header: a host sign-in, else the saved email-verified session. */
 function useVerifiedCustomer(): string | null {
+  const roadmapPage = useLocation({ select: location => location.pathname.startsWith('/portal/roadmap') })
   const [name, setName] = useState<string | null>(null)
   useEffect(() => {
     let current = true
@@ -14,13 +15,17 @@ function useVerifiedCustomer(): string | null {
       const token = localStorage.getItem(requesterStorageKey)
       if (!token) { setName(null); return }
       void fetch('/api/public/identity/session', { headers: { Authorization: `Bearer ${token}` } })
-        .then(async response => { if (current) setName(response.ok ? (await response.json() as { displayName: string }).displayName : null) })
+        .then(async response => {
+          if (!current) return
+          setName(response.ok ? (await response.json() as { displayName: string }).displayName : null)
+          if (response.ok && roadmapPage && localStorage.getItem(requesterStorageKey) === token) void prepareRoadmapSession(token)
+        })
         .catch(() => { if (current) setName(null) })
     }
     read()
     window.addEventListener('penny-requester-changed', read)
     return () => { current = false; window.removeEventListener('penny-requester-changed', read) }
-  }, [])
+  }, [roadmapPage])
   return name
 }
 

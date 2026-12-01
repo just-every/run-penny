@@ -42,6 +42,7 @@ try {
    await page.getByLabel('Title',{exact:true}).fill(`No mail feedback ${viewport.width}`)
    await page.getByLabel('Problem description',{exact:true}).fill('Email transport is not needed to record this verified feedback.')
    await page.locator('select[name=board]').selectOption('feedback')
+   assert.equal(await page.getByRole('checkbox',{name:'Email me updates'}).isChecked(),false)
    await audit(page,'G.3-no-mail-verified-form',{axeZero:true})
    const submitted=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/requests'&&response.request().method()==='POST')
    await submit.click()

@@ -305,7 +305,7 @@ An operator works from the first evidence to a published changelog without leavi
 
 1. **Record evidence** on the Evidence page: source, original wording, observed time, and optionally a named speaker and an existing account. Link it to a request or a candidate bet as supporting or contradicting, and mark it reviewed with a reason.
 2. **Decide.** Create a decision with a question and an owner, add candidate bets, link evidence to each, and compare them on the same dimensions. Commit one bet with a rationale, owner, confidence and review date. Committing creates an internal Planned roadmap item and nothing public.
-3. **Publish deliberately.** Approve the item's customer-safe title and summary and each request mapping. Approval alone puts the item on the public roadmap and shows the status on the mapped requests; withdrawing it removes them.
+3. **Publish deliberately.** Approve the item's customer-safe title and summary and each request mapping. Approval makes the item eligible for its approved-items roadmap and shows its status on mapped requests. Withdrawing approval removes those projections.
 4. **Move and tell followers.** Move the item between Exploring, Planned, In progress, Shipped and Dropped with a reason. Each move of an approved item prepares a status update, available on Roadmap and Releases; publishing it adds it to every mapped request and queues one email per eligible follower. If approval or mappings change, the old draft is marked stale and can be deliberately discarded. The next roadmap move prepares a new draft from the current approval.
 5. **Release.** Draft a release from Shipped items with a title, type, private tags and body, then publish it. Tags stay inside the app: the public updates page and the release email never show them. It appears on the public updates page and queues one delivery per eligible recipient; ambiguous provider outcomes remain unknown without automatic retry.
 
@@ -328,7 +328,8 @@ checks and the parts of the contract that remain open.
 | `/` | the public feedback board, with the same search, status, board and sort filters as `/portal/feedback` (Penny's product page is [run-penny.com](https://run-penny.com)) | `GET /api/public/boards`, `GET /api/public/requests` |
 | `/portal/feedback` | published feedback and board browse (`/portal` redirects here) | `GET /api/public/boards`, `GET /api/public/requests` |
 | `/portal/feedback/:slug` | published request, approved comments and the approved status | `GET /api/public/requests/:slug` |
-| `/portal/roadmap` and `/:slug` | approved customer-safe roadmap | `GET /api/public/roadmap`, `GET /api/public/roadmap/:slug` |
+| `/portal/roadmap` and `/:slug` | default roadmap and its items | `GET /api/public/roadmap`, `GET /api/public/roadmap/:slug` |
+| `/portal/roadmaps/:roadmap` and `/items/:slug` | named roadmaps and scoped items | `GET /api/public/roadmaps/:roadmap`, `GET /api/public/roadmaps/:roadmap/items/:slug` |
 | `/portal/updates` and `/:slug` | published releases, including the honest empty feed | `GET /api/public/releases`, `GET /api/public/releases/:slug` |
 | `/docs` and `/docs/:slug` | documentation: the Markdown `docs/site.json` publishes, rendered at build time, in the landing's header, footer and paper style | none |
 | `/signin` | operator sign-in by single-use emailed link | `/api/auth/*` |
