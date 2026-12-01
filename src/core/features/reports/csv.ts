@@ -1,4 +1,5 @@
 import type { VolumeReport } from './reader'
+import type { TimingReport } from './timing-reader'
 
 // Quote every cell, escape embedded quotes, and neutralize spreadsheet formulas.
 function cell(value: unknown) {
@@ -18,5 +19,19 @@ export function volumeCsv(report: VolumeReport) {
   }
   groups('window', '', report.totals.requests, report.totals.evidence, report.requestsByBoard, report.evidenceBySource)
   for (const day of report.daily) groups('daily', day.date, day.requests, day.evidence, day.requestsByBoard, day.evidenceBySource)
+  return csv(rows)
+}
+
+function csv(rows: unknown[][]) {
   return rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+export function timingCsv(report: TimingReport) {
+  return csv([
+    ['from_utc', 'through_utc', 'metric', 'requests_in_range', 'measured_requests', 'median_seconds', 'p90_seconds'],
+    ...(['response', 'resolution'] as const).map(metric => {
+      const { count, medianSeconds, p90Seconds } = report[metric]
+      return [report.window.from, report.window.to, metric, report.requests, count, medianSeconds ?? '', p90Seconds ?? '']
+    }),
+  ])
 }

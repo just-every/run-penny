@@ -26,6 +26,7 @@ import { Route as AppModerationRouteImport } from './routes/app.moderation'
 import { Route as AppOverviewRouteImport } from './routes/app.overview'
 import { Route as AppPrioritisationRouteImport } from './routes/app.prioritisation'
 import { Route as AppReleasesRouteImport } from './routes/app.releases'
+import { Route as AppReportsRouteImport } from './routes/app.reports'
 import { Route as AppRoadmapRouteImport } from './routes/app.roadmap'
 import { Route as AppSearchRouteImport } from './routes/app.search'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
@@ -134,6 +135,11 @@ const AppPrioritisationRoute = AppPrioritisationRouteImport.update({
 const AppReleasesRoute = AppReleasesRouteImport.update({
   id: '/releases',
   path: '/releases',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRoadmapRoute = AppRoadmapRouteImport.update({
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/app/overview': typeof AppOverviewRoute
   '/app/prioritisation': typeof AppPrioritisationRoute
   '/app/releases': typeof AppReleasesRouteWithChildren
+  '/app/reports': typeof AppReportsRoute
   '/app/roadmap': typeof AppRoadmapRoute
   '/app/search': typeof AppSearchRoute
   '/app/settings': typeof AppSettingsRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/app/moderation': typeof AppModerationRoute
   '/app/overview': typeof AppOverviewRoute
   '/app/prioritisation': typeof AppPrioritisationRoute
+  '/app/reports': typeof AppReportsRoute
   '/app/roadmap': typeof AppRoadmapRoute
   '/app/search': typeof AppSearchRoute
   '/app/settings': typeof AppSettingsRoute
@@ -357,6 +365,7 @@ export interface FileRoutesById {
   '/app/overview': typeof AppOverviewRoute
   '/app/prioritisation': typeof AppPrioritisationRoute
   '/app/releases': typeof AppReleasesRouteWithChildren
+  '/app/reports': typeof AppReportsRoute
   '/app/roadmap': typeof AppRoadmapRoute
   '/app/search': typeof AppSearchRoute
   '/app/settings': typeof AppSettingsRoute
@@ -402,6 +411,7 @@ export interface FileRouteTypes {
     | '/app/overview'
     | '/app/prioritisation'
     | '/app/releases'
+    | '/app/reports'
     | '/app/roadmap'
     | '/app/search'
     | '/app/settings'
@@ -440,6 +450,7 @@ export interface FileRouteTypes {
     | '/app/moderation'
     | '/app/overview'
     | '/app/prioritisation'
+    | '/app/reports'
     | '/app/roadmap'
     | '/app/search'
     | '/app/settings'
@@ -480,6 +491,7 @@ export interface FileRouteTypes {
     | '/app/overview'
     | '/app/prioritisation'
     | '/app/releases'
+    | '/app/reports'
     | '/app/roadmap'
     | '/app/search'
     | '/app/settings'
@@ -635,6 +647,13 @@ declare module '@tanstack/react-router' {
       path: '/releases'
       fullPath: '/app/releases'
       preLoaderRoute: typeof AppReleasesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/reports': {
+      id: '/app/reports'
+      path: '/reports'
+      fullPath: '/app/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/roadmap': {
@@ -863,6 +882,7 @@ interface AppRouteChildren {
   AppOverviewRoute: typeof AppOverviewRoute
   AppPrioritisationRoute: typeof AppPrioritisationRoute
   AppReleasesRoute: typeof AppReleasesRouteWithChildren
+  AppReportsRoute: typeof AppReportsRoute
   AppRoadmapRoute: typeof AppRoadmapRoute
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -882,6 +902,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOverviewRoute: AppOverviewRoute,
   AppPrioritisationRoute: AppPrioritisationRoute,
   AppReleasesRoute: AppReleasesRouteWithChildren,
+  AppReportsRoute: AppReportsRoute,
   AppRoadmapRoute: AppRoadmapRoute,
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,

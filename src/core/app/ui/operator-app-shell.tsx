@@ -21,6 +21,7 @@ const navigation = [
   { to: '/app/decisions', label: 'Decisions', icon: 'decisions' },
   { to: '/app/roadmap', label: 'Roadmap', icon: 'roadmap' },
   { to: '/app/releases', label: 'Releases', icon: 'releases' },
+  { to: '/app/reports', label: 'Reports', icon: 'data' },
   { to: '/app/customers', label: 'Accounts', icon: 'accounts' },
   { to: '/app/search', label: 'Search', icon: 'search' },
   { to: '/app/settings', label: 'Feedback settings', icon: 'settings' },

@@ -3213,8 +3213,8 @@ Core · target · **partial**
 2. Response and resolution times on a fixture with a public comment, a status update, a snooze and a decline equal the hand-computed median and 90th percentile.
 3. A scheduled report sends once per period.
 
-**Evidence.** `src/core/features/releases/outcomes.ts`; `src/core/features/requests/operator-context.ts`
-**Gap.** Current per-account counts and release outcome totals ship today. Report totals reconcile with record counts on fixture data; response and resolution times on a fixture with a public comment, a status update, a snooze and a decline equal the hand-computed median and 90th percentile; a scheduled report sends once per period.
+**Evidence.** `src/core/features/releases/outcomes.ts`; `src/core/features/requests/operator-context.ts`; `tests/base/feedback-volume-report.test.ts`; `tests/browser/response-resolution-report.mjs`
+**Gap.** Per-account counts, release outcome totals, and feedback-volume JSON and CSV by board and evidence source ship. The operator dashboard and CSV measure the request cohort created in an inclusive UTC date range. Median and nearest-rank 90th percentile match the fixture's hand calculations for public operator replies and published status updates, plus Shipped and Declined resolution. The fixture excludes requester comments from response timing and verifies private admission at both report doors. Remaining: inbox timing and snooze exclusion, original-thread replies, wider volume dimensions and rankings, theme trends, the other dashboards and scheduled delivery.
 
 #### MEAS-005 — Release adoption
 
