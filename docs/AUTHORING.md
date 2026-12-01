@@ -48,3 +48,8 @@ reviewed parentless tree, preserving private ancestry.
 Browser journeys require PENNY_BROWSER_EXECUTABLE to name an installed headless
 browser executable. Set that machine-local path outside committed source. The
 journeys use software rendering and fail visibly if the required input is absent.
+
+For a business copy, use the saved settings where they cover the change and
+record the intended values outside the seed defaults. Read
+[upgrading an adapted copy](downstream-upgrades.md) before updating its seed
+revision and [operator access](operator-access.md) before handing it to a team.

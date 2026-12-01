@@ -169,6 +169,14 @@ Tracker state is private delivery evidence and never publishes a Penny status
 automatically. Restored commands stay held and provider secrets must be
 configured again.
 
+## Maintain an adapted copy
+
+Use [upgrading an adapted copy](docs/downstream-upgrades.md) to pin a seed
+release, rehearse migrations against a copy of your data and resolve source
+custody conflicts. Use [backup and restore](docs/data-ownership.md#choose-a-format)
+to choose a feedback CSV, a browser backup or a streaming archive. See
+[operator access](docs/operator-access.md) before inviting a teammate.
+
 ## Upgrade from 0.0.0
 
 Your data and owner are kept. From your existing checkout:

@@ -3462,7 +3462,7 @@
       "executable": false
     },
     "docs/AUTHORING.md": {
-      "sha256": "b7b3e7296bedc1a612997528d9c59d0c69ac3938969bb72ec16fce52d4444085",
+      "sha256": "d1c7e1526e0853f5ac1f26944ec8b8e309230878fdad25d72adb27df467fc417",
       "executable": false
     },
     "docs/base-adoption.md": {
@@ -3529,6 +3529,10 @@
       "sha256": "05180bcfa227556c49df4de6a8f050c491da2f1b95c23f6a1a5b620dd61dc099",
       "executable": false
     },
+    "docs/downstream-upgrades.md": {
+      "sha256": "e330ed7758efdf57205bc18908db7787e857170d10c32439b1160564eee7b84e",
+      "executable": false
+    },
     "docs/EMAIL.md": {
       "sha256": "7fecb2b37bcbdf611afb87d0d9027180b19f98d3bbf52054aea38a7cff3c80bc",
       "executable": false
@@ -3567,6 +3571,10 @@
     },
     "docs/native-feedback.md": {
       "sha256": "85b54bf4a8aa83649f6f6a939d158cbff063d0a53d1fee8cd5c360f606496dfa",
+      "executable": false
+    },
+    "docs/operator-access.md": {
+      "sha256": "3ffdf712c1404a5a26d06cb285fe610682250cf66359f1b2eda1a5a63de75f2f",
       "executable": false
     },
     "docs/OVERVIEW.md": {
@@ -4242,7 +4250,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "185dacea2e44c45b4b2e59b3864b417efda609b8aa68c30816bae5a0d701dc8c",
+      "sha256": "d2329b80bbe7c4f7f73b710b0a276166db6c01dac22cf4e055a2ea8a48e42b7d",
       "executable": false
     },
     "release-history/0.2.1.json": {
