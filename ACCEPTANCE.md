@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2436,8 +2436,8 @@ Core · target · **partial**
 3. A proxy vote records its importance.
 4. A Canny fixture vote with each `votePriority` value lands with the matching importance and the receipt counts each.
 
-**Evidence.** `tests/base/vote-importance.test.ts`; `tests/base/import-vote-importance.test.ts`; `tests/browser/vote-importance.mjs`; `tests/browser/zendesk-proxy-votes.mjs`
-**Gap.** Board-configured three/four labels, optional choose/change/clear, private per-request importance counts, native and Zendesk source-stated proxy importance, CSV and Canny saved votePriority mapping/receipt/replay/undo ship. Importance counts can now sort saved PRIO-003 views. Remaining: SEG-007 commercial-value figures by importance, complete PRIO-003 inputs and MIG-002 Productboard portal-card importance import.
+**Evidence.** `tests/base/vote-importance.test.ts`; `tests/base/import-vote-importance.test.ts`; `tests/base/import-productboard.test.ts`; `tests/browser/vote-importance.mjs`; `tests/browser/zendesk-proxy-votes.mjs`
+**Gap.** Board-configured three/four labels, optional choose/change/clear, private per-request importance counts, native and Zendesk source-stated proxy importance, CSV, Canny saved votePriority and Productboard portal-card importance mapping, receipts, replay and undo ship. Importance counts can now sort saved PRIO-003 views. Remaining: SEG-007 commercial-value figures by importance and complete PRIO-003 inputs.
 
 #### REQ-036 — Set a request's status
 
@@ -3349,15 +3349,15 @@ Core · target · **partial** · From MIG-001 · Rules D-5
 
 #### MIG-002 — Productboard
 
-Core · target · **missing** · Rules D-5 · Register R-9
+Core · target · **partial** · Rules D-5 · Register R-9
 
 **Requirement.** Productboard's API and CSV exports move notes (insights) with their users and companies, features in their product and component hierarchy (PRIO-001) with statuses and custom fields, portal cards with votes and importance (REQ-035), releases, and objectives with their key results and feature links (PRIO-006), plus portal subscribers under MIG-007; every field Penny cannot hold is named in the receipt.
 
 **Acceptance.**
 1. Productboard API and CSV fixtures rebuild the hierarchy, keep every note-to-feature link, land objectives with their feature links and importance on each vote, and name each omitted field in the receipt.
 
-**Evidence.** None.
-**Gap.** Productboard API and CSV fixtures rebuild the hierarchy, keep every note-to-feature link, land objectives with their feature links (PRIO-006) and importance on each vote (REQ-035), and name each omitted field in the receipt.
+**Evidence.** `tests/base/import-productboard.test.ts`; `tests/browser/import-productboard.mjs`
+**Gap.** The owner can preview and apply saved Productboard CSV and API v1 files from Data. Synthetic fixtures cover the three-level hierarchy, many-to-many note links, historical contributor IDs, portal card and vote supplements with importance, named omissions, replay, undo and zero mail. Company mapping, nested hierarchy, native custom fields, wider status mapping, releases, objectives, portal subscriptions and real-owner-export evidence remain open.
 
 #### MIG-003 — Aha! Ideas
 

@@ -163,7 +163,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
 
   return <article className={`${paperCardClass} min-w-0 p-5 sm:p-7`} aria-busy={busy}>
     <h2 className="text-lg font-bold text-penny-ink">Move saved feedback in</h2>
-    <p className="mt-3 leading-7 text-penny-ink">Choose the CSV file Canny or UserVoice gave you; Penny reads it here and shows a preview before anything is saved. Imported requests and comments await native moderation. Internal and private comments stay private.</p>
+    <p className="mt-3 leading-7 text-penny-ink">Choose a saved export from Canny, Productboard or UserVoice and review the preview before applying it. Imported requests and comments await native moderation. Internal and private comments stay private.</p>
     <p className="mt-2 text-sm leading-6 text-penny-muted">The full source is checked before anything is written. The preview names aggregates, omissions and unresolved references.</p>
 
     <form className="mt-4 space-y-4" onSubmit={event => {

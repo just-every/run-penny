@@ -1,3 +1,4 @@
+import { ProductboardFiles } from './productboard-files'
 import { BoardPolicyFields } from './board-policy-fields'
 import type { FeedbackBoardPolicy } from '../board-policy'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -10,16 +11,19 @@ const kinds: { id: ExportKind; label: string; how: ReactNode }[] = [
   { id: 'canny', label: 'Canny post export (CSV)', how: <>In Canny: Settings → Boards → <strong>Export Data</strong>, or the download button on a filtered Feedback page.</> },
   { id: 'canny-ideas', label: 'Canny Ideas view export (CSV)', how: <>In Canny’s Ideas dashboard: right-click a view in the sidebar → <strong>Export view</strong>.</> },
   { id: 'uservoice', label: 'UserVoice ideas export (CSV)', how: <>In UserVoice’s idea grid: <strong>Export</strong> → Export Current Dataset → <strong>Ideas</strong>, as CSV. Add the <strong>Idea &amp; Voters</strong> export from the same view to bring supporters too.</> },
+  { id: 'productboard-csv', label: 'Productboard CSV exports', how: <>Choose your hierarchy and linked-feedback exports. Include the optional card and voter files to bring individual portal votes.</> },
+  { id: 'productboard-api-v1', label: 'Productboard saved API exports (v1)', how: <>Choose the saved response pages from your Productboard workspace.</> },
   { id: 'bundle', label: 'A bundle prepared with the command line', how: <>For saved Canny API files. See <a className={textLinkClass} href="https://github.com/just-every/run-penny/blob/main/docs/MOVE-IN.md" target="_blank" rel="noopener noreferrer">Move saved feedback in</a>.</> },
 ]
 const roles: { id: IdeaColumn; label: string }[] = [{ id: 'key', label: 'Idea ID or URL' }, { id: 'title', label: 'Title' }, { id: 'details', label: 'Description' }, { id: 'status', label: 'Status' }, { id: 'created', label: 'Created date' }, { id: 'author', label: 'Author (optional)' }]
 const classLabels: Record<IdeaClass, string> = { private: 'Keep private, not mapped', count: 'Count', company: 'Company names', revenue: 'Revenue' }
-const defaultBoard: Record<ExportKind, string> = { canny: 'Imported from Canny', 'canny-ideas': 'Imported from Canny', uservoice: 'Imported from UserVoice', bundle: 'Imported from Canny' }
+const defaultBoard: Record<ExportKind, string> = { canny: 'Imported from Canny', 'canny-ideas': 'Imported from Canny', uservoice: 'Imported from UserVoice', bundle: 'Imported from Canny', 'productboard-csv': 'Productboard feedback', 'productboard-api-v1': 'Productboard feedback' }
 const statusLabel = (status: string) => status.replaceAll('_', ' ')
 
 /** Turns an ordinary Canny or UserVoice export into the import bundle on this page. */
 export function SourceBuilder({ disabled, onSource }: { disabled: boolean; onSource: (source: SavedFeedbackInput | null) => void }) {
   const [kind, setKind] = useState<ExportKind>('canny'), [main, setMain] = useState<SavedCsv | null>(null), [voters, setVoters] = useState<SavedCsv | null>(null)
+  const productboard = kind === 'productboard-csv' || kind === 'productboard-api-v1'
   const [bundle, setBundle] = useState<SavedFeedbackInput | null>(null), [error, setError] = useState('')
   const [rebuildRoadmap,setRebuildRoadmap]=useState(false)
   const [keepStatusNames,setKeepStatusNames]=useState(false)
@@ -38,24 +42,25 @@ export function SourceBuilder({ disabled, onSource }: { disabled: boolean; onSou
   const choicesKey = JSON.stringify({ boardName, isPrivate, boardPolicy, keepStatusNames, rebuildRoadmap, statuses, tags, scope, filter, columns, classes })
   const source = useMemo(() => {
     if (kind === 'bundle') return bundle
+    if (kind === 'productboard-csv' || kind === 'productboard-api-v1') return null
     const choices = JSON.parse(choicesKey) as Parameters<typeof buildBundle>[3]
     if (!main || problem || !choices.boardName.trim() || kind === 'uservoice' && choices.scope === 'filtered' && !choices.filter.trim()) return null
     return buildBundle(kind, main, kind === 'uservoice' ? voters : null, choices)
   }, [kind, bundle, main, voters, problem, choicesKey])
-  useEffect(() => { onSource(source) }, [source, onSource])
+  useEffect(() => { if (!productboard) onSource(source) }, [productboard, source, onSource])
 
   const choose = (setter: (csv: SavedCsv | null) => void, file: File | undefined) => {
     setError(''); setter(null)
     if (file) void readCsv(file).then(setter, (reason: unknown) => setError(reason instanceof Error ? reason.message : 'The file could not be read.'))
   }
-  const reset = (next: ExportKind) => { setKind(next); setKeepStatusNames(false); setRebuildRoadmap(false); setBoardPolicy(undefined); setMain(null); setVoters(null); setBundle(null); setError(''); setStatusChoice({}); setTagChoice({}); setColumnChoice({}); setClassChoice({}); if (Object.values(defaultBoard).includes(boardName)) setBoardName(defaultBoard[next]) }
+  const reset = (next: ExportKind) => { onSource(null); setKind(next); setKeepStatusNames(false); setRebuildRoadmap(false); setBoardPolicy(undefined); setMain(null); setVoters(null); setBundle(null); setError(''); setStatusChoice({}); setTagChoice({}); setColumnChoice({}); setClassChoice({}); if (Object.values(defaultBoard).includes(boardName)) setBoardName(defaultBoard[next]) }
   const file = (label: string, onFile: (file: File | undefined) => void, accept = '.csv,text/csv', required = true) => <label className={fieldLabelClass}>{label}<input className={`${fieldClass} ${fileInputClass}`} type="file" accept={accept} required={required} disabled={disabled} onChange={event => onFile(event.currentTarget.files?.[0])}/></label>
   const current = kinds.find(item => item.id === kind)!
 
   return <div className="space-y-5">
     <label className={fieldLabelClass}>What did you export?<select className={fieldClass} value={kind} disabled={disabled} onChange={event => reset(event.target.value as ExportKind)}>{kinds.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
     <p className="text-sm leading-6 text-penny-muted">{current.how}</p>
-    {kind === 'bundle' ? file('Prepared saved feedback bundle', chosen => { setError(''); setBundle(null); if (chosen) void chosen.text().then(text => setBundle(JSON.parse(text) as SavedFeedbackInput)).catch(() => setError('The saved bundle is not valid JSON.')) }, 'application/json,.json')
+    {productboard ? <ProductboardFiles key={kind} version={kind} disabled={disabled} onSource={onSource}/> : kind === 'bundle' ? file('Prepared saved feedback bundle', chosen => { setError(''); setBundle(null); if (chosen) void chosen.text().then(text => setBundle(JSON.parse(text) as SavedFeedbackInput)).catch(() => setError('The saved bundle is not valid JSON.')) }, 'application/json,.json')
       : <>{file(kind === 'uservoice' ? 'Ideas export file' : 'Export file', chosen => choose(setMain, chosen))}{kind === 'uservoice' ? file('Idea & Voters export file (optional)', chosen => choose(setVoters, chosen), '.csv,text/csv', false) : null}</>}
     {error || problem ? <p role="alert" className="text-sm leading-6 font-semibold text-penny-danger">{error || problem}</p> : null}
     {main && kind !== 'bundle' ? <div className="space-y-5 border-t border-penny-line pt-5">

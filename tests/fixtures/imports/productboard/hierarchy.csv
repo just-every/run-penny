@@ -1,0 +1,5 @@
+type,uuid,id,name,parent_id,description,status,created_at,Custom rank
+Product,p-1,101,Northwind Platform,,,,2024-07-08T09:10:11Z,
+Component,c-1,102,Reporting,p-1,,,2024-07-08T09:10:11Z,
+Feature,f-1,103,Scheduled exports,c-1,Schedule a monthly export.,In discovery,2024-07-08T09:10:11Z,12
+Feature,f-2,104,Column filters,c-1,Filter by column.,,2024-07-08T09:10:11Z,

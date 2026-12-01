@@ -10,6 +10,7 @@ const words: Record<string, string> = {
   request_evidence_contributions: 'Evidence on requests', request_evidence_links: 'Evidence on requests', request_tag_assignments: 'Tags on requests',
   request_merges: 'Merged requests', request_status_updates: 'Status updates', request_notes: 'Internal notes', request_submission_keys: 'Submission reservations',
   request_moderation_events: 'Moderation history', native_moderation_events: 'Moderation history', request_notification_mutes: 'Muted notifications',
+  penny_products: 'Products', penny_components: 'Components', penny_features: 'Features', penny_feature_requests: 'Requests on features',
   boards: 'Boards', tags: 'Tags',
   evidence_items: 'Evidence items', evidence_versions: 'Evidence history', evidence_tag_assignments: 'Tags on evidence',
   attachments: 'Original attachments', evidence_attachment_uploads: 'Unfinished uploads', request_attachment_uploads: 'Unfinished uploads',

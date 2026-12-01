@@ -702,5 +702,124 @@
     "keys": [
       "id"
     ]
+  },
+  "penny_products": {
+    "keys": [
+      "id"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "default": null
+      },
+      {
+        "name": "name",
+        "default": null
+      },
+      {
+        "name": "created_at",
+        "default": null
+      },
+      {
+        "name": "updated_at",
+        "default": null
+      }
+    ]
+  },
+  "penny_components": {
+    "keys": [
+      "id"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "default": null
+      },
+      {
+        "name": "product_id",
+        "default": null
+      },
+      {
+        "name": "name",
+        "default": null
+      },
+      {
+        "name": "created_at",
+        "default": null
+      },
+      {
+        "name": "updated_at",
+        "default": null
+      }
+    ]
+  },
+  "penny_features": {
+    "keys": [
+      "id"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "default": null
+      },
+      {
+        "name": "component_id",
+        "default": null
+      },
+      {
+        "name": "name",
+        "default": null
+      },
+      {
+        "name": "created_at",
+        "default": null
+      },
+      {
+        "name": "updated_at",
+        "default": null
+      }
+    ]
+  },
+  "penny_feature_requests": {
+    "keys": [
+      "request_id"
+    ],
+    "columns": [
+      {
+        "name": "request_id",
+        "default": null
+      },
+      {
+        "name": "feature_id",
+        "default": null
+      },
+      {
+        "name": "created_at",
+        "default": null
+      }
+    ]
+  },
+  "penny_vote_importance_settings": {
+    "keys": [
+      "board_id"
+    ],
+    "columns": [
+      {
+        "name": "board_id",
+        "default": null
+      },
+      {
+        "name": "enabled",
+        "default": null
+      },
+      {
+        "name": "labels_json",
+        "default": null
+      },
+      {
+        "name": "updated_at",
+        "default": null
+      }
+    ]
   }
 }

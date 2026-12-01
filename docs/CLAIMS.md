@@ -6,7 +6,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 
 | # | Claim | Clauses | Status |
 | --- | --- | --- | --- |
-| 1 | 100% free, open source alternative to Canny, UserVoice and Productboard | `MIG-001` partial; `MIG-002` missing; `MIG-004` partial | partial |
+| 1 | 100% free, open source alternative to Canny, UserVoice and Productboard | `MIG-001` partial; `MIG-002` partial; `MIG-004` partial | partial |
 | 2 | Collect requests, decide with real evidence, and tell everyone who asked when it ships. | `REQ-003` partial; `DEC-004` partial; `REL-002` done | partial |
 | 3 | Customers post requests, vote, follow and comment on a public board. | `REQ-003` partial; `REQ-006` partial; `REQ-007` done; `REQ-010` done | partial |
 | 4 | Nothing goes public until you approve it. | `REQ-005` done; `REQ-030` partial | partial |
