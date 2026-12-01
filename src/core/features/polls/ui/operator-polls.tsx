@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorOptionsState } from '@/core/app/ui/operator-options-state'
 import { disclosureSummaryClass, fieldLabelClass, inputClass, secondaryButtonClass } from '@/core/ui/app/classes'
@@ -15,6 +15,10 @@ type PollReport = {
 
 export function OperatorPolls({ kind, slug }: { kind: 'requests' | 'releases'; slug: string }) {
  const [open, setOpen] = useState(false), [segment, setSegment] = useState('')
+ // A server-rendered disclosure can open before its toggle handler hydrates.
+ const disclosure = useCallback((node: HTMLDetailsElement | null) => {
+  if (node) setOpen(node.open)
+ }, [])
  const [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
  const path = `/api/operator/${kind}/${encodeURIComponent(slug)}/polls`
  const [base, reload] = useOperatorResource<PollReport>(open ? path : null)
@@ -35,17 +39,18 @@ export function OperatorPolls({ kind, slug }: { kind: 'requests' | 'releases'; s
   } finally { setBusy(false) }
  }
 
- return <details className="group mt-5 border-t border-penny-line pt-1" onToggle={event => setOpen(event.currentTarget.open)}>
+ return <details ref={disclosure} className="group mt-5 border-t border-penny-line pt-1" onToggle={event => setOpen(event.currentTarget.open)}>
   <summary className={disclosureSummaryClass}>{kind === 'requests' ? 'Submission answers and polls' : 'Release polls'}</summary>
   {open ? <div className="space-y-4 pb-3">
    {base.kind === 'ready' ? <>
     {base.data.canConfigure ? active ? <button type="button" disabled={busy} className={secondaryButtonClass}
      onClick={() => void save(`${path}/${active.id}/close`, {}, 'Poll closed.')}>Close current poll</button>
      : <CreatePoll busy={busy} onSubmit={values => save(path, values, 'Poll opened.')} onMessage={setMessage}/> : null}
-    <label className={fieldLabelClass}>Report segment<select className={inputClass} value={segment} onChange={event => setSegment(event.target.value)}>
+    <label className={fieldLabelClass}>Report segment<select className={inputClass} value={segment} onChange={event => { setSegment(event.target.value); if (!event.target.value) reload() }}>
      <option value="">All requesters</option>
      {base.data.segments.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>
+    <button type="button" className={secondaryButtonClass} onClick={segment ? reloadFiltered : reload}>Refresh responses</button>
    </> : null}
    {report.kind === 'ready' ? <Report report={report.data} showSubmissions={kind === 'requests'} />
     : <OperatorOptionsState state={report} loading="Loading private responses…" failure="Could not load private responses" reload={segment ? reloadFiltered : reload}/>}
@@ -72,15 +77,17 @@ function CreatePoll({ busy, onSubmit, onMessage }: {
 
 function Report({ report, showSubmissions }: { report: PollReport; showSubmissions: boolean }) {
  return <>
-  {report.polls.length ? report.polls.map(poll => <section key={poll.id} className="rounded-lg border border-penny-line p-3">
+  {report.polls.length ? report.polls.map(poll => {
+   const total = poll.totals.reduce((sum, count) => sum + count, 0)
+   return <section key={poll.id} className="rounded-lg border border-penny-line p-3">
    <h4 className="break-words font-bold">{poll.prompt}</h4>
-   <p className="text-sm text-penny-muted">{poll.closedAt ? 'Closed' : 'Open'} · {poll.totals.reduce((sum, total) => sum + total, 0)} responses</p>
+   <p className="text-sm text-penny-muted">{poll.closedAt ? 'Closed' : 'Open'} · {total} {total === 1 ? 'response' : 'responses'}</p>
    <dl className="mt-2 space-y-1 text-sm">
     {poll.choices.map((choice, index) => <div key={choice} className="flex justify-between gap-3">
      <dt className="min-w-0 break-words">{choice}</dt><dd>{poll.totals[index]}</dd>
     </div>)}
    </dl>
-  </section>) : <p className="text-sm text-penny-muted">No polls yet.</p>}
+  </section> }) : <p className="text-sm text-penny-muted">No polls yet.</p>}
   {showSubmissions ? <section>
    <h4 className="font-bold">Private submission answers</h4>
    {report.submissions.length ? report.submissions.map(submission => <dl key={submission.id} className="mt-2 space-y-2 rounded-lg border border-penny-line p-3 text-sm">

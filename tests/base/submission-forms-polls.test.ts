@@ -1,0 +1,165 @@
+import { applyD1Migrations, reset } from 'cloudflare:test'
+import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
+import { createUlid } from '@/core/shared/ulid'
+import { opaqueToken } from '@/core/features/auth/native-tokens'
+import type { FormDefinition, Question } from '@/core/features/submission-forms/questions'
+import { call, env, messages, requester } from './support'
+import { graph } from './notification-regression-fixture'
+import { releaseGraph } from './release-fixture'
+import { explicitConsentBoard } from './explicit-consent-board'
+
+type Headers = Record<string, string>
+async function json<T>(path: string, body?: unknown, headers?: Headers, method?: string, status = 200): Promise<T> {
+ const response = await call(path, body, headers, method)
+ expect(response.status, await response.clone().text()).toBe(status)
+ return response.json() as Promise<T>
+}
+
+beforeEach(async () => { await reset(); await applyD1Migrations(env.DB, inject('migrations')) })
+afterEach(() => vi.restoreAllMocks())
+
+const settings = '/api/operator/boards/regression/submission-form'
+const privateAnswer = 'A private workaround for this workflow'
+const question = (label: string, type: Question['type'], choices: string[] = [], when: Question['when'] = null): Question =>
+ ({ id: createUlid(), label, type, choices, when, required: true })
+
+it('[CAP-018] native submission validates the current board form, holds verified answers as evidence and never publishes them', async () => {
+ const g = await graph()
+ const area = question('Work area', 'single', ['Billing', 'Other'])
+ const issue = question('Private workaround', 'text', [], { questionId: area.id, equals: 'Billing' })
+ const tools = question('Tools used', 'multiple', ['Spreadsheet', 'Export'], { questionId: area.id, equals: 'Billing' })
+ const hours = question('Hours spent', 'number')
+ const rating = question('Impact rating', 'rating')
+ const questions = [area, issue, tools, hours, rating]
+ const initial = { revision: null, questions }
+ await json(settings, initial, g.person, 'PUT', 401)
+ await json(settings, initial, { ...g.operator, Origin: 'https://elsewhere.test' }, 'PUT', 403)
+ await json(settings, { ...initial, questions: [issue, area] }, g.operator, 'PUT', 400)
+ const form = await json<FormDefinition>(settings, initial, g.operator, 'PUT')
+ await json(settings, initial, g.operator, 'PUT', 409)
+ await json('/api/operator/boards', { name: 'Other board', slug: 'other', visibility: 'public' }, g.operator, 'POST', 201)
+ await explicitConsentBoard('other', (path, method, body) => call(path, body, g.operator, method))
+ const boards = await json<{ slug: string; submissionForm?: FormDefinition }[]>('/api/public/boards')
+ expect(boards.find(row => row.slug === 'regression')?.submissionForm).toEqual({ revision: form.revision, questions })
+ expect(boards.find(row => row.slug === 'other')).not.toHaveProperty('submissionForm')
+
+ const input = {
+  title: 'A public customer request', description: 'Improve the common workflow.', boardSlug: 'regression',
+  idempotencyKey: crypto.randomUUID(), formRevision: form.revision,
+ }
+ const simple = { [area.id]: 'Other', [hours.id]: 0, [rating.id]: 2 }
+ const complete = { [area.id]: 'Billing', [issue.id]: privateAnswer, [tools.id]: ['Export'], [hours.id]: 1.5, [rating.id]: 5 }
+ const path = '/api/public/requests'
+ await json(path, { ...input, boardSlug: 'other', formRevision: undefined, idempotencyKey: crypto.randomUUID() }, g.person, 'POST', 201)
+ await json(path, { ...input, formRevision: undefined, answers: complete }, g.person, 'POST', 409)
+ await json(path, { ...input, answers: { ...simple, [area.id]: 'Billing' } }, g.person, 'POST', 400)
+ await json(path, { ...input, answers: { ...simple, [issue.id]: privateAnswer } }, g.person, 'POST', 400)
+ await json(path, { ...input, answers: { ...complete, [tools.id]: ['Export', 'Export'] } }, g.person, 'POST', 400)
+ await json(path, { ...input, answers: { ...complete, [rating.id]: 7 } }, g.person, 'POST', 400)
+ await json(path, { ...input, answers: { ...complete, [hours.id]: '1.5' } }, g.person, 'POST', 400)
+ const pending = opaqueToken()
+ await json(path, { ...input, answers: {} }, { 'X-Penny-Pending-Token': pending }, 'POST', 400)
+ const otherInput = { ...input, title: 'A held submission', idempotencyKey: crypto.randomUUID(), answers: simple }
+ const held = await json<{ actionHeld: boolean }>(path, otherInput, { 'X-Penny-Pending-Token': pending }, 'POST', 202)
+ expect(held.actionHeld).toBe(true)
+ const email = 'conditional-held@example.test'
+ await json('/api/public/identity/email', { email, displayName: 'Held customer', pendingToken: pending }, {}, 'POST', 202)
+ const link = new URL(messages.findLast(row => row.to === email)!.url)
+ const verify = await json<{ token: string }>('/api/public/identity/email/verify', { token: new URLSearchParams(link.hash.slice(1)).get('token') })
+ const activity = await json<{ requests: { slug: string }[] }>('/api/public/requester/activity', undefined, { Authorization: `Bearer ${verify.token}` })
+ const heldReport = await json<{ submissions: { answers: { value: unknown }[] }[] }>(`/api/operator/requests/${activity.requests[0].slug}/polls`, undefined, g.operator)
+ expect(heldReport.submissions[0].answers.map(row => row.value)).toEqual(['Other', 0, 2])
+
+ // A failed evidence insert rolls back the request and its idempotency key.
+ await env.DB.exec("CREATE TRIGGER fail_submission_answers BEFORE INSERT ON penny_submission_answers BEGIN SELECT RAISE(ABORT,'test evidence refusal'); END")
+ try { await json(path, { ...input, answers: complete }, g.person, 'POST', 503) }
+ finally { await env.DB.exec('DROP TRIGGER fail_submission_answers') }
+ const saved = await json<{ slug: string }>(path, { ...input, answers: complete }, g.person, 'POST', 201)
+ const secondForm = await json<FormDefinition>(settings, { revision: form.revision, questions: [] }, g.operator, 'PUT')
+ expect(secondForm.revision).not.toBe(form.revision)
+ expect(await json(path, { ...input, answers: complete }, g.person, 'POST', 201)).toEqual(saved)
+ await json(path, { ...input, idempotencyKey: crypto.randomUUID(), answers: complete }, g.person, 'POST', 409)
+
+ const report = await json<{ submissions: { answers: { question: Question; value: unknown }[] }[] }>(`/api/operator/requests/${saved.slug}/polls`, undefined, g.operator)
+ expect(report.submissions).toHaveLength(1)
+ expect(report.submissions[0].answers).toEqual(questions.map(item => ({ question: item, value: complete[item.id] })))
+ await json(`/api/operator/moderation/${saved.slug}`, { verdict: 'approved', title: input.title, description: input.description, boardSlug: 'regression', displayName: 'Customer' }, g.operator)
+ for (const publicPath of [`/api/public/requests/${saved.slug}`, `/portal/feedback/${saved.slug}`, '/api/public/requests', '/api/public/requester/activity']) {
+  const response = await call(publicPath, undefined, g.person)
+  expect(response.status).toBe(200)
+  const content = await response.text()
+  expect(content).not.toContain(privateAnswer)
+  expect(content).not.toContain(issue.label)
+ }
+ expect((await call(`/api/operator/requests/${saved.slug}/polls`, undefined, g.person)).status).toBe(401)
+ const exported = await json<{ archive: { tables: { penny_submission_answers: unknown[] } } }>('/api/operator/data/export', undefined, g.operator)
+ expect(exported.archive.tables.penny_submission_answers).toHaveLength(2)
+})
+
+it('[CAP-018] request and release polls accept verified responses and expose only operator totals for current saved segments', async () => {
+ const g = await releaseGraph(1), request = g.requests[0], release = g.draft
+ const another = await requester('Other customer')
+ const peerEmail = 'poll-report-peer@example.test'
+ await json('/api/operator/settings/operators', { email: peerEmail }, g.operator, 'POST', 202)
+ const token = new URL(messages.findLast(message => message.to === peerEmail)!.url).searchParams.get('token')
+ const confirmed = await call('/auth/confirm', { token })
+ expect(confirmed.status).toBe(303)
+ const peer = { Cookie: confirmed.headers.get('Set-Cookie')!.split(';')[0] }
+ const { operator: { id: peerId } } = await json<{ operator: { id: string } }>('/api/auth/session', undefined, peer)
+ const input = { prompt: 'How important is this workflow?', choices: ['Essential', 'Nice to have', 'Unsure'] }
+ const accountIds = []
+ for (const name of ['Segment account', 'Second linked account']) {
+  const account = await json<{ id: string }>('/api/operator/accounts', { name, internalOwnerId: g.actor }, g.operator, 'POST', 201)
+  accountIds.push(account.id)
+  await env.DB.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) VALUES(?,?,?)')
+   .bind(g.recipient.requesterId, account.id, new Date().toISOString()).run()
+ }
+ const segment = await json<{ id: string }>('/api/operator/segments', {
+  name: 'Private account segment', rule: { attribute: 'internalOwnerId', operator: 'equals', value: g.actor },
+ }, g.operator, 'POST', 201)
+
+ for (const [kind, slug] of [['requests', request.slug], ['releases', release.slug]] as const) {
+  const operatorPath = `/api/operator/${kind}/${slug}/polls`, publicPath = `/api/public/${kind}/${slug}/poll`
+  await json(operatorPath, input, peer, 'POST', 403)
+  const open = await json<{ id: string }>(operatorPath, input, g.operator, 'POST', 201)
+  await json(operatorPath, input, g.operator, 'POST', 409)
+  if (kind === 'releases') {
+   expect((await call(publicPath)).status).toBe(404)
+   await json(`/api/operator/releases/${slug}/publish`, {}, g.operator)
+  }
+  const prompt = await json(publicPath)
+  expect(prompt).toEqual({ poll: { id: open.id, ...input } })
+  const vote = { pollId: open.id, choice: 0 }
+  expect((await call(publicPath, vote)).status).toBe(401)
+  expect((await call(publicPath, vote, { ...g.person, Origin: 'https://elsewhere.test' })).status).toBe(403)
+  expect((await call(publicPath, { ...vote, choice: 4 }, g.person)).status).toBe(400)
+  for (const who of [g.person, g.person, another]) {
+   expect((await call(publicPath, { ...vote, choice: who === another ? 1 : 0 }, who)).status).toBe(204)
+  }
+  expect((await call(operatorPath)).status).toBe(401)
+  expect((await call(operatorPath, undefined, g.person)).status).toBe(401)
+  const report = await call(operatorPath, undefined, peer)
+  expect(report.headers.get('Cache-Control')).toBe('no-store')
+  expect(await report.json()).toMatchObject({ polls: [{ id: open.id, totals: [1, 1, 0] }] })
+  expect(await json(`${operatorPath}?segment=${segment.id}`, undefined, g.operator)).toMatchObject({
+   polls: [{ id: open.id, totals: [1, 0, 0] }],
+  })
+  expect(await json(publicPath, undefined, g.person)).toEqual(prompt)
+  expect(await json(publicPath, undefined, g.operator)).toEqual(prompt)
+  expect((await call(`${operatorPath}/${open.id}/close`, {}, g.operator)).status).toBe(204)
+  expect(await json(publicPath)).toEqual({ poll: null })
+  expect((await call(publicPath, vote, g.person)).status).toBe(409)
+  expect(await json(operatorPath, undefined, g.operator)).toMatchObject({
+   polls: [{ id: open.id, closedAt: expect.any(String), totals: [1, 1, 0] }],
+  })
+ }
+ for (const [index, id] of accountIds.entries()) {
+  await json(`/api/operator/accounts/${id}`, { name: `Moved account ${index}`, internalOwnerId: peerId }, g.operator, 'PATCH')
+ }
+ expect(await json(`/api/operator/requests/${request.slug}/polls?segment=${segment.id}`, undefined, g.operator)).toMatchObject({
+  polls: [{ totals: [0, 0, 0] }],
+ })
+ const exported = await json<{ archive: { tables: { penny_polls: unknown[]; penny_poll_answers: unknown[] } } }>('/api/operator/data/export', undefined, g.operator)
+ expect(exported.archive.tables.penny_polls).toHaveLength(2)
+ expect(exported.archive.tables.penny_poll_answers).toHaveLength(4)
+})

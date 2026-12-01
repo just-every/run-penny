@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 20 | 70 | 75 | 165 |
+| All | 79 | 126 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3415,7 +3415,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `CAP-015` | Automation platforms | target | partial | `src/core/features/integrations/api-routes.ts`; `tests/base/integration-api.test.ts` | Scoped keys and outbound events ship today; no packaged app exists. A Zapier CLI test against a running installation fires each trigger once per event and runs each action within its key's scopes; an out-of-scope action is refused. |
 | `CAP-016` | Connector health | target | partial | `tests/browser/integration-states.mjs` | Delivery and tracker-receipt states are shown today for outbound integrations only. A clock-advanced fixture with an expired token and a rate limit shows the connector failing with its reason once an hour passes without a successful sync (or after the owner's shorter setting), notifies the owner once, and after reconnect resumes from its cursor without duplicate items. |
 | `CAP-017` | Capture scope, minimization and consent | target | partial | `src/core/features/learning/acquisition.ts`; `tests/base/learning-stage2.test.ts` | Purpose-bound selected-record acquisition ships today for Orbit and native records (LEARN-001). Connector fixtures assert that no request is made for out-of-scope records, that redaction precedes the write, and that captured people hold no permission record (NOTIFY-009 sends create none either). |
-| `CAP-018` | Submission forms and polls | target | missing |  | A conditional question renders and validates on the portal and the widget at both widths; poll answers aggregate per request and by segment and stay operator-only. |
+| `CAP-018` | Submission forms and polls | target | partial | `tests/base/submission-forms-polls.test.ts`; `tests/browser/submission-forms-polls.mjs` | Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. The request and release poll routes accept verified responses and operators can filter private results by saved segment. The separate script-tag widget specified by WIDGET-001 remains open. |
 | `CAP-019` | Freshdesk | target | missing |  | Freshdesk API and webhook fixtures run CAP-003's journey: install, link, create and proxy-vote from the sidebar; tag-triggered capture creates one item per ticket however often the webhook replays; company fields arrive as private attributes; a shipped request drafts one reply on the linked ticket; uninstalling revokes and deletes the API key. |
 | `CAP-020` | Review sites and app stores | target | missing |  | Recorded fixtures from G2, Capterra, TrustRadius, Trustpilot, Product Hunt, the App Store and Google Play produce one inbox item per review however often the feed is re-read, each with its rating, date and a deep link that opens that review; an edited fixture review shows changed; |
 | `CAP-021` | Discord | target | missing | `tests/browser/discord-capture.mjs`; `tests/installer/discord-relay.test.mjs` | Signed interaction and gateway fixtures: the command and the reaction each capture a message once with its jump link, a bad signature is refused, and a message in an unselected channel is never read. |

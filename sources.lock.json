@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3671fef019cc53ff2bb332dae8cb443025ab0db7e8439654011f1e61b93e3dfc",
+      "sha256": "39ac49dea617b80c2c6d7215ce98b4a1ca5808862a0c0acc81fa0b9f556c2a02",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "976259d2cc47f88ef30c18f220936a5f2b499349e85a1d826a5583a4c5e0782c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ccced3f9533baad9ebb53a3e81778cbb7dd9a4353204bcc2c32628ee3abd695c",
+      "sha256": "94f143d4eedafe395e5ca33e2226fccaecb10362b0bbf035679bd9730f522972",
       "executable": false
     },
     "DEMO.md": {
@@ -3734,7 +3734,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "83ef3f2f2bb5c74cbd4a6c99fdff100074b33ae6aecffd911aaeae47d76f99fe",
+      "sha256": "ad46725ba072a3a0ac772410b9f74767b07b6e3db2c35af1887657b364f31cf2",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
@@ -4178,7 +4178,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1e7a30a9ac52ad64aca4a770b89a0062bcae48e5f0d90d7fe84552f50ed61f48",
+      "sha256": "880425cdb986a063e3fc234131754418e15e43418f90f277b96532a45e5768ad",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -6954,7 +6954,7 @@
       "executable": false
     },
     "src/core/features/polls/ui/operator-polls.tsx": {
-      "sha256": "0947f890cd91a5ce251c138c2a98153f46ec24fef1a6ef94e4a4236df7b9b4b1",
+      "sha256": "795afa88231c4731257d2931f1d2f9941f666c81ff4deedef947a672bf02deee",
       "executable": false
     },
     "src/core/features/polls/ui/public-poll.tsx": {
@@ -7006,7 +7006,7 @@
       "executable": false
     },
     "src/core/features/portal/ui/submit-feedback.tsx": {
-      "sha256": "cd9b02f844b29493377067f460a6361b3e7f1f16311ba8a1ea83750480135b76",
+      "sha256": "49d27926d08a9807b957a302d38456a39a34a4f5b1e421b25e3ed1dbd08f37dc",
       "executable": false
     },
     "src/core/features/prioritisation/formulas.ts": {
@@ -7810,7 +7810,7 @@
       "executable": false
     },
     "src/core/features/submission-forms/questions.ts": {
-      "sha256": "ca61ac1bca8473ad9c4dd09dd74a03ae5b93d37bd2612f92899d5141c0f157a9",
+      "sha256": "6ccae88981f187933a4c769625b5055afc4db0ab57d750c80aaac35c91d28d89",
       "executable": false
     },
     "src/core/features/submission-forms/repository.ts": {
@@ -7826,7 +7826,7 @@
       "executable": false
     },
     "src/core/features/submission-forms/ui/submission-questions.tsx": {
-      "sha256": "96e9b478c3182c4d8aa7bb805ff4b4c0148c3e5139d31b03c3fff98e540dbe50",
+      "sha256": "c2a935829afe7c9690ee59f31e2ece5554990723a840e08f9134785d31263c91",
       "executable": false
     },
     "src/core/features/surveys/archive.ts": {
@@ -8870,7 +8870,11 @@
       "executable": false
     },
     "tests/base/segments.test.ts": {
-      "sha256": "dd10a921878cf7a11e3a4f15aa0942854714b6016e93af8de6b896c14f56c300",
+      "sha256": "9c452b04947d1da14cfcefd6e0fc2f29771421a1b40b8f645aa4a7a8046461d8",
+      "executable": false
+    },
+    "tests/base/submission-forms-polls.test.ts": {
+      "sha256": "0043416aba0fafa2b470b58270ecf87d11db786548850d4d48c089586706ba6f",
       "executable": false
     },
     "tests/base/subscription-fixture.ts": {
@@ -8878,7 +8882,7 @@
       "executable": false
     },
     "tests/base/support.ts": {
-      "sha256": "6cc3e1d6dce121193127d5fd2927624009126efc7262c0b2628c976bf9c558da",
+      "sha256": "e757ea1109e67683120485c31cd45af87932c0ad68cef24f167bd6f4943030a7",
       "executable": false
     },
     "tests/base/triage-aging.test.ts": {
@@ -8886,7 +8890,7 @@
       "executable": false
     },
     "tests/base/upgrade.test.ts": {
-      "sha256": "e5db96bb788cb82eb430545a328191f503dd14cac7a2dbd2622fba3573995f87",
+      "sha256": "6442a6dac2f572d84e9c2185980e7caee3f696ed53c4b3cce377377f5c840313",
       "executable": false
     },
     "tests/base/uservoice-fixture.ts": {
@@ -9297,6 +9301,10 @@
       "sha256": "ff68d60c67bcaa866f94e56cff5721deefca1b0f9bb3ae77b416b9d28516cb66",
       "executable": false
     },
+    "tests/browser/submission-forms-polls.mjs": {
+      "sha256": "dec534d640b477d483061f176633f6e8eb49e8c528ac8252184dcdab0182afb4",
+      "executable": false
+    },
     "tests/browser/survey-capture.mjs": {
       "sha256": "96aee33c4960f62979492ff168900e7bbbc7ceea2d5fa5b57a25f18f2aa105fa",
       "executable": false
@@ -9566,7 +9574,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "d8db2050dc706da26dfbc5f2e72f190d4721efb76d60d9b66e78f5bf97d13b11",
+      "sha256": "47a42688f27f70b522c170fc9141c9998a0e1dbf683511b9ca045ee7aac165dc",
       "executable": false
     },
     "visual/01-landing.jpg": {

@@ -115,10 +115,22 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
+ await applyD1Migrations(env.DB,migrations.filter(migration=>migration.name<'0114'))
+ const formPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const formPreviousSnapshot=async()=> (await env.DB.batch(formPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const formPreviousRows=await formPreviousSnapshot()
+ const ledger = async () => (await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results
+ const previousLedger = await ledger()
  await applyD1Migrations(env.DB,migrations)
+ expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ const upgradedLedger = await ledger()
+ expect(upgradedLedger.slice(0,-1)).toEqual(previousLedger)
+ expect(upgradedLedger).toHaveLength(previousLedger.length+1)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  await applyD1Migrations(env.DB,migrations)
+ expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ expect(await ledger()).toEqual(upgradedLedger)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

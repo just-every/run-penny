@@ -1,4 +1,5 @@
-import { readAnswerFields, SubmissionQuestions } from '../../submission-forms/ui/submission-questions'
+import { SubmissionQuestions } from '../../submission-forms/ui/submission-questions'
+import { readAnswerFields } from '../../submission-forms/questions'
 import {SocialSignIn} from '../../auth/ui/social-signin'
 import {pendingRequesterToken} from '../../auth/requester-pending'
 import {hostRequesterName} from '@/core/features/auth/host-client'

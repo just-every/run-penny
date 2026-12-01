@@ -75,3 +75,22 @@ export function validAnswer(question: Question, value: Answer): boolean {
   case 'multiple': return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(option => question.choices.includes(option))
  }
 }
+
+function readAnswer(data: FormData, question: Question): Answer | undefined {
+ if (question.type === 'multiple') {
+  const values = data.getAll(question.id).map(String)
+  return values.length ? values : undefined
+ }
+ const value = String(data.get(question.id) ?? '').trim()
+ if (!value) return undefined
+ return question.type === 'number' || question.type === 'rating' ? Number(value) : value
+}
+
+export function readAnswerFields(data: FormData, questions: readonly Question[]): Answers {
+ const answers: Answers = {}
+ for (const question of questions) {
+  const value = readAnswer(data, question)
+  if (value !== undefined) answers[question.id] = value
+ }
+ return visibleAnswers(questions, answers)
+}
