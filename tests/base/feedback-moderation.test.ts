@@ -19,7 +19,7 @@ it.each([
   await reset()
   const migrations = inject('migrations')
   const moderationMigration = migrations.find(migration => migration.name.startsWith('0116_'))!
-  await applyD1Migrations(env.DB, migrations.filter(migration => migration !== moderationMigration))
+  await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < moderationMigration.name))
   const time = new Date().toISOString()
   await env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('previous','previous','Previous board','public',0,?,?)").bind(time,time).run()
   await env.DB.prepare(`INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at)
