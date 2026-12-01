@@ -1,7 +1,8 @@
 # Product archive and guarded recovery
 
-Native operators can download the complete bounded product archive and separate
-erasure journal over authenticated HTTPS. Restore, erasure preview, erasure,
+The installation owner can download the complete bounded product archive over
+authenticated HTTPS. Operators can download the separate erasure journal.
+Restore, erasure preview, erasure,
 resume and cancel use the same maintenance and custody fences locally and
 hosted. Every mutation requires a current native operator session, an explicit
 Origin matching the configured APP_ORIGIN, and a request URL at that exact
@@ -10,8 +11,8 @@ and every API route independently require native operator authority. Downloads
 use private/no-store headers.
 
 The Data screen, local and hosted alike, does every step in the browser with your
-signed-in session: download a backup (one file holding the archive and its
-journal), restore one into an empty workspace, erase a person, request, evidence
+signed-in session. The owner can download a backup containing the archive and
+its journal. Operators can restore a backup into an empty workspace, erase a person, request, evidence
 item or account chosen by name after reviewing everything it removes, and move
 saved Canny or UserVoice feedback in. No session file, copied cookie or command
 is needed there, including when something stops. The `data:*` commands below are

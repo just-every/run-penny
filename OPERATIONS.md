@@ -447,7 +447,7 @@ Choose **Shared with operators** to let current operators of the installation
 open the same link. Opening a view starts at the first page and reads the
 current matching records. Applying filters again opens an ad hoc list.
 
-Product archives retain the view definitions and creator references. A restored
+Owner-only product backups retain the view definitions and creator references. A restored
 view still requires current operator authority, and a private view still
 requires its creator. Reviewed operator erasure removes that operator's private
 views and records tombstones. Shared views keep anonymous creator attribution

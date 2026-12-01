@@ -1,6 +1,6 @@
 /** The server runner's progress for the operation holding the workspace (data/runner/status.ts). */
 export type Progress = { stage: 'records' | 'imports' | 'files' | 'restore'; state: 'working' | 'retrying' | 'waiting' | 'stopped'; steps: number; reason: string | null; canCancel: boolean; needsBackup: boolean }
-export type Overview = { hosted:boolean;canExport?:boolean;ownExport?:{jobId:string|null;phase:string|null;completed:number}|null; targets: { table: string; id: string; label: string }[]; operation: { id: string; kind: string; status: string; progress: Progress | null } | null; recent: { id: string; kind: string; result: 'complete' | 'aborted'; reason: string | null; finishedAt: number } | null }
+export type Overview = { hosted:boolean;canBackup?:boolean;canExport?:boolean;ownExport?:{jobId:string|null;phase:string|null;completed:number}|null; targets: { table: string; id: string; label: string }[]; operation: { id: string; kind: string; status: string; progress: Progress | null } | null; recent: { id: string; kind: string; result: 'complete' | 'aborted'; reason: string | null; finishedAt: number } | null }
 export type BlockedCopy = { table: string; key: string; columns: string[]; action?: string; occurredAt?: string; resolvable?: true; values?: Record<string, { current: string; redacted: string }>; label?: string | null; href?: string | null }
 export type AuditChoices = Record<string, 'unrelated' | 'clear'>
 export type CopyChoice = { resolution: 'redact' | 'rename'; values?: Record<string, string> }

@@ -71,6 +71,8 @@ it('[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid nativ
   })
   expect(await json(openView(shared) + '&page=2', peer)).toMatchObject({ items: [], total: 1, page: 2 })
   expect(await json(openView(privateId), peer, undefined, 404)).toEqual({ error: 'not_found' })
+  expect(await json('/api/operator/data/overview', peer)).toMatchObject({ canBackup: false, canExport: false })
+  expect(await json('/api/operator/data/export', peer, undefined, 403)).toEqual({ error: 'forbidden' })
   expect(await json(`/api/operator/evidence?view=${shared}`, peer, undefined, 404)).toEqual({ error: 'not_found' })
 
   const valid = { name: 'New view', visibility: 'private', filters: { q: 'Roadmap' } }

@@ -65,11 +65,11 @@ export function DataPage() {
       {operation?.progress ? <ProgressCard operation={operation} actions={actions} onResume={() => void resume(operation.id)} onCancel={() => void cancel(operation.id, operation.kind)}/>
         : operation?.kind === 'export' && !overview.ownExport ? <article className={card}><h2 className={heading}>Backup in progress</h2><p className={lede}>A backup of this workspace is being prepared. Other data actions wait until it is finished.</p></article> : null}
       {!operation && !busy && overview.recent && (!started || overview.recent.id === started) ? <OutcomeCard recent={overview.recent} busy={busy} onSaveJournal={() => void saveJournal()}/> : null}
-      <article className={card}><h2 className={heading}>Back up this workspace</h2><p className={lede}>One private file contains the archive and its erasure journal. Restore it here or into another Penny.</p><button className={buttonClass + ' mt-4'} disabled={unavailable} onClick={() => void perform('Preparing your private backup…', async () => {
+      {overview.canBackup ? <article className={card}><h2 className={heading}>Back up this workspace</h2><p className={lede}>One private file contains the archive and its erasure journal. Restore it here or into another Penny.</p><button className={buttonClass + ' mt-4'} disabled={unavailable} onClick={() => void perform('Preparing your private backup…', async () => {
         await downloadPrivate('export', 'penny-data-bundle.json'); setStatus({ kind: 'success', text: 'Backup ready to save. Keep the file private.' })
       })}>{busy && status?.text === 'Preparing your private backup…' ? 'Preparing backup…' : 'Download backup'}</button>
         <details className="group mt-4 text-sm text-penny-muted"><summary className={disclosureChevronClass}>Backup limits and journal</summary><p className="mt-2 leading-6">One backup holds up to 2,000 records, 4 MiB of record data and 20 MiB of original files. The erasure journal lists who was erased, without their data, so an older backup can never bring them back.</p><button className={secondaryButtonClass + ' mt-3'} disabled={busy} onClick={() => void saveJournal()}>Download current journal separately</button></details>
-      </article>
+      </article> : null}
       {overview.hosted && overview.canExport ? <HostedExport disabled={!!operation} interrupted={overview.ownExport && operation ? { operationId: operation.id, status: operation.status, ...overview.ownExport } : null} onSettled={retry}/> : null}
       <RestoreCard actions={actions} pendingRestore={operation?.kind === 'restore' && operation.progress?.needsBackup ? operation.id : null} locked={!!operation} onRestored={async receipt => {
         if (receipt.status === 'complete') setRestored(true)
