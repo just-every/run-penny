@@ -7,16 +7,19 @@ import {OperatorResourceFailure,OperatorResourceLoading,OperatorResourceNotFound
 import {WorkspaceLink} from '@/core/features/workspace/ui/workspace-link'
 import {paperCardClass,disclosureSummaryClass,textLinkClass} from '@/core/ui/app/classes'
 import {ViewEditor} from './view-editor'
+import {ScorecardSection} from './scorecard-section'
 import type {SavedView,ViewResult} from './repository'
 import type {EvaluatedRow,ViewInput} from './formulas'
 import {inputLabels} from './labels'
 export function PrioritisationPage(){
- const selected=new URLSearchParams(useLocation().searchStr).get('view')
+ const query=new URLSearchParams(useLocation().searchStr)
+ const selected=query.get('view')
  const [views,reload]=useOperatorResource<SavedView[]>('/api/operator/prioritisation')
  return <><OperatorPageHeader eyebrow="Prioritisation" title="Compare demand with every input in view." art={null}>Save a private or shared comparison of requests and features. A formula sorts this view only; decisions and public statuses stay separate.</OperatorPageHeader>
  <div className="space-y-6"><section className={`${paperCardClass} p-5`} aria-label="Saved comparisons"><h2 className="text-xl font-bold">Saved comparisons</h2>{views.kind==='loading'?<OperatorResourceLoading label="Loading comparisons…"/>:views.kind==='session_expired'?<OperatorSessionExpired/>:views.kind!=='ready'?<OperatorResourceFailure title="Could not load comparisons." onRetry={reload}/>:<><ul className="mt-4 space-y-3">{views.data.map(saved=><li key={saved.id} className="break-words"><WorkspaceLink className={textLinkClass} href={`/app/prioritisation?view=${saved.id}`}>{saved.view.name}</WorkspaceLink><span className="ml-2 text-sm text-penny-muted">{saved.view.shared?'Shared':'Private'}{saved.owned?' · Yours':''}</span></li>)}</ul></>}
  <FoldOpenWhenEmpty empty={views.kind==='ready'&&!views.data.length} className="group mt-5" summary={<summary className={disclosureSummaryClass}>Create comparison</summary>}><div className="mt-3"><ViewEditor onSaved={reload}/></div></FoldOpenWhenEmpty></section>
- {selected?<SelectedView key={selected} id={selected} onSaved={reload}/>:null}</div></>
+ {selected?<SelectedView key={selected} id={selected} onSaved={reload}/>:null}
+ <ScorecardSection selected={query.get('scorecard')}/></div></>
 }
 function SelectedView({id,onSaved}:{id:string;onSaved:()=>void}){
  const [result,reload]=useOperatorResource<ViewResult>(`/api/operator/prioritisation/${id}`),[limit,setLimit]=useState(25)

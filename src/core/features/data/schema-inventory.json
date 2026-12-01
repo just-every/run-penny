@@ -3697,5 +3697,35 @@
       "created_at",
       "updated_at"
     ]
+  },
+  "penny_scorecards": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "entity"
+    ]
+  },
+  "penny_scorecard_versions": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "scorecard_id",
+      "revision",
+      "name",
+      "criteria_json",
+      "created_at"
+    ]
+  },
+  "penny_scorecard_scores": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "version_id",
+      "request_id",
+      "feature_id",
+      "operator_id",
+      "ratings_json",
+      "updated_at"
+    ]
   }
 }

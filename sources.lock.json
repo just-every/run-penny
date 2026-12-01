@@ -4169,6 +4169,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0114_prioritisation_scorecards.sql": {
+      "sha256": "8c9ca93326caaa6f064609c327a5cd15879869e72520af435c9aaedbb623a575",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "9c38e14d22b4ff12a1cb89f95f302da25048fc76a21e05cb94c84556002a171d",
       "executable": false
@@ -5442,7 +5446,7 @@
       "executable": false
     },
     "src/core/features/data/erasure-dependencies.ts": {
-      "sha256": "8a094693f8c9b18dec14475400613b94d2068bd62ac43b8e2f99f137d8d68a94",
+      "sha256": "83701929aac4460cfb18149466f8feeb0cdb4b3ed4f618c9e7b8ec06b5b7092c",
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
@@ -5530,7 +5534,7 @@
       "executable": false
     },
     "src/core/features/data/schema-inventory.json": {
-      "sha256": "1d5d16b11c2f2daece8714f2cf6272d2f0ef5fea3bfc0b165297f8a669a13cf5",
+      "sha256": "385455499b6cddfabadfb8e555d0d9f15b04b6f08cb5be683e77e25f09c5d63c",
       "executable": false
     },
     "src/core/features/data/ui/audit-copy-choices.tsx": {
@@ -6990,7 +6994,7 @@
       "executable": false
     },
     "src/core/features/prioritisation/page.tsx": {
-      "sha256": "dc0d5c23a0bba0cdf12eb41ba975899ed6b7f10a2b7a16fcacfc42702657529e",
+      "sha256": "da5cd13014bfde202599e37c079dd17e1cdaf23a93fac32f70d790cf5b3d527c",
       "executable": false
     },
     "src/core/features/prioritisation/repository.ts": {
@@ -6998,11 +7002,39 @@
       "executable": false
     },
     "src/core/features/prioritisation/routes.ts": {
-      "sha256": "eb91b4dc262fad781d9c2895256cc93bd3d5f4e474d43d706f33c635ff0f6e2a",
+      "sha256": "5d3d3ce751dfb54e9d4067221ba76911592419f1af87453ac59a526d62cceed0",
       "executable": false
     },
     "src/core/features/prioritisation/rows.ts": {
-      "sha256": "2973233cbdd4746d6959cb2f603846ce90192a911a9dfdd60824bdfa70f60e99",
+      "sha256": "4f89038674a10338c3561bb915956623dcff587d380ab6fd279b088346f59e95",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-editor.tsx": {
+      "sha256": "46fac5284af862b683382e9d29b6a8b428aa9fd1cfc8c2e28a2f2db7346b975b",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-idea.tsx": {
+      "sha256": "9acdd91ed7299aa2944c3cafd3e74a99353218c427a0b9e8e97468ff7e6786aa",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-model.ts": {
+      "sha256": "606364c7e6e507ce3efe2bbcac74f22626b078decc2c74299d4b593a2a2bb0ec",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-ranking.ts": {
+      "sha256": "48de7c69337335daec4fb05065578c44e954179f4727d1f54b1dd95a97b31429",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-repository.ts": {
+      "sha256": "008ddb0a162d8a63382b30a762a29be4b51c19b642c5df8f7cba9e2d76d84481",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-routes.ts": {
+      "sha256": "1a892c662f15f6cc9d1cb73b3570f26b552faf7ca512ae040bb5d4db5d78d2fc",
+      "executable": false
+    },
+    "src/core/features/prioritisation/scorecard-section.tsx": {
+      "sha256": "e1e8ff8629cf982869db57d10dac5245279423f7c5a1561d6bc1b98dedaba528",
       "executable": false
     },
     "src/core/features/prioritisation/view-editor.tsx": {
@@ -7670,7 +7702,7 @@
       "executable": false
     },
     "src/core/features/segments/repository.ts": {
-      "sha256": "55350252e50ae4d66846e833092c84add080e4ddb0d212d66e1683ea8b81b5cc",
+      "sha256": "4f1d7c79c2b55c69ff783cecff64de67516b6a914d4db20cafde2e6942addc06",
       "executable": false
     },
     "src/core/features/segments/routes.ts": {

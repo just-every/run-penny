@@ -3,17 +3,20 @@ import { createUlid } from '@/core/shared/ulid'
 import { audit } from '../decisions/write-support'
 import type { SegmentInput } from './input'
 
-interface StoredSegment { id: string; name: string; internal_owner_id: string }
+export interface StoredSegment { id: string; name: string; internal_owner_id: string }
 export interface SavedSegment { id: string; name: string; rule: SegmentInput['rule'] }
 const currentOwner = "EXISTS(SELECT 1 FROM operators p JOIN oa_operators o ON lower(o.email)=lower(p.email) WHERE p.id=? AND o.status='active')"
-const decode = (row: StoredSegment): SavedSegment => ({
+export const decodeSegment = (row: StoredSegment): SavedSegment => ({
  id: row.id, name: row.name,
  rule: { attribute: 'internalOwnerId', operator: 'equals', value: row.internal_owner_id },
 })
 
+export function listSegmentStatement(db: D1Database) {
+ return db.prepare('SELECT id,name,internal_owner_id FROM penny_segments ORDER BY name,id')
+}
 export async function listSegments(db: D1Database): Promise<SavedSegment[]> {
- const rows = await db.prepare('SELECT id,name,internal_owner_id FROM penny_segments ORDER BY name,id').all<StoredSegment>()
- return rows.results.map(decode)
+ const rows = await listSegmentStatement(db).all<StoredSegment>()
+ return rows.results.map(decodeSegment)
 }
 
 export async function readSegment(db: D1Database, id: string) {
@@ -25,7 +28,7 @@ export async function readSegment(db: D1Database, id: string) {
  ])
  const row = rules.results[0]
  if (!row) throw new MutationError(404, 'Segment not found.')
- return { ...decode(row), accountIds: members.results.map(member => member.account_id) }
+ return { ...decodeSegment(row), accountIds: members.results.map(member => member.account_id) }
 }
 
 export async function saveSegment(db: D1Database, id: string | null, input: SegmentInput, actor: string, now: string) {
