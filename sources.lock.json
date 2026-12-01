@@ -3494,7 +3494,7 @@
       "executable": false
     },
     "docs/CUSTOMISE.md": {
-      "sha256": "26dc3f32d9662d86810468d30f7da3c7d2e2c3a6ccbe6296852e64ef408efd2d",
+      "sha256": "a3e9af5e5e8193ea21e36f9d521e89ae40a8dd26140f44de964311128a7eb42a",
       "executable": false
     },
     "docs/data-foundation.md": {
@@ -9210,7 +9210,7 @@
       "executable": false
     },
     "tests/browser/requester-board.mjs": {
-      "sha256": "76a10fa199f885183af00c0f47d1c9513e1952e592d32967576248c227739c55",
+      "sha256": "13e2857aae655666a9819ec95928f1bd3ae30eb93ff7f451c15619df5ba83d79",
       "executable": false
     },
     "tests/browser/requester-comment-edit.mjs": {

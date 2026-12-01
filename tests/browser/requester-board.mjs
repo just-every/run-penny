@@ -32,6 +32,7 @@ try{
   await page.getByLabel('Title',{exact:true}).fill(`Scheduled exports ${width} ${unique}`)
   await page.getByLabel('Problem description',{exact:true}).fill('We need a scheduled export for the monthly accountant handoff.')
   await page.locator('select[name=board]').selectOption(board)
+  await shot(page,'submission-form',width)
   await page.getByRole('button',{name:'Send for review',exact:true}).click()
   await page.getByRole('heading',{name:'Feedback is awaiting review'}).waitFor()
   await expect(guidanceOn(page)).toHaveCount(0)
