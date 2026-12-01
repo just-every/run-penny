@@ -20,8 +20,9 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
  if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(input.namespace) || !input.files.length || input.files.length > 30) throw new NativeError('feedback_source_invalid',400)
  const productboard = input.files.some(file => file.version.startsWith('productboard-'))
  if (productboard && (input.boards || input.boardPolicies || input.roadmap || input.internalStatuses)) throw new FeedbackSourceError('Productboard uses its own private import board.', [])
+ const files = productboard ? input.files.toSorted((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)) : input.files
  const names = new Set<string>()
- for (const file of input.files) {
+ for (const file of files) {
   if (!feedbackKinds.includes(file.kind) || names.has(file.name) || !/^[a-zA-Z0-9_. -]{1,100}$/.test(file.name)) throw new NativeError('feedback_file_invalid',400)
   if (productboard && ['penny-productboard-mapping.json', 'penny-mapping.json'].includes(file.name)) throw new FeedbackSourceError('Rename the file. Penny reserves this filename for import metadata.', [])
   names.add(file.name)

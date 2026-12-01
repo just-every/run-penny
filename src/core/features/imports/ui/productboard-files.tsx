@@ -31,21 +31,18 @@ export function ProductboardFiles({ version, disabled, onSource }: {
   const [files, setFiles] = useState<Partial<Record<ProductboardKind, File[]>>>({})
   const [error, setError] = useState('')
   const csv = version === 'productboard-csv'
+  const selected = Object.entries(files).flatMap(([kind, entries]) => entries.map(file => ({ kind: kind as ProductboardKind, file })))
+  const duplicateNames = new Set(selected.map(({ file }) => safeName(file.name))).size !== selected.length
+  const overLimit = selected.length > 30 || selected.some(({ file }) => file.size > importBounds.bytes)
+    || selected.reduce((total, { file }) => total + file.size, 0) > importBounds.sourceBytes
+  const fileProblem = duplicateNames ? 'Each saved file needs a distinct filename.'
+    : overLimit ? 'Choose up to 30 files within the saved-feedback size limits.' : ''
   useEffect(() => {
     const namespace = workspace.trim().toLowerCase()
     if (!/^[a-z0-9][a-z0-9_.-]{0,66}$/.test(namespace)) return
     const selected = Object.entries(files).flatMap(([kind, entries]) => entries.map(file => ({ kind: kind as ProductboardKind, file })))
     if (!selected.length) return
-    const names = new Set(selected.map(({ file }) => safeName(file.name)))
-    if (names.size !== selected.length) {
-      setError('Each saved file needs a distinct filename.')
-      return
-    }
-    if (selected.length > 30 || selected.some(({ file }) => file.size > importBounds.bytes)
-        || selected.reduce((total, { file }) => total + file.size, 0) > importBounds.sourceBytes) {
-      setError('Choose up to 30 files within the saved-feedback size limits.')
-      return
-    }
+    if (fileProblem) return
     let current = true
     void Promise.all(selected.map(async ({ file, kind }) => ({
       kind, name: safeName(file.name), version: /\.csv$/i.test(file.name) ? 'productboard-csv' as const : 'productboard-api-v1' as const,
@@ -54,7 +51,7 @@ export function ProductboardFiles({ version, disabled, onSource }: {
       if (current) onSource({ namespace: 'productboard.' + namespace, files, statuses: {} })
     }, () => { if (current) setError('One of the saved files could not be read.') })
     return () => { current = false }
-  }, [workspace, files, onSource])
+  }, [workspace, files, fileProblem, onSource])
 
   function invalidate() {
     onSource(null)
@@ -76,6 +73,6 @@ export function ProductboardFiles({ version, disabled, onSource }: {
           }}/>
       </label>)}
     </div>
-    {error ? <p role="alert" className="text-sm font-semibold text-penny-danger">{error}</p> : null}
+    {error || fileProblem ? <p role="alert" className="text-sm font-semibold text-penny-danger">{error || fileProblem}</p> : null}
   </div>
 }

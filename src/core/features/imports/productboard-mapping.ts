@@ -23,12 +23,13 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
   const id = (kind: string, key: string) => stableFeedbackId(source.options.namespace, 'productboard-' + kind, key)
   const records = new Map(source.records.map(record => [JSON.stringify([record.kind, record.sourceId]), record]))
   const aliases = new Map<string, Set<string>>()
-  for (const record of source.records.filter(record => record.kind === 'productboard-features')) {
+  for (const record of source.records) {
     const alias = asObject(record.payload).alternateId
     if (typeof alias !== 'string' || !alias) continue
-    const keys = aliases.get(alias) ?? new Set<string>()
+    const aliasKey = JSON.stringify([record.kind, alias])
+    const keys = aliases.get(aliasKey) ?? new Set<string>()
     keys.add(record.sourceId)
-    aliases.set(alias, keys)
+    aliases.set(aliasKey, keys)
   }
   const relationships: Record<string, Record<string, string>> = {
     'productboard-components': { parentId: 'products' },
@@ -51,16 +52,17 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
       if (record.kind === 'productboard-notes' && !payload.userId) continue
       const value = payload[field]
       const key = typeof value === 'string' ? value : null
-      const explicit = key !== null && records.has(JSON.stringify(['productboard-' + kind, key]))
-      const alternatives = kind === 'features' && key !== null ? aliases.get(key) : undefined
-      const ambiguous = alternatives && (alternatives.size > 1 || explicit && !alternatives.has(key!))
+      const referenceKey = JSON.stringify(['productboard-' + kind, key])
+      const explicit = key !== null && records.has(referenceKey)
+      const alternatives = aliases.get(referenceKey)
+      const ambiguous = key !== null && alternatives && (alternatives.size > 1 || explicit && !alternatives.has(key))
       const target = ambiguous ? undefined : explicit ? key : alternatives?.values().next().value
       if (target) targets[field] = target
       else {
         invalid.add(identity)
         source.diagnostics.push({
           severity: 'error', code: 'UNRESOLVED_REFERENCE', kind: record.kind, sourceId: record.sourceId,
-          field, message: key ? (ambiguous ? key + ' (ambiguous feature ID)' : key) : '(missing source ID)',
+          field, message: key ? (ambiguous ? key + ' (ambiguous source ID)' : key) : '(missing source ID)',
         })
       }
     }
@@ -112,13 +114,13 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
         )
         break
       case 'products':
-        rows.push(nativeRow('penny_products', { id: target, name: sourceText(p.name, 'product name', 200), ...time }))
+        rows.push(nativeRow('penny_products', { id: target, name: sourceText(p.name, 'product name', 160), ...time }))
         break
       case 'components':
-        rows.push(nativeRow('penny_components', { id: target, product_id: id('products', targets.parentId), name: sourceText(p.name, 'component name', 200), ...time }))
+        rows.push(nativeRow('penny_components', { id: target, product_id: id('products', targets.parentId), name: sourceText(p.name, 'component name', 160), ...time }))
         break
       case 'features': {
-        rows.push(nativeRow('penny_features', { id: target, component_id: id('components', targets.parentId), name: sourceText(p.name, 'feature name', 200), ...time }))
+        rows.push(nativeRow('penny_features', { id: target, component_id: id('components', targets.parentId), name: sourceText(p.name, 'feature name', 160), ...time }))
         const state = typeof p.status === 'string' && Object.hasOwn(source.options.statuses, p.status) ? source.options.statuses[p.status] : undefined
         if (p.status !== null && !state) unmapped.push({ field: String(p.statusField), reason: 'No reviewed status mapping. The imported request starts open.' })
         request(id('feature-request', key), target, state)

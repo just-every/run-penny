@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "14592c7e4898ce3156d7862bf92bfb4a6e76ef8e9e3ab27434a1ef7738ed0f22",
+      "sha256": "25216931b6a4582c3a420965415c21b6076c30f40a925f98c841e3aa2754f8a1",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3506,7 +3506,7 @@
       "executable": false
     },
     "docs/DATA.md": {
-      "sha256": "b6a897694b2eb65b75c5486d2bd073a9c4d62674e4264e49a46ea2878be210f9",
+      "sha256": "818e2c4de7f333a0332d892638a29a027fadc5ae95a44bda7e6b0f1f36a33ce3",
       "executable": false
     },
     "docs/decision-loop-acceptance.md": {
@@ -5450,7 +5450,7 @@
       "executable": false
     },
     "src/core/features/data/erasure-native.ts": {
-      "sha256": "1363611dd43cdb6d5af6ad932b16df29d7ca26ebdc208bc7ff79dd561bd83919",
+      "sha256": "76aead0fb58b649d1136f90ed116a773efae0f73ecfbf196eb7a9de49e639af4",
       "executable": false
     },
     "src/core/features/data/erasure-read.ts": {
@@ -6210,15 +6210,15 @@
       "executable": false
     },
     "src/core/features/imports/productboard-format.ts": {
-      "sha256": "1a6f763006170340e4d17a5764d4095a5f8c83b7875922228f754d79508c3a04",
+      "sha256": "e943d298ac01303b3b13fab8d4b6fe23d767ecbcedea65c40ceb036916e45b25",
       "executable": false
     },
     "src/core/features/imports/productboard-mapping.ts": {
-      "sha256": "dea4590bf2a7ba52faaa96d0ceabce1760b8b62881b744397bc157b752ee2582",
+      "sha256": "fbd81c70d257f1662aac2fe2cc523a770db78bc766a684697b8e70ab6fb1b3e6",
       "executable": false
     },
     "src/core/features/imports/productboard-source.ts": {
-      "sha256": "f03e18e846ad76af49cea80d6962cca2f938faefd454fc2147e7620edb4b99fd",
+      "sha256": "3e6c6398f935327efc08549f180ee1ca30a274963e7e7503c4efd66a4b92f4d4",
       "executable": false
     },
     "src/core/features/imports/receipt-read.ts": {
@@ -6250,7 +6250,7 @@
       "executable": false
     },
     "src/core/features/imports/source.ts": {
-      "sha256": "4681b4458569be1a483879c1b5cb23e994960d92dea56502e8595806733e725f",
+      "sha256": "89e6ce1bb472d25fe37f8561415cc3e564afdb16f001dad2d45f6bb170a32d6e",
       "executable": false
     },
     "src/core/features/imports/status-roadmap-policy.ts": {
@@ -6270,15 +6270,15 @@
       "executable": false
     },
     "src/core/features/imports/ui/import-panel.tsx": {
-      "sha256": "1bba885fa2135d1d023e16f28fade8cc3644ee933abd9685662f3ccdfc95742e",
+      "sha256": "2b194e267c6de248532065679f0917424049d59a871fbf763149f27d1b7830c3",
       "executable": false
     },
     "src/core/features/imports/ui/productboard-files.tsx": {
-      "sha256": "0fbccb2dc2dfd5771e04bbeff6f7bb33f2f507805e19bb0b67e4bfb2d7c35c87",
+      "sha256": "f58b464f5cef5568d4bfd26bfd4830dfb3e999f46ff1686943b9730099c54eb9",
       "executable": false
     },
     "src/core/features/imports/ui/receipt-panel.tsx": {
-      "sha256": "bee7844b65f81b7ab1eb4ed00594e19d3ddcdea078a8ab3190506ae7cd02aad1",
+      "sha256": "4cec74c285c9b6b48eb2849129f22ef837edfe44fc231047625267220370c8ec",
       "executable": false
     },
     "src/core/features/imports/ui/source-builder.tsx": {
@@ -8570,7 +8570,7 @@
       "executable": false
     },
     "tests/base/import-productboard.test.ts": {
-      "sha256": "5ea9fffe0e9bb01b273c7755c8e82da3578b287e6182182128f257b4eeb2d29b",
+      "sha256": "47d8deba73e1e8877fa2f453e6f6637201026e92000fc29e2fccdb7d9a90dbe3",
       "executable": false
     },
     "tests/base/import-roadmap.test.ts": {
@@ -8722,7 +8722,7 @@
       "executable": false
     },
     "tests/base/product-hierarchy.test.ts": {
-      "sha256": "be1349edf80462589a183e1bc53edcbfdb1a32eb382e6b8ce755231e77e72a8e",
+      "sha256": "12cb02892e13f54d25a23f40a4f7ec954e936b82f2b62cabcfd31ff1b446f744",
       "executable": false
     },
     "tests/base/provider-messages.ts": {
@@ -8994,7 +8994,7 @@
       "executable": false
     },
     "tests/browser/import-productboard.mjs": {
-      "sha256": "c43d0a82ab103f746ca1bd6102a21a058aef888b44b0c4f8582c6a33e8fb3dc1",
+      "sha256": "4cfc5610bf84ce38642fc39a8e6b5dfb3e1440b75e52980080f337ef9a1e2ae8",
       "executable": false
     },
     "tests/browser/import-roadmap.mjs": {
@@ -9406,7 +9406,7 @@
       "executable": false
     },
     "tests/fixtures/imports/productboard/hierarchy.csv": {
-      "sha256": "a1242710d974d11862e97bcd8d0295d8b2991c91e31ee24c6e6a97899042c073",
+      "sha256": "d2db84516c8d6eb4c05816f897c1984d05f969c611de18ea7351ef71d8a9ef03",
       "executable": false
     },
     "tests/fixtures/imports/productboard/notes.csv": {

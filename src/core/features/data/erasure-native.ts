@@ -77,6 +77,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
   // A request and the evidence it was submitted or imported as are one person's
   // words: erasing either erases both. Evidence anyone else gave, linked to the
   // request, is theirs and stays.
+  // A Productboard link connects separately sourced evidence and requests.
   const imported=(request:Row,evidence:Row)=>(data.feedback_import_records??[]).some(record=>{const keys=String(record.row_keys_json);return record.target_kind!=='productboard-note-links'&&keys.includes(JSON.stringify(request.id))&&keys.includes(JSON.stringify(evidence.id))})
   const submitted=(request:Row|undefined,evidence:Row|undefined)=>!!request&&!!evidence&&(evidence.source_type==='portal_request'&&evidence.requester_id!==null&&evidence.requester_id===request.author_requester_id||imported(request,evidence))
   for(const link of evidenceLinks)if(selected.requests.some(row=>row.id===link.request_id)){

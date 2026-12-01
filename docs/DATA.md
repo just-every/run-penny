@@ -76,8 +76,8 @@ product's parent blank. A component points to its product and a feature to its
 component. Include `description` and `status` when available. If the download
 uses different headings or leaves out the products, prepare a copy with these
 headings and include the missing product rows with their original IDs and dates.
-When Productboard provides both a UUID and numeric ID on feature rows, keep both
-columns so links in the notes export can use either.
+When Productboard provides both a UUID and numeric ID on hierarchy rows, keep
+both columns so parent and note links can use either.
 
 Choose the feedback CSV using its original `uuid` or `id`, `created_at`,
 `note_title`, `note_text` and `feature_id` headings. When the same feedback

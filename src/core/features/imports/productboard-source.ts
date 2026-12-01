@@ -62,14 +62,16 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
     const value = row[key]
     if (value === undefined || value === null || typeof value === 'string' || typeof value === 'number') return pick(key)
     const parent = asObject(value)
+    if (types.length && typeof parent.type === 'string' && !types.includes(parent.type)) return undefined
     const type = types.find(type => parent[type] !== undefined)
     const parentFields = type ? asObject(parent[type]) : parent
     if (parentFields.id === undefined) return undefined
     nested.add(type ? key + '.' + type + '.id' : key + '.id')
+    if (types.length && typeof parent.type === 'string') nested.add(key + '.type')
     return parentFields.id
   }
   const kind = csv ? csvKind(file, row) : file.kind
-  const id = sourceId(pick(...(csv ? ['uuid', 'ID', 'id', 'UUID'] : ['id'])))
+  const id = sourceId(pick(...(csv ? ['uuid', 'UUID', 'id', 'ID'] : ['id'])))
   if (file.kind === 'productboard-hierarchy') pick('type', 'Type')
   const created = pick(...(csv ? ['created_at', 'Created at', 'Created At', 'Created'] : ['createdAt', 'created_at']))
   const updated = pick(...(csv ? ['last_updated_at', 'updated_at', 'Updated at', 'Updated At', 'Updated'] : ['updatedAt', 'updated_at']))
@@ -90,7 +92,7 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
     case 'productboard-features': {
       payload.name = name() ?? null
       payload.description = description() ?? null
-      payload.parentId = optionalId(csv ? pick('component_id', 'parent_id', 'Parent ID', 'Component ID') : relation('parent', 'component', 'product', 'feature') ?? relation('component'))
+      payload.parentId = optionalId(csv ? pick('component_id', 'parent_id', 'Parent ID', 'Component ID') : relation('parent', 'component') ?? relation('component'))
       const status = csv ? pick('status', 'Status') : row.status
       if (!csv && typeof status === 'object' && status !== null && !Array.isArray(status)) {
         if (typeof status.name === 'string') nested.add('status.name')
@@ -101,9 +103,6 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
         payload.status = status ?? null
         payload.statusField = csv && !used.has('status') ? 'Status' : 'status'
       }
-      // A complete feature export and the linked-notes CSV can use different
-      // ID columns. Keep the explicitly supplied alternate ID as a reference.
-      if (csv && used.has('uuid')) payload.alternateId = pick('id') ?? null
       break
     }
     case 'productboard-users':
@@ -152,6 +151,11 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
     default:
       throw new Error('Choose a Productboard export type.')
   }
+  // Productboard's exports can use either the UUID or a numeric ID for a
+  // hierarchy reference. Match the alternate only when both were supplied.
+  if (csv && ['productboard-products', 'productboard-components', 'productboard-features'].includes(kind)
+      && (used.has('uuid') || used.has('UUID'))) payload.alternateId = optionalId(pick('id', 'ID'))
+
   const listOmissions = (value: Fields, prefix = ''): void => {
     for (const [key, item] of Object.entries(value)) {
       const path = prefix + key

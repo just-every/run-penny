@@ -32,7 +32,7 @@ it('[PRIO-001] populated upgrade, linked feature rollups, move custody and priva
  await json(`/api/operator/hierarchy/feature/${feature.id}/link`,{kind:'roadmap',targetId:item,linked:true},'PUT')
  const hierarchy=()=>json<Hierarchy>('/api/operator/hierarchy')
  const populated=await hierarchy()
- const nativeRevision=()=>env.DB.prepare('SELECT revision FROM feedback_import_native_revision WHERE singleton=1').first<number>()
+ const nativeRevision=()=>env.DB.prepare('SELECT revision FROM feedback_import_native_revision WHERE singleton=1').first<number>('revision')
  const revisionBeforeUpgrade=await nativeRevision()
  for(let run=0;run<2;run++){
   await applyD1Migrations(env.DB,inject('migrations'))

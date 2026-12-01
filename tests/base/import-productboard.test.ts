@@ -52,7 +52,7 @@ function fixture(format: 'CSV' | 'saved API'): SavedFeedbackInput {
   ]
   return { namespace: 'productboard.northwind', statuses: { 'In discovery': 'under_review' }, files }
 }
-const count = (table: string) => env.DB.prepare('SELECT count(*) FROM ' + table).first<number>()
+const count = (table: string) => env.DB.prepare('SELECT count(*) n FROM ' + table).first<number>('n')
 async function json<T>(path: string, headers: Record<string, string>): Promise<T> {
   const response = await call(path, undefined, headers)
   expect(response.status, await response.clone().text()).toBe(200)
@@ -61,7 +61,8 @@ async function json<T>(path: string, headers: Record<string, string>): Promise<T
 
 it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and undoes Productboard %s', async format => {
   const operator = await owner(), input = fixture(format)
-  const beforeMail = await Promise.all(['notification_outbox', 'requester_update_permissions', 'requester_addresses'].map(count))
+  const effectTables = ['notification_outbox', 'notification_intents', 'requester_update_permissions', 'requester_addresses']
+  const beforeMail = await Promise.all(effectTables.map(count))
   expect((await call(importPath + '/preview', input)).status).toBe(401)
   expect((await call(importPath + '/preview', input, { ...operator, Origin: 'https://elsewhere.test' })).status).toBe(403)
   const plan = await preview(input, operator)
@@ -102,12 +103,12 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   const receipt = await json<FeedbackReceipt>(importPath + '/jobs/' + job.id + '/receipt', operator)
   expect(receipt.omissions).toEqual(previewReceipt.omissions)
   expect(receipt.voteImportance?.map(row => [row.importance, row.created]).sort()).toEqual([[1, 1], [2, 1], [3, 2], [4, 1]])
-  expect((await apply(input, operator)).id).toBe(job.id)
+  expect((await apply({ ...input, files: input.files.toReversed() }, operator)).id).toBe(job.id)
   expect(await json('/api/operator/hierarchy', operator)).toEqual(hierarchy)
   expect((await votes()).results).toEqual(voted.results)
   expect(await count('request_evidence_links')).toBe(2)
   expect(await count('ik_jobs')).toBe(1)
-  expect(await Promise.all(['notification_outbox', 'requester_update_permissions', 'requester_addresses'].map(count))).toEqual(beforeMail)
+  expect(await Promise.all(effectTables.map(count))).toEqual(beforeMail)
   const publicBoards = await (await call('/api/public/boards')).text()
   expect(publicBoards).not.toContain('Productboard feedback')
   const reversed = await call(importPath + '/jobs/' + job.id + '/undo', {}, operator)
@@ -131,4 +132,35 @@ it('[MIG-002] refuses an unresolved link and unknown importance before any write
   expect((await call(importPath + '/apply', { source: input, fingerprint: plan.fingerprint }, operator)).status).toBe(422)
   expect(await count('ik_jobs')).toBe(0)
   expect(await count('requests')).toBe(0)
+})
+
+it('[MIG-002 DATA-003] erases an imported note independently of its feature requests', async () => {
+  const operator = await owner(), input = fixture('saved API')
+  const job = await apply(input, operator)
+  const id = await env.DB.prepare('SELECT id FROM evidence_items').first<string>('id')
+  const path = '/api/operator/data/erasure'
+  let reviewed = await call(path + '/preview', { table: 'evidence_items', id }, operator)
+  while (reviewed.status === 202) {
+    const { continuation } = await reviewed.json() as { continuation: string }
+    reviewed = await call(path + '/preview', { table: 'evidence_items', id, continuation }, operator)
+  }
+  expect(reviewed.status, await reviewed.clone().text()).toBe(200)
+  const { planHash, blockedCopies } = await reviewed.json() as { planHash: string; blockedCopies: unknown[] }
+  expect(blockedCopies).toEqual([])
+  let erased = await call(path, { table: 'evidence_items', id, planHash }, operator)
+  for (let step = 0; erased.status === 202 && step < 20; step++) {
+    const { operationId } = await erased.json() as { operationId: string }
+    erased = await call('/api/operator/data/operations/' + operationId + '/resume', {}, operator)
+  }
+  expect(erased.status, await erased.clone().text()).toBe(200)
+  expect(await erased.json()).toMatchObject({ status: 'complete' })
+  expect(await count('evidence_items')).toBe(0)
+  expect(await count('request_evidence_links')).toBe(0)
+  expect(await count('requests')).toBe(4)
+  expect(await count('penny_vote_importance')).toBe(5)
+  const originals = await (await call(importPath + '/jobs/' + job.id + '/originals', undefined, operator)).text()
+  for (const file of input.files) expect(originals).not.toContain(file.base64)
+  expect((await json<FeedbackReceipt>(importPath + '/jobs/' + job.id + '/receipt', operator)).originalsRetained).toBe(false)
+  const replay = await preview(input, operator)
+  expect((await call(importPath + '/apply', { source: input, fingerprint: replay.fingerprint }, operator)).status).toBe(422)
 })

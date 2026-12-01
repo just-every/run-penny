@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { buttonClass } from '../../auth/client-mutations'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
+import { importKindLabel } from '../productboard-format'
 import type { SavedFeedbackInput } from '../types'
 import { paperCardClass } from '@/core/ui/app/classes'
 import { SourceBuilder } from './source-builder'
@@ -184,9 +185,9 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
       <div className="space-y-3">
         <h3 className="font-bold text-penny-ink">Review the import</h3>
         <dl className="grid gap-2 sm:grid-cols-2">
-          {Object.entries(preview.counts.byKind).map(([kind, count]) => <div key={kind} className="flex justify-between gap-4 text-sm"><dt>{kind}</dt><dd className="tabular-nums">{count}</dd></div>)}
+          {Object.entries(preview.counts.byKind).map(([kind, count]) => <div key={kind} className="flex justify-between gap-4 text-sm"><dt>{importKindLabel(kind)}</dt><dd className="tabular-nums">{count}</dd></div>)}
         </dl>
-        <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} source records omitted.</p>
+        <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} with unmapped fields.</p>
         {preview.erasedRecords ? <p className="text-sm leading-6">{preview.erasedRecords} {preview.erasedRecords === 1 ? 'record' : 'records'} in this file {preview.erasedRecords === 1 ? 'was' : 'were'} erased earlier, so applying it will be refused. An erased person or request cannot be brought back from a saved file.</p> : null}
       </div>
 
@@ -198,7 +199,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
         <summary className="cursor-pointer py-2 font-bold">Mapping errors and omitted fields</summary>
         {preview.rows.length ? <ul className="space-y-3 text-sm leading-6">
           {preview.rows.filter(row => row.rejection || row.omissions.length).map((row, index) => <li key={`${row.kind}-${row.sourceId}-${index}`} className="break-words">
-            <span className="font-bold">{row.kind} · <span className="break-all">{row.sourceId}</span></span>
+            <span className="font-bold">{importKindLabel(row.kind)} · <span className="break-all">{row.sourceId}</span></span>
             {row.rejection ? <p>{row.rejection}</p> : null}
             {row.omissions.map((item, omissionIndex) => <p key={omissionIndex}>{item.field ? item.field + ': ' : ''}{item.reason}</p>)}
           </li>)}
