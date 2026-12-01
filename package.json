@@ -51,6 +51,7 @@
     "test:browser:feedback-import": "node tests/browser/feedback-import.mjs",
     "feedback:status": "node scripts/feedback/status.mjs",
     "test:browser:host-identity": "node tests/browser/host-identity.mjs",
+    "test:browser:widget": "node tests/browser/widget.mjs",
     "test:browser:editor": "node tests/browser/editor-admission.mjs",
     "test:browser:integration-api": "node tests/browser/integration-api.mjs",
     "test:browser:integrations": "node tests/browser/integration-states.mjs",

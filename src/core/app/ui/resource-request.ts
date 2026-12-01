@@ -6,14 +6,15 @@ interface Read {
 const pending = new Map<string, Read>()
 
 /** Share concurrent reads only. Settled responses are never retained. */
-export function resourceRequest(path: string, signal: AbortSignal): Promise<Response> {
-  let read = pending.get(path)
+export function resourceRequest(path: string, signal: AbortSignal, credentials: RequestCredentials = 'same-origin'): Promise<Response> {
+  const key = credentials + ':' + path
+  let read = pending.get(key)
   if (!read) {
     const controller = new AbortController()
-    read = { controller, readers: new Set(), promise: fetch(path, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/json' } }) }
-    pending.set(path, read)
+    read = { controller, readers: new Set(), promise: fetch(path, { signal: controller.signal, credentials, cache: 'no-store', headers: { Accept: 'application/json' } }) }
+    pending.set(key, read)
     const current = read
-    void read.promise.finally(() => { if (pending.get(path) === current) pending.delete(path) }).catch(() => {})
+    void read.promise.finally(() => { if (pending.get(key) === current) pending.delete(key) }).catch(() => {})
   }
   const current = read
   current.readers.add(signal)
@@ -21,7 +22,7 @@ export function resourceRequest(path: string, signal: AbortSignal): Promise<Resp
     current.readers.delete(signal)
     if (!current.readers.size) {
       current.controller.abort()
-      if (pending.get(path) === current) pending.delete(path)
+      if (pending.get(key) === current) pending.delete(key)
     }
   }
   signal.addEventListener('abort', release, { once: true })

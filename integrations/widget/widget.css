@@ -1,0 +1,66 @@
+:host {
+  color-scheme: light;
+  font: 1rem system-ui, sans-serif;
+}
+button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 100px;
+  padding: .6rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 3px solid #25221f;
+  outline-offset: 3px;
+}
+.launcher {
+  background: var(--penny-widget-accent, #8c3d25);
+  color: var(--penny-widget-ink, #fff);
+}
+dialog {
+  box-sizing: border-box;
+  width: min(38rem, calc(100% - 2rem));
+  height: min(48rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: none;
+  border: 1px solid #d6c8b6;
+  border-radius: 1rem;
+  padding: 0;
+  background: #fffaf2;
+  color: #25221f;
+}
+dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+dialog::backdrop { background: rgb(26 19 14 / 55%); }
+.close {
+  justify-self: end;
+  margin: .5rem .75rem;
+  background: #fffaf2;
+  color: #25221f;
+}
+p {
+  grid-area: 2 / 1;
+  z-index: 1;
+  align-self: start;
+  margin: 0;
+  padding: 1rem;
+  background: #fffaf2;
+}
+iframe {
+  grid-area: 2 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+}
+@media (max-width: 40rem) {
+  dialog {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+}

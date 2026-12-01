@@ -20,6 +20,7 @@ try {
   const context=await browser.newContext({viewport,ignoreHTTPSErrors:true}),{audit,finish}=await createAudit(context,runtime.origin,output,viewport),page=await context.newPage()
   try{
    await page.goto(runtime.origin+'/signin',{waitUntil:'networkidle'})
+   await page.getByText('Operator sign-in is temporarily unavailable because email links cannot be sent.',{exact:true}).waitFor()
    assert.equal(await page.getByRole('button',{name:'Sign-in unavailable',exact:true}).isDisabled(),true)
    assert.equal(await page.getByLabel('Operator email',{exact:true}).isEnabled(),true)
    await audit(page,'G.3-no-mail-signin',{axeZero:true})
@@ -28,11 +29,13 @@ try {
    await page.getByRole('heading',{name:'What should we improve?',exact:true}).waitFor()
    await audit(page,'G.3-no-mail-public-reading',{axeZero:true})
    await page.goto(runtime.origin+'/portal/feedback/new',{waitUntil:'networkidle'})
+   await page.getByText('Email verification is temporarily unavailable. You can browse published feedback; new visitors need verification before submitting.',{exact:true}).waitFor()
    assert.equal(await page.getByRole('button',{name:'Send verification link',exact:true}).isDisabled(),true)
    assert.equal(await page.getByLabel('Email',{exact:true}).isEnabled(),true)
    await audit(page,'G.3-no-mail-verification',{axeZero:true})
    await page.evaluate(value=>localStorage.setItem('penny_requester_session',value),token)
    await page.reload({waitUntil:'networkidle'})
+   await page.getByLabel('Title',{exact:true}).waitFor()
    const submit=page.getByRole('button',{name:'Send for review',exact:true})
    await submit.waitFor()
    assert.equal(await submit.isEnabled(),true,'[G.3 REQ-003] verified session retains submission')
@@ -42,8 +45,15 @@ try {
    await audit(page,'G.3-no-mail-verified-form',{axeZero:true})
    const submitted=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/requests'&&response.request().method()==='POST')
    await submit.click()
-   assert.equal((await submitted).status(),201)
+   const response=await submitted
+   assert.equal(response.status(),201)
+   const {slug}=await response.json()
    await page.getByRole('heading',{name:'Feedback is awaiting review',exact:true}).waitFor()
+   const recorded=await runtime.db.prepare(`SELECT author_requester_id AS author,
+     (SELECT count(*) FROM request_vote_contributions WHERE request_id=r.id AND requester_id=r.author_requester_id) AS authorVotes,
+     (SELECT count(*) FROM requester_update_permissions WHERE request_id=r.id) AS permissions
+     FROM requests r WHERE slug=?`).bind(slug).first()
+   assert.deepEqual(recorded,{author:'no-mail-person',authorVotes:1,permissions:0})
    assert.equal(await runtime.db.prepare('SELECT COUNT(*) n FROM requester_update_permissions').first('n'),0)
    await audit(page,'G.3-no-mail-submitted',{axeZero:true})
    for(const path of ['/__dev/outbox','/__dev/outbox?message=anything'])assert.equal((await context.request.get(runtime.origin+path)).status(),404)

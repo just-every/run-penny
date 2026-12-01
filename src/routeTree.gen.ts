@@ -36,6 +36,7 @@ import { Route as PortalFeedbackRouteImport } from './routes/portal.feedback'
 import { Route as PortalRoadmapRouteImport } from './routes/portal.roadmap'
 import { Route as PortalUpdatesRouteImport } from './routes/portal.updates'
 import { Route as PortalVerifyRouteImport } from './routes/portal.verify'
+import { Route as PortalWidgetRouteImport } from './routes/portal.widget'
 import { Route as AppCustomersIndexRouteImport } from './routes/app.customers.index'
 import { Route as AppCustomersAccountSlugRouteImport } from './routes/app.customers.$accountSlug'
 import { Route as AppDecisionsIndexRouteImport } from './routes/app.decisions.index'
@@ -186,6 +187,11 @@ const PortalVerifyRoute = PortalVerifyRouteImport.update({
   path: '/verify',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalWidgetRoute = PortalWidgetRouteImport.update({
+  id: '/widget',
+  path: '/widget',
+  getParentRoute: () => PortalRoute,
+} as any)
 const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/portal/roadmap': typeof PortalRoadmapRouteWithChildren
   '/portal/updates': typeof PortalUpdatesRouteWithChildren
   '/portal/verify': typeof PortalVerifyRoute
+  '/portal/widget': typeof PortalWidgetRoute
   '/app/': typeof AppIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/portal/': typeof PortalIndexRoute
@@ -321,6 +328,7 @@ export interface FileRoutesByTo {
   '/app/settings': typeof AppSettingsRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/portal/verify': typeof PortalVerifyRoute
+  '/portal/widget': typeof PortalWidgetRoute
   '/app': typeof AppIndexRoute
   '/docs': typeof DocsIndexRoute
   '/portal': typeof PortalIndexRoute
@@ -365,6 +373,7 @@ export interface FileRoutesById {
   '/portal/roadmap': typeof PortalRoadmapRouteWithChildren
   '/portal/updates': typeof PortalUpdatesRouteWithChildren
   '/portal/verify': typeof PortalVerifyRoute
+  '/portal/widget': typeof PortalWidgetRoute
   '/app/': typeof AppIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/portal/': typeof PortalIndexRoute
@@ -410,6 +419,7 @@ export interface FileRouteTypes {
     | '/portal/roadmap'
     | '/portal/updates'
     | '/portal/verify'
+    | '/portal/widget'
     | '/app/'
     | '/docs/'
     | '/portal/'
@@ -445,6 +455,7 @@ export interface FileRouteTypes {
     | '/app/settings'
     | '/docs/$slug'
     | '/portal/verify'
+    | '/portal/widget'
     | '/app'
     | '/docs'
     | '/portal'
@@ -488,6 +499,7 @@ export interface FileRouteTypes {
     | '/portal/roadmap'
     | '/portal/updates'
     | '/portal/verify'
+    | '/portal/widget'
     | '/app/'
     | '/docs/'
     | '/portal/'
@@ -705,6 +717,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/portal/verify'
       preLoaderRoute: typeof PortalVerifyRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/widget': {
+      id: '/portal/widget'
+      path: '/widget'
+      fullPath: '/portal/widget'
+      preLoaderRoute: typeof PortalWidgetRouteImport
       parentRoute: typeof PortalRoute
     }
     '/app/customers/': {
@@ -941,6 +960,7 @@ interface PortalRouteChildren {
   PortalRoadmapRoute: typeof PortalRoadmapRouteWithChildren
   PortalUpdatesRoute: typeof PortalUpdatesRouteWithChildren
   PortalVerifyRoute: typeof PortalVerifyRoute
+  PortalWidgetRoute: typeof PortalWidgetRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
@@ -949,6 +969,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalRoadmapRoute: PortalRoadmapRouteWithChildren,
   PortalUpdatesRoute: PortalUpdatesRouteWithChildren,
   PortalVerifyRoute: PortalVerifyRoute,
+  PortalWidgetRoute: PortalWidgetRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 

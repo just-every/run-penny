@@ -1,0 +1,17 @@
+{
+  "name": "@runeditrun/penny-widget",
+  "version": "0.2.2",
+  "description": "Embed the feedback launcher for your Penny installation",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": { "types": "./widget.d.ts", "default": "./widget.js" },
+    "./widget.css": "./widget.css"
+  },
+  "files": ["widget.js", "widget.d.ts", "widget.css", "README.md"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/just-every/run-penny.git",
+    "directory": "integrations/widget"
+  }
+}
