@@ -57,7 +57,7 @@ export function registerCompanySignInRoutes(app: Hono<OperatorMutationEnvironmen
         .bind(await digest(state), challenge.data, returnPath, new Date(now + 600_000).toISOString(), loginUrl),
     ])
     if (results[1].results.length !== 1) throw refuse()
-    const callback = new URL('/portal/verify', appOrigin)
+    const callback = new URL('/portal/company-signin/return', appOrigin)
     callback.searchParams.set('companyState', state)
     const login = new URL(loginUrl)
     login.searchParams.set('redirect', callback.href)

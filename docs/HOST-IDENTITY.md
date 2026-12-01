@@ -72,7 +72,7 @@ and cancels outstanding sign-ins.
 
 Penny adds a `redirect` query parameter to your login URL. Your login handler
 should parse it and require the exact configured Penny origin, the path
-`/portal/verify` and a `companyState` query parameter before authenticating or
+`/portal/company-signin/return` and a `companyState` query parameter before authenticating or
 redirecting. After authenticating the customer in your product, pass that
 `companyState` value as the `state` option to `signRequester`. Put the returned
 `claims` and `signature` into the callback URL fragment using

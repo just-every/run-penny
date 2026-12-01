@@ -3550,7 +3550,7 @@
       "executable": false
     },
     "docs/HOST-IDENTITY.md": {
-      "sha256": "acfdb6eddab198cde797e9cc87fcb2f610e884766138892889fa932c82fd3415",
+      "sha256": "d3ef6e0d441d2127a1f5dd64f3406226d58578bfe8d57e644239765421e5b087",
       "executable": false
     },
     "docs/INSTALL.md": {
@@ -4866,7 +4866,7 @@
       "executable": false
     },
     "src/core/app/api.ts": {
-      "sha256": "628567511daeb9ffe5447fca6a2b70733f3429f03736482cc0f814556f2922ef",
+      "sha256": "16375c23d3583b23322f6470f15b306ec6af1afa0d69ab6a1eae0b50f76a8c0c",
       "executable": false
     },
     "src/core/app/extension-config.server.ts": {
@@ -4994,7 +4994,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "df6fa4d6dac1ae3d45d3346b98514e5bb1a55086959d5484200f428fa30f7b5d",
+      "sha256": "444106e47906825e516679bfcc707020c39035c57bc53a6f2a2b0e1398f0c443",
       "executable": false
     },
     "src/core/features/accounts/index.ts": {
@@ -5186,7 +5186,7 @@
       "executable": false
     },
     "src/core/features/auth/company-signin-routes.ts": {
-      "sha256": "219d45d946261564ea464d9a0435a40ba1a99e268c82d1844fa9c568dafc7683",
+      "sha256": "b8c23b5bf232b3430c4cd94573834ba3d99909f6bed174f65b8e0534b986a517",
       "executable": false
     },
     "src/core/features/auth/company-signin-settings.ts": {
@@ -6974,7 +6974,7 @@
       "executable": false
     },
     "src/core/features/portal/ui/portal-signed-in.tsx": {
-      "sha256": "0d76bd341c4c8066b258a7dd792c34782edc0a3133d52236000ffe4122ce9639",
+      "sha256": "52b31af0b3a7c4c8e302c20e03e856d2625facb354cdb62bb0dad0849f0f33ec",
       "executable": false
     },
     "src/core/features/portal/ui/public-detail-routes.tsx": {
@@ -8341,6 +8341,10 @@
       "sha256": "85db58346b4e5cf4b9b48eb8a598b2f2184702780639376538f86cb98ca53151",
       "executable": false
     },
+    "src/routes/portal.company-signin.return.tsx": {
+      "sha256": "049227a95aa9cdc53a4b04f68e8ed7ab5f20917b57a37392c3470d568369529f",
+      "executable": false
+    },
     "src/routes/portal.feedback.$requestSlug.tsx": {
       "sha256": "a1cb8f88838705d17fae1a0aeb6582b95b2a186c528658cc328a363321aceba5",
       "executable": false
@@ -8394,7 +8398,7 @@
       "executable": false
     },
     "src/routes/portal.verify.tsx": {
-      "sha256": "a62154ffefdd5d95652bd64c1b11722fc1537628e9f58fd9ba302d8a85fccb23",
+      "sha256": "2924b8c87ca3f588118531a90510e27b18a4bbc3a07c1e7ee735ee5e27e78db6",
       "executable": false
     },
     "src/routes/signin.tsx": {
@@ -8402,7 +8406,7 @@
       "executable": false
     },
     "src/routeTree.gen.ts": {
-      "sha256": "baaeee68c4d0e26c4d606a48de785c7e276feb3737e167b26c46ccd886b6c92d",
+      "sha256": "784cbe6dc24e433cb381dfb9d3cb4ce04d6b742afa9b1bb89224cc5fb1a7d816",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -8922,7 +8926,7 @@
       "executable": false
     },
     "tests/browser/company-signin.mjs": {
-      "sha256": "24e6363a6b18c8534d38471409dfa146e307e9530fe84065c73ab208369248e6",
+      "sha256": "bff29f7e04bb272e7e39697d0c6a011248d35c06e2ca8793c5ad86e090de10ac",
       "executable": false
     },
     "tests/browser/data-lock-reads.mjs": {

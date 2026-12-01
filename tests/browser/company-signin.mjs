@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:https'
+import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
 import { signRequester } from '../../examples/host-identity/sign.mjs'
 import { browserOptions } from './browser-options.mjs'
 import { startBrowserRuntime } from './base-runtime.mjs'
 import { explicitConsentBoard } from './explicit-consent-board.mjs'
+import { tlsIdentity } from '../data/tls-runtime.mjs'
 
-const login = 'https://product.example.test/login?source=feedback'
 const settings = '/api/operator/settings/company-signin'
 const flow = '/api/public/identity/company'
 const title = 'Schedule company reports'
@@ -18,7 +20,7 @@ const axe = await readFile(new URL('../../node_modules/axe-core/axe.min.js', imp
 const hash = value => createHash('sha256').update(value).digest('hex')
 const absolute = (origin, path) => new URL(path, origin).href
 
-async function prepareOwner(runtime, context, page, setupToken) {
+async function prepareOwner(runtime, context, page, setupToken, login) {
   const { origin } = runtime
   const bootstrap = await context.request.post(origin + '/auth/bootstrap', {
     maxRedirects: 0, headers: { Origin: origin },
@@ -61,6 +63,37 @@ async function prepareOwner(runtime, context, page, setupToken) {
   } }
 }
 
+async function startHost(tls) {
+  let handle
+  const server = createServer(tls, async (request, response) => {
+    const target = new URL(request.url, origin)
+    if (target.pathname !== '/login') {
+      response.writeHead(404).end()
+      return
+    }
+    try {
+      const callback = await handle(target)
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+      const href = callback.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+      response.end(`<!doctype html><html lang="en"><title>Fixture product</title>
+        <main><h1>Sign in to your product</h1><a href="${href}">Continue to Penny</a></main></html>`)
+    } catch {
+      response.writeHead(500)
+      response.end('Fixture login failed')
+    }
+  })
+  await new Promise((ready, reject) => server.once('error', reject).listen(0, '127.0.0.1', ready))
+  const origin = 'https://127.0.0.1:' + server.address().port
+  return {
+    origin, login: origin + '/login?source=feedback',
+    onLogin: callback => { handle = callback },
+    async close() {
+      server.closeAllConnections()
+      await new Promise(done => server.close(done))
+    },
+  }
+}
+
 async function verifyAxe(page) {
   await page.evaluate(axe)
   assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations
@@ -68,21 +101,21 @@ async function verifyAxe(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
 }
 
-async function journey(runtime, browser, width, secret, setupToken) {
+async function journey(runtime, host, browser, width, secret, setupToken) {
   const { origin, db } = runtime, viewport = { width, height: width === 390 ? 844 : 900 }
   const owner = await browser.newContext({ viewport })
   try {
     assert.equal((await (await fetch(origin + flow)).json()).enabled, false)
-    const { slug, clear } = await prepareOwner(runtime, owner, await owner.newPage(), setupToken)
+    const { slug, clear } = await prepareOwner(runtime, owner, await owner.newPage(), setupToken, host.login)
     const requestPath = '/portal/feedback/' + slug
     const user = { email: 'company-customer@example.test', displayName: hostName, accountId: 'fixture-account',
       accountName: 'Private account context', revenueCents: 98211 }
     let accepted
     for (const scenario of ['held vote', 'expired state', 'replayed state', 'expired assertion', 'forged assertion', 'off-origin return']) {
-      const context = await browser.newContext({ viewport })
+      const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true })
       try {
         if (scenario === 'replayed state') await context.addInitScript(({ origin, verifier }) => {
-          if (location.origin === origin && location.pathname === '/portal/verify') sessionStorage.setItem('penny_company_signin_verifier', verifier)
+          if (location.origin === origin && location.pathname === '/portal/company-signin/return') sessionStorage.setItem('penny_company_signin_verifier', verifier)
         }, { origin, verifier: accepted.verifier })
         const page = await context.newPage()
         let hostVisits = 0, cookiesSet = 0, status
@@ -92,7 +125,7 @@ async function journey(runtime, browser, width, secret, setupToken) {
         })
         page.on('request', request => {
           const target = new URL(request.url())
-          if (target.origin !== origin && target.origin !== new URL(login).origin) external.push(target.origin)
+          if (target.origin !== origin && target.origin !== host.origin) external.push(target.origin)
           assert.ok(!target.searchParams.has('claims') && !target.searchParams.has('signature'))
           if (scenario === 'held vote' && target.pathname === flow + '/complete') accepted = request.postDataJSON()
         })
@@ -105,14 +138,13 @@ async function journey(runtime, browser, width, secret, setupToken) {
           target.searchParams.set('returnTo', '//outside.example.test/portal/feedback/' + slug)
           return route.continue({ url: target.href })
         })
-        await context.route(url => url.origin === new URL(login).origin, async route => {
+        host.onLogin(async target => {
           hostVisits++
-          const target = new URL(route.request().url())
           assert.equal(target.pathname, '/login')
           assert.equal(target.searchParams.get('source'), 'feedback')
           const callback = new URL(target.searchParams.get('redirect'))
           assert.equal(callback.origin, origin)
-          assert.equal(callback.pathname, '/portal/verify')
+          assert.equal(callback.pathname, '/portal/company-signin/return')
           const state = callback.searchParams.get('companyState')
           assert.ok(state)
           if (scenario === 'expired state') {
@@ -128,9 +160,7 @@ async function journey(runtime, browser, width, secret, setupToken) {
             })
           if (scenario === 'replayed state') callback.searchParams.set('companyState', accepted.state)
           callback.hash = new URLSearchParams(assertion).toString()
-          const href = Buffer.from(callback.href).toString('base64')
-          await route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><title>Fixture product</title>
-            <main><h1>Sign in to your product</h1><button type="button" onclick="location.assign(atob('${href}'))">Continue to Penny</button></main></html>` })
+          return callback
         })
         await page.goto(absolute(origin, requestPath))
         await page.getByRole('heading', { name: title }).waitFor()
@@ -143,8 +173,8 @@ async function journey(runtime, browser, width, secret, setupToken) {
         await page.getByRole('button', { name: companyAction }).click()
         const redirect = await start
         assert.equal(redirect.status(), 302, scenario)
-        assert.equal(new URL(redirect.headers().location).origin, new URL(login).origin, scenario)
-        await page.getByRole('button', { name: 'Continue to Penny' }).click({ timeout: 10_000 }).catch(() => {
+        assert.equal(new URL(redirect.headers().location).origin, host.origin, scenario)
+        await page.getByRole('link', { name: 'Continue to Penny' }).click({ timeout: 10_000 }).catch(() => {
           const current = new URL(page.url())
           assert.fail(`${scenario}: product login did not render at ${current.origin}${current.pathname}; host visits ${hostVisits}; ${navigationFailures.join(', ')}`)
         })
@@ -183,18 +213,26 @@ async function journey(runtime, browser, width, secret, setupToken) {
   }
 }
 
-const browser = await chromium.launch(browserOptions())
+const fixtureDirectory = await mkdtemp(resolve('..', '.penny-company-signin-'))
+let host, browser
 try {
+  host = await startHost(await tlsIdentity(fixtureDirectory))
+  browser = await chromium.launch(browserOptions())
   for (const width of [1440, 390]) {
     const secret = randomBytes(32).toString('hex'), setupToken = randomBytes(32).toString('hex')
     const runtime = await startBrowserRuntime({ bindings: { PORTAL_IDENTITY_SECRET: secret, SETUP_TOKEN: setupToken } })
     try {
-      await journey(runtime, browser, width, secret, setupToken)
+      await journey(runtime, host, browser, width, secret, setupToken)
       console.log(`Company sign-in passed at ${width}px`)
     } finally {
       await runtime.close()
     }
   }
 } finally {
-  await browser.close()
+  try {
+    await browser?.close()
+    await host?.close()
+  } finally {
+    await rm(fixtureDirectory, { recursive: true, force: true })
+  }
 }

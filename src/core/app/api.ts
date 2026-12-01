@@ -105,7 +105,7 @@ export function createPennyApi(options: PennyAppOptions = {}) {
     }
     if (!validPathParameters(context)) return context.json({ error: 'validation_failed' }, 400)
     if (context.req.path.startsWith('/api/auth/') || context.req.path.startsWith('/api/public/identity/')) context.header('Cache-Control', 'no-store')
-    if (context.req.path === '/portal/verify' && context.req.query('companyState') !== undefined) {
+    if (context.req.path === '/portal/company-signin/return') {
       context.header('Cache-Control', 'no-store')
       context.header('Referrer-Policy', 'no-referrer')
     }

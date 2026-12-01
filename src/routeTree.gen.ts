@@ -42,6 +42,7 @@ import { Route as AppDecisionsIndexRouteImport } from './routes/app.decisions.in
 import { Route as AppDecisionsDecisionSlugRouteImport } from './routes/app.decisions.$decisionSlug'
 import { Route as AppReleasesIndexRouteImport } from './routes/app.releases.index'
 import { Route as AppReleasesReleaseSlugRouteImport } from './routes/app.releases.$releaseSlug'
+import { Route as PortalCompanySigninReturnRouteImport } from './routes/portal.company-signin.return'
 import { Route as PortalFeedbackIndexRouteImport } from './routes/portal.feedback.index'
 import { Route as PortalFeedbackRequestSlugRouteImport } from './routes/portal.feedback.$requestSlug'
 import { Route as PortalFeedbackActivityRouteImport } from './routes/portal.feedback.activity'
@@ -217,6 +218,12 @@ const AppReleasesReleaseSlugRoute = AppReleasesReleaseSlugRouteImport.update({
   path: '/$releaseSlug',
   getParentRoute: () => AppReleasesRoute,
 } as any)
+const PortalCompanySigninReturnRoute =
+  PortalCompanySigninReturnRouteImport.update({
+    id: '/company-signin/return',
+    path: '/company-signin/return',
+    getParentRoute: () => PortalRoute,
+  } as any)
 const PortalFeedbackIndexRoute = PortalFeedbackIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -292,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/portal/company-signin/return': typeof PortalCompanySigninReturnRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -327,6 +335,7 @@ export interface FileRoutesByTo {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/portal/company-signin/return': typeof PortalCompanySigninReturnRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -371,6 +380,7 @@ export interface FileRoutesById {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/portal/company-signin/return': typeof PortalCompanySigninReturnRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/portal/company-signin/return'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/portal/company-signin/return'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -494,6 +506,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/portal/company-signin/return'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -749,6 +762,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReleasesReleaseSlugRouteImport
       parentRoute: typeof AppReleasesRoute
     }
+    '/portal/company-signin/return': {
+      id: '/portal/company-signin/return'
+      path: '/company-signin/return'
+      fullPath: '/portal/company-signin/return'
+      preLoaderRoute: typeof PortalCompanySigninReturnRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/feedback/': {
       id: '/portal/feedback/'
       path: '/'
@@ -942,6 +962,7 @@ interface PortalRouteChildren {
   PortalUpdatesRoute: typeof PortalUpdatesRouteWithChildren
   PortalVerifyRoute: typeof PortalVerifyRoute
   PortalIndexRoute: typeof PortalIndexRoute
+  PortalCompanySigninReturnRoute: typeof PortalCompanySigninReturnRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
@@ -950,6 +971,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalUpdatesRoute: PortalUpdatesRouteWithChildren,
   PortalVerifyRoute: PortalVerifyRoute,
   PortalIndexRoute: PortalIndexRoute,
+  PortalCompanySigninReturnRoute: PortalCompanySigninReturnRoute,
 }
 
 const PortalRouteWithChildren =

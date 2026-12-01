@@ -29,7 +29,7 @@ export function PortalSignedIn({ className }: { readonly className: string }) {
   const name = useVerifiedCustomer()
   const pathname = useLocation({ select: location => location.pathname })
   if (!name) return <>
-    {pathname === '/portal/feedback/new' || pathname === '/portal/verify' ? null : <CompanySignIn className={className} />}
+    {pathname === '/portal/feedback/new' || pathname === '/portal/company-signin/return' ? null : <CompanySignIn className={className} />}
     <Link to="/signin" className={className}>Sign in</Link>
   </>
   return <Link to="/portal/feedback/activity" className={`${className} max-w-full gap-1 break-words`}><span className="text-penny-muted">Signed in as</span> <span className="font-semibold text-penny-ink">{name}</span></Link>
