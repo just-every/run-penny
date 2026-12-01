@@ -6,6 +6,7 @@ import { MutationError } from '@/core/app/operator-mutations'
 import { createUlid } from '@/core/shared/ulid'
 import { fileDigest } from '../requests/attachment-upload'
 import { releaseImagePath } from './rich-content'
+import { publicReleaseAudience, type widgetReleaseAudience } from './widget-audience'
 interface ReleaseFile {id:string;release_id:string;storage_key:string;original_filename:string;content_type:string;byte_size:number;sha256:string;state:string;approved_at:string|null}
 async function releaseId(db:D1Database,slug:string){
  const row=await db.prepare('SELECT id FROM releases WHERE slug=?').bind(slug).first<{id:string}>()
@@ -49,8 +50,8 @@ export async function approveReleaseAttachment(db:D1Database,blobs:BlobStore,slu
  try{await db.batch([publicationGuard(db,guard,"EXISTS(SELECT 1 FROM release_attachments WHERE id=? AND release_id=? AND state='pending')",[id,rid]),db.prepare("UPDATE release_attachments SET state='approved',approved_at=?,updated_at=? WHERE id=? AND release_id=? AND state='pending'").bind(now,now,id,rid),audit(db,actor,'release_attachment',id,'release.image_approved',now),db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guard)])}catch(error){if(String(error).includes('requester_write_admitted'))throw new MutationError(409,'The image upload changed. Refresh before approval.');throw error}
  return {id,url:releaseImagePath(slug,id)}
 }
-export async function releaseAttachmentResponse(db:D1Database,blobs:BlobStore,slug:string,id:string){
- const row=await db.prepare(`SELECT a.* FROM release_attachments a JOIN releases r ON r.id=a.release_id WHERE r.slug=? AND a.id=? AND a.state='approved' AND r.state='published' AND r.published_at IS NOT NULL AND EXISTS(SELECT 1 FROM release_versions v WHERE v.release_id=r.id AND v.snapshot_sealed_at IS NOT NULL AND instr(v.body,?)>0)`).bind(slug,id,releaseImagePath(slug,id)).first<ReleaseFile>()
+export async function releaseAttachmentResponse(db:D1Database,blobs:BlobStore,slug:string,id:string,audience:ReturnType<typeof widgetReleaseAudience>={sql:publicReleaseAudience,values:[]}){
+ const row=await db.prepare(`SELECT a.* FROM release_attachments a JOIN releases r ON r.id=a.release_id WHERE r.slug=? AND a.id=? AND a.state='approved' AND r.state='published' AND r.published_at IS NOT NULL AND EXISTS(SELECT 1 FROM release_versions v WHERE v.release_id=r.id AND v.snapshot_sealed_at IS NOT NULL AND instr(v.body,?)>0) AND ${audience.sql}`).bind(slug,id,releaseImagePath(slug,id),...audience.values).first<ReleaseFile>()
  if(!row)throw new MutationError(404,'Published image not found.')
  const object=await blobs.get(row.storage_key)
  if(!object)throw new MutationError(404,'Published image bytes not found.')

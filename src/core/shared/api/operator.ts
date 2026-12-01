@@ -99,6 +99,8 @@ export interface OperatorReleaseDetail extends OperatorReleaseCard {
   readonly tagIds: readonly string[]
   readonly targetIds: readonly string[]
   readonly notifySubscribers: boolean
+  readonly widgetSegmentId: string | null
+  readonly reactionCounts: Partial<Record<import('./widget-releases').ReleaseReaction, number>>
   readonly deliveryCounts: import('@/core/features/releases/counts').DeliveryCounts
   readonly body: string
   readonly setupUrl: string | null

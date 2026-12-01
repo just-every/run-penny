@@ -440,3 +440,12 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+### Widget changelog upgrades
+
+Apply migration 0115 with the normal runner. Existing releases retain their
+public audience. The migration adds saved widget audiences and per-requester
+read and reaction records to Penny's data archive and erasure workflow. Keep the
+expanded schema on rollback. Installations with segment-only announcements need
+an audience-aware Worker, since an earlier reader treats all published releases
+as public.

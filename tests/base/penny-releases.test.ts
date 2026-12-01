@@ -15,6 +15,7 @@ import { releaseContent } from '@/core/features/releases/delivery-admission'
 import { unsubscribeUrl } from '@/core/features/notifications/unsubscribe'
 import { canonical,type Archive,type ErasureJournal } from '@/core/features/data/archive'
 import { digest } from '@/core/features/auth/native-tokens'
+import type { WidgetReleaseEntry } from '@/core/shared/api/widget-releases'
 import type { ReleaseVersion } from '@/core/features/releases/versioning'
 import type { ReleaseOutcomeReport,RequesterReleaseOutcomes } from '@/core/features/releases/outcomes'
 import type { DecisionHistory,DecisionPostRelease } from '@/core/features/decisions/history'
@@ -199,6 +200,16 @@ it('[REL-008 REL-009 DEC-008 DATA-003] original snapshot members retain revision
  const survivorId=(await env.DB.prepare('SELECT id FROM requesters WHERE display_name=?').bind('Merge survivor').first<{id:string}>())!.id
  const lastId=(await env.DB.prepare('SELECT id FROM requesters WHERE display_name=?').bind('Final survivor').first<{id:string}>())!.id
  await json(await publish(g));await json(await correction(g),201)
+ const widgetPath='/api/public/widget/releases'
+ const widgetRelease=widgetPath+'/'+g.draft.slug
+ const guestUpdates=await json<WidgetReleaseEntry[]>(await call(widgetPath))
+ expect(guestUpdates).toContainEqual(expect.objectContaining({slug:g.draft.slug,title:'Corrected release',unread:false}))
+ const widgetFeed=async()=>json<WidgetReleaseEntry[]>(await call(widgetPath,undefined,g.person))
+ expect(await widgetFeed()).toContainEqual(expect.objectContaining({slug:g.draft.slug,unread:true}))
+ await json(await call(widgetPath+'/seen',{slugs:[g.draft.slug]},g.person))
+ expect(await widgetFeed()).toContainEqual(expect.objectContaining({slug:g.draft.slug,unread:false}))
+ expect(await json(await call(widgetRelease+'/reaction',{reaction:'love'},g.person,'PUT'))).toEqual({reaction:'love'})
+ expect(await json(await call(widgetRelease+'/reaction',{reaction:'helpful'},follower,'PUT'))).toEqual({reaction:'helpful'})
  const linkedEvidence=await json<{id:string}>(await call('/api/operator/evidence',{sourceType:'interview',wording:'Independent post-release observation',observedAt:time(),releaseId:g.draft.id},g.operator),201)
  const postRelease=async()=>json<DecisionPostRelease>(await call('/api/operator/decisions/release-decision/post-release',undefined,g.operator))
  await json(await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH'))
@@ -233,11 +244,18 @@ it('[REL-008 REL-009 DEC-008 DATA-003] original snapshot members retain revision
  const publicText=await (await call(`/api/public/releases/${g.draft.slug}`)).text()
  for(const privateValue of [g.recipient.requesterId,g.recipient.email,'partly_adopted'])expect(publicText).not.toContain(privateValue)
  const saved=await json<{archive:Archive;journal:ErasureJournal}>(await call('/api/operator/data/export',undefined,g.operator))
+ expect(saved.archive.tables.release_widget_engagement).toEqual(expect.arrayContaining([
+  expect.objectContaining({release_id:g.draft.id,requester_id:g.recipient.requesterId,seen_at:expect.any(String),reaction:'love'}),
+  expect.objectContaining({release_id:g.draft.id,requester_id:followerId,reaction:'helpful'}),
+ ]))
  const root={table:'requesters',id:lastId}
  const preview=await json<{planHash:string;counts:Record<string,number>;kept:Record<string,number>;blockedCopies:unknown[]}>(await call('/api/operator/data/erasure/preview',root,g.operator))
  // The follower is another person: their snapshot and answer on the erased author's request stay.
- expect(preview.blockedCopies).toEqual([]);expect(preview.counts).toMatchObject({requesters:3,requester_identity_merges:2,release_outcomes:2,release_recipient_snapshots:1});expect(preview.kept).toEqual({requests:2})
+ expect(preview.blockedCopies).toEqual([]);expect(preview.counts).toMatchObject({requesters:3,requester_identity_merges:2,release_outcomes:2,release_recipient_snapshots:1,release_widget_engagement:1});expect(preview.kept).toEqual({requests:2})
  expect(await json(await call('/api/operator/data/erasure',{...root,planHash:preview.planHash},g.operator))).toMatchObject({status:'complete'})
+ expect(await rows('release_widget_engagement')).toEqual([expect.objectContaining({release_id:g.draft.id,requester_id:followerId,reaction:'helpful'})])
+ expect((await call(widgetRelease,undefined,g.person)).status).toBe(401)
+ expect((await call(widgetRelease,undefined,follower)).status).toBe(200)
  for(const session of [g.person,survivor,last]){
   expect((await call('/api/public/identity/session',undefined,session)).status).toBe(401)
   expect((await call(endpoint,undefined,session)).status).toBe(401)

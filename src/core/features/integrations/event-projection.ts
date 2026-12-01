@@ -7,7 +7,7 @@ export async function projectEvent(runtime:PennyRuntime,event:ProductEvent) {
  if(event.held)return null
  const db=runtime.database.binding
  if(event.event==='release.published'){
-  const row=await db.prepare(`SELECT r.slug,v.title,v.body FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.id=? AND v.id=? AND r.state='published' AND v.snapshot_sealed_at IS NOT NULL`).bind(event.release_id,event.version_id).first<{slug:string;title:string;body:string}>()
+  const row=await db.prepare(`SELECT r.slug,v.title,v.body FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.id=? AND v.id=? AND r.state='published' AND r.widget_segment_id IS NULL AND v.snapshot_sealed_at IS NOT NULL`).bind(event.release_id,event.version_id).first<{slug:string;title:string;body:string}>()
   return row?{id:event.id,event:event.event,releaseId:event.release_id,...row}:null
  }
  const request=await db.prepare(publicRequest).bind(event.request_id).first<{id:string;slug:string;title:string}>()

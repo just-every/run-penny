@@ -7,6 +7,7 @@ import { signRequester } from '../../examples/host-identity/sign.mjs'
 import { startBrowserRuntime } from './base-runtime.mjs'
 import { browserOptions } from './browser-options.mjs'
 import { explicitConsentBoard } from './explicit-consent-board.mjs'
+import { prepareWidgetChangelog, proveWidgetChangelog } from './widget-changelog-proof.mjs'
 
 const axe = await readFile(new URL('../../node_modules/axe-core/axe.min.js',import.meta.url),'utf8')
 const widgetFile = name => readFile(new URL('../../integrations/widget/'+name,import.meta.url))
@@ -14,7 +15,7 @@ const companyName = 'Fixture Product Company'
 const accent = '#164e63'
 const metadata = {area:'private-widget-metadata',filters:{group:['billing',42]}}
 
-async function startHost(pennyOrigin,identity) {
+async function startHost(pennyOrigin,identities) {
   const assets = {
     '/': ['text/html', '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fixture product</title><main><h1>Product workspace</h1></main><script type="module" src="/feedback.js"></script></html>'],
     '/feedback.js': ['text/javascript', `import { mountPennyWidget } from '/assets/penny/widget.js'
@@ -23,17 +24,22 @@ async function startHost(pennyOrigin,identity) {
         label: 'Product feedback',
         metadata: ${JSON.stringify(metadata)},
         identify: async (signal) => {
-          const result = await fetch('/feedback/identity', {signal, cache:'no-store'})
+          const result = await fetch('/feedback/identity?viewer=' + location.pathname.split('/').at(-1), {signal, cache:'no-store'})
           if (!result.ok) throw new Error('Sign-in is unavailable')
           return result.json()
         },
       })`],
     '/assets/penny/widget.js': ['text/javascript', await widgetFile('widget.js')],
     '/assets/penny/widget.css': ['text/css', await widgetFile('widget.css')],
-    '/feedback/identity': ['application/json', JSON.stringify(identity)],
   }
   const server = createServer((req,res)=>{
-    const path = new URL(req.url,'http://localhost').pathname
+    const { pathname: path, searchParams } = new URL(req.url,'http://localhost')
+    const mode = searchParams.get('viewer')
+    if (path === '/feedback/identity') {
+      const identity = mode === 'anonymous' ? null : mode === 'outsider' ? identities.outsider : identities.matching
+      res.writeHead(identity ? 200 : 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(identity))
+      return
+    }
     const asset = assets[path.startsWith('/workspace/')?'/':path]
     if (!asset) { res.writeHead(path==='/favicon.ico'?204:404).end(); return }
     res.writeHead(200,{
@@ -52,15 +58,17 @@ async function startHost(pennyOrigin,identity) {
 async function audit(target) {
   assert.equal(await target.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no horizontal overflow')
   await target.evaluate(axe)
-  assert.deepEqual(await target.evaluate(async()=>(await window.axe.run()).violations.filter(row=>['serious','critical'].includes(row.impact)).map(row=>row.id)),[])
+  assert.deepEqual(await target.evaluate(async()=>(await window.axe.run()).violations.filter(row=>['serious','critical'].includes(row.impact)).map(row=>({ id:row.id, targets:row.nodes.map(node=>node.target) }))),[])
 }
 
 async function journey(browser,runtime,width,{hostSecret,setupToken}) {
   const {origin} = runtime
-  const who = {email:`widget-${width}@example.test`,displayName:'Widget customer'}
-  const identity = signRequester(who,{secret:hostSecret,appOrigin:origin})
+  const who = {email:`widget-${width}@example.test`,displayName:'Widget customer',accountId:'preview-account',accountName:'Preview product account'}
+  const sign = person => signRequester(person, { secret: hostSecret, appOrigin: origin })
+  const identity = sign(who)
+  const outsider = sign({email:`other-${width}@example.test`,displayName:'Other customer',accountId:'general-account',accountName:'General product account'})
   const signed = {'X-Penny-Identity':identity.claims,'X-Penny-Identity-Signature':identity.signature}
-  const host = await startHost(origin,identity)
+  const host = await startHost(origin,{ matching: identity, outsider })
   const pageUrl = host.origin+`/workspace/private-host-page?item=${width}#billing`
   let context
   try {
@@ -92,6 +100,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
       await approve(slug,title)
     }
 
+    const changelog = await prepareWidgetChangelog({ api, operator, origin, identity, outsider, browser, width })
     context = await browser.newContext({viewport:{width,height:width===390?844:900}})
     const page = await context.newPage()
     const requests=[],cookieResponses=[],errors=[]
@@ -103,7 +112,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     await page.goto(pageUrl)
     const launcher = page.getByRole('button',{name:'Product feedback',exact:true})
     await expect(launcher).toBeVisible()
-    assert.equal(requests.some(request=>new URL(request.url()).origin===origin || request.url().endsWith('/feedback/identity')),false)
+    assert.equal(requests.some(request=>new URL(request.url()).origin===origin || new URL(request.url()).pathname==='/feedback/identity'),false)
     const widgetDocument = page.waitForResponse(origin+'/portal/widget')
     await launcher.focus()
     await page.keyboard.press('Enter')
@@ -113,6 +122,23 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     const frame = page.frames().find(frame=>frame.url()===origin+'/portal/widget')
     assert.ok(frame)
     await expect(widget.getByRole('heading',{name:companyName+' feedback'})).toBeVisible()
+    async function openVisitor(mode) {
+      const visitorContext = await browser.newContext({ viewport: { width, height: 900 } })
+      try {
+        const visitor = await visitorContext.newPage()
+        await visitor.goto(host.origin + '/workspace/' + mode)
+        const [visitorFeed] = await Promise.all([
+          visitor.waitForResponse(response => response.url() === origin + '/api/public/widget/releases'),
+          visitor.getByRole('button', { name: 'Product feedback', exact: true }).click(),
+        ])
+        assert.equal(visitorFeed.status(), 200)
+        return { widget: visitor.frameLocator('iframe[title="Product feedback panel"]'), close: () => visitorContext.close() }
+      } catch (error) {
+        await visitorContext.close()
+        throw error
+      }
+    }
+    await proveWidgetChangelog({ api, operator, widget, frame, audit, fixture: changelog, identity, outsider, openVisitor })
     assert.equal(await widget.locator('.public-portal').evaluate(element=>getComputedStyle(element).getPropertyValue('--penny-brand-accent').trim()),accent)
     await expect(widget.getByRole('button',{name:'Keyboard shortcuts'})).toBeVisible()
     await widget.getByRole('searchbox',{name:'Search feedback'}).fill('scheduled exports')
@@ -189,7 +215,7 @@ async function journey(browser,runtime,width,{hostSecret,setupToken}) {
     assert.deepEqual((await Promise.all(cookieResponses)).filter(Boolean),[])
     assert.deepEqual(await context.cookies(origin),[])
     assert.deepEqual(errors,[])
-    console.log(`feedback widget: ${width}px interactions, CSP, privacy, keyboard close and accessibility passed`)
+    console.log(`feedback widget: ${width}px feedback, changelog, targeting, reactions, CSP, privacy and accessibility passed`)
   } finally {
     await context?.close()
     await host.close()

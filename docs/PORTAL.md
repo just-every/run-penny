@@ -174,3 +174,22 @@ script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://feedb
 ```
 
 The launcher waits until a customer opens it to load Penny and request identity. It uses no requester cookie or saved browser session. Penny stores the host-page URL sampled when the panel opens and any supplied metadata only as private evidence on submission. Operators can read it under **Host context** in the feedback inbox. The URL can contain query parameters and fragments. Keep credentials out of page URLs and metadata. Penny accepts HTTP(S) URLs up to 2,048 characters and a JSON metadata object up to 4,096 UTF-8 bytes.
+
+### What’s new in the widget
+
+The same launcher shows published releases and announcements in **What’s new**.
+Signed-in customers see their unread count until they open the list. They can open
+an entry to read the notes and add, change or remove a reaction. The read state
+and reaction follow their Penny identity when they reopen the widget. Visitors
+without a signed identity can read public updates.
+
+To publish a private announcement, leave roadmap targets empty and select a
+saved segment under **Announcement audience** in **Releases**. Penny currently
+supports saved rules based on an account's internal owner. An authenticated
+operator can create one through `POST /api/operator/segments` with a name and a
+rule whose `attribute` is `internalOwnerId`, `operator` is `equals` and `value` is
+the internal operator ID. The announcement and its images are available only
+through the widget to signed-in customers linked to a matching account. Penny
+checks current membership each time. Select **Everyone** to publish on the
+public changelog and in the widget. Open the release in **Releases** to see
+aggregate reaction counts.

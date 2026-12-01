@@ -30,6 +30,8 @@ const edges = [
  ['penny_publication_schedules','release_id','releases'],
  ['penny_publication_schedules','roadmap_update_id','roadmap_update_versions'],
  ['release_attachments','release_id','releases'],
+ ['release_widget_engagement','requester_id','requesters'],
+ ['release_widget_engagement','release_id','releases'],
  ['penny_release_plan_items','roadmap_item_id','roadmap_items'],
  ['penny_roadmap_dependencies','blocker_id','roadmap_items'],
  ['penny_roadmap_dependencies','dependent_id','roadmap_items'],
@@ -82,7 +84,7 @@ const edges = [
 export function checkClauseErasureEdges(tables:{name:string;foreignKeys:{table:string;from:string;to:string}[]}[]):void {
  // Operator attribution is retained under the existing operator hold. Every
  // other FK on these newly introduced history tables must have a declared edge.
- for(const table of tables.filter(table=>['requester_identity_merges','evidence_attachment_uploads','decision_reviews','decision_review_notifications'].includes(table.name))){
+ for(const table of tables.filter(table=>['requester_identity_merges','evidence_attachment_uploads','decision_reviews','decision_review_notifications','release_widget_engagement'].includes(table.name))){
   for(const key of table.foreignKeys)if(key.table!=='operators'&&!edges.some(([child,column,parent])=>child===table.name&&column===key.from&&parent===key.table&&key.to==='id'))throw new NativeError('undeclared_erasure_dependency',503)
  }
 }

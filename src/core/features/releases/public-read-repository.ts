@@ -2,15 +2,20 @@ import type { PublicRelease } from '@/core/shared/api/public'
 import type { DatabaseConnection } from '@/core/platform/database'
 import type { ReleaseRichFields } from './rich-content'
 import type { ReleaseFilters } from './rich-repository'
+import { publicReleaseAudience } from './widget-audience'
 
 export type CurrentPublicRelease=PublicRelease & ReleaseRichFields & {versionNumber:number;isCurrent:true;hasOutcomeTargets:boolean}
 type ReleaseRow=Omit<CurrentPublicRelease,'isCurrent'|'labels'|'products'|'hasOutcomeTargets'>&{labelsJson:string;productsJson:string;hasOutcomeTargets:number}
+export const publishedReleaseFrom = (join = '') => `FROM releases r
+ JOIN release_versions rv ON rv.id=r.current_version_id AND rv.is_portal_current=1
+ ${join}
+ WHERE r.state='published' AND r.published_at IS NOT NULL AND rv.publication_date IS NOT NULL`
+
 const currentReleases=`SELECT r.slug AS slug,rv.version_number AS versionNumber,rv.title AS title,rv.release_type AS releaseType,rv.body AS body,
  rv.publication_date AS publicationDate,rv.setup_url AS setupUrl,rv.author_name AS authorName,
  rv.public_labels_json AS labelsJson,rv.public_products_json AS productsJson,
- EXISTS(SELECT 1 FROM release_targets t WHERE t.release_id=r.id) AS hasOutcomeTargets FROM releases r
- JOIN release_versions rv ON rv.id=r.current_version_id AND rv.is_portal_current=1
- WHERE r.state='published' AND r.published_at IS NOT NULL AND rv.publication_date IS NOT NULL`
+ EXISTS(SELECT 1 FROM release_targets t WHERE t.release_id=r.id) AS hasOutcomeTargets
+ ${publishedReleaseFrom()} AND ${publicReleaseAudience}`
 function publicRelease({labelsJson,productsJson,hasOutcomeTargets,...row}:ReleaseRow):CurrentPublicRelease{
  const publicNames=(value:string)=>(JSON.parse(value) as {id:string;name:string}[]).map(({id,name})=>({id,name}))
  return {...row,labels:publicNames(labelsJson),products:publicNames(productsJson),isCurrent:true,hasOutcomeTargets:Boolean(hasOutcomeTargets)}

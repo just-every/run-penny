@@ -26,13 +26,15 @@ export async function publishRelease(db:D1Database,slug:string,now=new Date().to
  const claim=createUlid(),versionId=release.versionId
  const source=`SELECT request_id FROM release_target_snapshots WHERE version_id=? AND EXISTS(SELECT 1 FROM release_versions WHERE id=? AND publication_claim=?)`
  const subscriptionSource=`SELECT 1 FROM release_versions v JOIN releases r ON r.id=v.release_id
-  WHERE v.id=? AND v.publication_claim=? AND r.notify_subscribers=1`
+  WHERE v.id=? AND v.publication_claim=? AND r.notify_subscribers=1 AND r.widget_segment_id IS NULL`
  const recipients=recipientSelection(source,subscriptionSource)
  const recipientParams=[versionId,versionId,claim,versionId,claim]
  try{await db.batch([
   publicationGuard(db,claim,`EXISTS(SELECT 1 FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.id=? AND (r.state='published' OR
    (v.id=? AND trim(v.title)!='' AND v.body=? AND v.publication_date IS NOT NULL
     AND (NOT ${hasTargets} OR json_array_length(v.subject_tags_json)>0)
+    AND (r.widget_segment_id IS NULL OR (NOT ${hasTargets} AND r.notify_subscribers=0
+      AND EXISTS(SELECT 1 FROM penny_segments WHERE id=r.widget_segment_id)))
     AND NOT EXISTS(SELECT 1 FROM json_each(v.subject_tags_json) selected WHERE NOT EXISTS(SELECT 1 FROM tags WHERE id=selected.value)) AND ${validTargets} AND ${media.sql})))`,[release.id,versionId,release.body,...media.values]),
   db.prepare(`UPDATE release_versions SET publication_claim=?,updated_at=?,author_name=(SELECT o.display_name FROM releases r JOIN operators o ON o.id=r.author_operator_id WHERE r.id=release_id),tag_names_json=(SELECT json_group_array(name) FROM (SELECT tag.name FROM tags tag JOIN json_each(subject_tags_json) selected ON selected.value=tag.id ORDER BY tag.name)) WHERE id=? AND publication_claim IS NULL AND EXISTS(SELECT 1 FROM releases WHERE id=release_id AND state='draft')`).bind(claim,now,versionId),
   db.prepare(`INSERT INTO release_target_snapshots(version_id,roadmap_item_id,decision_id,request_id,created_at,updated_at)

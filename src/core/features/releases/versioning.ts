@@ -41,7 +41,7 @@ export async function correctRelease(db:D1Database,slug:string,input:ReleaseCorr
  return {id:old.release_id,versionId:id,versionNumber:old.version_number+1}
 }
 export async function requestReleaseDelivery(db:D1Database,slug:string,versionId:string,authority:Authority){
- const version=await db.prepare(`SELECT v.id FROM release_versions v JOIN releases r ON r.id=v.release_id WHERE r.slug=? AND r.state='published' AND v.id=? AND v.snapshot_sealed_at IS NOT NULL`).bind(slug,versionId).first()
+ const version=await db.prepare(`SELECT v.id FROM release_versions v JOIN releases r ON r.id=v.release_id WHERE r.slug=? AND r.state='published' AND r.widget_segment_id IS NULL AND v.id=? AND v.snapshot_sealed_at IS NOT NULL`).bind(slug,versionId).first()
  if(!version)throw new MutationError(404,'Published version not found.')
  const guard=createUlid(),now=new Date().toISOString()
  try{await db.batch([

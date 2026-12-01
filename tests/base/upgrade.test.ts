@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent and survey upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent, survey and changelog upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -128,11 +128,21 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const announcementPreviousRows=await announcementSnapshot()
  const existingReleases=(await env.DB.prepare('SELECT id FROM releases ORDER BY id').all<{id:string}>()).results
  expect(existingReleases.length).toBeGreaterThan(0)
- await applyD1Migrations(env.DB,migrations)
+ const beforeWidget=migrations.filter(m=>m.name<'0115')
+ await applyD1Migrations(env.DB,beforeWidget)
  expect(await announcementSnapshot()).toEqual(announcementPreviousRows)
  const notificationPolicy=await env.DB.prepare('SELECT id,notify_subscribers FROM releases ORDER BY id').all()
  expect(notificationPolicy.results).toEqual(existingReleases.map(row=>({...row,notify_subscribers:1})))
- await applyD1Migrations(env.DB,migrations)
- expect(await announcementSnapshot()).toEqual(announcementPreviousRows)
+
+ const widgetPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const widgetColumns=(await env.DB.prepare('PRAGMA table_info(releases)').all<{name:string}>()).results.map(column=>quote(column.name)).join(',')
+ const widgetSnapshot=async()=> (await env.DB.batch(widgetPreviousTables.map(table=>env.DB.prepare(`SELECT ${table.name==='releases'?widgetColumns:'*'} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const widgetPreviousRows=await widgetSnapshot()
+ for(let run=0;run<2;run++){
+  await applyD1Migrations(env.DB,migrations)
+  expect(await widgetSnapshot()).toEqual(widgetPreviousRows)
+  expect((await env.DB.prepare('SELECT id,widget_segment_id FROM releases ORDER BY id').all()).results).toEqual(existingReleases.map(row=>({...row,widget_segment_id:null})))
+  expect(await env.DB.prepare('SELECT count(*) AS count FROM release_widget_engagement').first()).toEqual({count:0})
+ }
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

@@ -10,7 +10,7 @@ export interface RequesterReleaseOutcomes {prompt:string;targets:{targetId:strin
 export interface OutcomeCounts {adopted:number;partlyAdopted:number;notYet:number;responses:number;snapshotRecipients:number;coverage:number}
 export interface ReleaseOutcomeReport {publicationVersionId:string;whole:OutcomeCounts;targets:(OutcomeCounts&{targetId:string;roadmapSlug:string;roadmapTitle:string;decisionId:string;decisionSlug:string})[];responses:{id:string;requesterId:string;displayName:string;targetId:string;outcome:OutcomeInput['outcome'];revisionNumber:number;updatedAt:string;snapshotId:string;contexts:{requestId:string|null;requestSlug:string|null;evidenceId:string|null;roadmapId:string;roadmapSlug:string;decisionId:string;decisionSlug:string}[]}[]}
 async function publication(db:D1Database,slug:string){
- const row=await db.prepare(`SELECT COALESCE(v.original_publication_version_id,v.id) AS id,v.outcome_prompt AS prompt FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.slug=? AND r.state='published' AND v.snapshot_sealed_at IS NOT NULL`).bind(slug).first<{id:string;prompt:string}>()
+ const row=await db.prepare(`SELECT COALESCE(v.original_publication_version_id,v.id) AS id,v.outcome_prompt AS prompt FROM releases r JOIN release_versions v ON v.id=r.current_version_id WHERE r.slug=? AND r.state='published' AND r.widget_segment_id IS NULL AND v.snapshot_sealed_at IS NOT NULL`).bind(slug).first<{id:string;prompt:string}>()
  if(!row)throw new MutationError(404,'Published release not found.')
  return row
 }

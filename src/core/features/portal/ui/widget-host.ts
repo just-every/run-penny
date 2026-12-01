@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { acceptHostIdentity, hostRequesterName } from '../../auth/host-client'
+import { acceptHostIdentity, hostRequesterHeaders, hostRequesterName } from '../../auth/host-client'
 import type { WidgetContext } from '../../requests/native-submission'
 
 type WidgetHost = { kind:'connecting'|'unavailable' } | { kind:'ready'; name:string; context:WidgetContext }
@@ -59,3 +59,17 @@ export function useWidgetHost():WidgetHost {
   }, [])
   return host
 }
+
+export function widgetRequest(path: string, { body, method, signal }: {
+  body?: object
+  method?: 'POST' | 'PUT'
+  signal?: AbortSignal
+} = {}) {
+  return fetch(path, {
+    method, signal, credentials: 'omit', cache: 'no-store',
+    headers: { ...hostRequesterHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+export const readWidget = (path: string, signal: AbortSignal) => widgetRequest(path, { signal })

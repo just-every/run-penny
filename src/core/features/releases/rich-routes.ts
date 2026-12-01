@@ -18,6 +18,11 @@ export function registerRichReleaseRoutes(app:Hono<OperatorMutationEnvironment>)
   if(!await requireOperator(c))return c.json({authenticated:false},401)
   try{return c.json(await listReleaseAttachments(c.get('runtime').database.binding,c.req.param('slug')))}catch(e){return mutationFailure(c,e)}
  })
+ app.get('/api/operator/releases/:slug/attachments/:id',async c=>{
+  if(!await requireOperator(c))return c.json({authenticated:false},401)
+  const runtime=c.get('runtime')
+  try{return await releaseAttachmentResponse(runtime.database.binding,runtime.blobs,c.req.param('slug'),c.req.param('id'),{sql:'1',values:[]})}catch(e){return mutationFailure(c,e)}
+ })
  app.post('/api/operator/releases/:slug/attachments',async c=>{
   if(!await requireOperator(c))return c.json({authenticated:false},401)
   const runtime=c.get('runtime'),db=await decisionDatabase(runtime,c.req.raw)

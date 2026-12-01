@@ -1828,6 +1828,15 @@
       "public_products_json"
     ]
   },
+  "release_widget_engagement": {
+    "classification": "product",
+    "columns": [
+      "requester_id",
+      "release_id",
+      "seen_at",
+      "reaction"
+    ]
+  },
   "releases": {
     "classification": "product",
     "columns": [
@@ -1839,7 +1848,8 @@
       "published_at",
       "created_at",
       "updated_at",
-      "notify_subscribers"
+      "notify_subscribers",
+      "widget_segment_id"
     ]
   },
   "request_attachment_uploads": {

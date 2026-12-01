@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 110 | 69 | 258 |
+| Core | 80 | 110 | 68 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 126 | 76 | 281 |
+| Full target | 80 | 126 | 75 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2000,7 +2000,7 @@ Core · target · **partial**
 
 #### WIDGET-003 — Changelog widget and announcements
 
-Core · target · **missing**
+Core · target · **done**
 
 **Requirement.** The same snippet shows a "What's new" panel with an unread badge of published releases, targeted and announcements alike (REL-018), optional in-app announcements of a release to a segment, and reactions; each entry opens its release.
 
@@ -2009,8 +2009,8 @@ Core · target · **missing**
 2. A segment-targeted announcement shows only to matching identified users.
 3. An unpublished release never appears.
 
-**Evidence.** None.
-**Gap.** A browser test: the unread count falls after viewing; a segment-targeted announcement shows only to matching identified users; an unpublished release never appears.
+**Evidence.** `tests/browser/widget.mjs`; `tests/base/penny-releases.test.ts`; `tests/base/upgrade.test.ts`
+**Gap.** At both widths the fixture-host launcher shows published releases and notes, clears identified readers' unread badge after viewing, saves and removes reactions across widget sessions, and excludes drafts. Current saved-segment membership controls widget-only announcement notes and images. Anonymous and nonmatching visitors cannot read or react to them, including by direct URL. Ordinary roadmap releases also appear. Migration preserves existing publications, and account erasure removes that person's engagement while retaining other readers' reactions.
 
 #### WIDGET-004 — Mobile SDKs
 
@@ -2885,7 +2885,7 @@ Core · target · **partial**
 3. It shows no outcome prompt.
 
 **Evidence.** `tests/base/penny-releases.test.ts`; `tests/browser/loopjourney-release.mjs`
-**Gap.** Operators can publish or schedule a labeled announcement on the changelog, with default-on subscriber email and no outcome prompt. Announcement delivery through RSS, Atom, the changelog widget and segment-targeted sends remains open under REL-016 and WIDGET-003.
+**Gap.** Operators can publish or schedule a labeled announcement on the changelog, with default-on subscriber email and no outcome prompt. Published announcements also appear in the widget under WIDGET-003. RSS, Atom and segment-targeted email remain open under REL-016.
 
 #### REL-019 — Request targets on any release
 
