@@ -1,4 +1,5 @@
 import { publicLandingConfig } from '@/ext/config'
+import { useHydrated } from '@/core/app/ui/hydrated'
 import type {WidgetContext} from '../../requests/native-submission'
 import { requesterMutation } from '../../requests/ui/requester-client'
 import type { PublicMutationResult } from '../../requests/lifecycle-types'
@@ -24,6 +25,7 @@ export function SubmitFeedbackPage({content}:{readonly content:PublicPortalConte
 }
 
 export function SubmitFeedbackForm({widget,submissionGuidance=publicLandingConfig.submissionGuidance}:{submissionGuidance?:string;widget?:{context:WidgetContext;onBrowse:()=>void;onOpen:(slug:string)=>void}}){
+  const hydrated=useHydrated()
   const [capabilities]=usePublicResource<{transport:string;testCustomers?:boolean}>('/api/auth/capabilities')
   const ready=capabilities.kind==='ready'&&capabilities.data.transport!=='unavailable'
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
@@ -83,12 +85,12 @@ export function SubmitFeedbackForm({widget,submissionGuidance=publicLandingConfi
           <label className={fieldLabelClass}>Attachment (optional)<input name="attachment" type="file" accept="image/png,image/jpeg,image/gif,application/pdf" className={fieldClass}/></label><p className="text-sm text-penny-muted">{selectedBoard?.autoPublishes?'Images can appear with your feedback. Other files require review.':'Attachments stay private until approved.'} Maximum 10 MB.</p><label className="flex min-h-11 items-center gap-2 text-sm text-penny-ink"><input name="updates" type="checkbox" className="size-4 accent-penny-ink"/>Email me updates</label>
           {selectedBoard?.showVoters?<p className="text-sm leading-6 text-penny-ink">{selectedBoard.anonymousRequesters?'Your vote is listed publicly as Anonymous.':'Your display name is listed publicly among voters when you submit.'}</p>:null}
           {selectedBoard?.subscriptionDisclosure?.enabled?<p className="text-sm leading-6 text-penny-ink">{selectedBoard.subscriptionDisclosure.submission}</p>:null}
-          <button className={buttonClass} disabled={busy||boards.kind!=='ready'||!key}>{busy?'Saving…':selectedBoard?.autoPublishes?'Submit feedback':'Send for review'}</button>
+          <button className={buttonClass} disabled={!hydrated||busy||boards.kind!=='ready'||!key}>{busy?'Saving…':selectedBoard?.autoPublishes?'Submit feedback':'Send for review'}</button>
         </form></>:hostOnly?<p role="status">Reopen feedback from the host product to sign in.</p>:<>
         <h2 className={h2Class}>Verify your email first</h2><p className="mt-3 leading-7 text-penny-ink">A single-use verification link identifies your feedback. Your email stays private. Your display name can appear with published feedback.</p>
         {capabilities.kind==='ready'&&capabilities.data.testCustomers?<p className="mt-4 rounded-lg border border-penny-line p-4 text-sm leading-6 text-penny-ink">Penny Dev sends no email, so no verification link can arrive here. To act as a customer, sign in as an operator and add a test customer in <a href="/app/settings#settings-test-customers" className={textLinkClass}>Feedback settings</a>.</p>:
         <form className="mt-5 space-y-5" onSubmit={async event=>{event.preventDefault();const data=new FormData(event.currentTarget);setBusy(true);try{await postJson('/api/public/identity/email',{email:data.get('email'),displayName:data.get('displayName'),pendingToken:pendingRequesterToken()});setMessage('Check your email for a verification link; it expires after 30 minutes.')}catch(error){setMessage(error instanceof Error?error.message:'Verification failed.')}finally{setBusy(false)}}}>
-          <label className={fieldLabelClass}>Display name<input name="displayName" className={fieldClass} required maxLength={160}/></label><label className={fieldLabelClass}>Email<input name="email" type="email" autoComplete="email" className={fieldClass} required maxLength={254}/></label><button className={buttonClass} disabled={!ready||busy}>{busy?'Requesting…':'Send verification link'}</button>
+          <label className={fieldLabelClass}>Display name<input name="displayName" className={fieldClass} required maxLength={160}/></label><label className={fieldLabelClass}>Email<input name="email" type="email" autoComplete="email" className={fieldClass} required maxLength={254}/></label><button className={buttonClass} disabled={!hydrated||!ready||busy}>{busy?'Requesting…':'Send verification link'}</button>
         </form>}<SocialSignIn/></>}
       <p role="status" className="mt-4 text-sm leading-6 text-penny-ink">{message}</p>
     </PublicCard>{!widget?<Link to="/" className={`${textLinkClass} mt-6 inline-flex min-h-11 items-center`}>Browse published feedback</Link>:null}
