@@ -226,6 +226,7 @@
       "hosted": false,
       "commands": [
         "pnpm run build",
+        "node tests/browser/evidence-request-suggestions.mjs",
         "PENNY_EVIDENCE=../evidence/operator-core PENNY_OPERATOR_CORE_ONLY=1 node tests/browser/operator-pages.mjs",
         "PENNY_EVIDENCE=../evidence/operator-capture PENNY_CAPTURE_ONLY=1 node tests/browser/operator-pages.mjs",
         "PENNY_EVIDENCE=../evidence/operator-oauth PENNY_OAUTH_ONLY=1 node tests/browser/operator-pages.mjs",

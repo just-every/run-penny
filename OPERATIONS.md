@@ -375,6 +375,15 @@ Apply additive migration `0081_vote_importance.sql` through `rer setup` or deplo
 
 Canny saved `votePriority` strings map Nice to have/Important/Must have to levels 1/2/3 and No priority to an explicit empty choice. Missing fields create nothing; unknown strings and numeric create-API parameters are refused, never inferred. Preview and completed receipts count every saved enum. Replay and conflict-aware undo retain original-file and native-row custody.
 
+## Inbox request suggestions
+
+Apply migration `0114_evidence_suggestion_dismissals.sql` with `rer setup` locally
+or through the existing hosted migration path. The local matcher uses current
+evidence wording and active requests in the same installation. Dismissals belong
+to each evidence and request pair, are shared by operators, and travel in the
+product archive. Erasing either record removes its dismissals. Keep the expanded
+schema on source rollback. The review flow requires no model or provider setup.
+
 ## Internal release planning
 
 Apply additive migration `0084_release_planning.sql` through `rer setup` or the existing hosted deployment path. On **Roadmap → Release planning**, create a dated plan, select its delivery items, and record which item blocks another. The plan lists current states. Overdue or dropped blockers, and blockers scheduled beyond dependent delivery dates or approved public ETAs, flag downstream active items. ISO dates, months and quarters have explicit deadlines; free-text target windows are never guessed. Warnings use the workspace calendar and are internal. Shipping a blocker or removing its dependency clears the warning; neither action changes approved public wording or ETA. Cycle-producing links are refused in the write transaction. Plans and links are product archive data; retain the expanded schema on source rollback. No new account or provider setup is needed.
