@@ -44,7 +44,7 @@ function capture(status=202,receipt:string|null=null){
 async function batches(){return (await env.DB.prepare('SELECT * FROM notification_batches ORDER BY window_start').all()).results}
 
 it.each([
- {name: '[NOTIFY-001/002/010 REQ-007] public event intent is atomic; fixed windows and weekly summaries retain public-only consent', run: async()=>{
+ ['[NOTIFY-001/002/010 REQ-007] public event intent is atomic; fixed windows and weekly summaries retain public-only consent', async()=>{
  const g=await setup()
  expect((await call(`/api/public/requests/${g.slug}/vote`,{},g.person)).status).toBe(204)
  await g.status('No consent');expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(0)
@@ -72,8 +72,8 @@ it.each([
  await expect(g.status('Must roll back',10800000)).rejects.toThrow('injected atomic intent failure')
  expect(await env.DB.prepare("SELECT id FROM request_status_updates WHERE body='Must roll back'").first()).toBeNull()
  await proveWeeklySummary()
-}},
- {name: '[NOTIFY-001 REQ-007] public reply routes retain intents while excluding the recipient’s own approved comment from mail', run: async()=>{
+}],
+ ['[NOTIFY-001 REQ-007] public reply routes retain intents while excluding the recipient’s own approved comment from mail', async()=>{
  const g=await setup();await g.follow()
  expect((await call(`/api/operator/requests/${g.slug}/comments`,{body:'Public operator reply'},g.operator)).status).toBe(201)
  const held=await call(`/api/public/requests/${g.slug}/comments`,{body:'Needs review'},g.person);const {id}=await held.json() as {id:string}
@@ -91,8 +91,8 @@ it.each([
  expect(sent).toHaveLength(1)
  expect(JSON.stringify(sent[0].body)).toContain('Public operator reply')
  expect(JSON.stringify(sent[0].body)).not.toContain('Approved requester reply')
-}},
- {name: '[NOTIFY-002 REQ-019/022] rechecks each configured input after enqueue', run: async()=>{
+}],
+ ['[NOTIFY-002 REQ-019/022] rechecks each configured input after enqueue', async()=>{
  for(const change of ['mute','global','suppression','block','permission','unpublish','internal','author-block'] as const){
   vi.restoreAllMocks();mockMail()
   await reset();await applyD1Migrations(env.DB,inject('migrations'))
@@ -110,8 +110,8 @@ it.each([
 
   })()
  }
-}},
- {name: '[NOTIFY-002 EVID-006] a mixed batch uses the current public comment projection and retains the status', run: async()=>{
+}],
+ ['[NOTIFY-002 EVID-006] a mixed batch uses the current public comment projection and retains the status', async()=>{
  const g=await setup();await g.follow();await g.status('Still public')
 
  const comments=[
@@ -130,8 +130,8 @@ it.each([
  const mail=JSON.stringify(sent[0])
  for(const text of ['Still public','Correct approved wording'])expect(mail).toContain(text)
  for(const text of comments.map(comment=>comment.before))expect(mail).not.toContain(text)
-}},
- {name: "[NOTIFY-005 REL-006] notification retries stop within the delivery window and ambiguous attempts require review", run: async()=>{
+}],
+ ["[NOTIFY-005 REL-006] notification retries stop within the delivery window and ambiguous attempts require review", async()=>{
  // Handle remote rejection, ambiguous response and an interrupted provider call.
  {
   const g=await setup();await g.follow()
@@ -192,8 +192,8 @@ it.each([
   await drainNotifications(runtime(),()=>start+7200000)
   expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'failed',failure_reason:'retry_window_exhausted'}])
  }
-}},
- {name: '[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tampering and retains votes, follows and access', run: async()=>{
+}],
+ ['[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tampering and retains votes, follows and access', async()=>{
  const g=await setup();await g.follow();await call(`/api/public/requests/${g.slug}/vote`,{},g.person)
  const link=await unsubscribeUrl(runtime(),g,g.requestId),all=await unsubscribeUrl(runtime(),g,'all')
  expect((await call(new URL(link).pathname+new URL(link).search)).status).toBe(200)
@@ -212,8 +212,8 @@ it.each([
  expect((await env.DB.prepare('SELECT count(*) n FROM request_follows').first<{n:number}>())!.n).toBe(1)
  await env.DB.prepare("UPDATE requester_addresses SET email='changed@example.test' WHERE id=?").bind(g.addressId).run()
  expect((await post(all)).status).toBe(400)
-}},
- {name: '[NOTIFY-002] Base providers send through public identity and Queue paths with durable relay failures', run: async()=>{
+}],
+ ['[NOTIFY-002] Base providers send through public identity and Queue paths with durable relay failures', async()=>{
  const config=(provider:string,values:Partial<AppBindings>)=>loadRuntimeConfiguration(source,{...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:provider,MAIL_API_KEY:undefined,...values})
  expect(config('resend',{MAIL_API_KEY:'selected'}).mailApiKey).toBe('selected')
  expect(()=>config('sendgrid',{})).toThrow('MAIL_API_KEY')
@@ -253,8 +253,8 @@ it.each([
  expect(await batches()).toMatchObject([{state:'accepted'},{state:'accepted',provider:'rer'}])
  const redirected=await requestLink();expect(redirected.status).toBe(503);expect(requests).toHaveLength(5)
  expect(await env.DB.prepare("SELECT outcome FROM penny_auth_mail_attempts WHERE transport='rer' ORDER BY started_at DESC LIMIT 1").first()).toEqual({outcome:'failed'})
-}},
- {name: '[NOTIFY-002] overlapping Queue and Cron wakes claim once before HTTP and never replay an untracked acceptance', run: async()=>{
+}],
+ ['[NOTIFY-002] overlapping Queue and Cron wakes claim once before HTTP and never replay an untracked acceptance', async()=>{
  const g=await setup();await g.follow();await g.status('Cron path')
  // All day timezone configurations are tested above; force current clock into a
  // daylight hour for the compiled Worker, whose buyer timezone is Brisbane.
@@ -291,8 +291,8 @@ it.each([
  expect(sends).toBe(1);expect(await batches()).toMatchObject([{state:'accepted',provider_message_id:null}])
  await drainNotifications(runtime(),()=>start+7200000)
  expect(sends).toBe(1)
-}},
- {name: "[REQ-008/009 REQ-024 NOTIFY-002] merges preserve request mute until the recipient explicitly resumes", run: async()=>{
+}],
+ ["[REQ-008/009 REQ-024 NOTIFY-002] merges preserve request mute until the recipient explicitly resumes", async()=>{
  // An identity merge preserves global and request mutes and honors the older unsubscribe link.
  {
   const g=await setup();await g.follow();await g.status('Queued before merge')
@@ -327,8 +327,8 @@ it.each([
   await g.status('Explicitly resumed',200)
   expect((await env.DB.prepare('SELECT count(*) n FROM notification_intents').first<{n:number}>())!.n).toBe(1)
  }
-}},
- {name: '[REQ-030 BASE-OPS-005] chosen private request and comment rejection reaches the scheduled provider transport exactly once', run: async()=>{
+}],
+ ['[REQ-030 BASE-OPS-005] chosen private request and comment rejection reaches the scheduled provider transport exactly once', async()=>{
  const {rejectionFixture,rejectionRows,localRejectionBindings,rejectionTime}=await import('./rejection-fixture')
  const {providerMessages}=await import('./provider-messages')
  const request=await rejectionFixture(),comment=await rejectionFixture({comment:true,operator:request.operator}),silent=await rejectionFixture({operator:request.operator})
@@ -357,8 +357,8 @@ it.each([
  const audits=await env.DB.prepare("SELECT actor_type,actor_id,entity_id,occurred_at,details_json FROM audit_entries WHERE action='moderation.rejection_mail'").all()
  expect(audits.results).toHaveLength(4)
  for(const row of audits.results){expect(row).toMatchObject({actor_type:'system',actor_id:'moderation_rejection_mail',entity_id:expect.any(String),occurred_at:expect.any(String)});expect(String(row.details_json)).not.toMatch(/@|Please explain|PRIVATE/)}
-}},
- {name: '[NOTIFY-004 CAP-009] notification replies create nothing through HTTP or the dedicated email door', run: async()=>{
+}],
+ ['[NOTIFY-004 CAP-009] notification replies create nothing through HTTP or the dedicated email door', async()=>{
  const g=await setup();await g.follow();await g.status('Reply loop check')
  const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
  expect(sent).toHaveLength(1)
@@ -395,5 +395,5 @@ it.each([
  await incomingEmail({id:'<synthetic-penny-notification-reply@example.test>',from:g.email,body:text,headers:{'in-reply-to':`<${g.requestId}@penny.test>`,'auto-submitted':'no'}})
  expect(sent).toHaveLength(sentBefore)
  expect(await rows()).toEqual(before)
-}}
-])('$name', async ({run}) => { await run() })
+}]
+] as const)('%s', async (_name, run) => { await run() })

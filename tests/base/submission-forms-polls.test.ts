@@ -26,7 +26,7 @@ const question = (label: string, type: Question['type'], choices: string[] = [],
  ({ id: createUlid(), label, type, choices, when, required: true })
 
 it.each([
- {name: '[CAP-018] native submission validates the current board form, holds verified answers as evidence and never publishes them', run: async () => {
+ ['[CAP-018] native submission validates the current board form, holds verified answers as evidence and never publishes them', async () => {
  const g = await graph()
  const area = question('Work area', 'single', ['Billing', 'Other'])
  const issue = question('Private workaround', 'text', [], { questionId: area.id, equals: 'Billing' })
@@ -97,8 +97,8 @@ it.each([
  expect((await call(`/api/operator/requests/${saved.slug}/polls`, undefined, g.person)).status).toBe(401)
  const exported = await json<{ archive: { tables: { penny_submission_answers: unknown[] } } }>('/api/operator/data/export', undefined, g.operator)
  expect(exported.archive.tables.penny_submission_answers).toHaveLength(2)
-}},
- {name: '[CAP-018] request and release polls accept verified responses and expose only operator totals for current saved segments', run: async () => {
+}],
+ ['[CAP-018] request and release polls accept verified responses and expose only operator totals for current saved segments', async () => {
  const g = await releaseGraph(1), request = g.requests[0], release = g.draft
  const another = await requester('Other customer')
  const peerEmail = 'poll-report-peer@example.test'
@@ -164,8 +164,8 @@ it.each([
  const exported = await json<{ archive: { tables: { penny_polls: unknown[]; penny_poll_answers: unknown[] } } }>('/api/operator/data/export', undefined, g.operator)
  expect(exported.archive.tables.penny_polls).toHaveLength(2)
  expect(exported.archive.tables.penny_poll_answers).toHaveLength(4)
-}},
- {name: '[CAP-018 DATA-001 DATA-003] poll and form rows round trip, poll answers respect maintenance and requester custody', run: async () => {
+}],
+ ['[CAP-018 DATA-001 DATA-003] poll and form rows round trip, poll answers respect maintenance and requester custody', async () => {
  const g = await graph()
  const q = question('Private process', 'text')
  const form = await json<FormDefinition>(settings, { revision: null, questions: [q] }, g.operator, 'PUT')
@@ -214,8 +214,8 @@ it.each([
  expect(erased.archive.tables.penny_submission_answers).toEqual([])
  expect(erased.archive.tables.penny_poll_answers).toEqual([])
  expect(erased.archive.tables.penny_board_submission_forms).toEqual(exported.archive.tables.penny_board_submission_forms)
-}},
- {name: '[CAP-018 REQ-023] held poll responses count only after verification and cannot outlive an open poll', run: async () => {
+}],
+ ['[CAP-018 REQ-023] held poll responses count only after verification and cannot outlive an open poll', async () => {
  const g = await releaseGraph(1)
  await json(`/api/operator/releases/${g.draft.slug}/publish`, {}, g.operator)
  for (const [kind, slug] of [['requests', g.requests[0].slug], ['releases', g.draft.slug]] as const) {
@@ -233,8 +233,8 @@ it.each([
   expect(verification).toMatchObject({ rejectedPendingActions: kind === 'requests' ? 0 : 1 })
   expect(await json(operatorPath, undefined, g.operator)).toMatchObject({ polls: [{ totals: kind === 'requests' ? [0, 1] : [0, 0] }] })
  }
-}},
- {name: '[CAP-018 AI-008] owner-confirmed redaction rewrites private text answers and preserves their questions and options', run: async () => {
+}],
+ ['[CAP-018 AI-008] owner-confirmed redaction rewrites private text answers and preserves their questions and options', async () => {
  const g = await graph()
  const accountRef = 'ACCOUNT-1234'
  const text = question('What happened with ACCOUNT-1234?', 'text')
@@ -265,5 +265,5 @@ it.each([
  expect(await report()).toMatchObject({ submissions: [{ answers: [
   { question: text, value: 'Export from [REDACTED:custom]' }, { question: options, value: accountRef },
  ] }] })
-}}
-])('$name', async ({run}) => { await run() })
+}]
+] as const)('%s', async (_name, run) => { await run() })

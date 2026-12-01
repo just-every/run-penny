@@ -39,7 +39,7 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks())
 
 it.each([
- {name: '[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid native saved views', run: async () => {
+ ['[OPS-006 BASE-OPS-002] upgrades populated queues and admits only valid native saved views', async () => {
   const session = await owner()
   const { peer, nativeId } = await invite(session)
   const customer = await requester()
@@ -98,8 +98,8 @@ it.each([
   }
   expect((await json<{ id: string }[]>(views, session)).map(view => view.id).sort()).toEqual([shared, privateId].sort())
   expect(await json('/api/operator/views/evidence', session)).toEqual([])
-}},
- {name: '[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure removes the former operator’s private views', run: async () => {
+}],
+ ['[OPS-006 DATA-001 DATA-003] archives restore saved definitions and erasure removes the former operator’s private views', async () => {
   await applyD1Migrations(env.DB, inject('migrations'))
   const session = await owner()
   const { peer, actor } = await invite(session)
@@ -134,8 +134,8 @@ it.each([
   expect(updated.journal.tombstones.some(row => row.table_name === 'penny_saved_views')).toBe(true)
   expect(await json(openView(shared), destination)).toMatchObject({ savedView: { id: shared } })
   expect((await call('/api/operator/data/import', { archive: source.archive, journal: updated.journal }, destination)).status).toBe(409)
-}},
- {name: '[DATA-003] erases saved definitions that repeat the erased evidence without listing them in the preview', run: async () => {
+}],
+ ['[DATA-003] erases saved definitions that repeat the erased evidence without listing them in the preview', async () => {
   await applyD1Migrations(env.DB, inject('migrations'))
   const session = await owner()
   const { peer } = await invite(session)
@@ -161,8 +161,8 @@ it.each([
   expect(after.archive.tables.penny_saved_views.map(row => row.id)).toEqual([unrelated])
   expect(after.journal.tombstones).toContainEqual(expect.objectContaining({ table_name: 'penny_saved_views' }))
   expect(after.archive.tables.audit_entries.some(row => row.entity_id === matching)).toBe(false)
-}},
- {name: '[DATA-001] restores the previous JSON backup schema and refuses unrelated omissions', run: async () => {
+}],
+ ['[DATA-001] restores the previous JSON backup schema and refuses unrelated omissions', async () => {
   const migrations = inject('migrations')
   await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < '0115'))
   const earlier = (await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' ORDER BY name").all<{name:string;sql:string}>()).results
@@ -196,5 +196,5 @@ it.each([
   const restored = await json<{ archive: Archive }>(archivePath, destination)
   expect(restored.archive.tables.boards).toEqual(body.tables.boards.map(row=>({...row,moderation_mode:'hold'})))
   expect(restored.archive.tables.penny_saved_views).toEqual([])
-}}
-])('$name', async ({run}) => { await run() })
+}]
+] as const)('%s', async (_name, run) => { await run() })

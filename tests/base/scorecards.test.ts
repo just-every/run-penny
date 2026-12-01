@@ -11,7 +11,7 @@ const definition = { name: 'Request priorities', entity: 'requests', criteria: [
 afterEach(() => vi.restoreAllMocks())
 
 it.each([
- {name: '[PRIO-004] validates scores and revisions through native routes and restores their original criteria and attribution', run: async () => {
+ ['[PRIO-004] validates scores and revisions through native routes and restores their original criteria and attribution', async () => {
  await reset()
  await applyD1Migrations(env.DB, inject('migrations'))
  const fixture = await graph(2)
@@ -95,8 +95,8 @@ it.each([
   expect(exportedAgain.archive.tables[table]).toEqual(source.archive.tables[table])
  }
  expect((await call(ratingPath, input, fixture.operator, 'PUT')).status).toBe(401)
-}},
- {name: '[PRIO-004 DATA-003] scores requests carried forward from the previous schema and erases their ratings with the request', run: async () => {
+}],
+ ['[PRIO-004 DATA-003] scores requests carried forward from the previous schema and erases their ratings with the request', async () => {
  await reset()
  const migrations = inject('migrations')
  await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < '0121'))
@@ -131,5 +131,5 @@ it.each([
  expect(exported.archive.tables.penny_scorecard_scores).toEqual([])
  expect(exported.archive.tables.penny_scorecard_versions).toHaveLength(1)
  expect(exported.journal.tombstones.some(row => row.table_name === 'penny_scorecard_scores')).toBe(true)
-}}
-])('$name', async ({run}) => { await run() })
+}]
+] as const)('%s', async (_name, run) => { await run() })
