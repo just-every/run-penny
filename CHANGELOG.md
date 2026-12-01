@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep inbox batch retries tied to the original selection and actions, accept a full selection of long restored identifiers, and move keyboard focus to the apply and undo receipts. The hosted archive round trip verifies that batch receipts, items, tags and audit fields survive local restore with undo held.
+
 - Select up to 200 pieces of evidence across inbox pages, preview tag and ownership eligibility, and apply or undo one attributed batch. Undo preserves later evidence and ownership edits and retains unrelated tags. Add native API and mounted browser journeys for 200 items, denied writes and conditional undo. TRIAGE-005 remains partial for the other verbs and the request batch policy. Apply additive migration 0114 through the usual migration runner and retain the schema on source rollback. No configuration changes are needed.
 
 - Turn mail on after an install with mail off. A deploy of an installation saved with `MAIL_PROVIDER=none` (or `later`) now accepts a sending provider as a settings change instead of refusing it as `saved-owner-configuration-conflict`: Run Edit Run's relay (`MAIL_PROVIDER=rer` with the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` that `rer business call mail.sender` gives) or the owner's own SendGrid or Resend (`MAIL_PROVIDER`, `MAIL_FROM`, `MAIL_API_KEY`), put in the deploy's environment or `--env-file` and deployed with `rer deploy`. The owner, timezone and any other saved setting must still match, and a switch between two sending providers is still refused. The switch is saved before the upload and is one way: correcting a mistyped sender or key afterwards, or going back to mail off, still needs a deliberate edit of the saved private settings in `.rer/deploy`. No migration.

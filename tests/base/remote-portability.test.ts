@@ -37,6 +37,26 @@ it('exports the hosted Base archive and matching journal, restores the same orig
   env.DB.prepare("INSERT INTO attachments(id,request_id,storage_key,original_filename,content_type,byte_size,public_state,created_at,updated_at) VALUES('remote-file','remote-request','remote-original','Original.bin','application/octet-stream',4,'operator_only',?,?)").bind(stamp, stamp),
  ])
  await env.FILES.put('remote-original', new Uint8Array([5, 4, 3, 2]), { httpMetadata: { contentType: 'application/octet-stream' }, customMetadata: { purpose: 'original' } })
+ const evidence = await call('/api/operator/evidence', { sourceType: 'interview', wording: 'Archived inbox batch evidence', observedAt: stamp }, cookie)
+ expect(evidence.status).toBe(201)
+ const { id: evidenceId } = await evidence.json() as { id: string }
+ const tag = await call('/api/operator/catalog/tags', { name: 'Archived inbox batch' }, cookie)
+ expect(tag.status).toBe(201)
+ const { id: tagId } = await tag.json() as { id: string }
+ const batchPath = '/api/operator/triage/evidence/batches'
+ const selection = { evidenceIds: [evidenceId], tagId }
+ const preview = await call(batchPath + '/preview', selection, cookie)
+ expect(preview.status).toBe(200)
+ const { id: batchId, revision } = await preview.json() as { id: string; revision: string }
+ expect((await call(batchPath, { ...selection, id: batchId, revision }, cookie)).status).toBe(201)
+ const batchRows = async () => ({
+  receipt: await env.DB.prepare('SELECT * FROM penny_evidence_batches WHERE id=?').bind(batchId).first(),
+  item: await env.DB.prepare('SELECT * FROM penny_evidence_batch_items WHERE batch_id=?').bind(batchId).first(),
+  tag: await env.DB.prepare('SELECT * FROM evidence_tag_assignments WHERE evidence_id=?').bind(evidenceId).first(),
+  audit: await env.DB.prepare("SELECT * FROM audit_entries WHERE entity_type='evidence_batch' AND entity_id=?").bind(batchId).first(),
+ })
+ const originalBatch = await batchRows()
+ expect(originalBatch.receipt?.held).toBe(0)
  const learning = '/api/operator/learning/investigations'
  const grant = async () => {
   const response = await call(learning, { nativeEvidenceIds: [], nativeRequestIds: ['remote-request'], purpose: 'Review the hosted feedback', expiresAt: '2099-01-01T00:00:00Z', budgetMicros: 1000000, maxRunCostMicros: 100000, intervalMinutes: 60 }, cookie)
@@ -78,6 +98,10 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  expect((await service.imports.finalize(imported!, { contentHash: closing!.contentHash, archiveHash: closing!.archiveHash })).phase).toBe('complete')
  expect(await env.DB.prepare('SELECT monthly_budget_micros,include_private FROM penny_ai_settings WHERE singleton=1').first()).toEqual({monthly_budget_micros:12345000,include_private:0})
  expect(await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()).toEqual(expected)
+ expect(await batchRows()).toEqual({ ...originalBatch, receipt: { ...originalBatch.receipt, held: 1 } })
+ const undo = await call(`${batchPath}/${batchId}/undo`, {}, destinationOwner)
+ expect(undo.status).toBe(409)
+ expect(await undo.json()).toEqual({ error: 'restored_batch_held' })
  const original = await env.FILES.get('remote-original')
  expect(new Uint8Array(await original!.arrayBuffer())).toEqual(new Uint8Array([5, 4, 3, 2])); expect(original!.customMetadata).toEqual({ purpose: 'original' })
  expect((await call('/api/operator/data/overview', undefined, destinationOwner)).status).toBe(200)

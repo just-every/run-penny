@@ -68,6 +68,7 @@ it('[TRIAGE-005] previews, applies and conditionally undoes one audited batch on
   const result = await good<EvidenceBatchResult>(path, payload(plan), member.cookie, 'POST', 201)
   expect(result).toEqual({ id: plan.id, selected: 200, eligible: 200, changed: 200 })
   expect(await good(path, payload(plan), member.cookie, 'POST', 201)).toEqual(result)
+  expect((await call(path, payload(plan, { ...input, evidenceIds: [control, ...ids.slice(1)] }), member.cookie)).status).toBe(409)
   const tagged = (await env.DB.prepare('SELECT evidence_id FROM evidence_tag_assignments WHERE tag_id=? ORDER BY evidence_id').bind(tag.id).all()).results
   const assigned = (await env.DB.prepare('SELECT evidence_id FROM penny_evidence_owners WHERE operator_id=? ORDER BY evidence_id').bind(member.id).all()).results
   const expected = [...ids].sort().map(evidence_id => ({ evidence_id }))
@@ -105,8 +106,13 @@ it('[TRIAGE-005] previews, applies and conditionally undoes one audited batch on
   ].sort((a, b) => String(a.evidence_id).localeCompare(String(b.evidence_id))))
 
   const mixed = await preview(mixedInput, cookie)
+  const beforeMixed = await snapshot()
   expect(await good(path, payload(mixed, mixedInput), cookie, 'POST', 201))
     .toEqual({ id: mixed.id, selected: 2, eligible: 1, changed: 1 })
+  const afterMixed = await snapshot()
+  expect(afterMixed[3]).toEqual(beforeMixed[3])
+  expect(afterMixed[2].filter(row => !beforeMixed[2].some(prior => prior.evidence_id === row.evidence_id && prior.tag_id === row.tag_id)))
+    .toMatchObject([{ evidence_id: ids[4], tag_id: tag.id }])
   const { archive } = await good<{ archive: Archive }>('/api/operator/data/export', undefined, cookie)
   expect(archive.tables.penny_evidence_batches.find(row => row.id === result.id)).toMatchObject({ held: 1, restored: 198 })
   expect(archive.tables.penny_evidence_batch_items).toHaveLength(201)
@@ -123,4 +129,21 @@ it('[TRIAGE-005] previews, applies and conditionally undoes one audited batch on
     { action: 'triage.batch_applied', actor_id: member.id, entity_id: result.id },
     { action: 'triage.batch_undone', actor_id: self.id, entity_id: result.id },
   ]))
+})
+
+it('[TRIAGE-005] accepts a full batch of long restored evidence identifiers', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  mockMail()
+  const cookie = await owner()
+  const ids = Array.from({ length: 200 }, (_, index) => '証'.repeat(156) + String(index).padStart(4, '0'))
+  const now = new Date().toISOString()
+  await env.DB.prepare(`INSERT INTO evidence_items(id,source_type,observed_at,review_state,created_at,updated_at)
+    SELECT value,'interview',?,'unreviewed',?,? FROM json_each(?)`).bind(now, now, now, JSON.stringify(ids)).run()
+  const tag = await good<{ id: string }>('/api/operator/catalog/tags', { name: 'Restored feedback' }, cookie, 'POST', 201)
+  const input = { evidenceIds: ids, tagId: tag.id }
+  const plan = await good<EvidenceBatchPreview>(path + '/preview', input, cookie)
+  expect(plan.items).toEqual(ids.map(id => ({ id, canTag: true, canAssign: false })))
+  expect(await good(path, { ...input, id: plan.id, revision: plan.revision }, cookie, 'POST', 201))
+    .toMatchObject({ changed: ids.length })
 })

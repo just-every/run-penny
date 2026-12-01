@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { OperatorCard } from '@/core/app/ui/operator-primitives'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { fieldClass } from '@/core/features/auth/client-mutations'
@@ -38,9 +38,14 @@ export function EvidenceBulk({ items, refresh, children }: {
   const [undo, setUndo] = useState<EvidenceBatchUndo | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const receipt = useRef<HTMLParagraphElement>(null)
   const onPage = items.filter(item => selected.has(item.id)).length
   const eligible = preview?.items.filter(item => item.canTag || item.canAssign).length ?? 0
   const ownerRevision = batch ? batch.id + (undo ? '-undone' : '') : ''
+
+  useEffect(() => {
+    if (batch) receipt.current?.focus()
+  }, [batch, undo])
 
   function updateSelection(next: Map<string, string>) {
     setSelected(next)
@@ -150,8 +155,8 @@ export function EvidenceBulk({ items, refresh, children }: {
         <button type="button" className={primaryButtonClass} disabled={busy || !eligible} onClick={applyBatch}>Apply batch</button>
       </div> : null}
       {batch ? <div className="mt-5 space-y-3 border-t border-penny-line pt-5">
-        <p role="status" className="font-semibold">Batch changed {batch.changed} of {batch.selected} selected evidence items.</p>
-        {undo ? <p role="status">Undo complete. {undo.restored} restored · {undo.skipped} skipped.</p> : batch.changed > 0 ? <>
+        <p role="status" ref={undo ? undefined : receipt} tabIndex={-1} className="font-semibold">Batch changed {batch.changed} of {batch.selected} selected evidence items.</p>
+        {undo ? <p role="status" ref={receipt} tabIndex={-1}>Undo complete. {undo.restored} restored · {undo.skipped} skipped.</p> : batch.changed > 0 ? <>
           <button type="button" className={secondaryButtonClass} disabled={busy} onClick={undoBatch}>Undo batch</button>
           <p className="text-sm text-penny-muted">Undo skips items whose triage state changed after this batch.</p>
         </> : null}

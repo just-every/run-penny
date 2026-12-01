@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "df034cd093b86948a18abcbe37a724fde62faad1a8d0b88d51d71148d234773a",
+      "sha256": "6c50fa9310842a3039e20d72ce3ec843caaf71f3cbbab393bd9173698e4f1acb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7858,15 +7858,15 @@
       "executable": false
     },
     "src/core/features/triage/evidence-batch-repository.ts": {
-      "sha256": "be14c069a6c07579f072738afc4f5768440da8ece02f66c00a42bd73efd26e7e",
+      "sha256": "cbd961da3d4a1507d12c774070dd9f2ee632ce4299c598cb29ad8efda580e0f4",
       "executable": false
     },
     "src/core/features/triage/evidence-batch-routes.ts": {
-      "sha256": "e95c39ac7bc94d8b71d6676f2457570ded47163d112a80f6db01ad71fd900d06",
+      "sha256": "ab93438e4d0c34736f71ed2b86cef3c21196df3e39d87c5844e4cb1c38371a66",
       "executable": false
     },
     "src/core/features/triage/evidence-batch-state.ts": {
-      "sha256": "e38c09c00ed50d8662071a091d46d6a5761f2aa3164a470f8b4b6b71db239a44",
+      "sha256": "4bf8e01b7853ae018e34a166164fa8b0dde0e195c9831c56d7601c1134f6eac7",
       "executable": false
     },
     "src/core/features/triage/evidence-batch-types.ts": {
@@ -7890,7 +7890,7 @@
       "executable": false
     },
     "src/core/features/triage/ui/evidence-bulk.tsx": {
-      "sha256": "66c8fa35439a4b6edb094aad1594d45717dd86a55a3248af66f1e6f4b53bfa3c",
+      "sha256": "e0bc863588aad47d85dfc536a23939ee75c74c33cd16d1aa5e4df2a4b61e92b6",
       "executable": false
     },
     "src/core/features/triage/ui/request-bulk.tsx": {
@@ -8514,7 +8514,7 @@
       "executable": false
     },
     "tests/base/evidence-batches.test.ts": {
-      "sha256": "b83e56e46fbbf2d725876c4a49b847998a75608267dbbbd38deea3222be4673f",
+      "sha256": "f5effbd0f8edccaf5e81b25cadbf4ee0c3cd3a3e54fefa503785c2948154e071",
       "executable": false
     },
     "tests/base/explicit-consent-board.ts": {
@@ -8786,7 +8786,7 @@
       "executable": false
     },
     "tests/base/remote-portability.test.ts": {
-      "sha256": "c402bf8678a22fadfef8c1e113b26994c543129c92decf1a5254cb98d432ca64",
+      "sha256": "cd36b02fae253e077ee7b6c53f542126f0bc2a609ea1643d2d6a585e0fcbec5c",
       "executable": false
     },
     "tests/base/request-batch-custody.ts": {
@@ -8958,7 +8958,7 @@
       "executable": false
     },
     "tests/browser/evidence-bulk.mjs": {
-      "sha256": "78a9cc97ca83235e01ab8b3cd9a385965c107db972855a871bc9dd72eaeea113",
+      "sha256": "305135dff4b88ae455a61aa1d9db656565accfe4e7e844f17c22cef685c0109b",
       "executable": false
     },
     "tests/browser/explicit-consent-board.mjs": {

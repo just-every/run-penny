@@ -1,25 +1,30 @@
-import { NativeError } from '../auth/native-tokens'
+import { digest, NativeError } from '../auth/native-tokens'
 import { batchAudit } from './bulk-state'
-import { evidenceBatchRevision, evidenceBatchSelection, evidenceBatchState, selectionFromJson } from './evidence-batch-state'
+import { evidenceBatchIntent, evidenceBatchSelection, evidenceBatchState, selectionFromJson } from './evidence-batch-state'
 import type { EvidenceBatchInput, EvidenceBatchPreview, EvidenceBatchResult, EvidenceBatchUndo } from './evidence-batch-types'
 
 export async function previewEvidenceBatch(db: D1Database, actor: string, input: EvidenceBatchInput): Promise<EvidenceBatchPreview> {
   const id = crypto.randomUUID(), { sql, params } = evidenceBatchSelection(input)
   const selection = (await db.prepare(sql).bind(...params).first<string>('selection'))!
   const items = selectionFromJson(selection).map(([id, tag, assign]) => ({ id, canTag: Boolean(tag), canAssign: Boolean(assign) }))
-  return { id, revision: await evidenceBatchRevision(id, actor, input, selection), items }
+  const revision = `${await evidenceBatchIntent(id, actor, input)}.${await digest(selection)}`
+  return { id, revision, items }
 }
 
 export async function applyEvidenceBatch(db: D1Database, actor: string, input: EvidenceBatchInput & Pick<EvidenceBatchPreview, 'id' | 'revision'>): Promise<EvidenceBatchResult> {
   const { id, revision } = input
+  const stale = new NativeError('evidence_batch_preview_changed', 409, 'The selection or its available actions changed. Preview the batch again.')
+  const [intent, state] = revision.split('.')
+  // A retry must match the original actor, selection and actions even after
+  // applying the batch has changed the evidence used for the preview.
+  if (intent !== await evidenceBatchIntent(id, actor, input)) throw stale
   const previous = () => db.prepare('SELECT id,selected,eligible,changed FROM penny_evidence_batches WHERE id=? AND actor_id=? AND revision=? AND held=0').bind(id, actor, revision).first<EvidenceBatchResult>()
   const existing = await previous()
   if (existing) return existing
 
   const { sql, params } = evidenceBatchSelection(input)
   const selection = (await db.prepare(sql).bind(...params).first<string>('selection'))!
-  const stale = new NativeError('evidence_batch_preview_changed', 409, 'The selection or its available actions changed. Preview the batch again.')
-  if (revision !== await evidenceBatchRevision(id, actor, input, selection)) throw await previous() ?? stale
+  if (state !== await digest(selection)) throw await previous() ?? stale
   const rows = selectionFromJson(selection)
   const eligible = rows.filter(([, tag, assign]) => tag || assign).length
   if (!eligible) throw new NativeError('evidence_batch_no_eligible_items', 409, 'No selected evidence is eligible for these actions.')

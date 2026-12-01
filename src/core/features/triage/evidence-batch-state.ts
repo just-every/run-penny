@@ -32,7 +32,6 @@ export function selectionFromJson(selection: string): Selection[] {
   return JSON.parse(selection) as Selection[]
 }
 
-export function evidenceBatchRevision(id: string, actor: string, input: EvidenceBatchInput, selection: string) {
-  const content = JSON.stringify([id, actor, input.tagId, Object.hasOwn(input, 'operatorId'), input.operatorId, selection])
-  return digest(content)
+export function evidenceBatchIntent(id: string, actor: string, input: EvidenceBatchInput) {
+  return digest(JSON.stringify([id, actor, input.evidenceIds, input.tagId, Object.hasOwn(input, 'operatorId'), input.operatorId]))
 }

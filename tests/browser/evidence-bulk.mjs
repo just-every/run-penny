@@ -70,12 +70,15 @@ export async function proveEvidenceBulk({ page, peerPage, peer, self, runtime, i
   await inspect(page, 'inbox-batch-preview', { detail: bulk })
 
   const response = page.waitForResponse(reply => new URL(reply.url()).pathname === path && reply.request().method() === 'POST')
-  await bulk.getByRole('button', { name: 'Apply batch', exact: true }).click()
+  await bulk.getByRole('button', { name: 'Apply batch', exact: true }).press('Enter')
   const applied = await response
   assert.equal(applied.status(), 201)
   const batch = await applied.json()
   assert.deepEqual({ selected: batch.selected, eligible: batch.eligible, changed: batch.changed }, { selected: 200, eligible: 200, changed: 200 })
-  await selection(/^Batch changed 200 of 200 selected evidence items/).waitFor()
+  await selection(/^Batch changed 200 of 200 selected evidence items/).and(page.locator(':focus')).waitFor()
+  await page.keyboard.press('Tab')
+  const undo = bulk.getByRole('button', { name: 'Undo batch' })
+  assert.equal(await undo.evaluate(button => button === document.activeElement), true)
   assert.deepEqual(await metadata(), [
     [...ids].sort().map(evidence_id => ({ evidence_id, tag_id: tag.id })),
     [...ids].sort().map(evidence_id => ({ evidence_id, operator_id: self.id })),
@@ -89,8 +92,8 @@ export async function proveEvidenceBulk({ page, peerPage, peer, self, runtime, i
   await card.getByRole('button', { name: 'Save owner', exact: true }).click()
   await card.getByRole('status').filter({ hasText: 'Owner saved.' }).waitFor()
   await json(peerPage, `${path}/${batch.id}/undo`, {}, 401)
-  await bulk.getByRole('button', { name: 'Undo batch' }).click()
-  await selection(/^Undo complete\. 199 restored · 1 skipped\.$/).waitFor()
+  await undo.press('Enter')
+  await selection(/^Undo complete\. 199 restored · 1 skipped\.$/).and(page.locator(':focus')).waitFor()
   assert.deepEqual(await metadata(), [
     [{ evidence_id: edited, tag_id: tag.id }],
     [{ evidence_id: edited, operator_id: null }],
