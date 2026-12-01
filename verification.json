@@ -189,7 +189,8 @@
       "hosted": false,
       "commands": [
         "pnpm run build",
-        "node tests/browser/product-hierarchy.mjs"
+        "node tests/browser/product-hierarchy.mjs",
+        "node tests/browser/import-productboard.mjs"
       ]
     },
     {

@@ -5,7 +5,7 @@ import {redact} from '../redaction/engine'
 import type {FeedbackSource} from './types'
 import {policyArtifact,policyArtifactName,type ImportRedactionPolicy} from './redaction-policy'
 
-const structural=new Set(['id','key','kind','version','namespace','sourceId','created','updated','created_at','updated_at','status','publicStatus','mapped','scope','_format','_boardId','post','board','voter','parentID','sourcePostId','targetPostId','supporterType','category','sourceValue','file','Date created','Post URL','Post Status','Public Status Name','Created Timestamp','Linked Idea Creation Date'])
+const structural=new Set(['id','key','kind','version','namespace','sourceId','created','updated','created_at','updated_at','status','publicStatus','mapped','scope','_format','_boardId','post','board','voter','parentID','sourcePostId','targetPostId','supporterType','category','sourceValue','file','Date created','Post URL','Post Status','Public Status Name','Created Timestamp','Linked Idea Creation Date','alternateId','importance','productboardDate'])
 /** Redact retained-only cells too. Identity and relationship values must stay
  * exact: rejecting a sensitive key is safer than merging two marked identities. */
 export function redactFeedbackSource(source:FeedbackSource,policy:ImportRedactionPolicy):FeedbackSource {

@@ -54,6 +54,75 @@ npm run data:journal -- private/latest-journal.json --origin https://your-addres
 
 The files are written readable only by you. The archive holds private evidence: keep it somewhere private and never publish it. The examples keep their files in a `private/` folder inside the project, which Penny's `.gitignore` excludes so `git add -A` cannot pick up a session cookie or an archive. If you choose another place inside the project, ignore it too, or keep these files outside the project. A checksum detects accidental corruption. It does not prove who made the file.
 
+## Productboard saved files
+
+As the Penny owner, open **Data → Move saved feedback in** and choose
+**Productboard CSV exports** or **Productboard saved API exports (v1)**. Use
+the same Productboard workspace name and files to replay a reviewed import.
+Penny stores the hierarchy in **Features** and the feedback notes in
+**Evidence**. Each feature and supplied portal card gets a request on the
+private **Productboard feedback** board with a source evidence item. Each
+card keeps its own voters and links to the corresponding feature. Preview
+the destination counts, vote importance and named omissions before applying.
+Historical contributors have no sign-in or email permission.
+
+### CSV files
+
+Download the [Productboard hierarchy export](https://support.productboard.com/hc/en-us/articles/12103229229587-Exporting-your-features-into-a-CSV)
+and the [feedback export with associated features](https://support.productboard.com/hc/en-us/articles/360056354854-Exporting-your-feedback-into-a-CSV).
+The hierarchy CSV needs one row per product, component or feature, with
+`type`, `uuid` or `id`, `name` and `parent_id`. Include `created_at` when
+available. Leave the
+product's parent blank. A component points to its product and a feature to its
+component. Include `description` and `status` when available. If the download
+uses different headings or leaves out the products, prepare a copy with these
+headings and include the missing product rows with their original IDs and any
+dates the source supplies.
+When Productboard provides both a UUID and numeric ID on hierarchy rows, keep
+both columns so parent and note links can use either.
+
+Choose the feedback CSV using its original `uuid` or `id`, `created_at`,
+`note_title`, `note_text` and `feature_id` headings. When the same feedback
+appears once per linked feature, Penny creates one evidence item with all its
+links. Productboard can export the body as plain text. If you have stable user
+IDs, include a `user_id` column and supply a contributors CSV with `id`,
+`name` and `created_at`. A note whose CSV only provides a name or email stays
+unattributed and those headings appear in the receipt.
+
+### Saved API files and portal supplements
+
+Save the response bodies from the Productboard v1 products, components,
+features, notes and users endpoints as JSON files. Upload all pages for each
+selected type. Penny reads `data` collections, `createdAt` or `created_at`,
+hierarchy `parent` references, inline note `features` references and note
+`user.id`. It flags a response that declares more pages. All supplied
+relationships need their matching source records in this import. Saved
+timestamps must include a timezone. If a record has no creation timestamp,
+choose **Date for records without a creation date** before the preview. The
+receipt names the missing dates and Penny records your chosen date at midnight
+UTC for those rows.
+
+For individual portal votes, supply two supplemental files containing source
+records you can identify. Productboard's aggregate vote count alone cannot
+identify voters.
+
+| Supplement | CSV headings | JSON fields |
+| --- | --- | --- |
+| Portal cards | `id`, `name`, `feature_id`, `created_at`, optional `description` | `id`, `name`, `featureId`, `createdAt`, optional `description` |
+| Portal votes | `id`, `card_id`, `user_id`, `created_at`, optional `importance` | `id`, `cardId`, `userId`, `createdAt`, optional `importance` |
+
+Use the source's original IDs and dates and include the contributors named by
+the votes. For importance, use Productboard's default labels (Not important,
+Nice-to-have, Important, Critical) or their scores (0 through 3). Translate
+renamed labels using the workspace's settings before uploading. A vote with no
+importance remains a vote without a choice. Exported fields such as company
+metadata, custom fields and aggregate votes are named in the receipt. To carry
+feature statuses over, select the Penny statuses under **Productboard status
+mapping** and choose **Preview status mappings**. Unmapped features start open
+and their source status fields appear in the receipt. Nested components,
+subfeature links, releases, objectives and portal subscriptions remain open in
+MIG-002.
+
 ## Restore into an empty copy
 
 Restoring never overwrites anything. It needs a separate, empty copy of Penny: a freshly migrated database and an empty file bucket, with its own operator sign-in already working. If anything beyond that sign-in setup exists, restore refuses.

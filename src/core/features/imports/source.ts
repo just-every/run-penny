@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFileSource } from '../../../../base/modules/import-kit/src/readers/index.ts'
 import { safeValue } from '../../../../base/modules/import-kit/src/readers/records.ts'
 import { parseJson } from '../../../../base/modules/import-kit/src/readers/json.ts'
-import { sha256 } from '../../../../base/modules/import-kit/src/provenance/identity.ts'
+import { canonicalJson, sha256 } from '../../../../base/modules/import-kit/src/provenance/identity.ts'
 import type { Json, ParsedRecord, SourceBundle } from '../../../../base/modules/import-kit/src/types.ts'
 import { NativeError } from '../auth/native-tokens'
 import { parseFeedbackCsv, feedbackCsvTags } from './csv'
@@ -10,20 +10,38 @@ import { feedbackKinds, importBounds, type SavedFeedbackInput, type FeedbackSour
 import { ideasRows,FeedbackSourceError } from './ideas'
 import { uservoiceIdeas,uservoiceVoters } from './uservoice'
 import {internalStatusRecords} from './internal-statuses'
+import { productboardKinds, productboardVersions, type ProductboardKind } from './productboard-format'
+import { readProductboardFile } from './productboard-source'
 import { feedbackBoardPolicySchema } from './board-policy'
 
 const object = (value: Json): Record<string,Json> => { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('SOURCE_OBJECT'); return value }
 export async function readSavedFeedback(input: SavedFeedbackInput): Promise<FeedbackSource> {
  const bundle: SourceBundle = { records: [], artifacts: [], diagnostics: [] }; let bytes = 0
  if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(input.namespace) || !input.files.length || input.files.length > 30) throw new NativeError('feedback_source_invalid',400)
+ const productboard = input.files.some(file => file.version.startsWith('productboard-'))
+ if (productboard && (input.boards || input.boardPolicies || input.roadmap || input.internalStatuses)) throw new FeedbackSourceError('Productboard uses its own private import board.', [])
+ if (!productboard && input.productboardDate !== undefined) throw new FeedbackSourceError('The missing creation date setting applies only to Productboard files.', [])
+ const files = productboard ? input.files.toSorted((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)) : input.files
  const names = new Set<string>()
- for (const file of input.files) {
+ for (const file of files) {
   if (!feedbackKinds.includes(file.kind) || names.has(file.name) || !/^[a-zA-Z0-9_. -]{1,100}$/.test(file.name)) throw new NativeError('feedback_file_invalid',400)
+  if (productboard && ['penny-productboard-mapping.json', 'penny-mapping.json'].includes(file.name)) throw new FeedbackSourceError('Rename the file. Penny reserves this filename for import metadata.', [])
   names.add(file.name)
   const original = Buffer.from(file.base64,'base64'); bytes += original.byteLength
   if(original.toString('base64')!==file.base64)throw new NativeError('feedback_base64_invalid',400)
   if(original.byteLength>importBounds.bytes)throw new NativeError(`Saved file ${file.name} has ${original.byteLength} bytes; the per-file limit is ${importBounds.bytes} bytes. No history was applied.`,413)
   if(bytes>importBounds.sourceBytes)throw new NativeError(`Saved source has ${bytes} bytes; the bundle limit is ${importBounds.sourceBytes} bytes. No history was applied.`,413)
+  const productboardKind = productboardKinds.includes(file.kind as ProductboardKind)
+  if (productboard || productboardKind) {
+   if (!productboardKind || !productboardVersions.some(version => version === file.version)
+       || file.version !== 'productboard-csv' && file.kind === 'productboard-hierarchy'
+       || file.boardId || file.tagMapping || file.ideas || file.uservoice) {
+    throw new FeedbackSourceError('Choose only Productboard files and their corresponding export types for this import.', [])
+   }
+   const part = readProductboardFile(file, original, input.namespace)
+   bundle.records.push(...part.records); bundle.artifacts.push(...part.artifacts); bundle.diagnostics.push(...part.diagnostics)
+   continue
+  }
   const uservoice = file.version.startsWith('uservoice-')
   const format = ['classic-csv','ideas-csv'].includes(file.version) || uservoice ? 'csv' : 'json'
   const version = file.kind === 'merges' ? 'relationships-v1' : ['users','votes','comments'].includes(file.kind) ? 'v2' : 'v1'
@@ -78,6 +96,21 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
   }
   bundle.records.push(...part.records); bundle.artifacts.push(...part.artifacts); bundle.diagnostics.push(...part.diagnostics)
  }
+ if (productboard) {
+  const dates = bundle.records.filter(record => ['productboard-features', 'productboard-cards', 'productboard-notes'].includes(record.kind))
+   .map(record => object(record.payload).created).filter((value): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value)))
+  const fallbackDate = input.productboardDate && input.productboardDate + 'T00:00:00Z'
+  const created = dates.length ? dates.reduce((first, date) => Date.parse(date) < Date.parse(first) ? date : first) : fallbackDate
+  if (created && bundle.records.some(record => ['productboard-features', 'productboard-cards', 'productboard-notes'].includes(record.kind))) {
+   const metadata = Buffer.from(JSON.stringify({created}))
+   const part = await readFileSource({
+    namespace: input.namespace, name: 'penny-productboard-mapping.json', bytes: metadata, format: 'json',
+    parse: payload => ({kind:'productboard-board',sourceId:'workspace',payload}),
+   })
+   part.records[0].location.pointer = 'penny:generated:board'
+   bundle.records.unshift(...part.records); bundle.artifacts.push(...part.artifacts)
+  }
+ }
  if (input.boards?.length) {
   const metadata = Buffer.from(JSON.stringify(input.boards))
   const part = await readFileSource({namespace:input.namespace,name:'owner-board-mapping.json',bytes:metadata,format:'json',parse:value=>({kind:'boards',sourceId:String(object(value).id),payload:value})})
@@ -93,7 +126,9 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
  // or board policy while retaining the same source IDs.
  const mappingChoices = {statuses:input.statuses,...(input.roadmap?{roadmap:input.roadmap}:{}),...(input.internalStatuses?{internalStatuses:input.internalStatuses}:{}),...(input.boardPolicies?{boardPolicies:input.boardPolicies}:{}),...(input.files.some(file=>file.uservoice)?{uservoice:input.files.filter(file=>file.uservoice).map(file=>({name:file.name,options:file.uservoice!}))}:{}),...(input.files.some(file=>file.ideas)?{ideasMappings:input.files.filter(file=>file.ideas).map(file=>({name:file.name,columns:file.ideas!}))}:{}),...(input.files.some(file=>file.tagMapping)?{tagMappings:input.files.filter(file=>file.tagMapping).map(file=>({name:file.name,tags:file.tagMapping!}))}:{})}
  safeValue(mappingChoices)
- const choices = Buffer.from(JSON.stringify(mappingChoices))
+ const choices = Buffer.from(productboard
+  ? canonicalJson({...mappingChoices,...(input.productboardDate?{productboardDate:input.productboardDate}:{})})
+  : JSON.stringify(mappingChoices))
  bundle.artifacts.push({name:'penny-mapping.json',sha256:sha256(choices),size:choices.byteLength,original:{status:'available',base64:choices.toString('base64')}})
  if (bundle.records.length > importBounds.records) throw new NativeError(`Saved history has ${bundle.records.length} records; the limit is ${importBounds.records}. No history was applied.`,413)
  return {...bundle,options:input}

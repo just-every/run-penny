@@ -36,7 +36,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
   // Read counts, aggregate cells and retained-only omissions belong to each row.
   for(const record of plan.source.records){
    const kind=record.kind,source=sourceKind(kind),identity=key(record),entry=entries.get(identity)
-   const generated=record.location.pointer?.startsWith('penny:generated:')||kind==='users'&&record.sourceId.startsWith('csv-author:')&&record.location.artifact.endsWith('.csv')||record.location.artifact==='owner-board-mapping.json'
+   const generated=record.location.pointer?.startsWith('penny:generated:')||kind==='productboard-note-links'||kind==='users'&&record.sourceId.startsWith('csv-author:')&&record.location.artifact.endsWith('.csv')||record.location.artifact==='owner-board-mapping.json'
    source.read+=Number(!generated);source.generated+=Number(generated)
    if(seen.has(identity))skipped(source,'Identical duplicate source row; one native entry retained.')
    seen.add(identity)
@@ -52,7 +52,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
     if(row.table==='requests'&&row.values.merged_into_request_id)parents.set(String(row.values.id),String(row.values.merged_into_request_id))
     if(row.table==='request_vote_contributions')votes.push({request:String(row.values.request_id),requester:String(row.values.requester_id),owned:Boolean(state?.owned),reversed:Boolean(state?.reversed)})
     if(row.table==='penny_vote_importance'){
-     const sourceValue=String(asObject(entry.source.payload).votePriority),item=importanceCounts.get(sourceValue)??{sourceValue,importance:row.values.importance as number|null,planned:0,created:0,removed:0,retained:0}
+     const payload=asObject(entry.source.payload),sourceValue=String(entry.source.kind==='productboard-votes'?payload.importance:payload.votePriority),item=importanceCounts.get(sourceValue)??{sourceValue,importance:row.values.importance as number|null,planned:0,created:0,removed:0,retained:0}
      item.planned++;if(state?.owned){item.created++;if(state.reversed)item.removed++;else item.retained++}importanceCounts.set(sourceValue,item)
     }
     const item=destinations.get(row.table)??{table:row.table,planned:0,created:0,removed:0,retained:0};item.planned++
@@ -65,7 +65,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
  const plannedVotes=new Set<string>(),createdVotes=new Set<string>(),retainedVotes=new Set<string>()
  for(const vote of votes){let request=vote.request;const visited=new Set<string>();while(parents.has(request)&&!visited.has(request)){visited.add(request);request=parents.get(request)!}const key=request+':'+vote.requester;plannedVotes.add(key);if(vote.owned){createdVotes.add(key);if(!vote.reversed)retainedVotes.add(key)}}
  if(votes.length)destinations.set('request_votes',{table:'request_votes',planned:plannedVotes.size,created:createdVotes.size,removed:createdVotes.size-retainedVotes.size,retained:retainedVotes.size})
- return {phase,sources:[...sources.values()],destinations:[...destinations.values()],omissions:[...omissions.values()],aggregates:[...aggregates.values()],unresolved,identities:[...sources.keys()].map(kind=>({kind,treatment:kind==='users'?'Historical, non-authorizing contributors only: no login, verified identity, consent or outreach audience.':'Historical evidence only: no login, verified identity, consent, outreach audience or commercial authority.'})),effects:{mail:0,notifications:0},originalsRetained,conflicts:[],...(uservoice?{uservoice}:{}),...(importanceCounts.size?{voteImportance:[...importanceCounts.values()]}:{})}
+ return {phase,sources:[...sources.values()],destinations:[...destinations.values()],omissions:[...omissions.values()],aggregates:[...aggregates.values()],unresolved,identities:[...sources.keys()].map(kind=>({kind,treatment:['users','productboard-users'].includes(kind)?'Historical, non-authorizing contributors only: no login, verified identity, consent or outreach audience.':'Historical evidence only: no login, verified identity, consent, outreach audience or commercial authority.'})),effects:{mail:0,notifications:0},originalsRetained,conflicts:[],...(uservoice?{uservoice}:{}),...(importanceCounts.size?{voteImportance:[...importanceCounts.values()]}:{})}
  };return {add,finish}
 }
 function aggregateRecord(record:SourceRecord,result:Map<string,FeedbackReceipt['aggregates'][number]>):void {

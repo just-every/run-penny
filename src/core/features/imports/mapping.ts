@@ -3,10 +3,12 @@ import type { FeedbackSource, FeedbackStatus, NativeImportValue } from './types'
 import { feedbackGraph } from './graph'
 import { boardPolicyValues } from './board-policy'
 import { asObject, nativeRow, omissionFields, reference, sourceText, sourceTime, stableFeedbackId } from './mapping-support'
+import { productboardMapping } from './productboard-mapping'
 import { cannyVoteImportance } from './vote-importance'
 
 export const feedbackMappingVersion='penny-saved-feedback-1'
 export function feedbackMapping(source: FeedbackSource, actor: string): ImportMapping {
+ if (source.options.files[0]?.version.startsWith('productboard-')) return productboardMapping(source, actor, feedbackMappingVersion)
  const graph=feedbackGraph(source), id=(kind:string,key:string)=>stableFeedbackId(source.options.namespace,kind,key)
  // The first resolvable vote for a post and contributor, in source order, is kept. Computed once from the
  // source so map() is a pure function of its record: every planning pass (ordinary, then paged) agrees.

@@ -1,0 +1,6 @@
+id,card_id,user_id,importance,created_at,comment
+vote-1,card-1,u-1,Critical,2024-07-11T09:10:11Z,Historical private vote wording
+vote-2,card-1,u-2,Important,2024-07-11T09:10:11Z,
+vote-3,card-1,u-3,Nice-to-have,2024-07-11T09:10:11Z,
+vote-4,card-1,u-4,Not important,2024-07-11T09:10:11Z,
+vote-5,card-2,u-1,Important,2024-07-11T09:10:11Z,

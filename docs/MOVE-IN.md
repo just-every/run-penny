@@ -64,6 +64,7 @@ On **Data → Move saved feedback in**, choose what you exported and the file:
 - **Canny Ideas view export (CSV)**: right-click a view in the Ideas dashboard →
   Export view. Pick the column for each part of an idea; other columns stay in
   the private original, or count as totals if you mark them.
+- **Productboard CSV or saved API files**. See the [Productboard file guide](DATA.md#productboard-saved-files) for hierarchy, linked feedback and optional card and voter records.
 - **UserVoice ideas export (CSV)**, optionally with the Idea & Voters export from
   the same view. Say whether the view was filtered.
 
@@ -354,5 +355,5 @@ effects explicitly.
 
 Live API acquisition, real-owner-export verification, company/MRR import,
 redirect maps, a first-run switching UI, changelog/history expansion and imports
-from tools other than the saved Canny and UserVoice sources above remain excluded. Fixture proof and a seed-local status proposal do
+from tools other than the saved Canny, Productboard and UserVoice sources above remain excluded. Fixture proof and a seed-local status proposal do
 not establish a global importer registry entry or a public release.

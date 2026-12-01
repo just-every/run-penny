@@ -6,7 +6,7 @@ import type { FeedbackStatus, SavedFeedbackInput } from '../types'
 // Builds the saved-feedback bundle from the ordinary exports, in the browser.
 // Every choice the importer needs (board, statuses, tags, scope) is one the
 // operator sees and can change on the page; nothing is guessed silently.
-export type ExportKind = 'canny' | 'canny-ideas' | 'uservoice' | 'bundle'
+export type ExportKind = 'canny' | 'canny-ideas' | 'uservoice' | 'bundle' | 'productboard-csv' | 'productboard-api-v1'
 export type IdeaColumn = 'key' | 'title' | 'details' | 'status' | 'created' | 'author'
 export type IdeaClass = 'count' | 'company' | 'revenue' | 'private'
 export const pennyStatuses: readonly FeedbackStatus[] = ['open', 'under_review', 'planned', 'in_progress', 'shipped', 'declined']
@@ -35,12 +35,12 @@ export function guessStatus(source: string): FeedbackStatus {
   return 'open'
 }
 
-function base64(bytes: Uint8Array): string {
+export function base64(bytes: Uint8Array): string {
   let binary = ''
   for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
   return btoa(binary)
 }
-const safeName = (name: string) => name.replace(/[^a-zA-Z0-9_. -]/g, '-').slice(-100) || 'export.csv'
+export const safeName = (name: string) => name.replace(/[^a-zA-Z0-9_. -]/g, '-').slice(-100) || 'export.csv'
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'imported'
 
 export async function readCsv(file: File): Promise<SavedCsv> {
