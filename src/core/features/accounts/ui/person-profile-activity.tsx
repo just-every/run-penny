@@ -28,6 +28,11 @@ export function ProfileRequestLink({ request, commentId }: { request: ProfileReq
   return <WorkspaceLink href={href} className={profileLinkClass}>{request.title}</WorkspaceLink>
 }
 
+function OriginalSourceLink({ url }: { url: string | null }) {
+  if (!url || !/^https?:\/\//i.test(url)) return null
+  return <a href={url} className={profileLinkClass} target="_blank" rel="noreferrer">Open original source</a>
+}
+
 export function PersonProfileActivity({ profile }: { profile: PersonProfile }) {
   return <>
     <ProfileSection title="Posts" empty="No posts recorded.">
@@ -59,14 +64,21 @@ export function PersonProfileActivity({ profile }: { profile: PersonProfile }) {
       </li>)}
     </ProfileSection>
     <ProfileSection title="Captured evidence" empty="No evidence is attributed to this customer.">
-      {profile.evidence.map(item => <li key={item.id} className="py-3">
+      {[...profile.evidence.map(item => <li key={item.id} className="py-3">
         <p className="break-words text-sm text-penny-muted">{sourceLabel(item.sourceType, item.sourceLabel)} · <time dateTime={item.observedAt}>{formatObservedAt(item.observedAt)}</time></p>
         <p className="mt-1 break-words whitespace-pre-wrap">{item.wording || 'Screenshot capture'}</p>
         <div className="flex flex-wrap gap-x-4">
           <WorkspaceLink href={recordHref('evidence', item.id, '')} className={profileLinkClass}>View evidence</WorkspaceLink>
-          {item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl) && <a href={item.sourceUrl} className={profileLinkClass} target="_blank" rel="noreferrer">Open original source</a>}
+          <OriginalSourceLink url={item.sourceUrl} />
         </div>
-      </li>)}
+      </li>), ...profile.proxyEvidence.map(item => <li key={`proxy-${item.originId}`} className="py-3">
+        <p className="text-sm text-penny-muted">Proxy vote source</p>
+        <p className="mt-1 break-words whitespace-pre-wrap">{item.source}</p>
+        <div className="flex flex-wrap gap-x-4">
+          <ProfileRequestLink request={item.request} />
+          <OriginalSourceLink url={item.sourceUrl} />
+        </div>
+      </li>)]}
     </ProfileSection>
   </>
 }

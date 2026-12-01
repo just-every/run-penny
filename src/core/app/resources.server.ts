@@ -6,7 +6,7 @@ import { createPennyRuntime } from './runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
 import { failureSummary } from './failure-log'
-import { requesterProfileResource } from '@/core/features/accounts/person-profile'
+import { isRequesterProfileId, requesterProfileResource } from '@/core/features/accounts/person-profile'
 import { operatorSnapshot } from './operator-snapshot.server'
 
 export type Json = null | boolean | string | number | Json[] | { [key: string]: Json }
@@ -86,7 +86,11 @@ export async function operatorResources(href: string): Promise<Resources> {
   if (setup) throw redirect({ href: '/setup', reloadDocument: true })
   if (requester) {
     let id: string
-    try { id = decodeURIComponent(requester[1]) } catch { throw notFound() }
+    try { id = decodeURIComponent(requester[1]) } catch { id = '' }
+    if (!isRequesterProfileId(id)) {
+      setResponseStatus(404)
+      throw notFound()
+    }
     return operatorSnapshot(operatorUrl, requesterProfileResource(id), read)
   }
   const routes: Record<string, string> = { '/app': 'overview', '/app/overview': 'overview', '/app/feedback': 'evidence', '/app/moderation': 'moderation', '/app/decisions': 'decisions', '/app/roadmap': 'roadmap', '/app/releases': 'releases', '/app/customers': operatorUrl.searchParams.get('directory') === 'requesters' ? 'requesters' : 'accounts', '/app/search': 'search', '/app/learning': 'learning' }

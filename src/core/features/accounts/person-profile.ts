@@ -43,8 +43,13 @@ export interface PersonProfile {
   follows: (ProfileRequest & { mutedAt: string | null })[]
   comments: { id: string; request: ProfileRequest; body: string; moderationState: string }[]
   evidence: ProfileEvidence[]
+  proxyEvidence: { originId: string; request: ProfileRequest; source: string; sourceUrl: string | null }[]
   permissions: ProfilePermission[]
   weeklyChoice: { email: string; subscribed: boolean; revokedAt: string | null; currentEpoch: boolean } | null
+}
+
+export function isRequesterProfileId(id: string): boolean {
+  return id.length > 0 && id.length <= 160 && !/[\p{Cc}/\\]/u.test(id)
 }
 
 export function requesterProfileHref(id: string) {

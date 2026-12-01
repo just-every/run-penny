@@ -38,12 +38,16 @@ await moderationJourney('person-profile', async ({ runtime, origin, operator, js
 
   const db = runtime.db
   const id = await db.prepare('SELECT requester_id FROM requester_addresses WHERE email = ?').bind(email).first('requester_id')
+  const otherId = await db.prepare('SELECT requester_id FROM requester_addresses WHERE email = ?').bind('other-customer@example.test').first('requester_id')
   const internalOwnerId = await db.prepare('SELECT id FROM operators WHERE email = ?').bind('owner@penny.invalid').first('id')
   const accountName = 'Northwind Private Account'
   const account = await json('/api/operator/accounts', { name: accountName, internalOwnerId }, operator, 'POST', 201)
+  const otherAccountName = 'Other Private Account'
+  const otherAccount = await json('/api/operator/accounts', { name: otherAccountName, internalOwnerId }, operator, 'POST', 201)
   const carriedAddress = 'northwind-carried@example.test'
   await db.batch([
     db.prepare('INSERT INTO requester_account_links (requester_id, account_id, created_at) VALUES (?, ?, ?)').bind(id, account.id, now),
+    db.prepare('INSERT INTO requester_account_links (requester_id, account_id, created_at) VALUES (?, ?, ?)').bind(otherId, otherAccount.id, now),
     db.prepare('INSERT INTO requester_addresses (id, requester_id, email, suppressed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(crypto.randomUUID(), id, carriedAddress, now, now, now),
   ])
@@ -60,6 +64,9 @@ await moderationJourney('person-profile', async ({ runtime, origin, operator, js
   }, operator, 'PUT')
   await json(`/api/operator/requests/${proxyTarget.slug}/proxy-votes`, {
     requesterId: id, evidenceId: evidence.id, source: evidenceWording, sourceUrl, importance: 3,
+  }, operator)
+  await json(`/api/operator/requests/${published.slug}/proxy-votes`, {
+    requesterId: otherId, evidenceId: evidence.id, source: 'The other customer asked for the same workflow.',
   }, operator)
 
   const page = await pageFor({ cookie: operator.Cookie })
@@ -153,6 +160,14 @@ await moderationJourney('person-profile', async ({ runtime, origin, operator, js
   assert.match(direct.headers()['cache-control'] ?? '', /no-store/)
   const missing = await page.goto(origin + `/app/requesters/${crypto.randomUUID()}`)
   assert.equal(missing.status(), 404)
+  const invalidId = 'x'.repeat(161)
+  await send(`/api/operator/requesters/${invalidId}`, undefined, operator, 'GET', 400)
+  assert.equal((await page.goto(origin + `/app/requesters/${invalidId}`)).status(), 404)
+  const otherProfile = await json(`/api/operator/requesters/${otherId}`, undefined, operator)
+  assert.deepEqual(otherProfile.accounts, [{ slug: otherAccount.slug, name: otherAccountName }])
+  assert.ok(otherProfile.votes.some(vote => vote.slug === published.slug && vote.proxy))
+  assert.ok(!otherProfile.evidence.some(item => item.id === evidence.id))
+  assertPrivate(JSON.stringify(otherProfile.evidence), 'other account evidence')
 
   const generatedPath = await generatedOperatorTransport(profilePath)
   const generatedProfile = await send(generatedPath, undefined, { ...generatedHeaders(origin), ...operator })
@@ -179,4 +194,6 @@ await moderationJourney('person-profile', async ({ runtime, origin, operator, js
 
   await send('/api/auth/sign-out', {}, operator, 'POST', 204)
   await send(apiPath, undefined, operator, 'GET', 401)
+  const revoked = await send(generatedPath, undefined, { ...generatedHeaders(origin), ...operator }, 'GET', 404)
+  assertPrivate(await revoked.text(), 'revoked operator loader')
 })

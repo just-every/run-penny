@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2032b2f9d75d6d9532cf02d4edb2a137e96c049982015e0276229df40c8cbe59",
+      "sha256": "afcec01879dceda4c2f3676d139887cdc89290802c51b2cba96dd83b232c1337",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e24b378fa3ba58ebb41650557e999b8303c73b04d9161f7e6f554b41f9508c7d",
+      "sha256": "e574e252d959a1838b55791f710ff398cabd26569dd8bedc62662042278e5703",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e080636bef2ee60158bca9af21ff5427e70b3b174ce70e4c53964ab27d606204",
+      "sha256": "4691a5d208ee11674762ce9efc72d6bfe53237fe4ad0ab1ab84ba28d927e974a",
       "executable": false
     },
     "DEMO.md": {
@@ -4922,7 +4922,7 @@
       "executable": false
     },
     "src/core/app/resources.server.ts": {
-      "sha256": "451c71168f697dd4619b0d4edf64a2e8334402dc585a19361d7c386f7aefad13",
+      "sha256": "d7717ae2963944158b743984b22fd61fafc274bc4ea719b4855c1e5707025c1e",
       "executable": false
     },
     "src/core/app/root-layout.tsx": {
@@ -4998,11 +4998,11 @@
       "executable": false
     },
     "src/core/features/accounts/person-profile-read.ts": {
-      "sha256": "816403e683457406d475b2b0437f834c9f95578dfa915bad12e96f75973053df",
+      "sha256": "14d3e3dd5a928d947e01b92fd4086ef28e34d8c75371ca671e409b9694ca829b",
       "executable": false
     },
     "src/core/features/accounts/person-profile.ts": {
-      "sha256": "0ba85aacd61b04208358a97d79d4ec9c93ef3a063cf6dc3106f0ffdd415cdcc7",
+      "sha256": "4c2e0c8f147a7777a820069ba1aa20c1ed968750619ee85f805e0298e1d4d50a",
       "executable": false
     },
     "src/core/features/accounts/read-context.ts": {
@@ -5054,7 +5054,7 @@
       "executable": false
     },
     "src/core/features/accounts/ui/person-profile-activity.tsx": {
-      "sha256": "76afc4bb611c6e667382c399ef28a97009eb2b80f4a405e5c334da4e4d3e5ba5",
+      "sha256": "18cc40dc742de4177c30e676336dcc99eb63f50b127da11e657d852b704c68a9",
       "executable": false
     },
     "src/core/features/accounts/ui/person-profile-page.tsx": {
@@ -7922,7 +7922,7 @@
       "executable": false
     },
     "src/core/features/workspace/routes.ts": {
-      "sha256": "03db53f61442b8e87b72d360867e01bbc156dfc1372eac08dd79e4c45133c6e0",
+      "sha256": "42940d94fce1a437d3179e3420aaf9eb893a82e386f23684556a1b6dd5bff603",
       "executable": false
     },
     "src/core/features/workspace/search-repository.ts": {
@@ -9174,7 +9174,7 @@
       "executable": false
     },
     "tests/browser/person-profile.mjs": {
-      "sha256": "6154e6f2aec789c69cba60e8f2b3c183282e9a88743314f8c0b45ad4bcb208cb",
+      "sha256": "4e1cabac3e0163b7a36cf5cb014854578011d6ed287380b339849f24a58ce3a1",
       "executable": false
     },
     "tests/browser/prioritisation.mjs": {
@@ -9302,7 +9302,7 @@
       "executable": false
     },
     "tests/browser/zendesk-proxy-votes.mjs": {
-      "sha256": "6c96947c8443acd2bf496ad3a2e4eb2b28271a8542d5dbb190753299c13fdf6a",
+      "sha256": "b1595abf7ca6d49084e559efe84cd48ee035dcc9082494b2bb3ffb5d1fcbdb7a",
       "executable": false
     },
     "tests/browser/zendesk-sdk-edge.mjs": {

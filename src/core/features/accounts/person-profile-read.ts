@@ -3,7 +3,7 @@ import { observedTimeOrderSql } from '../evidence/observed-time'
 import { nativeProxyPredicate } from '../requests/proxy-votes'
 import { supporterTypeSql } from '../requests/request-context-rows'
 import { defaultImportanceLabels, voteImportanceSql } from '../requests/vote-importance'
-import type { PersonProfile, ProfilePermission } from './person-profile'
+import type { PersonProfile, ProfilePermission, ProfileRequest } from './person-profile'
 
 type Identity = Pick<PersonProfile, 'id' | 'displayName' | 'blockedAt' | 'emailMutedAt'>
 type VoteRow = Omit<PersonProfile['votes'][number], 'importanceLabel' | 'proxy'> & {
@@ -22,12 +22,13 @@ type CommentRow = Omit<PersonProfile['comments'][number], 'request'> & {
   requestSlug: string
   requestTitle: string
 }
+type ProxyEvidenceRow = ProfileRequest & Omit<PersonProfile['proxyEvidence'][number], 'request'>
 type WeeklyRow = NonNullable<PersonProfile['weeklyChoice']>
 
 export async function readPersonProfile(db: D1Database, id: string): Promise<PersonProfile | null> {
   const statement = (sql: string) => db.prepare(sql).bind(id)
   // The guarded read facade checks the current operator in this same batch.
-  const [people, accounts, addresses, posts, votes, follows, comments, evidence, permissions, weeklyChoices] = await db.batch([
+  const [people, accounts, addresses, posts, votes, follows, comments, evidence, proxyEvidence, permissions, weeklyChoices] = await db.batch([
     statement(`
       SELECT p.id, p.display_name AS displayName, p.blocked_at AS blockedAt, prefs.muted_at AS emailMutedAt
       FROM requesters p LEFT JOIN requester_notification_preferences prefs ON prefs.requester_id = p.id
@@ -79,9 +80,21 @@ export async function readPersonProfile(db: D1Database, id: string): Promise<Per
         ${evidenceReadSelect}
         WHERE e.requester_id = (SELECT id FROM subject) OR (
           e.requester_id IS NULL AND EXISTS (SELECT 1 FROM proxy_sources WHERE evidence_id = e.id)
+          AND (e.account_id IS NULL OR EXISTS (
+            SELECT 1 FROM requester_account_links link
+            WHERE link.requester_id = (SELECT id FROM subject) AND link.account_id = e.account_id
+          ))
         )
       ) captured LEFT JOIN proxy_sources ON proxy_sources.evidence_id = captured.id
       ORDER BY ${observedTimeOrderSql('captured.observedAt')}, captured.id
+    `),
+    statement(`
+      SELECT r.id, r.slug, r.title, proxy.request_id AS originId, proxy.source, proxy.source_url AS sourceUrl
+      FROM penny_proxy_votes proxy
+      JOIN request_canonical_roots root ON root.origin_id = proxy.request_id
+      JOIN requests r ON r.id = root.canonical_id
+      WHERE proxy.requester_id = ? AND proxy.evidence_id IS NULL
+      ORDER BY proxy.created_at DESC, proxy.request_id
     `),
     statement(`
       SELECT p.id, a.email, p.source, p.grant_origin AS origin,
@@ -125,6 +138,9 @@ export async function readPersonProfile(db: D1Database, id: string): Promise<Per
         sourceUrl: survey?.responseUrl ?? helpScout?.sourceUrl ?? browser?.pageUrl ?? discord?.jumpUrl ?? row.proxySourceUrl,
       }
     }),
+    proxyEvidence: (proxyEvidence.results as ProxyEvidenceRow[]).map(({ originId, source, sourceUrl, ...request }) => ({
+      originId, request, source, sourceUrl,
+    })),
     permissions: (permissions.results as PermissionRow[]).map(({ requestId, requestSlug, requestTitle, ...permission }) => ({
       ...permission,
       request: requestId !== null && requestSlug !== null && requestTitle !== null

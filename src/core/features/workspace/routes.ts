@@ -1,4 +1,5 @@
 import { readPersonProfile } from '../accounts/person-profile-read'
+import { isRequesterProfileId } from '../accounts/person-profile'
 import { decisionDatabase } from '../decisions/authority'
 import { workspaceClock } from '../settings/workspace-clock'
 import { loopHealthRecords } from './loop-health-read'
@@ -69,8 +70,10 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
   })
   app.get('/api/operator/requesters/:id', async context => {
     context.header('Cache-Control', 'private, no-store')
+    const id = context.req.param('id')
+    if (!isRequesterProfileId(id)) return context.json({ error: 'validation_failed', message: 'Invalid requester ID.' }, 400)
     const db = await decisionDatabase(context.get('runtime'), context.req.raw)
-    const profile = await readPersonProfile(db, context.req.param('id'))
+    const profile = await readPersonProfile(db, id)
     return profile ? context.json(profile) : context.json({ error: 'not_found' }, 404)
   })
   app.get('/api/operator/accounts/:slug', async (context) => {
