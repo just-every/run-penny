@@ -3502,7 +3502,7 @@
       "executable": false
     },
     "docs/data-ownership.md": {
-      "sha256": "99eb8d31316c26948a0d9642c9b42e4fd4e2da441b993e3afe86ce1148f72aac",
+      "sha256": "b4a9f7856a57d39c7c8342a34cc7611f61836c0a19a7afcd1b4cba4df07b6095",
       "executable": false
     },
     "docs/DATA.md": {
@@ -4258,7 +4258,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3431c07a2eb521504e6b7eac3ba755f4a8f72938b76582388af2e5a7138efc22",
+      "sha256": "4f7cd69e911a25a6b1c05fdf16d77d0b212ee51780310ea094e9fec111ddc2a8",
       "executable": false
     },
     "release-history/0.2.1.json": {

@@ -34,6 +34,9 @@ both archive formats. Archived pending or ambiguous effects stay held.
 Use an empty checkout or worktree at the intended source revision. Leave the
 original workspace and its data in place. The example below assumes Node and
 pnpm are installed at the versions pinned by the destination checkout.
+Wrangler needs a writable configuration directory for local transfer commands.
+If the runner's default is read-only, set `XDG_CONFIG_HOME` to an absolute
+path in a private writable directory outside the checkout before running them.
 
 ```bash
 # From the source checkout

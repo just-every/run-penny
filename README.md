@@ -119,6 +119,9 @@ sign-in and anything made in a dev session answer 404 or are refused, even
 through a tunnel or proxy; `reset --yes` makes a new key and the old one stops
 working.
 
+For containers that leave exited workers behind, run the local commands from
+a shell under a process reaper, for example a container started with `--init`.
+
 Stop dev before verification and export:
 
 ```bash
