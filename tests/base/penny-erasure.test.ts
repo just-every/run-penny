@@ -85,6 +85,33 @@ async function pendingFile(g:Awaited<ReturnType<typeof graph>>,writing=0){
 }
 
 type Preview={planHash:string;counts:Record<string,number>;fileCount:number;blockedCopies:unknown[]}
+it('[DATA-003 ROAD-009] erases private saved roadmap search text while preserving the layout and other filters',async()=>{
+ const boot=await call('/auth/bootstrap',{token:'synthetic-base-setup-token-for-worker-tests',displayName:'Owner'})
+ expect(boot.status).toBe(303)
+ const operator={Cookie:boot.headers.get('set-cookie')!.split(';')[0]}
+ const {requester}=await verified('roadmap-copy@example.test','month')
+ const path='/api/operator/roadmap'
+ const clean={layout:'month',status:'planned'}
+ const {id:cleanId}=await good(path+'/views',{name:'Release calendar',definition:clean},operator)
+ const {id:copyId}=await good(path+'/views',{name:'Filtered release calendar',definition:{...clean,q:'month reporting'}},operator)
+ const target={table:'requesters',id:requester}
+ const preview=await good<Omit<Preview,'blockedCopies'>&{blockedCopies:{table:string;key:string;columns:string[];values:{definition_json:{redacted:string}}}[]}>('/api/operator/data/erasure/preview',target,operator)
+ expect(preview.blockedCopies).toEqual([expect.objectContaining({table:'penny_roadmap_views',key:JSON.stringify([copyId]),columns:['definition_json']})])
+ const [copy]=preview.blockedCopies
+ const redacted={...clean,q:'[erased] reporting'}
+ expect(JSON.parse(copy.values.definition_json.redacted)).toEqual(redacted)
+ const resolution={table:copy.table,key:copy.key}
+ const invalid=await call('/api/operator/data/erasure',{...target,planHash:preview.planHash,copies:[{...resolution,resolution:'rename',values:{definition_json:'{"layout":"invalid"}'}}]},operator)
+ expect(invalid.status).toBe(409)
+ const copies=[{...resolution,resolution:'redact'}]
+ expect((await good('/api/operator/data/erasure',{...target,planHash:preview.planHash,copies},operator)).status).toBe('complete')
+ expect((await good(`${path}?view=${cleanId}`,undefined,operator)).definition).toEqual(clean)
+ expect((await good(`${path}?view=${copyId}`,undefined,operator)).definition).toEqual(redacted)
+ const {archive}=await good<{archive:Archive}>('/api/operator/data/export',undefined,operator)
+ const exported=archive.tables.penny_roadmap_views.find(row=>row.id===copyId)!
+ expect(JSON.parse(String(exported.definition_json))).toEqual(redacted)
+})
+
 it('[DATA-003 BASE-DATA-003] evidence and account erasure fence every history child and original file against revision and stale restore',async()=>{
  for(const root of ['evidence_items','accounts'] as const){
  await reset();await applyD1Migrations(env.DB,inject('migrations'))

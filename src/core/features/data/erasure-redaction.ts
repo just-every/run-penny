@@ -1,4 +1,5 @@
 import { NativeError } from '../auth/native-tokens'
+import { savedRoadmapInput } from '../roadmap/view-query'
 import { keyColumns, type Cell, type Row } from './archive'
 
 /** Erasing a person removes their own records. Records that belong to the
@@ -36,6 +37,31 @@ export function redact(text: string, literals: string[]): string {
  return text
 }
 
+const roadmapSearchFields = ['q', 'tag'] as const
+const roadmapDefinition = savedRoadmapInput.shape.definition
+
+/** Saved filters can repeat private search text. Layouts, stages and opaque IDs are structured values. */
+export function roadmapSearchWords(value: Cell): string[] {
+ const definition = roadmapDefinition.parse(JSON.parse(String(value)))
+ return roadmapSearchFields.flatMap(field => definition[field] ?? [])
+}
+
+function redactCopy(table: string, column: string, text: string, literals: string[]): string {
+ if (table !== 'penny_roadmap_views') return redact(text, literals)
+ if (column === 'name') {
+  const result = savedRoadmapInput.shape.name.safeParse(redact(text, literals))
+  return result.success ? result.data : MARK
+ }
+ const definition = roadmapDefinition.parse(JSON.parse(text))
+ for (const field of roadmapSearchFields) {
+  const value = definition[field]
+  if (value === undefined) continue
+  const result = roadmapDefinition.shape[field].safeParse(redact(value, literals))
+  definition[field] = result.success ? result.data : MARK
+ }
+ return JSON.stringify(definition)
+}
+
 export function planRedactions(found: { table: string; key: string; columns: string[] }[], kept: { table: string; key: string }[], rows: Map<string, Row>, literals: string[]): { blockedCopies: BlockedCopy[]; redactions: Redaction[] } {
  const redactions = new Map(kept.map(row => [id(row.table, row.key), { ...row, columns: Object.keys(keptRedaction) }]))
  const blockedCopies: BlockedCopy[] = []
@@ -45,7 +71,7 @@ export function planRedactions(found: { table: string; key: string; columns: str
    redactions.set(id(copy.table, copy.key), { ...copy, columns: [...new Set([...(existing?.columns ?? []), ...copy.columns])] })
   } else if (choices.has(copy.table)) {
    const row = rows.get(id(copy.table, copy.key))!
-   blockedCopies.push({ ...copy, resolvable: true, values: Object.fromEntries(copy.columns.map(column => [column, { current: String(row[column]), redacted: redact(String(row[column]), literals) }])) })
+   blockedCopies.push({ ...copy, resolvable: true, values: Object.fromEntries(copy.columns.map(column => [column, { current: String(row[column]), redacted: redactCopy(copy.table, column, String(row[column]), literals) }])) })
   } else blockedCopies.push(copy)
  }
  return { blockedCopies, redactions: [...redactions.values()] }
@@ -61,7 +87,16 @@ export function checkCopyResolutions(blocked: BlockedCopy[], resolutions: CopyRe
   if (chosen[0].resolution !== 'rename') continue
   const values = chosen[0].values ?? {}
   if ([...Object.keys(values)].sort().join() !== [...copy.columns].sort().join() || Object.values(values).some(text => !text.trim())) fail('erasure_ambiguous_copies')
-  if (Object.values(values).some(text => literals.some(literal => text.includes(literal)))) fail('erasure_rename_repeats')
+  const words = Object.entries(values).flatMap(([column, text]) => {
+   if (copy.table !== 'penny_roadmap_views') return [text]
+   try {
+    if (column === 'definition_json') return roadmapSearchWords(text)
+    return [savedRoadmapInput.shape.name.parse(text)]
+   } catch {
+    return fail('invalid_roadmap_view_erasure_resolution')
+   }
+  })
+  if (words.some(text => literals.some(literal => text.includes(literal)))) fail('erasure_rename_repeats')
  }
 }
 
@@ -83,7 +118,7 @@ export function redactionStatements(db: D1Database, tables: Table[], plan: { blo
  const follow = new Map<string, string | null>(), chosen = new Map<string, Record<string, Cell>>()
  for (const copy of plan.blockedCopies) {
   const choice = resolutions.find(item => item.table === copy.table && item.key === copy.key)!, row = plan.rows.get(id(copy.table, copy.key))!
-  const set = Object.fromEntries(copy.columns.map(column => [column, choice.resolution === 'rename' ? choice.values![column] : redact(String(row[column]), literals)]))
+  const set = Object.fromEntries(copy.columns.map(column => [column, choice.resolution === 'rename' ? choice.values![column] : redactCopy(copy.table, column, String(row[column]), literals)]))
   for (const column of copy.columns) { const old = String(row[column]); follow.set(old, follow.has(old) && follow.get(old) !== set[column] ? null : String(set[column])) }
   chosen.set(id(copy.table, copy.key), set)
   update(copy.table, copy.key, set)

@@ -20,6 +20,11 @@ export function RoadmapPage() {
  const data = roadmap.kind === 'ready' ? roadmap.data : null
  const empty = data?.items.length === 0
  const filtered = data && Object.keys(data.definition).some(key => key !== 'layout' && key !== 'sort')
+ const planningItemHref = (id: string) => {
+  const anchor = `#roadmap-${id}`
+  if (data?.items.some(item => item.id === id)) return anchor
+  return roadmapHref({ item: id, layout: data?.definition.layout }, location.searchStr) + anchor
+ }
  return (
   <>
    <OperatorPageHeader eyebrow="Internal roadmap" title="Turn commitments into an honest delivery promise."
@@ -45,7 +50,7 @@ export function RoadmapPage() {
     </OperatorEmpty> : null}
     {data && !empty ? <RoadmapLanes data={data} onSaved={refresh} /> : null}
    </section>
-   <ReleasePlanning generation={generation} onPlanSaved={retry} />
+   <ReleasePlanning generation={generation} onPlanSaved={retry} itemHref={planningItemHref} />
    <StatusDrafts generation={generation} />
   </>
  )

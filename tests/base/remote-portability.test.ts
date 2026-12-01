@@ -51,11 +51,16 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  })
  const originalLearning = await learningRows()
  const expected = await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()
- const definition = { q: 'Cost of exporting', layout: 'quarter' }
+ const definition = {
+  layout: 'quarter', product: 'finance', component: 'reporting', owner: 'roadmap-owner', theme: 'billing',
+  segment: 'enterprise', q: 'Cost of exporting', tag: 'exports', sort: 'age', status: 'planned',
+  item: 'a-roadmap-item', active: true,
+ }
  const viewName = 'Saved finance timeline'
  const viewResponse = await call('/api/operator/roadmap/views', { name: viewName, definition }, cookie)
  expect(viewResponse.status).toBe(201)
  const { id: viewId } = await viewResponse.json() as { id: string }
+ const savedViewRow = await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(viewId).first()
  const id = await create(cookie)
  await expect(env.DB.prepare("UPDATE requests SET title='racing write' WHERE id='remote-request'").run()).rejects.toThrow('data maintenance')
  await complete(id, cookie)
@@ -74,6 +79,7 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  // The archive uses the same service and product policy as ordinary local import.
  await reset(); await applyD1Migrations(env.DB, inject('migrations'))
  const destinationOwner = await owner(), service = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy: policy(journal) })
+ expect((await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)).status).toBe(404)
  let imported: string | undefined, closing: Closing | undefined
  for await (const record of readArchive(blob.stream())) {
   if (record.kind === 'manifest') imported = await service.imports.create(record)
@@ -89,6 +95,7 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  const restoredView = await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)
  expect(restoredView.status).toBe(200)
  expect(await restoredView.json()).toMatchObject({ saved: { id: viewId, name: viewName }, definition, items: [] })
+ expect(await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(viewId).first()).toEqual(savedViewRow)
  const restoredLearning = await learningRows()
  expect(restoredLearning.sources).toEqual(originalLearning.sources.map(row => ({ ...row, state: 'held', version: Number(row.version) + 1 })))
  expect(restoredLearning.grants).toEqual(originalLearning.grants.map(row => row.state === 'revoked' ? row : { ...row, state: 'held', version: Number(row.version) + 1, last_reason: 'restored_grant_review_required' }))

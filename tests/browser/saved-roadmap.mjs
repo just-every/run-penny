@@ -91,6 +91,11 @@ export async function verifySavedRoadmap({ runtime, origin, operator, json, send
  const load = href => owner.goto(origin + href, { waitUntil: 'networkidle' })
  await load('/app/roadmap?active=true&q=nonexistent-roadmap-item')
  await owner.getByRole('heading', { name: 'No active delivery items.', exact: true }).waitFor()
+ const filteredOut = owner.getByRole('region', { name: 'Finance release plan', exact: true })
+  .getByRole('link', { name: expectedTitles[1], exact: true })
+ await filteredOut.click()
+ await owner.waitForURL(url => url.searchParams.get('item') === ids[1])
+ await owner.getByRole('region', { name: 'Roadmap items', exact: true }).locator(`#roadmap-item-${ids[1]}`).waitFor()
  await load('/app/roadmap')
  const filterForm = owner.locator('form').filter({ has: owner.getByRole('button', { name: 'Apply filters', exact: true }) })
  for (const [label, value] of Object.entries({ Product: product, Component: component, 'Roadmap owner': ownerId, Theme: theme, Segment: segment })) {
