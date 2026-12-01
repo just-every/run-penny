@@ -13,7 +13,7 @@ await moderationJourney('release-request-targets',async({origin,operator,json,se
  await send(`/api/public/requests/${request.slug}/follow`,{},followerHeaders,'POST',204)
  await json('/api/operator/catalog/tags',{name:'Exports'},operator,'POST',201)
  const page=await pageFor({cookie:operator.Cookie})
- await page.goto(`${origin}/app/releases`)
+ await page.goto(`${origin}/app/releases`,{waitUntil:'networkidle'})
  const editor=page.locator('form').filter({has:page.getByRole('heading',{name:'Create release draft',exact:true})})
  const save=async(path,method)=>{
   const [response]=await Promise.all([
@@ -30,7 +30,9 @@ await moderationJourney('release-request-targets',async({origin,operator,json,se
  await editor.getByLabel(`${title} — Open`,{exact:true}).check()
  await capture(page,'REL-019-request-draft')
  const release=await save('/api/operator/releases','POST')
- await page.goto(`${origin}/app/releases/${release.slug}`)
+ await page.goto(`${origin}/app/releases/${release.slug}`,{waitUntil:'networkidle'})
+ const edit=page.locator('form').filter({has:page.getByRole('heading',{name:'Edit release draft',exact:true})})
+ await expect(edit.getByLabel(`${title} — Open`,{exact:true})).toBeChecked()
  const publish=async(status)=>{
   const [response]=await Promise.all([
    page.waitForResponse(result=>new URL(result.url()).pathname===`/api/operator/releases/${release.slug}/publish`&&result.request().method()==='POST'),
@@ -40,11 +42,9 @@ await moderationJourney('release-request-targets',async({origin,operator,json,se
  }
  await publish(422)
  await expect(page.getByRole('status').filter({hasText:'must be Shipped'})).toBeVisible()
- const edit=page.locator('form').filter({has:page.getByRole('heading',{name:'Edit release draft',exact:true})})
- await expect(edit.getByLabel(`${title} — Open`,{exact:true})).toBeChecked()
  await edit.getByLabel('Mark linked requests Shipped',{exact:true}).check()
  await save(`/api/operator/releases/${release.slug}`,'PATCH')
- await page.reload()
+ await page.reload({waitUntil:'networkidle'})
  await expect(edit.getByLabel('Mark linked requests Shipped',{exact:true})).toBeChecked()
  await publish(200)
  const targets=page.getByRole('region',{name:'Release targets',exact:true})
@@ -52,7 +52,7 @@ await moderationJourney('release-request-targets',async({origin,operator,json,se
  await expect(page.getByText('Recipient snapshot',{exact:true}).locator('xpath=following-sibling::dd')).toHaveText('1')
  await capture(page,'REL-019-request-shipped')
  const portal=await pageFor({token:follower.token})
- await portal.goto(`${origin}/portal/updates/${release.slug}`)
+ await portal.goto(`${origin}/portal/updates/${release.slug}`,{waitUntil:'networkidle'})
  const linked=portal.getByRole('region',{name:'Linked requests',exact:true}).getByRole('link',{name:title,exact:true})
  await expect(linked).toHaveAttribute('href',`/portal/feedback/${request.slug}`)
  await expect(portal.getByRole('combobox',{name:title,exact:true})).toBeVisible()

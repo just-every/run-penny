@@ -2897,7 +2897,7 @@ Core · target · **done** · From REL-018
 1. A release whose roadmap target is Planned is still refused.
 2. A release with an Open request target is refused unless Mark linked requests Shipped is ticked, which makes the request Shipped and adds its subscribed voters to the snapshot once each.
 
-**Evidence.** `tests/base/release-request-targets.test.ts`; `tests/browser/release-request-targets.mjs`
+**Evidence.** `tests/base/release-request-targets.test.ts`; `tests/browser/release-request-targets.mjs`; `tests/browser/loopjourney-release.mjs`
 **Gap.** None.
 
 ### Delivery sync

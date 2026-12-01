@@ -56,7 +56,7 @@ it('[REL-019] request-only publication ships atomically, keeps each eligible con
  await expectStatuses(slugs,'open')
  // Failing after both status and snapshot writes rolls the whole publication back.
  await env.DB.prepare("CREATE TRIGGER interrupt_release BEFORE INSERT ON notification_outbox WHEN NEW.event_type='release_version' BEGIN SELECT RAISE(ABORT,'simulated outbox interruption'); END").run()
- expect((await call(`${path}/publish`,{},g.operator)).status).toBe(500)
+ expect((await call(`${path}/publish`,{},g.operator)).status).toBe(503)
  await env.DB.prepare('DROP TRIGGER interrupt_release').run()
  await expectStatuses(slugs,'open')
  for(const table of ['request_status_updates','release_recipient_snapshots','release_request_contexts','notification_outbox'])expect(await rows(table),table).toEqual([])
@@ -67,7 +67,10 @@ it('[REL-019] request-only publication ships atomically, keeps each eligible con
  expect(await rows('notification_events')).toEqual(events)
  expect(await json(await call(pub))).toMatchObject({requests:expect.arrayContaining(slugs.map(slug=>({slug,title:'Improve feedback'})))})
  const snapshots=await rows('release_recipient_snapshots'),outbox=await rows('notification_outbox')
- const expectedEmails=await Promise.all([g.author,g.voter,follower].map(g.email))
+ const expectedEmails=await Promise.all(['Author','Voter','Multi-request follower'].map(name=>env.DB.prepare(`
+  SELECT a.email FROM requester_addresses a JOIN requesters p ON p.id=a.requester_id
+  WHERE p.display_name=? AND a.verified_at IS NOT NULL`).bind(name).first<string>('email')))
+ expect(expectedEmails.every(Boolean)).toBe(true)
  expect(snapshots.map(row=>row.recipient_email).sort()).toEqual([...expectedEmails].sort())
  expect(outbox.map(row=>row.release_snapshot_id).sort()).toEqual(snapshots.map(row=>row.id).sort())
  expect(outbox.every(row=>row.subject_id===release.versionId&&row.delivery_state==='queued')).toBe(true)

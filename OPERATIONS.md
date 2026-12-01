@@ -390,9 +390,9 @@ YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog document
 Apply `0114_release_request_targets.sql` through `rer setup` or the existing
 hosted upgrade path. In **Releases**, choose published requests and save the
 optional **Mark linked requests Shipped** setting. Publish now and scheduled
-publication both recheck target visibility and status. Requests shipped by the
-release record their status change and receive the release notification through
-the existing recipient and quiet-hour rules. The public note links to requests
+publication both recheck target visibility and status. Penny records the status
+changes and sends one release email per eligible recipient through the existing
+quiet-hour rules. The public note links to requests
 while they remain public. Archives preserve draft links, original recipient
 contexts and outcome revisions. Keep the expanded schema on source rollback
 and finish pending direct-request release deliveries with this source.
