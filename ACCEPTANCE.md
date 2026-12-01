@@ -2730,8 +2730,8 @@ Core · target · **partial**
 2. A key result reads its value from an Amplitude fixture.
 3. A Productboard fixture's objectives land with their feature links.
 
-**Evidence.** `tests/base/product-objectives.test.ts`; `tests/browser/product-objectives.mjs`
-**Gap.** Operators edit owned, dated objectives and manual key-result targets, link features, decisions and delivery items, filter comparisons and filter or group the internal roadmap. Linked records and key results stay private. Remaining work covers grouping prioritization results by objective, measurement-backed current values and Productboard import.
+**Evidence.** `tests/base/product-objectives.test.ts`; `tests/browser/product-objectives.mjs`; `tests/base/remote-portability.test.ts`
+**Gap.** Operators edit owned, dated objectives and manual key-result targets, link features, decisions and delivery items, and filter or group comparisons and the internal roadmap. Native archive restore preserves the objectives and their links. Objective data stays private. Measurement-backed current values and Productboard import remain open.
 
 ### Target: Roadmap
 

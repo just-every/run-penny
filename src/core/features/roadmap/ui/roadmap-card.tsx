@@ -11,9 +11,9 @@ function Row({ label, children }: { readonly label: string; readonly children: R
   return <div className="flex items-baseline justify-between gap-3"><dt className={dataLabelClass}>{label}</dt><dd className="text-right text-sm font-semibold text-penny-ink tabular-nums">{children}</dd></div>
 }
 
-export function RoadmapCard({ item, onSaved, groupId }: { readonly item: OperatorRoadmapCard; onSaved: () => void; groupId?: string }) {
+export function RoadmapCard({ item, onSaved }: { readonly item: OperatorRoadmapCard; onSaved: () => void }) {
   return (
-    <OperatorCard id={`roadmap-item-${item.id}${groupId ? `-${groupId}` : ''}`} className="p-4">
+    <OperatorCard id={`roadmap-item-${item.id}`} className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <OperatorRoadmapStatus status={item.status} />
         <span className="text-xs font-semibold text-penny-muted">{item.publicStatus ? `Public: ${item.publicStatus.replace(/_/g, ' ')}` : 'Internal only'}</span>

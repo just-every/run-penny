@@ -50,6 +50,34 @@ it('exports the hosted Base archive and matching journal, restores the same orig
   grants: (await env.DB.prepare('SELECT * FROM learning_investigations ORDER BY id').all()).results,
  })
  const originalLearning = await learningRows()
+ const createRecord = async (path: string, body: unknown) => {
+  const response = await call(path, body, cookie)
+  expect(response.status).toBe(201)
+  return (await response.json() as { id: string }).id
+ }
+ const hierarchy = '/api/operator/hierarchy'
+ const product = await createRecord(hierarchy + '/product', {name:'Reporting'})
+ const component = await createRecord(hierarchy + '/component', {name:'Exports', parentId:product})
+ const feature = await createRecord(hierarchy + '/feature', {name:'Scheduled exports', parentId:component})
+ const decision = await createRecord('/api/operator/decisions', {question:'Schedule exports?'})
+ const roadmapItem = '01J00000000000000000000001'
+ await env.DB.prepare("INSERT INTO roadmap_items(id,slug,decision_id,title,summary,status,created_at,updated_at) VALUES(?,?,?,'Scheduled exports','Exports','planned',?,?)").bind(roadmapItem, roadmapItem, decision, stamp, stamp).run()
+ const ownerId = await env.DB.prepare('SELECT id FROM operators').first<string>('id')
+ const objective = await createRecord(hierarchy + '/objectives', {
+  name:'Deliver exports on time', ownerId, startsOn:'2027-01-01', endsOn:'2027-03-31',
+  keyResults:[{name:'On-time reports', target:'97%'}, {name:'Time per export', target:'30 seconds'}],
+ })
+ for (const [kind, targetId] of [['feature',feature], ['decision',decision], ['roadmap',roadmapItem]]) {
+  const response = await call(`${hierarchy}/objectives/${objective}/link`, {kind,targetId,linked:true}, cookie, bindings, 'PUT')
+  expect(response.status).toBe(200)
+ }
+ const objectiveRows = async () => (await env.DB.batch([
+  env.DB.prepare('SELECT * FROM penny_objectives'),
+  env.DB.prepare('SELECT * FROM penny_objective_features'),
+  env.DB.prepare('SELECT * FROM penny_objective_decisions'),
+  env.DB.prepare('SELECT * FROM penny_objective_roadmap_items'),
+ ])).map(result => result.results)
+ const originalObjectives = await objectiveRows()
  const expected = await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()
  const id = await create(cookie)
  await expect(env.DB.prepare("UPDATE requests SET title='racing write' WHERE id='remote-request'").run()).rejects.toThrow('data maintenance')
@@ -78,6 +106,7 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  expect((await service.imports.finalize(imported!, { contentHash: closing!.contentHash, archiveHash: closing!.archiveHash })).phase).toBe('complete')
  expect(await env.DB.prepare('SELECT monthly_budget_micros,include_private FROM penny_ai_settings WHERE singleton=1').first()).toEqual({monthly_budget_micros:12345000,include_private:0})
  expect(await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()).toEqual(expected)
+ expect(await objectiveRows()).toEqual(originalObjectives)
  const original = await env.FILES.get('remote-original')
  expect(new Uint8Array(await original!.arrayBuffer())).toEqual(new Uint8Array([5, 4, 3, 2])); expect(original!.customMetadata).toEqual({ purpose: 'original' })
  expect((await call('/api/operator/data/overview', undefined, destinationOwner)).status).toBe(200)

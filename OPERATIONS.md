@@ -445,8 +445,10 @@ expanded schema on source rollback. No provider or account setup is required.
 On **Features → Product objectives**, choose a current operator, enter start
 and end dates, and add any manual key-result targets. Use **Manage objective
 links** to attach features, decisions or roadmap items. An internal delivery
-item can also inherit objectives from its linked feature or decision. The
-objective filter in **Prioritisation** applies to the open comparison and
-persists in its URL. **Roadmap** can filter to one objective or group by
-objective. Archives carry the objectives and their links. Public roadmap
-responses use the separately approved customer wording.
+item can also inherit objectives from its linked feature or decision.
+In **Prioritisation**, filter or group the open comparison by objective.
+Both choices persist in the URL, and grouping keeps the comparison's overall
+rank. **Roadmap** can filter or group by objective. When several groups
+include a roadmap item, the first group shows its editable card and the
+others link to that card. Archives carry the objectives and their links.
+Public roadmap responses use the separately approved customer wording.

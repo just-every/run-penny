@@ -22,10 +22,14 @@ export async function operatorSnapshot(url:URL, primary:string|undefined, read:R
   if(path==='/app/features')paths.push('/api/operator/hierarchy/objectives')
   if(path==='/app/roadmap'||path==='/app/prioritisation')paths.push('/api/operator/objectives')
   if(path==='/app/prioritisation'){
-    const view=url.searchParams.get('view'), objective=url.searchParams.get('objective')
+    const view=url.searchParams.get('view')
     if(view&&/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/.test(view)){
-      const query=objective?`?${new URLSearchParams({objective})}`:''
-      paths.push(`/api/operator/prioritisation/${view}${query}`)
+      const query=new URLSearchParams()
+      for(const key of ['objective','group']){
+        const value=url.searchParams.get(key)
+        if(value)query.set(key,value)
+      }
+      paths.push(`/api/operator/prioritisation/${view}${query.size?`?${query}`:''}`)
     }
   }
   if(['/app/feedback','/app/decisions','/app/roadmap','/app/customers','/app/learning'].includes(path)||path.startsWith('/app/decisions/'))paths.push('/api/operator/loop/options')

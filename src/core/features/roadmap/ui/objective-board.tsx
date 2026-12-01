@@ -27,6 +27,12 @@ export function ObjectiveBoard({items, objectives, selected, showFeatureOnly, on
   .filter(group => group.items.length || (showFeatureOnly && group.features.length))
  if (!selected && unlinked.length) groups.push({id: 'unlinked', name: 'No objective', features: [], items: unlinked})
  if (!groups.length) return <p className="text-penny-muted">No roadmap items match these filters.</p>
+ const editableGroup = new Map<string, string>()
+ for (const group of groups) {
+  for (const item of group.items) {
+   if (!editableGroup.has(item.id)) editableGroup.set(item.id, group.id)
+  }
+ }
  return <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
   {groups.map(group => <section key={group.id} className="min-w-0 rounded-xl border border-penny-line bg-penny-paper/60 p-3" aria-labelledby={`objective-roadmap-${group.id}`}>
    <h3 id={`objective-roadmap-${group.id}`} className="break-words font-bold text-penny-ink">{group.name}</h3>
@@ -36,7 +42,11 @@ export function ObjectiveBoard({items, objectives, selected, showFeatureOnly, on
     </li>)}
    </ul> : null}
    <div className="mt-3 space-y-3">
-    {group.items.map(item => <RoadmapCard key={item.id} item={item} groupId={group.id} onSaved={onSaved}/>)}
+    {group.items.map(item => editableGroup.get(item.id) === group.id
+     ? <div key={item.id} id={`roadmap-${item.id}`} className="scroll-mt-24"><RoadmapCard item={item} onSaved={onSaved}/></div>
+     : <div key={item.id} className="rounded-lg border border-penny-line bg-penny-card p-4">
+      <a href={`#roadmap-${item.id}`} className={`${textLinkClass} break-words`}>{item.title}</a>
+     </div>)}
    </div>
   </section>)}
  </div>

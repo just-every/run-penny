@@ -71,6 +71,12 @@ await moderationJourney('product-objectives', async ({runtime, origin, operator,
  await capture(page, 'linked-objective', objective)
  const objectives = await json('/api/operator/objectives', undefined, operator)
  assert.deepEqual(objectives.map(({name,features}) => ({name,features})), [{name:objectiveName,features:[{id:feature.id,name:'Scheduled reports'}]}])
+ const secondName = 'Reporting reliability'
+ const second = await json(`${hierarchy}/objectives`, {
+  name: secondName, ownerId: (await json(`${hierarchy}/objectives`, undefined, operator)).owners[0].id,
+  startsOn: '2027-01-01', endsOn: '2027-06-30',
+ }, operator, 'POST', 201)
+ await json(`${hierarchy}/objectives/${second.id}/link`, {kind:'feature', targetId:feature.id, linked:true}, operator, 'PUT')
 
  await page.goto(origin+`/app/prioritisation?view=${comparison.id}`, {waitUntil:'networkidle'})
  const results = page.getByRole('list', {name:'Ranked comparison'})
@@ -82,12 +88,33 @@ await moderationJourney('product-objectives', async ({runtime, origin, operator,
  await page.reload({waitUntil:'networkidle'})
  await expect(results.getByRole('heading')).toHaveText(['1. Scheduled reports'])
  await capture(page, 'filtered-comparison')
+ await filter.getByLabel('Objective', {exact:true}).selectOption('')
+ await filter.getByLabel('Group by', {exact:true}).selectOption('objective')
+ await filter.getByRole('button', {name:'Apply objective filter'}).click()
+ const comparisonGroup = name => page.getByRole('region', {name, exact:true})
+ for (const name of [objectiveName, secondName]) {
+  await expect(comparisonGroup(name).getByRole('list')).toContainText('1. Scheduled reports')
+ }
+ await expect(comparisonGroup('No objective').getByRole('list')).toContainText('2. Unlinked exports')
+ await page.reload({waitUntil:'networkidle'})
+ await expect(filter.getByLabel('Group by', {exact:true})).toHaveValue('objective')
+ await expect(comparisonGroup(secondName)).toContainText('Scheduled reports')
+ await filter.getByLabel('Objective', {exact:true}).selectOption({label:secondName})
+ await filter.getByRole('button', {name:'Apply objective filter'}).click()
+ await expect(comparisonGroup(secondName)).toContainText('Scheduled reports')
+ await expect(comparisonGroup(objectiveName)).toHaveCount(0)
+ await expect(comparisonGroup('No objective')).toHaveCount(0)
 
  await page.goto(origin+'/app/roadmap', {waitUntil:'networkidle'})
  await page.getByLabel('Group by', {exact:true}).selectOption('objective')
  await page.getByRole('button', {name:'Apply filters', exact:true}).click()
  const group = page.getByRole('region', {name:objectiveName, exact:true})
  await expect(group.getByRole('heading', {name:'Scheduled delivery', exact:true})).toHaveCount(1)
+ const alternate = page.getByRole('region', {name:secondName, exact:true})
+ await expect(alternate.getByRole('link', {name:'Scheduled delivery', exact:true})).toHaveAttribute('href', `#roadmap-${delivery}`)
+ await alternate.getByRole('link', {name:'Scheduled delivery', exact:true}).click()
+ await expect(page.locator(`#roadmap-${delivery}`)).toBeInViewport()
+ await expect(page.locator('form[aria-label="Edit internal record"]')).toHaveCount(2)
  await expect(group.getByRole('link', {name:'Scheduled reports', exact:true})).toBeVisible()
  await expect(page.getByRole('region', {name:'No objective', exact:true})).toContainText(unlinked)
  await page.getByLabel('Objective', {exact:true}).selectOption({label:objectiveName})
