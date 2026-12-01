@@ -111,7 +111,7 @@ export const normalize=(name:string,row:Row):Row=>{
  if(name==='penny_helpscout_connection')return {...row,enabled:0}
  if(name==='penny_helpscout_captures')return {...row,state:row.evidence_id===null?'held':'done',claim:null,started_at:null,failure:'restored_capture_review_required'}
  if(name==='penny_helpscout_replies'&&['draft','sending'].includes(String(row.state)))return {...row,state:'held'}
- if(name==='penny_request_batches')return {...row,held:1}
+ if(name==='penny_request_batches'||name==='penny_evidence_batches')return {...row,held:1}
  if(name==='penny_weekly_publications')return {...row,held:1}
  if(name==='penny_weekly_summary')return {...row,enabled:0}
  if(name==='penny_weekly_choices')return {...row,subscribed:0,revoked_at:row.revoked_at??'1970-01-01T00:00:00.000Z'}

@@ -5,6 +5,7 @@ import { chromium } from '@playwright/test'
 import { browserOptions } from './browser-options.mjs'
 import { startBrowserRuntime } from './base-runtime.mjs'
 import { proveBulkActions } from './triage-bulk.mjs'
+import { proveEvidenceBulk } from './evidence-bulk.mjs'
 import { finishFirstRun } from './local-signin.mjs'
 
 const output = resolve(process.env.PENNY_EVIDENCE ?? '../evidence/triage-ownership')
@@ -135,6 +136,7 @@ try {
    await peerPage.reload(); await peerQueue.waitFor({ state: 'detached' })
    await audit(peerPage, 'unassigned-leaves-own-queue', { detail: peerQueue })
    await proveBulkActions({ page, runtime, viewport: width, inspect: audit })
+   await proveEvidenceBulk({ page, peerPage, peer, self, runtime, inspect: audit })
    assert.deepEqual(errors, []); assert.deepEqual(external, [])
   } finally {
    for (const context of contexts.reverse()) await context.close()

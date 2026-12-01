@@ -6,6 +6,7 @@ import {registerSurveyRoutes} from '@/core/features/surveys/routes'
 import {registerHelpScoutRoutes} from '@/core/features/helpscout/routes'
 import {registerBrowserCaptureRoutes} from '@/core/features/browser-capture/routes'
 import {registerDiscordRoutes} from '@/core/features/discord/routes'
+import { registerEvidenceBatchRoutes } from '@/core/features/triage/evidence-batch-routes'
 import {registerBulkRoutes} from '@/core/features/triage/bulk-routes'
 import {registerRedactionRoutes} from '../features/redaction/routes'
 import {registerOAuthSettings} from '../features/auth/oauth-settings'
@@ -140,6 +141,7 @@ export function createPennyApi(options: PennyAppOptions = {}) {
   registerDiscussionRoutes(app)
   registerTriageRoutes(app)
   registerBulkRoutes(app)
+  registerEvidenceBatchRoutes(app)
   registerBoardSubscriptionRoutes(app)
   registerBrandingRoutes(app)
   registerFrameSettings(app)

@@ -3151,6 +3151,34 @@
       "held"
     ]
   },
+  "penny_evidence_batches": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "actor_id",
+      "revision",
+      "selected",
+      "eligible",
+      "changed",
+      "tag_id",
+      "created_at",
+      "undone_at",
+      "restored",
+      "held"
+    ]
+  },
+  "penny_evidence_batch_items": {
+    "classification": "product",
+    "columns": [
+      "batch_id",
+      "evidence_id",
+      "tag_added",
+      "owner_changed",
+      "before_json",
+      "after_json",
+      "restored"
+    ]
+  },
   "penny_request_batches": {
     "classification": "product",
     "columns": [

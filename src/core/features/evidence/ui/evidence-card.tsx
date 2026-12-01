@@ -14,7 +14,7 @@ import { Icon } from '@/core/ui/app/Icon'
 import { Chip } from '@/core/ui/app/Chip'
 import { DataField, dataRowClass } from '@/core/ui/app/DataField'
 
-export function EvidenceCard({ evidence, onSaved }: { readonly evidence: OperatorEvidenceCard; readonly onSaved?: () => void }) {
+export function EvidenceCard({ evidence, onSaved, ownerRevision }: { readonly evidence: OperatorEvidenceCard; readonly onSaved?: () => void; readonly ownerRevision?: string }) {
   return (
     <OperatorCard id={`evidence-${evidence.id}`} className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -38,7 +38,7 @@ export function EvidenceCard({ evidence, onSaved }: { readonly evidence: Operato
       {evidence.reviewReason ? <p className="mt-4 flex gap-2 border-t border-penny-line pt-4 text-base leading-normal text-penny-muted"><Icon name="check" className="mt-1 size-4 shrink-0 text-penny-moss" />{evidence.reviewReason}</p> : null}
       <DraftPanel kind="inbox" id={evidence.id} onSent={onSaved} />
       <CustomFieldsEditor entityType="evidence" entityId={evidence.id} />
-      <OwnerControl entity="evidence" value={evidence.id} onSaved={onSaved} />
+      <OwnerControl key={ownerRevision} entity="evidence" value={evidence.id} onSaved={onSaved} />
       {evidence.reviewState==='unreviewed'?<EvidenceSnooze id={evidence.id} onSaved={onSaved}/>:null}
       {onSaved ? <><ProxyVoteForm evidenceId={evidence.id} requesterId={evidence.requester?.id} onSaved={onSaved}/><EvidenceActions evidence={evidence} onSaved={onSaved} /><EvidenceHistory id={evidence.id} onSaved={onSaved} /></> : null}
     </OperatorCard>

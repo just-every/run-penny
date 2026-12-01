@@ -434,3 +434,11 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Bulk inbox triage
+
+Apply additive migration `0114_evidence_batches.sql` through `rer setup` or
+the existing installation migration runner. Existing evidence and assignments
+keep their values. Keep the expanded schema on source rollback. Batch receipts
+and metadata travel in product archives with undo held after restore. No
+configuration is required.

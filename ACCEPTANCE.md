@@ -2635,8 +2635,8 @@ Core · target · **partial** · Cites BASE-ROLE-001
 3. The preview shows the eligible selection and the refused records without revealing hidden data.
 4. Commit and undo each run as one attributed batch with rechecked authority and unchanged-state fences.
 
-**Evidence.** `tests/base/ownership.test.ts`; `tests/base/request-batches.ts`; `tests/browser/ownership-journey.mjs`; `tests/browser/triage-bulk.mjs`
-**Gap.** Inbox-item batches, move board, set status, link, mark reviewed, REQ-041 bulk removal with one reason and propose merge remain unimplemented, as do per-record authorization of each verb, the eligible and refused preview and rechecked-authority commit and undo (RL-101); the tag and assignment batch is Owner/Admin only today.
+**Evidence.** `tests/base/evidence-batches.test.ts`; `tests/base/ownership.test.ts`; `tests/base/request-batches.ts`; `tests/browser/ownership-journey.mjs`; `tests/browser/evidence-bulk.mjs`; `tests/browser/triage-bulk.mjs`
+**Gap.** Inbox tag and assignment support 200-item batches with the same native workspace authority as individual actions, per-item and per-action eligibility preview, attributed apply and undo, and fences for changed evidence and authority. Request tag and assignment still use Owner/Admin admission and lack an eligibility preview. Move board, set status, link, mark reviewed, reasoned bulk removal and propose merge remain open. Finer role and board permissions remain under ROLE-001.
 
 #### TRIAGE-006 — Accountable background work
 
