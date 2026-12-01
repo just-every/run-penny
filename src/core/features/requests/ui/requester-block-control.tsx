@@ -6,7 +6,7 @@ import { insetPanelClass, primaryButtonClass, secondaryButtonClass } from '@/cor
 import { operatorMutation } from './operator-client'
 
 export function RequesterBlockControl({ requester, onSaved }: {
-  requester: OperatorRequesterCard
+  requester: Pick<OperatorRequesterCard, 'id' | 'displayName' | 'blockedAt'>
   onSaved: () => void
 }) {
   const router = useRouter(), confirmationId = useId()

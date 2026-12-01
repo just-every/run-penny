@@ -1676,8 +1676,8 @@ Core · target · **partial**
 2. A role without commercial permission sees no ARR or MRR.
 3. The profile path answers 404 to a portal visitor and appears in no public payload.
 
-**Evidence.** `src/core/features/requests/operator-context.ts`; `src/core/features/accounts/read-context.ts`
-**Gap.** Voter lists and account requesters ship today; no per-person page exists. A fixture requester with two posts, three votes, a comment, captured Zendesk evidence and an account: the profile lists each with a link to its record; a role without commercial permission sees no ARR or MRR; the profile path answers 404 to a portal visitor and appears in no public payload.
+**Evidence.** `tests/browser/person-profile.mjs`
+**Gap.** Native operators can open the same profile from workspace search, linked accounts and request supporters at desktop and phone widths. The fixture covers two posts, three votes including a Zendesk proxy with importance, a muted follow, a held comment, linked evidence and source, verified and unverified addresses, and email grant, revocation and suppression state. Anonymous and requester-only visitors receive 404 for the profile document. The private API and generated loader refuse them, and tested public feedback documents and payloads omit the profile and private fixture data. Gap: commercial fields with ROLE-001 enforcement, segment membership, outcome responses, profile merge, export and erasure actions, and privacy certification across all public payloads.
 
 ### Capture from every channel
 

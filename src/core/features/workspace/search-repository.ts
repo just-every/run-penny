@@ -13,7 +13,7 @@ export function snippetBeyondTitle(title: string, snippet: string): string {
 }
 export function recordHref(entity: ListEntity, id: string, slug: string): string {
  if(entity==='requesters')return requesterProfileHref(id)
- const paths: Record<ListEntity,string>={requests:'/app/moderation',evidence:'/app/feedback',decisions:'/app/decisions',roadmap:'/app/roadmap',releases:'/app/releases',accounts:'/app/customers',requesters:'/app/customers',products:'/app/features',components:'/app/features',features:'/app/features'}
+ const paths: Record<Exclude<ListEntity,'requesters'>,string>={requests:'/app/moderation',evidence:'/app/feedback',decisions:'/app/decisions',roadmap:'/app/roadmap',releases:'/app/releases',accounts:'/app/customers',products:'/app/features',components:'/app/features',features:'/app/features'}
  if(['products','components','features'].includes(entity))return `${paths[entity]}#${entity}-${encodeURIComponent(id)}`
  if(['decisions','releases','accounts'].includes(entity))return `${paths[entity]}/${encodeURIComponent(slug)}`
  const hash=entity==='requests'?`request-${slug}`:`${entity}-${id}`

@@ -1,4 +1,4 @@
-import { getRequest } from '@tanstack/react-start/server'
+import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server'
 import { notFound, redirect } from '@tanstack/react-router'
 import { createPennyApi } from './api'
 import { requestContext } from './request-context.server'
@@ -75,12 +75,20 @@ export async function operatorResources(href: string): Promise<Resources> {
   const operatorUrl = new URL(href, 'https://document.invalid')
   const path = operatorUrl.pathname.replace(/\/$/, '')
   const requester = /^\/app\/requesters\/([^/]+)$/.exec(path)
+  if (requester) setResponseHeader('Cache-Control', 'private, no-store')
   if (!operator) {
-    if (requester) throw notFound()
+    if (requester) {
+      setResponseStatus(404)
+      throw notFound()
+    }
     throw redirect({ to: '/signin' })
   }
   if (setup) throw redirect({ href: '/setup', reloadDocument: true })
-  if (requester) return operatorSnapshot(operatorUrl, requesterProfileResource(decodeURIComponent(requester[1])), read)
+  if (requester) {
+    let id: string
+    try { id = decodeURIComponent(requester[1]) } catch { throw notFound() }
+    return operatorSnapshot(operatorUrl, requesterProfileResource(id), read)
+  }
   const routes: Record<string, string> = { '/app': 'overview', '/app/overview': 'overview', '/app/feedback': 'evidence', '/app/moderation': 'moderation', '/app/decisions': 'decisions', '/app/roadmap': 'roadmap', '/app/releases': 'releases', '/app/customers': operatorUrl.searchParams.get('directory') === 'requesters' ? 'requesters' : 'accounts', '/app/search': 'search', '/app/learning': 'learning' }
   const route = routes[path]
   if (path === '/app/prioritisation') return operatorSnapshot(operatorUrl,'/api/operator/prioritisation',read)

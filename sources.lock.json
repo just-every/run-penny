@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3671fef019cc53ff2bb332dae8cb443025ab0db7e8439654011f1e61b93e3dfc",
+      "sha256": "2032b2f9d75d6d9532cf02d4edb2a137e96c049982015e0276229df40c8cbe59",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "e24b378fa3ba58ebb41650557e999b8303c73b04d9161f7e6f554b41f9508c7d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ccced3f9533baad9ebb53a3e81778cbb7dd9a4353204bcc2c32628ee3abd695c",
+      "sha256": "e080636bef2ee60158bca9af21ff5427e70b3b174ce70e4c53964ab27d606204",
       "executable": false
     },
     "DEMO.md": {
@@ -4922,7 +4922,7 @@
       "executable": false
     },
     "src/core/app/resources.server.ts": {
-      "sha256": "001fea4dada74cf65732b94ee9609f55707920ac9c8925c8d27a45e082822a71",
+      "sha256": "451c71168f697dd4619b0d4edf64a2e8334402dc585a19361d7c386f7aefad13",
       "executable": false
     },
     "src/core/app/root-layout.tsx": {
@@ -4954,7 +4954,7 @@
       "executable": false
     },
     "src/core/app/ui/operator-app-shell.tsx": {
-      "sha256": "07e163f8e4346e562913ea5cfe193224c41bd2feb15e07e68cbfb0ba2f2a00da",
+      "sha256": "ed6ccb25d35c52970e4f35a50f24a85996f5cbf6a6173cd86e5a01e363cc4953",
       "executable": false
     },
     "src/core/app/ui/operator-format.ts": {
@@ -4998,11 +4998,11 @@
       "executable": false
     },
     "src/core/features/accounts/person-profile-read.ts": {
-      "sha256": "482a18a1997e457890c48b09be63fe378d9ad29fa6697376f71d9e0c3225f5b7",
+      "sha256": "816403e683457406d475b2b0437f834c9f95578dfa915bad12e96f75973053df",
       "executable": false
     },
     "src/core/features/accounts/person-profile.ts": {
-      "sha256": "75812406f2106b9a162bdc7b90ce124389e23a8e4622a532a1bb579db00d208e",
+      "sha256": "0ba85aacd61b04208358a97d79d4ec9c93ef3a063cf6dc3106f0ffdd415cdcc7",
       "executable": false
     },
     "src/core/features/accounts/read-context.ts": {
@@ -5053,8 +5053,16 @@
       "sha256": "27912714ad2ef84a9312e92f7b1691e4529c6ac8292a47c5c517023a2910ad82",
       "executable": false
     },
+    "src/core/features/accounts/ui/person-profile-activity.tsx": {
+      "sha256": "76afc4bb611c6e667382c399ef28a97009eb2b80f4a405e5c334da4e4d3e5ba5",
+      "executable": false
+    },
     "src/core/features/accounts/ui/person-profile-page.tsx": {
-      "sha256": "219302ccebd68b9d72b0adfe437c5ba29c258fc1be7cd23f15bebbf17c517f5e",
+      "sha256": "101b558df5fee195c2fe401cc190bb11ff062cc7341b0466be64c049eadb0dde",
+      "executable": false
+    },
+    "src/core/features/accounts/ui/person-profile-permissions.tsx": {
+      "sha256": "7bffe0b3ec7184ab66e13bc8f9e8138c2fc6bdb66852197b7a94810109fe8c4b",
       "executable": false
     },
     "src/core/features/accounts/write-service.ts": {
@@ -7394,7 +7402,7 @@
       "executable": false
     },
     "src/core/features/requests/request-context-rows.ts": {
-      "sha256": "ef7660937294a8f2a6f5f29653b415d6715b69ef7f42869e5e6496595e1b16dd",
+      "sha256": "f31c5ee30975f877ec9ab7c6350458c9dc4020c664169918a776a321a9ce72fd",
       "executable": false
     },
     "src/core/features/requests/service.ts": {
@@ -7466,7 +7474,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/operator-request-controls.tsx": {
-      "sha256": "05c03b9659b9b2f07416797900920e358092e234935733e5c6f1b537148677c0",
+      "sha256": "25e984e9a863e06cc9268b33fbba375fbc1e7b76d086210ba99e2e75244e0764",
       "executable": false
     },
     "src/core/features/requests/ui/proxy-vote-form.tsx": {
@@ -7502,7 +7510,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/requester-block-control.tsx": {
-      "sha256": "98ff59ec4ecdd13522f7b3033bdb15d92df43d360376ce94c5a6f3a561c3293f",
+      "sha256": "1849e668c4d3534928088bf2eb5cbc16aa4f88a827b1e294cfafa21a6d78231e",
       "executable": false
     },
     "src/core/features/requests/ui/requester-client.ts": {
@@ -7918,7 +7926,7 @@
       "executable": false
     },
     "src/core/features/workspace/search-repository.ts": {
-      "sha256": "9ae954ac977b62049fc9646c519009c0f59c0e7593fe8e97d2751cdadf568fac",
+      "sha256": "d4cab590db8d21f87404091875c313688440f25a745e9cbf4910cd49d868003d",
       "executable": false
     },
     "src/core/features/workspace/service.ts": {
@@ -7934,7 +7942,7 @@
       "executable": false
     },
     "src/core/features/workspace/ui/requester-directory.tsx": {
-      "sha256": "aebbf51c6191046e5d7c0786d70120d9b7c6da4eb8ebf377144aacb6bd0d2c03",
+      "sha256": "e45059d8fbff3a4fcdc303508e99db13c2a1dd25ab549c5396787c440e890ee6",
       "executable": false
     },
     "src/core/features/workspace/ui/search-page.tsx": {
@@ -8302,7 +8310,7 @@
       "executable": false
     },
     "src/routes/app.requesters.$requesterId.tsx": {
-      "sha256": "3c6dd7b1c79a0347e017d27c211b23f20e6cc2b4f1219763ae532bcac1df9537",
+      "sha256": "eb126df9986174c38bc2fd7ae1b88359479b0d296627b2fc766e5d220839d23b",
       "executable": false
     },
     "src/routes/app.roadmap.tsx": {
@@ -9102,7 +9110,7 @@
       "executable": false
     },
     "tests/browser/operator-completeness-transport.mjs": {
-      "sha256": "0f652d4750ca2aea42ca57e89e3c1a16a9d1a788d6539babde1cf968c5933e37",
+      "sha256": "de69dadd7df92b8c6a9e1dc40b29bf146c933981375e0d8e5cf405a9d339c88d",
       "executable": false
     },
     "tests/browser/operator-completeness.mjs": {
@@ -9166,7 +9174,7 @@
       "executable": false
     },
     "tests/browser/person-profile.mjs": {
-      "sha256": "bd4b8327eb20f99eaf8389254ccb652066ec33a243cc239abadd3275f975bb19",
+      "sha256": "6154e6f2aec789c69cba60e8f2b3c183282e9a88743314f8c0b45ad4bcb208cb",
       "executable": false
     },
     "tests/browser/prioritisation.mjs": {
@@ -9538,7 +9546,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "d8db2050dc706da26dfbc5f2e72f190d4721efb76d60d9b66e78f5bf97d13b11",
+      "sha256": "c8ad5e245df96b391ce0793db3e15d33ab8b9b6f781b7418eeb264cb638bcf1a",
       "executable": false
     },
     "visual/01-landing.jpg": {

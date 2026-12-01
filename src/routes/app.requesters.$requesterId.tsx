@@ -9,10 +9,5 @@ export const Route = createFileRoute('/app/requesters/$requesterId')({
     if (resources[requesterProfileResource(params.requesterId)]?.status === 404) throw notFound()
     return resources
   },
-  component: PersonProfileRoute,
+  component: PersonProfilePage,
 })
-
-function PersonProfileRoute() {
-  const { requesterId } = Route.useParams()
-  return <PersonProfilePage id={requesterId} />
-}

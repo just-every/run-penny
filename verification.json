@@ -170,7 +170,8 @@
       "commands": [
         "pnpm run build",
         "node tests/browser/proxy-votes.mjs",
-        "node tests/browser/zendesk-proxy-votes.mjs"
+        "node tests/browser/zendesk-proxy-votes.mjs",
+        "node tests/browser/person-profile.mjs"
       ]
     },
     {
