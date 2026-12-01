@@ -704,6 +704,12 @@
       "name": "0120_roadmap_themes.sql",
       "sha256": "ae7ec415043cca848c78b0cea43815ea4fa1955fa938f0a0093aa0f4371930e0",
       "sql": "CREATE TABLE penny_roadmap_themes (\n roadmap_item_id TEXT PRIMARY KEY NOT NULL REFERENCES roadmap_items(id) ON DELETE CASCADE,\n name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 160)\n);\nCREATE INDEX penny_roadmap_themes_name ON penny_roadmap_themes(name);\n\n-- Earlier saved views called linked tags themes. Keep the exact tag filter.\nUPDATE penny_roadmap_views\nSET definition_json = json_remove(json_set(definition_json, '$.linkedTag', json_extract(definition_json, '$.theme')), '$.theme')\nWHERE json_type(definition_json, '$.theme') = 'text';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0121_prioritisation_scorecards.sql",
+      "sha256": "8c9ca93326caaa6f064609c327a5cd15879869e72520af435c9aaedbb623a575",
+      "sql": "CREATE TABLE penny_scorecards (\n id TEXT PRIMARY KEY NOT NULL,\n entity TEXT NOT NULL CHECK(entity IN ('requests','features'))\n);\n\nCREATE TABLE penny_scorecard_versions (\n id TEXT PRIMARY KEY NOT NULL,\n scorecard_id TEXT NOT NULL REFERENCES penny_scorecards(id),\n revision INTEGER NOT NULL CHECK(revision >= 1),\n name TEXT NOT NULL CHECK(length(trim(name)) > 0),\n criteria_json TEXT NOT NULL CHECK(json_valid(criteria_json)),\n created_at TEXT NOT NULL,\n UNIQUE(scorecard_id, revision)\n);\n\nCREATE TABLE penny_scorecard_scores (\n id TEXT PRIMARY KEY NOT NULL,\n version_id TEXT NOT NULL REFERENCES penny_scorecard_versions(id),\n request_id TEXT REFERENCES requests(id),\n feature_id TEXT REFERENCES penny_features(id),\n operator_id TEXT NOT NULL REFERENCES operators(id),\n ratings_json TEXT NOT NULL CHECK(json_valid(ratings_json)),\n updated_at TEXT NOT NULL,\n CHECK((request_id IS NULL) != (feature_id IS NULL))\n);\nCREATE UNIQUE INDEX penny_scorecard_request_scores ON penny_scorecard_scores(version_id, request_id, operator_id) WHERE request_id IS NOT NULL;\nCREATE UNIQUE INDEX penny_scorecard_feature_scores ON penny_scorecard_scores(version_id, feature_id, operator_id) WHERE feature_id IS NOT NULL;\nCREATE INDEX penny_scorecard_scores_request ON penny_scorecard_scores(request_id);\nCREATE INDEX penny_scorecard_scores_feature ON penny_scorecard_scores(feature_id);\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

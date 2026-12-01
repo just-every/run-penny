@@ -203,7 +203,8 @@
       "hosted": false,
       "commands": [
         "pnpm run build",
-        "node tests/browser/prioritisation.mjs"
+        "node tests/browser/prioritisation.mjs",
+        "node tests/browser/prioritisation-scorecards.mjs"
       ]
     },
     {

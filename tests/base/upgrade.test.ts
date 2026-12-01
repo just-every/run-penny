@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent, survey and saved roadmap upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent, survey and saved roadmap and scorecard upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -160,7 +160,7 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const legacyView={id:'01J00000000000000000000000',name:'Earlier release calendar',created_at:stamp}
  await env.DB.prepare('INSERT INTO penny_roadmap_views(id,name,created_at,definition_json) VALUES(?,?,?,?)')
   .bind(legacyView.id,legacyView.name,legacyView.created_at,JSON.stringify({theme:'linked-tag-id',tag:'another tag',layout:'month'})).run()
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0121'))
  const savedView=await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(legacyView.id).first<{id:string;name:string;created_at:string;definition_json:string}>()
  expect(savedView).toMatchObject(legacyView)
  expect(JSON.parse(savedView!.definition_json)).toEqual({linkedTag:'linked-tag-id',tag:'another tag',layout:'month'})
@@ -169,10 +169,18 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const ledgerAfter=(await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
  expect(ledgerAfter.slice(0,ledgerBefore.length)).toEqual(ledgerBefore)
  expect(ledgerAfter.slice(ledgerBefore.length).map(row=>row.name)).toEqual(migrations.filter(m=>m.name>='0119').map(m=>m.name))
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0121'))
  expect(await roadmapSnapshot()).toEqual(roadmapBefore)
  expect(await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(legacyView.id).first()).toEqual(savedView)
  expect((await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results).toEqual(ledgerAfter)
  expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
+ await env.DB.prepare("INSERT INTO penny_priority_views(id,owner_id,name,shared,definition_json,revision,created_at,updated_at) VALUES('previous-view',?,'Previous view',1,'{}',1,?,?)").bind(legacyOwner,stamp,stamp).run()
+ const scorecardPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const scorecardSnapshot=async()=> (await env.DB.batch(scorecardPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const scorecardPreviousRows=await scorecardSnapshot()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await scorecardSnapshot()).toEqual(scorecardPreviousRows)
+ await applyD1Migrations(env.DB,migrations)
+ expect(await scorecardSnapshot()).toEqual(scorecardPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

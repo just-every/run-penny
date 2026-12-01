@@ -2,14 +2,16 @@ import {readHierarchy} from '../hierarchy/repository'
 import {voteImportanceSql} from '../requests/vote-importance'
 import type {FormulaRow} from './formulas'
 
-/** Counts come from current native relationships; no scores enter source records. */
-export async function comparisonRows(db:D1Database,entity:'requests'|'features'):Promise<FormulaRow[]>{
- const results=await db.prepare(`WITH voters AS (
+export const requestAccountDemandSql = `voters AS (
   SELECT v.request_id,v.requester_id,${voteImportanceSql()} AS importance FROM request_votes v JOIN requesters p ON p.id=v.requester_id WHERE p.blocked_at IS NULL
  ), account_demand AS (
   SELECT v.request_id,a.account_id FROM voters v JOIN requester_account_links a ON a.requester_id=v.requester_id
   UNION SELECT l.request_id,e.account_id FROM request_evidence_links l JOIN evidence_items e ON e.id=l.evidence_id WHERE e.account_id IS NOT NULL
- ) SELECT r.id,r.title,
+ )`
+
+/** Counts come from current native relationships; no scores enter source records. */
+export async function comparisonRows(db:D1Database,entity:'requests'|'features'):Promise<FormulaRow[]>{
+ const results=await db.prepare(`WITH ${requestAccountDemandSql} SELECT r.id,r.title,
   (SELECT count(*) FROM voters v WHERE v.request_id=r.id) votes,
   (SELECT count(*) FROM account_demand a WHERE a.request_id=r.id) accounts,
   (SELECT count(DISTINCT evidence_id) FROM request_evidence_links e WHERE e.request_id=r.id) evidence,
