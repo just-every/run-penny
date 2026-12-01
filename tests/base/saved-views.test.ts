@@ -1,5 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
+import inventory from '@/core/features/data/schema-inventory.json'
 import { hash, type Archive, type ErasureJournal } from '@/core/features/data/archive'
 import { call, env, messages, mockMail, owner, requester } from './support'
 
@@ -165,12 +166,14 @@ it.each([
   const migrations = inject('migrations')
   await applyD1Migrations(env.DB, migrations.filter(migration => migration.name < '0115'))
   const earlier = (await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' ORDER BY name").all<{name:string;sql:string}>()).results
-  const earlierColumns = (await env.DB.prepare("SELECT t.name AS tableName,p.name AS columnName FROM sqlite_master t,pragma_table_info(t.name) p WHERE t.type='table'").all<{tableName:string;columnName:string}>()).results
+  const sql = earlier.filter(({name}) => inventory[name as keyof typeof inventory]?.classification==='product')
+  const earlierColumns = (await env.DB.prepare(
+    'SELECT tables.value AS tableName,p.name AS columnName FROM json_each(?) tables,pragma_table_info(tables.value) p',
+  ).bind(JSON.stringify(sql.map(table=>table.name))).all<{tableName:string;columnName:string}>()).results
   await applyD1Migrations(env.DB, migrations)
   const session = await owner()
   await json('/api/operator/boards', session, { slug: 'prior', name: 'Prior work', visibility: 'public' }, 201)
   const prior = await json<{ archive: Archive; journal: ErasureJournal }>(archivePath, session)
-  const sql = earlier.filter(({name}) => Object.hasOwn(prior.archive.tables,name))
   const { sha256, ...body } = prior.archive
   expect(sha256).toBe(await hash(body))
   body.schemaHash = await hash(sql)
