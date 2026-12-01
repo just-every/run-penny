@@ -178,8 +178,17 @@ export async function reviewHostedData({browser,hosted,width,capture}) {
       assert.deepEqual(JSON.parse(held.text).operation,active.overview.operation,'[DATA-001] the real reservation remains pending throughout capture')
     } finally {hold.release()}
     const completed=await exportCompletion
-    await backupDownload
+    const jsonBackup=await backupDownload
     assert.equal(completed.status,200,'[DATA-001] actual guarded export completes')
+    const backupPath=await jsonBackup.path()
+    const bundle=JSON.parse(await readFile(backupPath,'utf8'))
+    assert.equal(bundle.archive.journalHash,bundle.journal.sha256,'[DATA-003] the downloaded JSON pairs the archive with its journal')
+    const restore=page.locator('details').filter({has:page.getByText('Restore a backup',{exact:true})})
+    await restore.getByText('Restore a backup',{exact:true}).click()
+    await restore.locator('input[name="archive"]').setInputFiles(backupPath)
+    await restore.locator('input[name="journal"]').setInputFiles({name:'latest-journal.json',mimeType:'application/json',buffer:Buffer.alloc(0)})
+    await restore.getByRole('button',{name:'Check and restore',exact:true}).click()
+    await restore.getByRole('alert').filter({hasText:'Choose a Penny JSON backup'}).waitFor()
     const status=await runtime.call('/api/operator/data/operations/'+active.overview.operation.id,undefined,{Cookie:cookie})
     assert.equal(status.status,200)
     assert.equal(JSON.parse(status.text).status,'complete','[DATA-001] captured operation has a real complete receipt')

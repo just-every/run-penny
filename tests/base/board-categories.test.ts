@@ -97,8 +97,12 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
  const exportedRequests=parseCsv(await csv.text())
  expect(exportedRequests.find(row=>row.request===r.slug)).toMatchObject({category:'Platform',vote_count:'1'})
  expect(exportedRequests).toHaveLength((await env.DB.prepare('SELECT COUNT(*) n FROM requests').first<number>('n'))!)
+ const appearance={description:'Tell our crews what would improve your grounds service.',accent:'#256044',showLogo:false}
+ await json(request('/api/operator/settings/branding','PUT',appearance))
+ await json(request('/api/operator/settings/workspace-clock','PUT',{timezone:'America/Los_Angeles',quietEnabled:true,quietStart:18,quietEnd:7}))
  const portable=await json<any>(request('/api/operator/data/export'))
  expect(portable.archive.tables.requests.find((row:any)=>row.slug===r.slug).category_id).toBe(root.id)
+ expect(portable.archive.tables).not.toHaveProperty('penny_workspace_clock')
  await reset();await applyD1Migrations(env.DB,inject('migrations'))
  const restoredOperator=await owner()
  let restoredResponse=await request('/api/operator/data/import','POST',portable,restoredOperator)
@@ -110,6 +114,8 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
   restored=await restoredResponse.json() as typeof restored
  }
  expect(restored.status).toBe('complete')
+ expect(await json(request('/api/public/branding'))).toEqual(appearance)
+ expect(await json(request('/api/operator/settings/workspace-clock','GET',undefined,restoredOperator))).toMatchObject({confirmed:false})
  await json(request(base,'PATCH',{visibility:'public'},restoredOperator))
  expect(await detail()).toMatchObject({category:{id:root.id},authorDisplayName:'Anonymous',showVoters:true})
  expect(await detail()).not.toHaveProperty('voteCount')

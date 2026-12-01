@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Rehearsal instructions now use the checkout-local dispatcher, separate the source from the empty restore target, and cover the mail-off owner sign-in for hosted exports. JSON backup checks the combined restore size before offering a download, and the browser counts the journal selected for restore once. The member browser journey checks that members may download a bounded backup and cannot change portal branding or workspace time. No migration.
+- Rehearsal instructions now use the checkout-local dispatcher, separate the source from the empty restore target, and cover the mail-off owner sign-in for hosted exports. JSON backup checks the combined restore size before offering a download. The browser counts the selected journal once and refuses an empty selected file. Expanded checks cover the journal picker, the category and saved-branding round trip with a destination-owned clock, and member access to backups and settings. No migration.
 
 - Document release upgrades for adapted copies, private backup formats and restore order, and current owner/member access. The documented streaming exports directory is Git-ignored. The Data screen identifies JSON restore inputs and explains how to keep the erasure journal current. Operators shows member status and how to try a local invitation. The Fernleaf example applies portal branding, a required irrigation category and Pacific quiet hours through existing extension points. No migration or reconfiguration is required.
 

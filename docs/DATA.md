@@ -35,7 +35,7 @@ If you are over a limit, the export stops with an error and never hands you a tr
 
 ## Export
 
-Open **Data** in the operator app at `/app/data`. On a hosted installation, the signed-in owner chooses **Export workspace**. Preparing the private snapshot and checking its original files can take about two minutes; larger workspaces may take longer. The screen shows the current stage, saved archive parts and elapsed time. Data changes pause during the export.
+Open **Data** in the operator app at `/app/data`. For a hosted streaming archive, sign in as installation owner by email or with `rer signin` if mail is off, then choose **Export workspace**. Preparing the private snapshot and checking its original files can take about two minutes. Larger workspaces may take longer. The screen shows the current stage, saved archive parts and elapsed time. Data changes pause during the export.
 
 Reloading or closing the tab preserves the saved export. Return to Data and choose **Resume export** when no other tab or device is still preparing it. Completed snapshots also survive reloads: resume to recover the same download links. Download **both** the archive and erasure journal, then choose **Finish export** to remove the saved snapshot and release the workspace. **Abort export** removes it without finishing. No session file is needed for this browser workflow.
 

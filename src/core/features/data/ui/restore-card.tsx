@@ -12,7 +12,7 @@ export function RestoreCard({ actions, pendingRestore, locked, onRestored }: { a
       event.preventDefault(); const form = event.currentTarget
       void perform('Checking the backup and starting the restore…', async () => {
         const values = new FormData(form), archiveFile = values.get('archive') as File, journalFile = values.get('journal') as File | null
-        const separate = journalFile && journalFile.size > 0 ? journalFile : null
+        const separate = journalFile?.name ? journalFile : null
         if (archiveFile.size > backupByteLimit || (separate?.size ?? 0) > backupByteLimit) throw new Error('A selected file exceeds the 32 MiB restore limit.')
         let decoded: { archive?: unknown; journal?: unknown }, journal: unknown
         try {
