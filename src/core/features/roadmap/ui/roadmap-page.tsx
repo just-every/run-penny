@@ -8,7 +8,8 @@ import { OperatorPageHeader } from '@/core/app/ui/operator-page-header'
 import { OperatorEmpty, OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { WorkspaceLink } from '@/core/features/workspace/ui/workspace-link'
-import { textLinkClass } from '@/core/ui/app/classes'
+import { secondaryButtonClass, textLinkClass } from '@/core/ui/app/classes'
+import { roadmapCsvPath, roadmapSharePath, roadmapShareQuery } from '../share-view'
 import { roadmapHref } from '../view-query'
 import type { RoadmapPageData } from '../view-routes'
 import { RoadmapLanes } from './roadmap-lanes'
@@ -21,6 +22,7 @@ export function RoadmapPage() {
  const [objectives, retryObjectives] = useOperatorResource<ObjectiveOption[]>('/api/operator/objectives')
  const refresh = () => { retry(); setGeneration(value => value + 1) }
  const data = roadmap.kind === 'ready' ? roadmap.data : null
+ const shareQuery = data ? roadmapShareQuery(data.definition, data.page) : ''
  const byObjective = data?.definition.group === 'objective' && (data.definition.layout ?? 'status') === 'status'
  const empty = !byObjective && data?.items.length === 0
  const filtered = data && Object.keys(data.definition).some(key => key !== 'layout' && key !== 'sort')
@@ -32,7 +34,11 @@ export function RoadmapPage() {
  return (
   <>
    <OperatorPageHeader eyebrow="Internal roadmap" title="Turn commitments into an honest delivery promise."
-    art={empty || roadmap.kind === 'error' ? null : { note: 'Planned → In\u00a0progress → Shipped' }}>
+    art={empty || roadmap.kind === 'error' ? null : { note: 'Planned → In\u00a0progress → Shipped' }}
+    action={data ? <div className="flex flex-wrap gap-3">
+     <WorkspaceLink className={secondaryButtonClass} href={roadmapSharePath + shareQuery}>Share read-only view</WorkspaceLink>
+     <a className={secondaryButtonClass} href={roadmapCsvPath + shareQuery}>Download page CSV</a>
+    </div> : null}>
     Track delivery without confusing internal confidence, notes, or account context with what customers are told publicly.
    </OperatorPageHeader>
    {data ? <RoadmapViewControls data={data} objectives={objectives.kind==='ready'?objectives.data:undefined} /> : null}

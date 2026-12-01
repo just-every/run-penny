@@ -1,10 +1,16 @@
-import {applyD1Migrations} from 'cloudflare:test'
-import {beforeAll,expect,inject,it} from 'vitest'
+import {proveRoadmapSharing} from './roadmap-sharing-flow'
+import {applyD1Migrations,reset} from 'cloudflare:test'
+import {expect,inject,it} from 'vitest'
 import {call,env,owner} from './support'
 import type {Planning} from '@/core/features/planning/types'
 
-beforeAll(async()=>{await applyD1Migrations(env.DB,inject('migrations').filter(m=>m.name<'0084'))})
-it('[ROAD-011] dated release plans retain items and states; slipped dependencies flag transitive dependents and public promises privately with atomic admission',async()=>{
+it.each([
+ ['[ROAD-011] dated release plans retain items and states; slipped dependencies flag transitive dependents and public promises privately with atomic admission', proveReleasePlanning],
+ ['[ROAD-013] shares and exports the same filtered page with an explicit field allowlist', proveRoadmapSharing],
+] as const)('%s', async (_name, prove) => { await reset(); await prove() })
+
+async function proveReleasePlanning() {
+ await applyD1Migrations(env.DB,inject('migrations').filter(m=>m.name<'0084'))
  const operator=await owner();expect((await call('/api/operator/loop/options',undefined,operator)).status).toBe(200)
  const actor=await env.DB.prepare('SELECT id FROM operators').first<string>('id'),now=new Date().toISOString()
  const ids=['01J00000000000000000000001','01J00000000000000000000002','01J00000000000000000000003']
@@ -42,4 +48,4 @@ it('[ROAD-011] dated release plans retain items and states; slipped dependencies
  const archive=await json<{archive:{tables:Record<string,unknown[]>}}>('/api/operator/data/export');expect(archive.archive.tables.penny_release_plans).toMatchObject([{id:plan.id}]);expect(archive.archive.tables.penny_roadmap_dependencies).toHaveLength(2)
  for(const path of ['/api/public/roadmap','/api/public/releases','/api/public/requests']){const text=await(await call(path)).text();for(const marker of ['Private finance launch plan','Blocker is','blockerId','risks','releaseDate'])expect(text).not.toContain(marker)}
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
-})
+}

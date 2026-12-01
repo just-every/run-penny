@@ -43,6 +43,7 @@ import { Route as AppDecisionsIndexRouteImport } from './routes/app.decisions.in
 import { Route as AppDecisionsDecisionSlugRouteImport } from './routes/app.decisions.$decisionSlug'
 import { Route as AppReleasesIndexRouteImport } from './routes/app.releases.index'
 import { Route as AppReleasesReleaseSlugRouteImport } from './routes/app.releases.$releaseSlug'
+import { Route as AppRoadmapShareRouteImport } from './routes/app.roadmap_.share'
 import { Route as PortalFeedbackIndexRouteImport } from './routes/portal.feedback.index'
 import { Route as PortalFeedbackRequestSlugRouteImport } from './routes/portal.feedback.$requestSlug'
 import { Route as PortalFeedbackActivityRouteImport } from './routes/portal.feedback.activity'
@@ -225,6 +226,11 @@ const AppReleasesReleaseSlugRoute = AppReleasesReleaseSlugRouteImport.update({
   path: '/$releaseSlug',
   getParentRoute: () => AppReleasesRoute,
 } as any)
+const AppRoadmapShareRoute = AppRoadmapShareRouteImport.update({
+  id: '/roadmap_/share',
+  path: '/roadmap/share',
+  getParentRoute: () => AppRoute,
+} as any)
 const PortalFeedbackIndexRoute = PortalFeedbackIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/app/roadmap/share': typeof AppRoadmapShareRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -351,6 +358,7 @@ export interface FileRoutesByTo {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/app/roadmap/share': typeof AppRoadmapShareRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -398,6 +406,7 @@ export interface FileRoutesById {
   '/app/customers/$accountSlug': typeof AppCustomersAccountSlugRoute
   '/app/decisions/$decisionSlug': typeof AppDecisionsDecisionSlugRoute
   '/app/releases/$releaseSlug': typeof AppReleasesReleaseSlugRoute
+  '/app/roadmap_/share': typeof AppRoadmapShareRoute
   '/portal/feedback/$requestSlug': typeof PortalFeedbackRequestSlugRoute
   '/portal/feedback/activity': typeof PortalFeedbackActivityRoute
   '/portal/feedback/new': typeof PortalFeedbackNewRoute
@@ -446,6 +455,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/app/roadmap/share'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/app/roadmap/share'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/app/customers/$accountSlug'
     | '/app/decisions/$decisionSlug'
     | '/app/releases/$releaseSlug'
+    | '/app/roadmap_/share'
     | '/portal/feedback/$requestSlug'
     | '/portal/feedback/activity'
     | '/portal/feedback/new'
@@ -794,6 +806,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReleasesReleaseSlugRouteImport
       parentRoute: typeof AppReleasesRoute
     }
+    '/app/roadmap_/share': {
+      id: '/app/roadmap_/share'
+      path: '/roadmap/share'
+      fullPath: '/app/roadmap/share'
+      preLoaderRoute: typeof AppRoadmapShareRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/portal/feedback/': {
       id: '/portal/feedback/'
       path: '/'
@@ -926,6 +945,7 @@ interface AppRouteChildren {
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppRoadmapShareRoute: typeof AppRoadmapShareRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -945,6 +965,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppRoadmapShareRoute: AppRoadmapShareRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

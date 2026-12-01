@@ -4,7 +4,8 @@ import { MutationError, mutationFailure, parseMutationBody, type OperatorMutatio
 import { decisionDatabase } from '../decisions/authority'
 import { evidenceMutation } from '../evidence/admission'
 import { workspaceDate } from '../settings/workspace-clock'
-import { ListQueryError, type OperatorPage } from '../workspace/list-query'
+import { ListQueryError, type ListQuery, type OperatorPage } from '../workspace/list-query'
+import type { ListPredicate } from '../workspace/list-repository'
 import { pagedList } from '../workspace/paged-service'
 import { roadmapFacetChoices, roadmapPredicate } from './view-filters'
 import { roadmapDefinition, roadmapViewsPath, savedRoadmapInput, validateRoadmapSearch, type RoadmapDefinition } from './view-query'
@@ -30,14 +31,24 @@ async function readRoadmap(c: Context<OperatorMutationEnvironment>, read: (db: D
  }
 }
 
+export async function resolveRoadmapView(db: D1Database, search: Record<string, unknown>): Promise<{
+ definition: RoadmapDefinition
+ view: SavedRoadmapView | null
+ query: ListQuery
+ predicate: ListPredicate | undefined
+}> {
+ const input = validateRoadmapSearch(search)
+ const view = input.view ? await readRoadmapView(db, input.view) : null
+ const definition = view?.definition ?? roadmapDefinition(input)
+ return { definition, view, query: { ...definition, page: input.page }, predicate: roadmapPredicate(definition) }
+}
+
 export function registerRoadmapViewRoutes(app: Hono<OperatorMutationEnvironment>) {
  app.get('/api/operator/roadmap', c => readRoadmap(c, async db => {
-  const input = validateRoadmapSearch(c.req.query())
-  const view = input.view ? await readRoadmapView(db, input.view) : null
-  const definition = view?.definition ?? roadmapDefinition(input)
+  const { definition, view, query, predicate } = await resolveRoadmapView(db, c.req.query())
   const database = { binding: db }
   const [page, today] = await Promise.all([
-   pagedList(database, 'roadmap', { ...definition, page: input.page }, roadmapPredicate(definition)),
+   pagedList(database, 'roadmap', query, predicate),
    workspaceDate({ ...c.get('runtime'), database }, new Date().toISOString()),
   ])
   return c.json({

@@ -9,6 +9,7 @@ import { publicLandingConfig } from '@/core/app/extension-config'
 import { BrandRoot } from '@/core/ui/app/BrandRoot'
 import { Wordmark } from '@/core/ui/app/Wordmark'
 import { postJson } from '@/core/features/auth/client-mutations'
+import { roadmapSharePath } from '@/core/features/roadmap/share-view'
 import { Icon } from '@/core/ui/app/Icon'
 
 const navigation = [
@@ -34,9 +35,14 @@ const currentClass = 'bg-penny-copper/12 font-semibold text-penny-accent-dark be
 const restClass = 'font-[450] text-penny-soft hover:bg-penny-ink/5 hover:text-penny-ink'
 const sidebarSurface = 'border-r border-penny-line bg-[color-mix(in_srgb,var(--color-penny-sand)_45%,var(--color-penny-paper))]'
 
+function isSharedRoadmap(pathname: string): boolean {
+  return pathname.replace(/\/$/, '') === roadmapSharePath
+}
+
 function activeDestination(pathname: string): string {
   if (pathname.startsWith('/app/decisions')) return '/app/decisions'
   if (pathname.startsWith('/app/releases')) return '/app/releases'
+  if (isSharedRoadmap(pathname)) return '/app/roadmap'
   if (pathname.startsWith('/app/customers')) return '/app/customers'
   return pathname
 }
@@ -49,7 +55,7 @@ function NavigationLinks({ onNavigate }: { readonly onNavigate?: () => void }) {
   const location = useLocation()
   const active = activeDestination(location.pathname)
   // Learning is offered only once this installation can run it.
-  const [learning] = useOperatorResource<{ available: boolean }>('/api/operator/learning/availability')
+  const [learning] = useOperatorResource<{ available: boolean }>(isSharedRoadmap(location.pathname) ? null : '/api/operator/learning/availability')
   const offered = navigation.filter((item) => item.to !== '/app/learning' || (learning.kind === 'ready' && learning.data.available))
 
   return (
@@ -72,6 +78,7 @@ function Brand({ small = false }: { readonly small?: boolean }) {
 
 export function OperatorAppShell() {
   const menu = useRef<HTMLDetailsElement>(null)
+  const sharedRoadmap = useLocation({ select: ({ pathname }) => isSharedRoadmap(pathname) })
 
   return (
     <BrandRoot className="penny-workspace relative">
@@ -96,7 +103,10 @@ export function OperatorAppShell() {
           </div>
         </div>
       </header>
-      <main id="operator-content" className="bg-penny-column mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-9 lg:ml-60 lg:w-[calc(100%_-_15rem)] lg:px-12 lg:pt-10"><ReviewNotifications/><MentionNotices/><PostalAddressPrompt/><WorkspaceClockPrompt/><Outlet /></main>
+      <main id="operator-content" className="bg-penny-column mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-9 lg:ml-60 lg:w-[calc(100%_-_15rem)] lg:px-12 lg:pt-10">
+        {sharedRoadmap ? null : <><ReviewNotifications /><MentionNotices /><PostalAddressPrompt /><WorkspaceClockPrompt /></>}
+        <Outlet />
+      </main>
     </BrandRoot>
   )
 }

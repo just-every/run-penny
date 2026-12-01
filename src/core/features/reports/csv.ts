@@ -5,6 +5,11 @@ function cell(value: unknown) {
   const text = String(value)
   return '"' + (/^\s*[=+@\-\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""') + '"'
 }
+
+export function encodeCsv(rows: readonly (readonly unknown[])[]): string {
+  return rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
 export function volumeCsv(report: VolumeReport) {
   const rows: unknown[][] = [['from', 'to', 'period', 'date', 'metric', 'group_id', 'group_label', 'count']]
   const add = (period: string, date: string, metric: string, id: string, label: string, count: number) =>
@@ -18,5 +23,5 @@ export function volumeCsv(report: VolumeReport) {
   }
   groups('window', '', report.totals.requests, report.totals.evidence, report.requestsByBoard, report.evidenceBySource)
   for (const day of report.daily) groups('daily', day.date, day.requests, day.evidence, day.requestsByBoard, day.evidenceBySource)
-  return rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
+  return encodeCsv(rows)
 }
