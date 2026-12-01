@@ -24,7 +24,7 @@ export function PublicUpdatesPage({ content }: { readonly content: PublicPortalC
   return (
     <PublicPortalLayout content={content}>
       <HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="updates-heading">
-        <header className="min-w-0"><PageTitle id="updates-heading" eyebrow="Updates">Product updates</PageTitle><p className={ledeClass}>Published updates describe shipped customer-facing changes.</p></header>
+        <header className="min-w-0"><PageTitle id="updates-heading" eyebrow="Updates">Product updates</PageTitle><p className={ledeClass}>See shipped changes and product announcements.</p></header>
         <ReleaseSubscription/><WeeklySummary/>{releases.kind==='ready'?<ChangelogFilters releases={releases.data} label={label} product={product} onLabel={setLabel} onProduct={setProduct}/>:null}<div className="mt-8 space-y-4">
           {releases.kind === 'loading' ? <ResourceLoading label="Loading published updates…" /> : null}
           {releases.kind === 'error' ? <ResourceFailure status={releases.status} onRetry={retry} /> : null}
@@ -74,7 +74,7 @@ function ReleaseDetail({ release }: { readonly release: PublicRelease }) {
       <p className="mt-3 text-sm text-penny-muted">{release.authorName}{release.versionNumber > 1 ? ` · Corrected (version ${release.versionNumber})` : null}</p>
       <div className="mt-5"><ReleaseMarkdown body={release.body} slug={release.slug}/></div>
       {release.setupUrl ? <a href={release.setupUrl} className={`${secondaryButtonClass} mt-7`}>Learn more <PortalIcon name="external" /></a> : null}
-      <ReleaseOutcomeForm slug={release.slug}/>
+      {release.hasOutcomeTargets?<ReleaseOutcomeForm slug={release.slug}/>:null}
     </PublicCard>
   )
 }

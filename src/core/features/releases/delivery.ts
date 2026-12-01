@@ -56,8 +56,9 @@ async function deliver(runtime:PennyRuntime,row:Outbox,clock:()=>number){
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   const admission=await admitReleaseDelivery(db,row.id,claim,initial[0].email),contexts=admission.contexts,release=contexts[0]
   if(!admission.owned||!release){await finish('suppressed','eligibility_changed');return}
+  const requests=contexts.filter(c=>c.requestSlug).map(c=>`${c.requestTitle}: ${runtime.configuration.appOrigin}/portal/feedback/${c.requestSlug}`)
   const result=await sender.send({...(provider==='sendgrid'?{customArgs:{rer_product:'penny',rer_penny_attempt:claim}}:{}),deliveryId:row.id,...mailHeaders,to:[release.email],subject:release.title.replace(/\s+/g,' '),
-   text:`${release.title}\n${releaseTypeLabel[release.releaseType]} · ${release.publicationDate}\n\n${release.body}\n${release.setupUrl?`${release.setupUrl}\n`:''}\nYour requests:\n${contexts.filter(c=>c.requestSlug).map(c=>`${c.requestTitle}: ${runtime.configuration.appOrigin}/portal/feedback/${c.requestSlug}`).join('\n')}\n\nRead update: ${runtime.configuration.appOrigin}/portal/updates/${release.slug}\nUnsubscribe from all requester email: ${globalLink}${footer}`,
+   text:`${release.title}\n${releaseTypeLabel[release.releaseType]} · ${release.publicationDate}\n\n${release.body}\n${release.setupUrl?`${release.setupUrl}\n`:''}${requests.length?`\nYour requests:\n${requests.join('\n')}\n`:''}\nRead update: ${runtime.configuration.appOrigin}/portal/updates/${release.slug}\nUnsubscribe from all requester email: ${globalLink}${footer}`,
    unsubscribe:mailUnsubscribe(runtime,globalLink),headers:{'Auto-Submitted':'auto-generated'}})
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
   if(result.status==='rejected'||result.status==='rate_limited'){await finish(retryState(row.attemptCount),result.code??result.status,null,result.status);return}
