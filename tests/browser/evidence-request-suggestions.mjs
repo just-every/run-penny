@@ -5,13 +5,14 @@ import { startBrowserRuntime } from './base-runtime.mjs'
 import { browserOptions } from './browser-options.mjs'
 import { finishFirstRun } from './local-signin.mjs'
 
-const runtime = await startBrowserRuntime()
+const setupProof = crypto.randomUUID()
+const runtime = await startBrowserRuntime({ bindings: { SETUP_TOKEN: setupProof } })
 let browser
 try {
   const { origin } = runtime
   const bootstrap = await fetch(origin + '/auth/bootstrap', {
     method: 'POST', redirect: 'manual', headers: { Origin: origin, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: 'synthetic-base-browser-setup-token-12345', displayName: 'Owner', returnTo: '/setup' }),
+    body: JSON.stringify({ token: setupProof, displayName: 'Owner', returnTo: '/setup' }),
   })
   assert.equal(bootstrap.status, 303)
   const pair = bootstrap.headers.get('set-cookie').split(';')[0]
@@ -38,8 +39,9 @@ try {
         assert.equal((await post(`/api/operator/requests/${requests[1].slug}/moderate`, { verdict: 'approved' })).status(), 200)
       }
       const publicPath = '/api/public/requests/' + requests[1].slug
-      const published = await read(publicPath)
-      assert.equal(published.status(), 200)
+      const publicRequest = () => fetch(origin + publicPath)
+      const published = await publicRequest()
+      assert.equal(published.status, 200)
       const before = await published.json()
 
       await page.goto(origin + '/app/feedback')
@@ -86,7 +88,7 @@ try {
       await page.reload()
       await expect(rows).toHaveCount(2)
       assert.deepEqual(await links(), [{ target: 'request', targetId: requests[1].id, label: requests[1].title, stance: 'supporting' }])
-      assert.deepEqual(await (await read(publicPath)).json(), before)
+      assert.deepEqual(await (await publicRequest()).json(), before)
       const signedOut = await fetch(origin + path)
       assert.equal(signedOut.status, 401)
       assert.ok(!(await signedOut.text()).includes('Confidential interview excerpt'))
