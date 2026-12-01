@@ -22,7 +22,8 @@ Open the private local sign-in link. On **Finish setup**, use **Brightpath
 Physio** and a fictional postal address such as **1 Example Square, Leeds,
 LS1 1AA, UK**. Set the workspace timezone to **Europe/London**. Enable
 requester quiet hours and set them to **18:00–09:00**, the hours when the
-shared reception desk is closed. Existing owners can make the same change
+shared reception desk is closed. Tick the owner and address confirmation and
+press **Finish setup**. Existing owners can make the same change
 under **Feedback settings → Workspace time and customer email**. This uses
 Penny's saved requester email rule and follows Leeds daylight-saving time.
 
@@ -47,7 +48,8 @@ Keep the normal moderation step so staff review the wording before publication.
    customer and open the submission form as them. Check the Brightpath guidance
    above the form.
 2. Submit **Add a handrail by the entrance**, describe the access improvement,
-   and choose **Headingley** as the category. On **Moderation**, confirm the
+   select **Clinic experience** as the board and choose **Headingley** as the
+   category. On **Moderation**, confirm the
    assigned category, then **Approve and publish**.
 3. Open **Clinic experience** on the public board. Check the category on the
    new row. Choose **Headingley** in the **Category** search filter and click
@@ -60,8 +62,9 @@ Keep the normal moderation step so staff review the wording before publication.
    London timezone and 18:00–09:00 quiet hours persist. Local dev suppresses
    email, so the local trial checks the saved rule.
 
-Penny stores the board, categories and quiet hours in the installation. The
-example's source branding is opt-in via the copy above. Keep the source overlay
-and the workspace settings together when reproducing the example in a new
-checkout. See [Make it yours](../../docs/CUSTOMISE.md) for how to verify and
-record source changes in your own copy.
+To reproduce the example in another checkout, copy the source branding again
+and set the timezone and quiet hours on the destination. Those settings belong
+to the installation. Use the [product archive](../../docs/data-ownership.md)
+to transfer the board, categories and requests. The CSV is a reporting export.
+See [Make it yours](../../docs/CUSTOMISE.md) for how to verify and record source
+changes in your own copy.

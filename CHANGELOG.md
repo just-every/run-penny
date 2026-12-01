@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep submission guidance on the active public submission page and associate it with the form for assistive technology. Document which Brightpath settings to reapply after restoring an archive. Extend the requester browser journey and the category archive round trip to cover these paths.
 - Add an opt-in Brightpath Physio example using the shared source brand, public board categories and saved workspace quiet hours. Document how to trace a category from submission through moderation, portal search and request CSV export. Add optional source-configured submission guidance for the public form. No migration or existing-installation action is required.
 - Verify the Brightpath trial in local Chromium at 1440 and 390 pixels, including category submission, moderation, matching and nonmatching search, operator CSV, saved quiet hours and public privacy. Document how to retry setup under a child-reaping init when a Linux container's PID 1 leaves a stopped Worker behind.
 - Document local setup for fresh clones without global rer, npm recovery when the pinned tool downloads fail, and the required first-run owner confirmation.

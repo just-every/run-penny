@@ -97,7 +97,11 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
  const exportedRequests=parseCsv(await csv.text())
  expect(exportedRequests.find(row=>row.request===r.slug)).toMatchObject({category:'Platform',vote_count:'1'})
  expect(exportedRequests).toHaveLength((await env.DB.prepare('SELECT COUNT(*) n FROM requests').first<number>('n'))!)
+ const appearance={description:'Help us improve your experience.',accent:'#0b635f',showLogo:false}
+ await json(request('/api/operator/settings/branding','PUT',appearance))
  const portable=await json<any>(request('/api/operator/data/export'))
+ const archivedBoard=portable.archive.tables.boards.find((row:any)=>row.slug==='category-lab')
+ const archivedCategories=portable.archive.tables.request_categories.filter((row:any)=>row.board_id===archivedBoard.id)
  expect(portable.archive.tables.requests.find((row:any)=>row.slug===r.slug).category_id).toBe(root.id)
  await reset();await applyD1Migrations(env.DB,inject('migrations'))
  const restoredOperator=await owner()
@@ -110,6 +114,11 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
   restored=await restoredResponse.json() as typeof restored
  }
  expect(restored.status).toBe('complete')
+ expect(await env.DB.prepare('SELECT * FROM boards WHERE id=?').bind(archivedBoard.id).first()).toEqual(archivedBoard)
+ const restoredCategories=await env.DB.prepare('SELECT * FROM request_categories WHERE board_id=?').bind(archivedBoard.id).all()
+ expect(restoredCategories.results).toHaveLength(archivedCategories.length)
+ expect(restoredCategories.results).toEqual(expect.arrayContaining(archivedCategories))
+ expect(await json(request('/api/public/branding'))).toEqual(appearance)
  await json(request(base,'PATCH',{visibility:'public'},restoredOperator))
  expect(await detail()).toMatchObject({category:{id:root.id},authorDisplayName:'Anonymous',showVoters:true})
  expect(await detail()).not.toHaveProperty('voteCount')

@@ -13,7 +13,7 @@ Start with **`src/branding.json`** for the shared business brand.
 | `name` | The portal name, browser title and sign-in name. |
 | `accent` | The brand accent as a six-digit hex colour. Check readability on the public screens. |
 | `description` | The one-line description in the portal footer. |
-| `submissionGuidance` | Optional text above the public feedback form. Use it to say which feedback belongs here and which details to leave out. Omit it or use an empty string to hide it. |
+| `submissionGuidance` | Optional public text shared by all boards. It appears on the submission page while posting is open, including before email verification. Use it to say which feedback belongs here and which details to leave out. Omit it or leave it blank to hide it. |
 
 `src/ext/config.ts` reads those defaults and controls the footer credit.
 The owner can also change the portal description, accent and mark visibility in

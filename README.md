@@ -52,7 +52,7 @@ delivery.
 
 With Git and Node 22 or newer installed, this one line fetches `rer`, the Run Edit Run command, clones
 Penny's `main` branch (the newest source, which can be ahead of the latest release) and
-starts it; to start it again later, run `cd run-penny && rer dev`. `rer` downloads the
+starts it. To start it again later, run `cd run-penny && npx -y @runeditrun/rer dev`. `rer` downloads the
 exact Node (22.20.0) and pnpm (10.12.4) this checkout pins into its own cache and never
 changes your global tools, so you do not install pnpm:
 

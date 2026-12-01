@@ -10,12 +10,11 @@ const { name, description, submissionGuidance = '' }: {
  * BUYER-OWNED CONFIGURATION
  *
  * Set the shared name, accent, description and optional submission guidance
- * in src/branding.json. Use this file for portal-only overrides and the footer
- * credit.
+ * in src/branding.json. Use showPoweredByCredit for the footer credit.
  */
 export const publicLandingConfig = {
   ownerName: name,
   portalDescription: description,
-  submissionGuidance,
+  submissionGuidance: submissionGuidance.trim(),
   showPoweredByCredit: true,
 } as const
