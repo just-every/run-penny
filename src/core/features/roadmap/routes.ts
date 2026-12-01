@@ -7,8 +7,10 @@ import { loopMutation } from '@/core/app/loop-mutation'
 import { approveRoadmap,editRoadmap,moveRoadmap,withdrawRoadmap } from './write-service'
 import { getOperatorRoadmapSettings, publicRoadmapSettings, saveStatusRoadmapSettings } from './status-roadmap-settings'
 import { approvePublicEta } from './public-eta'
+import { registerRoadmapShareRoutes } from './share-routes'
 const nullable=z.string().max(20000).nullable()
 export function registerRoadmapRoutes(app:Hono<OperatorMutationEnvironment>){
+ registerRoadmapShareRoutes(app)
  app.get('/api/operator/settings/status-roadmap',getOperatorRoadmapSettings)
  app.put('/api/operator/settings/status-roadmap',saveStatusRoadmapSettings)
  app.get('/api/public/roadmap/settings',async c=>{c.header('Cache-Control','no-store');return c.json(await publicRoadmapSettings(c.get('runtime').database.binding))})

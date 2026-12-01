@@ -7,6 +7,7 @@ import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
 import { failureSummary } from './failure-log'
 import { operatorSnapshot } from './operator-snapshot.server'
+import { roadmapShareApi, roadmapSharePath } from '@/core/features/roadmap/share-view'
 
 export type Json = null | boolean | string | number | Json[] | { [key: string]: Json }
 export type Resources = Record<string, { status: number; data: Json }>
@@ -81,6 +82,7 @@ export async function operatorResources(href: string): Promise<Resources> {
   if (path === '/app/features') return operatorSnapshot(operatorUrl,'/api/operator/hierarchy',read)
   if (path === '/app/settings') return operatorSnapshot(operatorUrl,'/api/operator/catalog/settings',read)
   if (path === '/app/data') return operatorSnapshot(operatorUrl,'/api/operator/data/overview',read)
+  if (path === roadmapSharePath) return operatorSnapshot(operatorUrl, roadmapShareApi + operatorUrl.search, read)
   if (route) return operatorSnapshot(operatorUrl,`/api/operator/${route}${route==='learning'?'':operatorUrl.search}`,read)
   const match = /^\/app\/(decisions|releases|customers)\/([a-z0-9-]+)$/.exec(path)
   return operatorSnapshot(operatorUrl,match ? `/api/operator/${match[1] === 'customers' ? 'accounts' : match[1]}/${match[2]}` : undefined,read)

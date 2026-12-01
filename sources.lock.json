@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3671fef019cc53ff2bb332dae8cb443025ab0db7e8439654011f1e61b93e3dfc",
+      "sha256": "f2fd4693236094fc5691cc20d1225732fb76651c716a0413ace365f10e4434dd",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "4567ca8a9767985245d3f200dc95ddd7d5d242aab6b677d3f9f4c6579a08a1a7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ccced3f9533baad9ebb53a3e81778cbb7dd9a4353204bcc2c32628ee3abd695c",
+      "sha256": "b9cd73be4e2a63e566d3d4e8dbb79aa2ee98b362ae38384e48fe1f7935d1359b",
       "executable": false
     },
     "DEMO.md": {
@@ -4922,7 +4922,7 @@
       "executable": false
     },
     "src/core/app/resources.server.ts": {
-      "sha256": "5c72ed7cd03e690ba509a237087a56fe98d9337d4a9c2e5147d3841dc40330fb",
+      "sha256": "12d0d9068769e16ce7d8030a7ad34001fac51d0f25ebf65723a1596adf69869d",
       "executable": false
     },
     "src/core/app/root-layout.tsx": {
@@ -4954,7 +4954,7 @@
       "executable": false
     },
     "src/core/app/ui/operator-app-shell.tsx": {
-      "sha256": "07e163f8e4346e562913ea5cfe193224c41bd2feb15e07e68cbfb0ba2f2a00da",
+      "sha256": "6d978abffc2fcb2d001c7c258bec252bb6fd9e2e4360edc8cb5f092ba5fd1b52",
       "executable": false
     },
     "src/core/app/ui/operator-format.ts": {
@@ -7238,7 +7238,7 @@
       "executable": false
     },
     "src/core/features/reports/csv.ts": {
-      "sha256": "bf91886887be7b332976aedc77d75c6d2c77c40040fb3d41e5c436ad9a88ff49",
+      "sha256": "ffac39488c4495af415302f3fa39842aea0d214098054d94784fe33022024227",
       "executable": false
     },
     "src/core/features/reports/input.ts": {
@@ -7566,11 +7566,19 @@
       "executable": false
     },
     "src/core/features/roadmap/routes.ts": {
-      "sha256": "ddeb452a86ebba20d89ceeb21b1562124880f3b2deeeb4751093444cb7c77ed0",
+      "sha256": "5c2572623991b4eef599c594318656b8ee69086724ccba6ea4c34ed85a63fe01",
       "executable": false
     },
     "src/core/features/roadmap/service.ts": {
       "sha256": "d93dce39d3fbb14fa8a92a7adfd597411ada4aa357e4069439dd104322b998f9",
+      "executable": false
+    },
+    "src/core/features/roadmap/share-routes.ts": {
+      "sha256": "71639c1da4a2cf7a727203e2be5c54c62c9f8f5b0fe733e9ffcf1a5e2838d1da",
+      "executable": false
+    },
+    "src/core/features/roadmap/share-view.ts": {
+      "sha256": "1c7545a8af0670943e9baa15a63370de9ba4a6b1f54ca3cbe30304f8bcbf8cb5",
       "executable": false
     },
     "src/core/features/roadmap/status-roadmap-settings.ts": {
@@ -7602,7 +7610,11 @@
       "executable": false
     },
     "src/core/features/roadmap/ui/roadmap-page.tsx": {
-      "sha256": "839bf3d051f91b4b919618356bb579170f59c1ecd47d32836ae71f343ca48b25",
+      "sha256": "92b979e0de443b996d7310ba7a52bdfb9185df8e8e8c470040cac5933bc6db87",
+      "executable": false
+    },
+    "src/core/features/roadmap/ui/shared-roadmap-page.tsx": {
+      "sha256": "8cb024b249a8eab236e372818142d193522f2073fb686318a1d3a1a5ff8ae0bc",
       "executable": false
     },
     "src/core/features/roadmap/ui/status-roadmap-settings.tsx": {
@@ -8289,6 +8301,10 @@
       "sha256": "1c54bc67949af47f68ce45fe131e3dd2adb182a7d4bf002a4c84e5f11df797ec",
       "executable": false
     },
+    "src/routes/app.roadmap_.share.tsx": {
+      "sha256": "ad4e4927bb9a997fada31e38ad2adbd54c6de3ca0135946266e52d149d5a2726",
+      "executable": false
+    },
     "src/routes/app.roadmap.tsx": {
       "sha256": "f535e4cca8d65d093aa75a9cf0a96fc7f6979a9adf376fce9895a95a4cbb8367",
       "executable": false
@@ -8378,7 +8394,7 @@
       "executable": false
     },
     "src/routeTree.gen.ts": {
-      "sha256": "baaeee68c4d0e26c4d606a48de785c7e276feb3737e167b26c46ccd886b6c92d",
+      "sha256": "e242246038fea24b7f37ed641e47253733c8a7fd35993728daccfb0a813518dd",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -8813,6 +8829,10 @@
       "sha256": "bfb309060e46c2f5c2e9c9b73c9acb47d47d5adee683048cd10e86419c1d3476",
       "executable": false
     },
+    "tests/base/roadmap-sharing.test.ts": {
+      "sha256": "a384b2dd9c85f810ec7f846cfd9ae64182020b5068683d68613d6932e2941e87",
+      "executable": false
+    },
     "tests/base/roadmap-update-publication.ts": {
       "sha256": "1d31b11531ba58ad9f9d478bf67eea0674abd2a6604364aac0de18d9b49a8600",
       "executable": false
@@ -9237,6 +9257,10 @@
       "sha256": "664d54b07088d967b5857c0c1003ef9b8d01101e465bf5f254b595fa25608993",
       "executable": false
     },
+    "tests/browser/roadmap-sharing.mjs": {
+      "sha256": "9c68bec0ad153a71f460fb9015e5459cc06b74edd12779af479a4c63722ef1e6",
+      "executable": false
+    },
     "tests/browser/route-review-data.mjs": {
       "sha256": "734388cd8a35473c48b84094f995fa091a08ab5743a452002c3a20c5fb61377e",
       "executable": false
@@ -9518,7 +9542,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "d8db2050dc706da26dfbc5f2e72f190d4721efb76d60d9b66e78f5bf97d13b11",
+      "sha256": "b9b77438c0ab9724d0fb653c50acb6e44476fb2d59ef591b5053de5c3e19d606",
       "executable": false
     },
     "visual/01-landing.jpg": {

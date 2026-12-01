@@ -37,6 +37,7 @@ const sidebarSurface = 'border-r border-penny-line bg-[color-mix(in_srgb,var(--c
 function activeDestination(pathname: string): string {
   if (pathname.startsWith('/app/decisions')) return '/app/decisions'
   if (pathname.startsWith('/app/releases')) return '/app/releases'
+  if (pathname === '/app/roadmap/share') return '/app/roadmap'
   if (pathname.startsWith('/app/customers')) return '/app/customers'
   return pathname
 }

@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2790,7 +2790,7 @@ Core · target · **done**
 
 #### ROAD-013 — Roadmap sharing and export
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Operators share a read-only internal roadmap with signed-in Viewers and export a roadmap view as PDF, PNG or CSV for leadership reviews; exports respect role field restrictions (ROLE-001).
 
@@ -2798,8 +2798,8 @@ Core · target · **missing**
 1. An export contains only fields the exporter's role may see.
 2. The shared link refuses a signed-out visitor.
 
-**Evidence.** None.
-**Gap.** An export contains only fields the exporter's role may see; the shared link refuses a signed-out visitor.
+**Evidence.** `tests/base/roadmap-sharing.test.ts`; `tests/browser/roadmap-sharing.mjs`
+**Gap.** A signed-in teammate can open a read-only link to the current filtered page. The CSV download matches its rows and title, summary and stage fields. Both surfaces exclude commercial context and delivery notes and refuse signed-out visitors. PDF and PNG export, dedicated Viewer admission and ROLE-001 custom field permissions remain open.
 
 #### ROAD-014 — Status roadmap
 
@@ -3253,8 +3253,8 @@ Core · target · **partial**
 **Acceptance.**
 1. A CSV export of fixture data reconciles its vote totals with its individual voter rows and with record counts.
 
-**Evidence.** `tests/base/proxy-votes.test.ts` — records inbox-sourced customer demand once, without verification or consent, and collapses with the customer’s later own vote; `tests/base/proxy-votes.test.ts` — refuses stale or invalid authority and rolls back every effect if auditing fails; requester erasure removes proxy custody; `tests/base/csv-vote-reconciliation.ts` — reconcileVoteCsv; `tests/base/board-categories.test.ts` — upgrades populated boards and supports category browsing, ranking, canonical merges and board participation and privacy through routes; `src/core/features/data/archive.ts`; `tests/base/hosted-export.test.ts`
-**Gap.** Native request vote totals and individual-voter CSV rows reconcile zero, direct, mixed and proxy-only demand with public participation, authenticated context and fixture record counts, including an entirely zero-vote fixture with a header-only voter file, direct-vote removal and replay and erased-proxy refusal, without multiplying people across addresses or accounts; unauthenticated callers, requesters and revoked operators cannot read the exports or their request and voter identities. The complete JSON archive (DATA-001) remains the full backup. Gap: CSV exports for evidence and notes, features and hierarchy, accounts and requesters with attributes, roadmap items and releases; exports from saved views; and ROLE-001 field restrictions remain unproved. Existing provider, device, account, cross-seed and Base holds and release requirements remain open.
+**Evidence.** `tests/base/proxy-votes.test.ts` — records inbox-sourced customer demand once, without verification or consent, and collapses with the customer’s later own vote; `tests/base/proxy-votes.test.ts` — refuses stale or invalid authority and rolls back every effect if auditing fails; requester erasure removes proxy custody; `tests/base/csv-vote-reconciliation.ts` — reconcileVoteCsv; `tests/base/board-categories.test.ts` — upgrades populated boards and supports category browsing, ranking, canonical merges and board participation and privacy through routes; `src/core/features/data/archive.ts`; `tests/base/hosted-export.test.ts`; `tests/base/roadmap-sharing.test.ts`
+**Gap.** Native request vote totals and individual-voter CSV rows reconcile zero, direct, mixed and proxy-only demand with public participation, authenticated context and fixture record counts, including an entirely zero-vote fixture with a header-only voter file, direct-vote removal and replay and erased-proxy refusal, without multiplying people across addresses or accounts; unauthenticated callers, requesters and revoked operators cannot read the exports or their request and voter identities. Roadmap CSV export matches the current filtered shared page. The complete JSON archive (DATA-001) remains the full backup. Gap: CSV exports for evidence and notes, features and hierarchy, accounts and requesters with attributes, and releases; exports from saved views; and ROLE-001 field restrictions remain unproved. Existing provider, device, account, cross-seed and Base holds and release requirements remain open.
 
 #### DATA-006 — Complete API and webhooks
 

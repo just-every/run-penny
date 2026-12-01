@@ -132,7 +132,8 @@
       "hosted": false,
       "commands": [
         "pnpm run build",
-        "node tests/browser/roadmap-public-eta.mjs"
+        "node tests/browser/roadmap-public-eta.mjs",
+        "node tests/browser/roadmap-sharing.mjs"
       ]
     },
     {
