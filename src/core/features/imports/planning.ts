@@ -6,7 +6,7 @@ import { sourceIdentity } from '../../../../base/modules/import-kit/src/provenan
 import { canonicalSize } from '../../../../base/modules/import-kit/src/provenance/canonical-stream'
 import {importRoadmapRecord} from './status-roadmap'
 import { feedbackMapping } from './mapping'
-import { withoutLabelNamespace } from './mapping-support'
+import { asObject, withoutLabelNamespace } from './mapping-support'
 import { readSavedFeedback } from './source'
 import { importBounds,type SavedFeedbackInput } from './types'
 import { feedbackReceipt } from './receipt'
@@ -58,7 +58,10 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){if(rows.length<100)rows.push({kind:entry.source.kind,sourceId:entry.source.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})}
  const metadata=ordinary??stream!.header
  const erasedRecords=await erasedPlanRecords(context.storage.database as unknown as D1Database,context.destination,ordinary?[ordinary]:planIterable(stream!.pages))
- return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,ordinary,stream,artifacts,legacyFingerprint}
+ const productboardStatuses=[...new Set(source.records.filter(row=>row.kind==='productboard-features')
+  .map(row=>asObject(row.payload).status).filter((status):status is string=>typeof status==='string'&&status.trim().length>0))].sort()
+ const previewDiagnostics=stream?[...diagnostics,...metadata.diagnostics]:metadata.diagnostics
+ return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:previewDiagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,productboardStatuses,ordinary,stream,artifacts,legacyFingerprint}
 }
 export type PreparedFeedback=Awaited<ReturnType<typeof prepareFeedback>>
 export function previewResponse(value:PreparedFeedback){const {ordinary,stream,artifacts,legacyFingerprint,...response}=value;void ordinary;void stream;void artifacts;void legacyFingerprint;return response}

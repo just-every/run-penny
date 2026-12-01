@@ -27,6 +27,8 @@ export interface SavedFeedbackInput {
  /** Source status names retained as internal statuses; public mappings remain explicit below. */
  internalStatuses?:Record<string,{name:string;showPublicLabel:boolean}>
  roadmap?:import('./status-roadmap-policy').ImportRoadmap
+ /** Owner-selected UTC date for Productboard records without a creation date. */
+ productboardDate?: string
  namespace: string
  files: { name: string; kind: FeedbackKind; version: 'v1' | 'v2' | 'classic-csv' | 'ideas-csv' | UserVoiceVersion | 'relationships-v1' | typeof productboardVersions[number]; base64: string; boardId?: string; tagMapping?: Record<string, string[]>; ideas?:IdeasColumns; uservoice?:UserVoiceOptions }[]
  statuses: Record<string, FeedbackStatus>

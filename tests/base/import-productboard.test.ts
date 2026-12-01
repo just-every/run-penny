@@ -80,8 +80,8 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   expect(hierarchy.products).toMatchObject([{ name: 'Northwind Platform' }])
   expect(hierarchy.components).toMatchObject([{ name: 'Reporting', productId: hierarchy.products[0].id }])
   expect(hierarchy.features.map(({ name, componentId, demand }) => ({ name, componentId, evidence: demand.evidence, voters: demand.voters }))).toEqual([
-    { name: 'Column filters', componentId: hierarchy.components[0].id, evidence: 1, voters: 0 },
-    { name: 'Scheduled exports', componentId: hierarchy.components[0].id, evidence: 1, voters: 4 },
+    { name: 'Column filters', componentId: hierarchy.components[0].id, evidence: 2, voters: 0 },
+    { name: 'Scheduled exports', componentId: hierarchy.components[0].id, evidence: 4, voters: 4 },
   ])
   const noteLinks = await env.DB.prepare(`SELECT r.title,v.wording,e.id,p.display_name FROM request_evidence_links l
     JOIN requests r ON r.id=l.request_id JOIN evidence_items e ON e.id=l.evidence_id
@@ -89,6 +89,17 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   expect(noteLinks.results).toEqual(['Column filters', 'Scheduled exports'].map(title => ({
     title, wording: 'Reporting feedback\n\nWe need café, monthly and on demand.', display_name: 'Harper Finch', id: noteLinks.results[0]?.id,
   })))
+  const origins = await env.DB.prepare(`SELECT r.title,e.source_label,v.wording FROM request_evidence_links l
+    JOIN requests r ON r.id=l.request_id JOIN evidence_items e ON e.id=l.evidence_id
+    JOIN evidence_versions v ON v.evidence_id=e.id WHERE e.requester_id IS NULL ORDER BY r.title`).all()
+  const featureFile = format === 'CSV' ? 'hierarchy.csv' : 'features.json'
+  expect(origins.results).toEqual([
+    { title: 'Automated exports', source_label: 'cards.' + (format === 'CSV' ? 'csv' : 'json') + ' · productboard.northwind · card-1', wording: 'Original portal wording.' },
+    { title: 'Column filters', source_label: featureFile + ' · productboard.northwind · f-2', wording: format === 'CSV' ? 'Filter by column.' : 'Column filters' },
+    { title: 'Exports beta', source_label: 'cards.' + (format === 'CSV' ? 'csv' : 'json') + ' · productboard.northwind · card-2', wording: 'Another card on the same feature.' },
+    { title: 'Scheduled exports', source_label: featureFile + ' · productboard.northwind · f-1', wording: format === 'CSV' ? 'Schedule a monthly export.' : 'Scheduled exports' },
+  ])
+  expect(await env.DB.prepare("SELECT public_state FROM requests WHERE title='Scheduled exports'").first('public_state')).toBe('under_review')
   const votes = () => env.DB.prepare(`SELECT r.title,p.display_name,i.importance FROM penny_vote_importance i
     JOIN request_votes v ON v.request_id=i.request_id AND v.requester_id=i.requester_id
     JOIN requests r ON r.id=i.request_id JOIN requesters p ON p.id=i.requester_id ORDER BY r.title,i.importance`).all()
@@ -106,7 +117,7 @@ it.each(['CSV', 'saved API'] as const)('[MIG-002] previews, applies, replays and
   expect((await apply({ ...input, files: input.files.toReversed() }, operator)).id).toBe(job.id)
   expect(await json('/api/operator/hierarchy', operator)).toEqual(hierarchy)
   expect((await votes()).results).toEqual(voted.results)
-  expect(await count('request_evidence_links')).toBe(2)
+  expect(await count('request_evidence_links')).toBe(6)
   expect(await count('ik_jobs')).toBe(1)
   expect(await Promise.all(effectTables.map(count))).toEqual(beforeMail)
   const publicBoards = await (await call('/api/public/boards')).text()
@@ -137,7 +148,7 @@ it('[MIG-002] refuses an unresolved link and unknown importance before any write
 it('[MIG-002 DATA-003] erases an imported note independently of its feature requests', async () => {
   const operator = await owner(), input = fixture('saved API')
   const job = await apply(input, operator)
-  const id = await env.DB.prepare('SELECT id FROM evidence_items').first<string>('id')
+  const id = await env.DB.prepare('SELECT id FROM evidence_items WHERE requester_id IS NOT NULL').first<string>('id')
   const path = '/api/operator/data/erasure'
   let reviewed = await call(path + '/preview', { table: 'evidence_items', id }, operator)
   while (reviewed.status === 202) {
@@ -154,8 +165,8 @@ it('[MIG-002 DATA-003] erases an imported note independently of its feature requ
   }
   expect(erased.status, await erased.clone().text()).toBe(200)
   expect(await erased.json()).toMatchObject({ status: 'complete' })
-  expect(await count('evidence_items')).toBe(0)
-  expect(await count('request_evidence_links')).toBe(0)
+  expect(await count('evidence_items')).toBe(4)
+  expect(await count('request_evidence_links')).toBe(4)
   expect(await count('requests')).toBe(4)
   expect(await count('penny_vote_importance')).toBe(5)
   const originals = await (await call(importPath + '/jobs/' + job.id + '/originals', undefined, operator)).text()
@@ -163,4 +174,35 @@ it('[MIG-002 DATA-003] erases an imported note independently of its feature requ
   expect((await json<FeedbackReceipt>(importPath + '/jobs/' + job.id + '/receipt', operator)).originalsRetained).toBe(false)
   const replay = await preview(input, operator)
   expect((await call(importPath + '/apply', { source: input, fingerprint: replay.fingerprint }, operator)).status).toBe(422)
+})
+
+it('[MIG-002] previews undated API records with an explicit owner date and names skipped subfeature fields', async () => {
+  const operator = await owner()
+  const input: SavedFeedbackInput = {
+    namespace: 'productboard.undated',
+    statuses: {},
+    files: [
+      api('products', { data: { id: 'p', name: 'Platform' }, links: { next: null } }),
+      api('components', { data: [{ id: 'c', name: 'Reports', parent: { product: { id: 'p' } } }] }),
+      api('features', { data: [{ id: 'f', name: 'Exports', parent: { component: { id: 'c' } } }] }),
+      csv('hierarchy', 'type,id,name,created_at,updated_at\nSubfeature,s,Weekly exports,2024-07-09T09:10:11Z,2024-07-10T09:10:11Z\n'),
+    ],
+  }
+  const rejected = await preview(input, operator)
+  expect(rejected.counts.rejected).toBe(3)
+  expect(await count('ik_jobs')).toBe(0)
+  const reviewed = { ...input, productboardDate: '2024-07-08' }
+  const response = await call(importPath + '/preview', reviewed, operator)
+  expect(response.status, await response.clone().text()).toBe(200)
+  const { receipt, fingerprint } = await response.json() as { receipt: FeedbackReceipt; fingerprint: string }
+  expect(receipt.omissions.filter(item => item.kind === 'productboard-unsupported').map(item => item.field).sort()).toEqual([
+    'created_at', 'id', 'name', 'type', 'updated_at',
+  ])
+  expect(receipt.omissions.filter(item => item.field === 'creation date').map(item => item.kind).sort()).toEqual([
+    'productboard-components', 'productboard-features', 'productboard-products',
+  ])
+  expect((await call(importPath + '/apply', { source: { ...reviewed, productboardDate: '2024-07-09' }, fingerprint }, operator)).status).toBe(409)
+  const job = await apply(reviewed, operator)
+  expect(await env.DB.prepare('SELECT created_at FROM requests').first('created_at')).toBe('2024-07-08T00:00:00Z')
+  expect((await apply(reviewed, operator)).id).toBe(job.id)
 })

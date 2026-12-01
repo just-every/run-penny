@@ -28,6 +28,7 @@ export function ProductboardFiles({ version, disabled, onSource }: {
   onSource: (source: SavedFeedbackInput | null) => void
 }) {
   const [workspace, setWorkspace] = useState('')
+  const [missingDate, setMissingDate] = useState('')
   const [files, setFiles] = useState<Partial<Record<ProductboardKind, File[]>>>({})
   const [error, setError] = useState('')
   const csv = version === 'productboard-csv'
@@ -48,10 +49,13 @@ export function ProductboardFiles({ version, disabled, onSource }: {
       kind, name: safeName(file.name), version: /\.csv$/i.test(file.name) ? 'productboard-csv' as const : 'productboard-api-v1' as const,
       base64: base64(new Uint8Array(await file.arrayBuffer())),
     }))).then(files => {
-      if (current) onSource({ namespace: 'productboard.' + namespace, files, statuses: {} })
+      if (current) onSource({
+        namespace: 'productboard.' + namespace, files, statuses: {},
+        ...(missingDate ? { productboardDate: missingDate } : {}),
+      })
     }, () => { if (current) setError('One of the saved files could not be read.') })
     return () => { current = false }
-  }, [workspace, files, fileProblem, onSource])
+  }, [workspace, files, fileProblem, missingDate, onSource])
 
   function invalidate() {
     onSource(null)
@@ -62,6 +66,10 @@ export function ProductboardFiles({ version, disabled, onSource }: {
     <label className={fieldLabelClass}>Productboard workspace name
       <input className={fieldClass} value={workspace} maxLength={67} pattern="[A-Za-z0-9][A-Za-z0-9_.\x2D]*" required disabled={disabled}
         onChange={event => { invalidate(); setWorkspace(event.target.value) }}/>
+    </label>
+    <label className={fieldLabelClass}>Date for records without a creation date (optional)
+      <input className={fieldClass} type="date" value={missingDate} disabled={disabled}
+        onChange={event => { invalidate(); setMissingDate(event.target.value) }}/>
     </label>
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">
       {[...(csv ? csvGroups : apiGroups), ...portalGroups].map(([kind, label]) => <label key={kind} className={fieldLabelClass}>{label}

@@ -36,7 +36,7 @@ export function receiptAccumulator(phase='preview',committed=new Map<string,{own
   // Read counts, aggregate cells and retained-only omissions belong to each row.
   for(const record of plan.source.records){
    const kind=record.kind,source=sourceKind(kind),identity=key(record),entry=entries.get(identity)
-   const generated=record.location.pointer?.startsWith('penny:generated:')||kind==='users'&&record.sourceId.startsWith('csv-author:')&&record.location.artifact.endsWith('.csv')||record.location.artifact==='owner-board-mapping.json'
+   const generated=record.location.pointer?.startsWith('penny:generated:')||kind==='productboard-note-links'||kind==='users'&&record.sourceId.startsWith('csv-author:')&&record.location.artifact.endsWith('.csv')||record.location.artifact==='owner-board-mapping.json'
    source.read+=Number(!generated);source.generated+=Number(generated)
    if(seen.has(identity))skipped(source,'Identical duplicate source row; one native entry retained.')
    seen.add(identity)

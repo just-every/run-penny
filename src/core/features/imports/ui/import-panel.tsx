@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { buttonClass } from '../../auth/client-mutations'
+import { buttonClass, fieldClass } from '../../auth/client-mutations'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { importKindLabel } from '../productboard-format'
-import type { SavedFeedbackInput } from '../types'
-import { paperCardClass } from '@/core/ui/app/classes'
+import type { FeedbackStatus, SavedFeedbackInput } from '../types'
+import { fieldLabelClass, paperCardClass } from '@/core/ui/app/classes'
 import { SourceBuilder } from './source-builder'
+import { pennyStatuses } from './source-model'
 import { JobReceiptPanel, ReceiptContent, type ImportReceipt } from './receipt-panel'
 
 interface Preview {
@@ -16,6 +17,7 @@ interface Preview {
   rowsTruncated?: boolean
   rowsTotal?: number
   erasedRecords?: number
+  productboardStatuses?: string[]
   receipt: ImportReceipt
 }
 
@@ -92,8 +94,17 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [actionExpired, setActionExpired] = useState(false)
-  const receiveSource = useCallback((next: SavedFeedbackInput | null) => { setSource(next); setPreview(null) }, [])
+  const [reviewedStatuses, setReviewedStatuses] = useState<Record<string, FeedbackStatus>>({})
+  const receiveSource = useCallback((next: SavedFeedbackInput | null) => {
+    setSource(next)
+    setPreview(null)
+    setReviewedStatuses(next?.statuses ?? {})
+  }, [])
   const [jobs, reloadJobs] = useOperatorResource<Job[]>('/api/operator/feedback-import/jobs')
+  const statusMappingChanged = preview?.productboardStatuses?.some(status => (
+    (Object.hasOwn(reviewedStatuses, status) ? reviewedStatuses[status] : undefined)
+    !== (source && Object.hasOwn(source.statuses, status) ? source.statuses[status] : undefined)
+  ))
 
   const perform = async (work: () => Promise<void>, refreshJobAfterConflictId?: string) => {
     setBusy(true)
@@ -136,6 +147,12 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
             ? 'This import has stopped. Resume it, or roll back what it applied.'
             : 'Penny is continuing this import on the server. You can close this page; it finishes on its own.')
   }, [])
+  const review = (next: SavedFeedbackInput) => void perform(async () => {
+    setPreview(await action<Preview>('preview', next))
+    setSource(next)
+    setReviewedStatuses(next.statuses)
+    setJob(null)
+  })
   // The server carries an unsettled import; the page only reads its progress.
   const following = job && !settled.includes(job.state) && job.progress?.state !== 'stopped' ? job.id : null
   useEffect(() => {
@@ -169,10 +186,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
 
     <form className="mt-4 space-y-4" onSubmit={event => {
       event.preventDefault()
-      if (source) void perform(async () => {
-        setPreview(await action<Preview>('preview', source))
-        setJob(null)
-      })
+      if (source) review(source)
     }}>
       <SourceBuilder disabled={busy || disabled} onSource={receiveSource}/>
       <p className="text-sm leading-6 text-penny-muted">{sourceLimitDescription}</p>
@@ -190,6 +204,28 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
         <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} with unmapped fields.</p>
         {preview.erasedRecords ? <p className="text-sm leading-6">{preview.erasedRecords} {preview.erasedRecords === 1 ? 'record' : 'records'} in this file {preview.erasedRecords === 1 ? 'was' : 'were'} erased earlier, so applying it will be refused. An erased person or request cannot be brought back from a saved file.</p> : null}
       </div>
+
+      {source && preview.productboardStatuses?.length ? <fieldset className="space-y-3" disabled={busy || disabled}>
+        <legend className="font-bold">Productboard status mapping</legend>
+        <p className="text-sm leading-6 text-penny-muted">Choose the Penny status for each feature status. Unmapped features start open, and the receipt lists the source status field as omitted.</p>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {preview.productboardStatuses.map(status => <label className={fieldLabelClass + ' break-words'} key={status}>{status}
+            <select className={fieldClass} value={Object.hasOwn(reviewedStatuses, status) ? reviewedStatuses[status] : ''} onChange={event => {
+              const value = event.target.value as FeedbackStatus | ''
+              setReviewedStatuses(previous => {
+                const next = { ...previous }
+                if (value) return { ...next, [status]: value }
+                delete next[status]
+                return next
+              })
+            }}>
+              <option value="">Leave unmapped</option>
+              {pennyStatuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+            </select>
+          </label>)}
+        </div>
+        {statusMappingChanged ? <button type="button" className={buttonClass} onClick={() => review({ ...source, statuses: reviewedStatuses })}>Preview status mappings</button> : null}
+      </fieldset> : null}
 
       <div className="rounded-lg border border-penny-line p-4 sm:p-5">
         <ReceiptContent receipt={preview.receipt} title="Preview receipt"/>
@@ -209,7 +245,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
 
       {preview.diagnostics.filter(item => !['UNMAPPED', 'REJECTED'].includes(item.code)).map((item, index) => <p key={index} className="break-words text-sm leading-6">{item.field ? item.field + ': ' : ''}{item.message}</p>)}
 
-      <button className={buttonClass} disabled={busy || disabled || preview.counts.rejected > 0 || preview.diagnostics.some(item => item.severity === 'error') || !source} onClick={() => void perform(async () => {
+      <button className={buttonClass} disabled={busy || disabled || statusMappingChanged || preview.counts.rejected > 0 || preview.diagnostics.some(item => item.severity === 'error') || !source} onClick={() => void perform(async () => {
         const next = await action<Job>('apply', { source, fingerprint: preview.fingerprint })
         setPreview(null)
         receiveJob(next)

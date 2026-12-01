@@ -89,21 +89,42 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
     if (kind === 'response' || kind === 'unsupported') return { effects: [], unmapped }
     if (invalid.has(identity)) return { effects: [], rejection: 'Unresolved Productboard relationships; see the receipt.', unmapped }
     if (repeatedLinks.has(identity)) return { effects: [], unmapped: [...unmapped, { field: 'featureId', reason: 'A note already links to this feature through its other source ID.' }] }
-    const created = sourceTime(p.created)
+    const hasCreationDate = p.created !== null && p.created !== ''
+    if (!hasCreationDate && !source.options.productboardDate) throw new Error('This record has no creation date. Choose a date for undated records to preview it.')
+    const created = sourceTime(hasCreationDate ? p.created : source.options.productboardDate + 'T00:00:00Z')
+    if (!hasCreationDate && kind !== 'note-links') {
+      unmapped.push({ field: 'creation date', reason: 'No source date was supplied. Penny uses the owner-selected date at midnight UTC.' })
+    }
     const time = { created_at: created, updated_at: p.updated == null || p.updated === '' ? created : sourceTime(p.updated) }
     const target = id(kind, key)
     const board = id('board', 'workspace')
     const rows: NativeImportValue['rows'] = []
     const targets = resolved.get(identity)!
-    const request = (requestId: string, featureId: string, state = 'open') => {
+    const sourceLabel = record.location.artifact + ' · ' + source.options.namespace + ' · ' + key
+    const evidenceRows = (evidenceId: string, wording: string, requesterId: string | null) => [
+      nativeRow('evidence_items', {
+        id: evidenceId, source_type: 'free_text', source_label: sourceLabel,
+        requester_id: requesterId, recorded_by_operator_id: actor, observed_at: created, review_state: 'unreviewed', ...time,
+      }),
+      nativeRow('evidence_versions', {
+        id: id(kind === 'notes' ? 'note-version' : kind + '-evidence-version', key), evidence_id: evidenceId,
+        version_number: 1, wording, edited_by_operator_id: actor, ...time,
+      }),
+    ]
+    const request = (requestId: string, featureId: string, state?: string) => {
+      const title = sourceText(p.name, 'Productboard item name', 500)
+      const description = p.description == null || p.description === '' ? '' : sourceText(p.description, 'Productboard description')
+      const evidenceId = id(kind + '-evidence', key)
       rows.push(
         nativeRow('requests', {
           id: requestId, slug: 'feedback-' + requestId.toLowerCase(), board_id: board,
-          title: sourceText(p.name, 'Productboard item name', 500),
-          description: p.description == null || p.description === '' ? '' : sourceText(p.description, 'Productboard description'),
-          moderation_state: 'awaiting_review', public_state: state, ...time,
+          title, description,
+          moderation_state: 'awaiting_review', public_state: state ?? 'open', ...time,
         }),
         nativeRow('penny_feature_requests', { request_id: requestId, feature_id: featureId, created_at: created }),
+        ...evidenceRows(evidenceId, description || title, null),
+        nativeRow('request_evidence_contributions', { request_id: requestId, evidence_id: evidenceId, created_at: created }),
+        nativeRow('request_evidence_links', { request_id: requestId, evidence_id: evidenceId, created_at: created, stance: 'supporting' }),
       )
     }
     switch (kind) {
@@ -122,7 +143,7 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
       case 'features': {
         rows.push(nativeRow('penny_features', { id: target, component_id: id('components', targets.parentId), name: sourceText(p.name, 'feature name', 160), ...time }))
         const state = typeof p.status === 'string' && Object.hasOwn(source.options.statuses, p.status) ? source.options.statuses[p.status] : undefined
-        if (p.status !== null && !state) unmapped.push({ field: String(p.statusField), reason: 'No reviewed status mapping. The imported request starts open.' })
+        if (p.status !== null && p.status !== '' && !state) unmapped.push({ field: String(p.statusField), reason: 'No reviewed status mapping. The imported request starts open.' })
         request(id('feature-request', key), target, state)
         break
       }
@@ -134,15 +155,7 @@ export function productboardMapping(source: FeedbackSource, actor: string, versi
         const body = p.content ? sourceText(p.content, 'note content') : ''
         const wording = sourceText([title, body].filter(Boolean).join('\n\n'), 'note wording')
         if (!body) unmapped.push({ field: 'note content', reason: 'The export supplied no body. The evidence contains the supplied title.' })
-        rows.push(
-          nativeRow('evidence_items', {
-            id: target, source_type: 'free_text',
-            source_label: record.location.artifact + ' · ' + source.options.namespace + ' · ' + key,
-            requester_id: p.userId ? id('users', targets.userId) : null,
-            recorded_by_operator_id: actor, observed_at: created, review_state: 'unreviewed', ...time,
-          }),
-          nativeRow('evidence_versions', { id: id('note-version', key), evidence_id: target, version_number: 1, wording, edited_by_operator_id: actor, ...time }),
-        )
+        rows.push(...evidenceRows(target, wording, p.userId ? id('users', targets.userId) : null))
         break
       }
       case 'note-links': {

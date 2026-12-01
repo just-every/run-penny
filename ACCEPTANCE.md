@@ -3357,7 +3357,7 @@ Core · target · **partial** · Rules D-5 · Register R-9
 1. Productboard API and CSV fixtures rebuild the hierarchy, keep every note-to-feature link, land objectives with their feature links and importance on each vote, and name each omitted field in the receipt.
 
 **Evidence.** `tests/base/import-productboard.test.ts`; `tests/browser/import-productboard.mjs`
-**Gap.** The owner can preview and apply saved Productboard CSV and API v1 files from Data. Synthetic fixtures cover the three-level hierarchy, many-to-many note links, historical contributor IDs, portal card and vote supplements with importance, named omissions, replay, undo and zero mail. Company mapping, nested hierarchy, native custom fields, wider status mapping, releases, objectives, portal subscriptions and real-owner-export evidence remain open.
+**Gap.** The owner can preview and apply saved Productboard CSV and API v1 files from Data. Synthetic fixtures cover the three-level hierarchy, many-to-many note links, historical contributor IDs, portal card and vote supplements with importance, private request provenance, reviewed feature status mapping, owner-selected dates for undated records, named omissions, replay, undo and zero mail. Company mapping, nested hierarchy, native custom fields, wider status mapping, releases, objectives, portal subscriptions and real-owner-export evidence remain open.
 
 #### MIG-003 — Aha! Ideas
 

@@ -16,12 +16,13 @@ const sourceId = (value: Json | undefined): string => reference(typeof value ===
 const optionalId = (value: Json | undefined): string | null => value === undefined || value === null || value === '' ? null : sourceId(value)
 const fields = (value: Json | undefined): Fields => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 
-function exportRows(file: File, original: Buffer, collector: RecordCollector): Json[] {
+function exportRows(file: File, original: Buffer, collector: RecordCollector): { rows: Json[]; pointer: (index: number) => string } {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(original)
-  if (file.version === 'productboard-csv') return parseFeedbackCsv(text)
+  const indexPointer = (index: number) => '/' + index
+  if (file.version === 'productboard-csv') return { rows: parseFeedbackCsv(text), pointer: indexPointer }
   const value = parseJson(text, { artifact: file.name })
   safeValue(value)
-  if (Array.isArray(value)) return value
+  if (Array.isArray(value)) return { rows: value, pointer: indexPointer }
   const envelope = asObject(value)
   if (!Object.hasOwn(envelope, 'data')) throw new Error('Expected a saved API response with a data collection or record.')
   const omitted = Object.keys(envelope).filter(key => key !== 'data')
@@ -36,7 +37,9 @@ function exportRows(file: File, original: Buffer, collector: RecordCollector): J
       location: { artifact: file.name },
     })
   }
-  return Array.isArray(envelope.data) ? envelope.data : [envelope.data]
+  return Array.isArray(envelope.data)
+    ? { rows: envelope.data, pointer: index => '/data/' + index }
+    : { rows: [envelope.data], pointer: () => '/data' }
 }
 
 function csvKind(file: File, row: Fields): string {
@@ -47,7 +50,7 @@ function csvKind(file: File, row: Fields): string {
   throw new Error('Hierarchy CSV needs a Type column with Product, Component, Feature or Subfeature.')
 }
 
-function normalize(file: File, row: Fields): ParsedRecord[] {
+function normalize(file: File, row: Fields, pointer: string): ParsedRecord[] {
   const csv = file.version === 'productboard-csv'
   const used = new Set<string>()
   const nested = new Set<string>()
@@ -112,22 +115,22 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
       payload.title = pick(...(csv ? ['note_title', 'title', 'Title'] : ['title', 'name'])) ?? null
       payload.content = pick(...(csv ? ['note_text', 'content', 'Content'] : ['content'])) ?? null
       payload.userId = optionalId(csv ? pick('user_id') : relation('user'))
-      const link = (feature: Json) => {
+      const link = (feature: Json, pointer: string) => {
         const featureId = sourceId(fields(feature).id ?? feature)
-        linked.push({ kind: 'productboard-note-links', sourceId: canonicalJson([id, featureId]), payload: { noteId: id, featureId, created: created ?? null } })
+        linked.push({ kind: 'productboard-note-links', sourceId: canonicalJson([id, featureId]), pointer, payload: { noteId: id, featureId, created: created ?? null } })
       }
       if (csv) {
         const feature = pick('feature_id')
-        if (feature) link(feature)
+        if (feature) link(feature, pointer + '/feature_id')
       } else if (row.features !== undefined && row.features !== null) {
         if (!Array.isArray(row.features)) throw new Error('Note features must be an array.')
         used.add('features')
-        for (const feature of row.features) {
+        for (const [index, feature] of row.features.entries()) {
           const value = fields(feature)
-          link(value.feature ?? feature)
+          link(value.feature ?? feature, pointer + '/features/' + index)
           for (const field of Object.keys(value)) {
             if (field === 'feature') for (const key of Object.keys(fields(value.feature)).filter(key => key !== 'id')) omit('features[].feature.' + key)
-            else if (field !== 'id') omit('features[].' + field)
+            else if (field !== 'id' || value.feature != null) omit('features[].' + field)
           }
         }
       }
@@ -146,8 +149,10 @@ function normalize(file: File, row: Fields): ParsedRecord[] {
       break
     }
     case 'productboard-unsupported':
-      omit('Type', 'Penny has no subfeature level. The original row is retained.')
-      break
+      return [{
+        kind, sourceId: id,
+        payload: { omissions: Object.keys(row).map(field => ({ field, reason: 'Penny has no subfeature level. The original row is retained.' })) },
+      }]
     default:
       throw new Error('Choose a Productboard export type.')
   }
@@ -176,11 +181,12 @@ export function readProductboardFile(file: File, original: Buffer, namespace: st
   const hash = sha256(original)
   const notes = new Map<string, string>()
   try {
-    for (const [index, value] of exportRows(file, original, collector).entries()) {
-      const at = { artifact: file.name, row: index + 1, pointer: '/' + index }
+    const { rows, pointer } = exportRows(file, original, collector)
+    for (const [index, value] of rows.entries()) {
+      const at = { artifact: file.name, row: index + 1, pointer: pointer(index) }
       const raw = safeValue(value, [], at)
       if (Buffer.byteLength(raw) > importBounds.recordBytes) throw new Error('The source record exceeds the saved-file row limit.')
-      const records = normalize(file, asObject(value))
+      const records = normalize(file, asObject(value), at.pointer)
       // The linked-feedback CSV repeats the same note once per feature.
       // Keep one evidence item and give each relationship independent custody.
       const first = records[0]
