@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent and survey upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent, survey and saved roadmap upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -115,11 +115,25 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0114'))
+ const roadmapPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const roadmapSnapshot=async()=> (await env.DB.batch(roadmapPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const roadmapBefore=await roadmapSnapshot()
+ const ledgerBefore=(await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
  await applyD1Migrations(env.DB,migrations)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  await applyD1Migrations(env.DB,migrations)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ expect(await roadmapSnapshot()).toEqual(roadmapBefore)
+ expect((await env.DB.prepare('SELECT * FROM penny_roadmap_views').all()).results).toEqual([])
+ const ledgerAfter=(await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
+ expect(ledgerAfter.slice(0,ledgerBefore.length)).toEqual(ledgerBefore)
+ expect(ledgerAfter.slice(ledgerBefore.length).map(row=>row.name)).toEqual(migrations.filter(m=>m.name>='0114').map(m=>m.name))
+ await applyD1Migrations(env.DB,migrations)
+ expect(await roadmapSnapshot()).toEqual(roadmapBefore)
+ expect((await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results).toEqual(ledgerAfter)
+ expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

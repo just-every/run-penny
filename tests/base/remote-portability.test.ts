@@ -51,6 +51,11 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  })
  const originalLearning = await learningRows()
  const expected = await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()
+ const definition = { q: 'Cost of exporting', layout: 'quarter' }
+ const viewName = 'Saved finance timeline'
+ const viewResponse = await call('/api/operator/roadmap/views', { name: viewName, definition }, cookie)
+ expect(viewResponse.status).toBe(201)
+ const { id: viewId } = await viewResponse.json() as { id: string }
  const id = await create(cookie)
  await expect(env.DB.prepare("UPDATE requests SET title='racing write' WHERE id='remote-request'").run()).rejects.toThrow('data maintenance')
  await complete(id, cookie)
@@ -81,6 +86,9 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  const original = await env.FILES.get('remote-original')
  expect(new Uint8Array(await original!.arrayBuffer())).toEqual(new Uint8Array([5, 4, 3, 2])); expect(original!.customMetadata).toEqual({ purpose: 'original' })
  expect((await call('/api/operator/data/overview', undefined, destinationOwner)).status).toBe(200)
+ const restoredView = await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)
+ expect(restoredView.status).toBe(200)
+ expect(await restoredView.json()).toMatchObject({ saved: { id: viewId, name: viewName }, definition, items: [] })
  const restoredLearning = await learningRows()
  expect(restoredLearning.sources).toEqual(originalLearning.sources.map(row => ({ ...row, state: 'held', version: Number(row.version) + 1 })))
  expect(restoredLearning.grants).toEqual(originalLearning.grants.map(row => row.state === 'revoked' ? row : { ...row, state: 'held', version: Number(row.version) + 1, last_reason: 'restored_grant_review_required' }))

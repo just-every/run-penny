@@ -7,6 +7,7 @@ import { OperatorEmpty, OperatorResourceFailure, OperatorResourceLoading, Operat
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { WorkspaceLink } from '@/core/features/workspace/ui/workspace-link'
 import { textLinkClass } from '@/core/ui/app/classes'
+import { roadmapHref } from '../view-query'
 import type { RoadmapPageData } from '../view-routes'
 import { RoadmapLanes } from './roadmap-lanes'
 import { RoadmapViewControls } from './view-controls'
@@ -36,8 +37,11 @@ export function RoadmapPage() {
      <WorkspaceLink className={textLinkClass} href="/app/roadmap">Open the roadmap</WorkspaceLink>
     </> : null}
     {roadmap.kind === 'error' ? <OperatorResourceFailure title="We could not load the roadmap." status={roadmap.status} message={roadmap.message} onRetry={retry} /> : null}
-    {empty ? <OperatorEmpty title={filtered ? 'No roadmap items match.' : 'No roadmap items on this page.'}>
-     {filtered ? <WorkspaceLink className={textLinkClass} href="/app/roadmap">Clear roadmap filters</WorkspaceLink> : 'A committed decision can create an internal roadmap item.'}
+    {empty && data.definition.active ? <OperatorEmpty title="No active delivery items.">
+     Planned and In progress items will appear here.
+    </OperatorEmpty> : null}
+    {empty && !data.definition.active ? <OperatorEmpty title={filtered ? 'No roadmap items match.' : data.total ? 'No roadmap items on this page.' : 'No roadmap items have been created.'}>
+     {filtered ? <WorkspaceLink className={textLinkClass} href={roadmapHref({ layout: data.definition.layout }, location.searchStr)}>Clear roadmap filters</WorkspaceLink> : 'A committed decision can create an internal roadmap item.'}
     </OperatorEmpty> : null}
     {data && !empty ? <RoadmapLanes data={data} onSaved={refresh} /> : null}
    </section>

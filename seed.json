@@ -23,6 +23,13 @@
       ]
     },
     {
+      "id": "saved-roadmap-views",
+      "description": "Switch internal roadmap views by status, Now / Next / Later, month or quarter. Filter by product, component, roadmap owner, theme and segment, and save a layout and filters to share with operators.",
+      "clauses": [
+        "ROAD-009"
+      ]
+    },
+    {
       "id": "release-planning",
       "description": "Group roadmap items into dated internal release plans, link blockers and dependents, and flag slipped dependencies and affected approved public ETAs without changing public wording.",
       "clauses": [

@@ -29,5 +29,6 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 21 | Customers see only what you publish. | `REQ-003` partial; `REQ-005` done; `EVID-006` done | partial |
 | 22 | One Worker | `OPS-005` partial | partial |
 | 23 | No telemetry | `HOME-002` partial | partial |
+| 24 | Saved internal roadmap views | `ROAD-009` done | done |
 
-Claims: 23; 7 done, 16 partial, 0 missing.
+Claims: 24; 8 done, 16 partial, 0 missing.

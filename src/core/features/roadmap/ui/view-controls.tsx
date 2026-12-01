@@ -27,10 +27,10 @@ export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
    <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Roadmap layout">
     {layouts.map(([value, label]) => (
      <WorkspaceLink key={value} className={`${secondaryButtonClass} ${layout === value ? 'border-penny-ink font-bold' : ''}`}
-      aria-current={layout === value ? 'true' : undefined} href={roadmapHref({ ...definition, layout: value, page: data.page > 1 ? data.page : undefined }, location.searchStr)}>{label}</WorkspaceLink>
+      aria-current={layout === value ? 'true' : undefined} href={layout === value ? location.href : roadmapHref({ ...definition, layout: value, page: data.page > 1 ? data.page : undefined }, location.searchStr)}>{label}</WorkspaceLink>
     ))}
    </div>
-   <ListControls page={data} entity="roadmap" formSearch={search}>
+   <ListControls page={data} entity="roadmap" formSearch={search} clearHref={roadmapHref({ layout }, location.searchStr)}>
     <input type="hidden" name="layout" value={layout} />
     {facets.map(([key, label]) => {
      const choices = options.data.facets[key], value = definition[key] ?? ''

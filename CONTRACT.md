@@ -3262,6 +3262,7 @@ Penny does the whole feedback-to-roadmap job; these neighboring jobs stay in the
 | 21 | Customers see only what you publish. | REQ-003, REQ-005, EVID-006 |
 | 22 | One Worker | OPS-005 |
 | 23 | No telemetry | HOME-002 |
+| 24 | Saved internal roadmap views | ROAD-009 |
 
 ## Status
 
@@ -3270,8 +3271,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 21 | 69 | 75 | 165 |
+| All | 80 | 125 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3472,7 +3473,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `PRIO-004` | Scorecards | target | missing |  | Two operators' inputs are both visible on a card; the weighted rank is computed; changing the criteria keeps earlier scores readable. |
 | `PRIO-005` | Effort from delivery | target | missing |  | A Linear, a ClickUp and an Asana fixture estimate each appear as effort on the linked feature with their source; a manual override is marked as such. |
 | `PRIO-006` | Objectives | target | missing |  | Features linked to an objective appear grouped under it on a roadmap view and filter a prioritization view; a key result reads its value from an Amplitude fixture; a Productboard fixture's objectives land with their feature links. |
-| `ROAD-009` | Roadmap views | target | missing |  | A browser journey switches the three views with the same filters and gets the same items; moving an item records a ROAD-001 transition. |
+| `ROAD-009` | Roadmap views | target | done | `tests/browser/release-planning.mjs`; `tests/browser/saved-roadmap.mjs`; `tests/base/remote-portability.test.ts` |  |
 | `ROAD-010` | Several and audience roadmaps | target | missing |  | Two public roadmaps each show only their own approved items; an audience roadmap answers 404 to non-members. |
 | `ROAD-011` | Release planning and dependencies | target | done | `tests/base/release-planning.test.ts`; `tests/browser/release-planning.mjs` |  |
 | `ROAD-012` | Public ETA | target | done | `tests/base/roadmap-public-eta.test.ts`; `tests/browser/roadmap-public-eta.mjs` |  |

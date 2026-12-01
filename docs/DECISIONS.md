@@ -152,6 +152,14 @@ Outcomes and evidence recorded against a linked release appear on its decisions 
 
 Throughout the loop, the public sees only the wording you approved. Accounts, evidence, rationale, declined bets, confidence and internal dates stay in the operator app.
 
+## Saved internal roadmap views
+
+In **Roadmap**, switch between **Status board**, **Now / Next / Later**, **Month timeline** and **Quarter timeline**. Apply any combination of product, component, roadmap owner, theme and segment filters. Themes use the tags on linked evidence and mapped requests. Segments follow the current membership of linked accounts, including accounts attached through bets, evidence or connected requests.
+
+The schedule uses the earlier of the target window’s end and the first linked release date. Now includes work in progress and dates through the current quarter in your workspace timezone. Next covers the following quarter. Later includes later dates and items without a schedule. The timeline groups work without a recognized target or release date under **Unscheduled**.
+
+Open **Saved roadmap views**, enter a name and choose **Save view**. Open the saved view from the list and choose **Copy view link** to share it with a signed-in operator in your workspace. The link saves the layout and applied filters and evaluates them against current items when opened. In any layout, **Edit, approve or move → Record move** adds the reasoned status transition to the item’s history.
+
 ## Public roadmap ETA
 
 Under **Roadmap → Edit, approve or move**, approve the public projection first. **Approve public ETA** then accepts a month (`2027-03`) or quarter (`2027-Q1`). Leave it blank and approve to remove the ETA. This is separate from the private target window. Each change prepares a pending status update for review; publish that draft separately to notify the mapped requests’ followers. Saving the same ETA again creates no new draft.

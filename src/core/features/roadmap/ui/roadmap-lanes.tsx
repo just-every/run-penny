@@ -61,7 +61,7 @@ export function RoadmapLanes({ data, onSaved }: { data: RoadmapPageData; onSaved
      <div className={timeline ? 'mt-3 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3' : 'mt-3 space-y-3'}>
       {items.length ? items.map(item => (
        <div className="min-w-0" key={item.id} id={`roadmap-${item.id}`}><RoadmapCard item={item} onSaved={onSaved} /></div>
-      )) : <p className="rounded-lg border border-dashed border-penny-line bg-penny-card/60 px-3 py-4 text-sm leading-6 text-penny-muted">No items in this group.</p>}
+      )) : <p className="rounded-lg border border-dashed border-penny-line bg-penny-card/60 px-3 py-4 text-sm leading-6 text-penny-muted">{(data.definition.layout ?? 'status') === 'status' ? 'No items in this stage.' : 'No items in this group.'}</p>}
      </div>
     </section>
    ))}
