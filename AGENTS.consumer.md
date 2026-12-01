@@ -40,17 +40,16 @@ source rollback; isolate recovery, revoke restored credentials and reconcile
 uncertain effects before switching traffic. Never replay held notification
 history or automatically resend an ambiguous SendGrid result.
 
-Use the documented pnpm run export/import commands with private session files
-and the latest separate erasure journal. The bounded archive includes classified
-product records and original R2 bytes, excludes installation authority and
-provider secrets, and preserves destination Base authority. It is not an
-identity backup or universal data acceptance.
+Use [backup and restore](docs/data-ownership.md#choose-a-format) to choose the
+archive and corresponding restore procedure. Keep the latest erasure journal
+and exact source revision. Configure the destination's operator authority and
+provider credentials separately. See [operator access](docs/operator-access.md)
+for the invitation path and member permissions.
 
 Run focused checks, the full gate and real affected browser journeys before
 adoption. Passing local/provider-fixture tests do not establish hosted mail,
 Cron, registry admission or public release. Prepare updates separately from the
-live installation; retain exact source custody, customizations and recovery
-receipts, and resolve conflicts deliberately. This guide ships at its own path;
+live installation with the [upgrade rehearsal](docs/downstream-upgrades.md). This guide ships at its own path;
 AGENTS.md remains the source-maintenance instructions.
 
 Integration tokens, provider keys, destinations and signing material stay in

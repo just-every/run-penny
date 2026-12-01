@@ -9,13 +9,53 @@ origin. Requester tokens never grant operator authority. The private Data screen
 and every API route independently require native operator authority. Downloads
 use private/no-store headers.
 
-The Data screen, local and hosted alike, does every step in the browser with your
-signed-in session: download a backup (one file holding the archive and its
-journal), restore one into an empty workspace, erase a person, request, evidence
-item or account chosen by name after reviewing everything it removes, and move
-saved Canny or UserVoice feedback in. No session file, copied cookie or command
-is needed there, including when something stops. The `data:*` commands below are
-the same operations for scripts and agents; they need an owner-only session file.
+## Choose a format
+
+| Goal | Export | Restore |
+| --- | --- | --- |
+| Review or move request rows to a spreadsheet | **Feedback settings → Boards → Export requests with categories (CSV)** | Use the CSV for analysis or map it to the receiving system. It contains request rows and category names. |
+| Back up a small workspace in the browser | **Data → Download backup** saves one `.json` bundle with product records, original files and an embedded erasure journal. | Finish setup on an empty destination, then use **Data → Restore a backup**. Add the source's separately saved latest journal if the bundle's journal might be old. |
+| Take the streaming archive from a stopped local copy | `pnpm exec rer export --output private/penny.rer` writes an archive and a `.rer.erasure-journal.json` sidecar. | Install dependencies in a fresh checkout and run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` **before setup**. Keep the sidecar beside the archive, with matching filename. |
+| Take the streaming archive from a running hosted copy | In a native email sign-in session as installation owner, use **Data → Export workspace**. Save the `.rer` archive and journal, then click **Finish export** to release the workspace. | Use the same local `rer import` procedure as for a stopped local copy. |
+| Script a bounded JSON export | `npm run data:export` writes a JSON archive and separate journal. | Use `npm run data:import` against a running empty, migrated destination with its own sign-in session, or select both JSON files in **Data → Restore a backup**. |
+
+The two backup formats include the declared product tables, saved settings and
+original R2 objects, subject to the limits below. Keep the archive, latest
+journal and exact source revision under private custody. Retain business source
+changes, deployment receipts and private installation configuration separately.
+The destination needs its own owner and member invitations, provider credentials
+and sign-in configuration. Archived pending or ambiguous effects stay held.
+
+### Rehearse a local streaming restore
+
+Use an empty checkout or worktree at the intended source revision. Leave the
+original workspace and its data in place. The example below assumes Node and
+pnpm are installed at the versions pinned by the destination checkout.
+
+```bash
+# From the source checkout
+pnpm exec rer dev --stop
+pnpm exec rer export --output private/penny.rer
+
+# From the empty destination checkout
+pnpm install --frozen-lockfile
+pnpm exec rer import --input /absolute/path/to/source/private/penny.rer --yes
+pnpm exec rer setup --owner-email recovery-owner@example.test --port 8791
+pnpm exec rer dev
+```
+
+Open the destination's private sign-in link and finish first-run setup. If you
+want to preserve the restored settings, enter the restored workspace timezone
+and quiet hours when prompted. Check a known request and its category, the
+portal appearance, and the contents of a known original attachment before
+reconnecting providers. Reinvite the team and reconcile held work. Keep each
+archive with its latest source journal. If the source has erased records since
+the archive was taken, take a fresh archive and journal together. A brand-new
+destination cannot discover that a matching pair is stale.
+
+The Data screen also provides erasure and saved-feedback import. Its browser
+actions use your existing session. The `data:*` commands need a private session
+input file as described below.
 
 ## Confirmed work finishes on the server
 

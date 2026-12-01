@@ -4,9 +4,9 @@ Your Penny data is yours, and you can take a copy of it. This page covers the pr
 
 ## What the archive holds
 
-The archive holds your business data and the original bytes of every request and evidence attachment. Hosted **Export workspace** and `rer export` produce a `penny.rer` archive and a separate erasure journal for `rer import`. The authenticated `data:export` command below uses a JSON archive for `data:import`; the local Data screen offers that JSON format as **Download backup**. It covers every table Penny classifies as product data, including wording and commitment revisions, release versions and outcomes, subscription permissions, review notes and notifications, and the audit trail. Each file is stored with its checksum, type and size. Penny checks all of it before it will restore anything.
+The archive holds your business data and the original bytes of every request and evidence attachment. Hosted **Export workspace** and `rer export` produce a `penny.rer` archive and a separate erasure journal for `rer import`. The authenticated `data:export` command below writes a JSON archive for `data:import`. **Data → Download backup** bundles that JSON archive with its journal on local and hosted copies. In **Feedback settings → Boards**, the separate requests CSV is for spreadsheet work. It covers every table Penny classifies as product data, including wording and commitment revisions, release versions and outcomes, subscription permissions, review notes and notifications, and the audit trail. Each file is stored with its checksum, type and size. Penny checks all of it before it will restore anything.
 
-A second, separate file, the **erasure journal**, records which personal data has been erased, so a restore cannot bring it back. Always keep the latest journal with the archive.
+The **erasure journal** records which personal data has been erased. Keep the latest journal with the archive. After an erasure, collect a fresh archive and journal together. A brand-new destination depends on you to supply the latest journal.
 
 ## What it leaves out
 
@@ -21,8 +21,8 @@ The archive is deliberately not an identity or installation backup.
 
 The authenticated JSON archive has these bounded review limits, not tested production capacities:
 
-- 2,000 business rows and 2,000 erasure records
-- 4 MiB for all business rows together, and separately 4 MiB for the erasure journal
+- 2,000 business rows and 4 MiB of record JSON
+- 20,000 erasure records and 24 MiB of erasure journal JSON
 - 10 MiB per file and 20 MiB of original files in total
 - 32 MiB for the archive when sent or received
 
@@ -36,7 +36,7 @@ Open **Data** in the operator app at `/app/data`. On a hosted installation, the 
 
 Reloading or closing the tab preserves the saved export. Return to Data and choose **Resume export** when no other tab or device is still preparing it. Completed snapshots also survive reloads: resume to recover the same download links. Download **both** the archive and erasure journal, then choose **Finish export** to remove the saved snapshot and release the workspace. **Abort export** removes it without finishing. No session file is needed for this browser workflow.
 
-On a local installation, **Download backup** saves the JSON archive and journal as one private bundle. The authenticated JSON format is also available from your terminal. Use the script form of the command: bare `pnpm import` is pnpm's own lockfile command and does not restore Penny data.
+For a bounded JSON backup, **Download backup** saves the archive and journal as one private bundle. The authenticated JSON format is also available from your terminal. Use the script form of the command: bare `pnpm import` is pnpm's own lockfile command and does not restore Penny data.
 
 ```bash
 npm run data:export -- private/archive.json --origin https://your-address --session-file private/session.json
@@ -56,7 +56,7 @@ The files are written readable only by you. The archive holds private evidence: 
 
 ## Restore into an empty copy
 
-Restoring never overwrites anything. It needs a separate, empty copy of Penny: a freshly migrated database and an empty file bucket, with its own operator sign-in already working. If anything beyond that sign-in setup exists, restore refuses.
+Use a separate, empty copy of Penny with a freshly migrated database and an empty file bucket. For a browser restore, finish first-run setup so the destination has its own operator sign-in. Open **Data → Restore a backup**, select the JSON backup and supply the source’s latest journal unless you know the backup already includes it. The server finishes after confirmation, and Data shows progress.
 
 For an authenticated running installation, the command is:
 
@@ -66,7 +66,7 @@ npm run data:import -- private/archive.json --journal private/latest-source-jour
 
 The journal is required, and it must be the latest one for that archive. Penny writes the files first, then applies the data in one step. If a step fails, it cleans up only what it created and keeps the maintenance lock until you resolve it. Writes elsewhere in the app are paused while an export or restore runs.
 
-To prepare an empty local copy, run `rer setup --owner-email EMAIL`; it applies the schema without seeding anything, and `rer import` applies the migrations itself before restoring. Local data lives only in `.wrangler/state`, so start the built Worker against that same store.
+For a streaming `.rer` archive, install dependencies in a fresh local checkout and place the journal sidecar beside the archive. Run `pnpm exec rer import --input /absolute/private/path/penny.rer --yes` before setup. Then run `pnpm exec rer setup --owner-email EMAIL` and `pnpm exec rer dev` to claim and configure the destination owner. Keep the restored values shown during first-run setup if they still apply. Local data lives in `.wrangler/state`.
 
 If a restore is interrupted:
 
@@ -89,7 +89,7 @@ npm run data:erase-preview -- requesters <id> private/plan.json --origin http://
 npm run data:erase -- private/plan.json --journal-out private/latest-journal.json --origin http://localhost:15300 --session-file private/session.json
 ```
 
-Preview shows how many rows and files would go, and any copies Penny cannot attribute. Erase checks the preview again, removes dependent histories and personal records, anonymises surviving audit references, deletes original files and records journal tombstones. It reports complete only after the files are gone. Save the updated journal. If it is interrupted, `npm run data:resume-erasure` carries on. The local Data screen has this erasure flow. Hosted Data shows operation state and exact CLI commands for restore and erasure; these have no destructive screen button. Hosted browser exports use the separate workflow above.
+Preview shows how many rows and files would go, and any copies Penny cannot attribute. Erase checks the preview again, removes dependent histories and personal records, anonymises surviving audit references, deletes original files and records journal tombstones. It reports complete only after the files are gone. Save the updated journal. If it is interrupted, `npm run data:resume-erasure` carries on. The local and hosted Data screens also provide the erasure preview, confirmation and progress.
 
 Penny will not guess. If wording that matches the person appears in records that are not theirs, erasure stops until you resolve it, rather than deleting unrelated business data. It checks exact copies, including names, filenames and source labels, not paraphrases. Wording you explicitly approved for the public, such as a published request title, can remain in a published release or status update.
 

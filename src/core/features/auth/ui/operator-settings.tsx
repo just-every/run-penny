@@ -14,7 +14,8 @@ export function OperatorSettings() {
   async function invite(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();const form=event.currentTarget
     setBusy(true);setMessage('');setError(false)
-    try {await operatorMutation(endpoint,{email:new FormData(form).get('email')});form.reset();setMessage(mailSuppressed?'Invitation recorded. Penny Dev sends no email, so no message was sent; on a deployed copy the operator gets a sign-in email.':'Invitation sent. Ask the operator to open their email and confirm sign-in.');refresh()}
+    const email=String(new FormData(form).get('email')??'').trim().toLowerCase()
+    try {await operatorMutation(endpoint,{email});form.reset();setMessage(mailSuppressed?`Invitation recorded without email. In your local checkout, stop dev and restart with rer dev --as ${email}. Open the new sign-in link in a separate browser profile.`:'Invitation sent. Ask the operator to open their email and confirm sign-in.');refresh()}
     catch(e){setError(true);setMessage(e instanceof Error?e.message:'Could not invite operator.')}
     finally{setBusy(false)}
   }
@@ -27,7 +28,7 @@ export function OperatorSettings() {
   return <section id="settings-operators" aria-labelledby="operators-heading" className="min-w-0 space-y-5">
     <div className="rounded-xl border border-penny-line bg-penny-card p-5 sm:p-6">
       <h2 id="operators-heading" className="text-xl font-bold tracking-tight">Operators</h2>
-      <p className="mt-1 text-sm text-penny-muted">Every operator has equal access to the feedback workspace.</p>
+      <p className="mt-1 text-sm text-penny-muted">Members can review and publish feedback, manage other members and download the JSON backup. The installation owner also controls portal branding, the embedded editor and hosted streaming export.</p>
       <form onSubmit={invite} className="mt-5 border-t border-penny-line pt-5">
         <h3 className="font-bold">Invite by email</h3>
         <div className="mt-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
@@ -49,7 +50,7 @@ export function OperatorSettings() {
             <div className="min-w-0 flex-1"><p className="break-words font-semibold">{operator.displayName}</p><p className="break-all text-sm text-penny-muted">{operator.email}</p></div>
             <div className="col-span-2 flex flex-wrap gap-2 text-xs sm:col-auto">
               {operator.self?<span className="rounded-full bg-penny-accent px-2.5 py-1 font-semibold text-white">You</span>:null}
-              {operator.installationOwner?<span className="rounded-full bg-penny-paper px-2.5 py-1">Installation owner</span>:null}
+              <span className="rounded-full bg-penny-paper px-2.5 py-1">{operator.installationOwner?'Installation owner':'Member'}</span>
               {operator.status==='invited'?<span className="rounded-full bg-penny-paper px-2.5 py-1">Pending invitation</span>:null}
             </div>
             {operator.self&&!allowed?null:<button type="button" className={`${button} col-span-2 justify-self-end sm:ml-auto`} disabled={busy||!allowed} aria-label={`${operator.status==='invited'?'Cancel invitation for':'Remove'} ${operator.email}`} onClick={()=>{setRemoving(operator.id);setSuccessorId('')}}>{operator.status==='invited'?'Cancel invitation':'Remove'}</button>}

@@ -7,11 +7,20 @@ accept. Use separate browser profiles or contexts for owner and teammate checks.
 To remove access, return to **Operators** and remove the teammate. Their
 existing sessions, links and keys stop working.
 
-In Penny Dev, mail is suppressed. After the owner finishes first-run setup, stop
-dev and start it with `pnpm exec rer dev --as teammate`. Open the new private
-`RER_OPEN` link in a separate browser profile. This signs in as the built-in
-`teammate@dev.localhost` member. Use it to check local access. To check the
-invitation itself, use an email-enabled test installation and a test mailbox.
+In Penny Dev, finish first-run setup as owner and record an invitation in the
+same Operators form. Mail is suppressed. Stop dev and restart it for the email
+you invited, for example:
+
+```bash
+pnpm exec rer dev --stop
+pnpm exec rer dev --as crew-lead@example.test
+```
+
+Open the new private `RER_OPEN` link in a separate browser profile. Dev signs in
+as the invited local member. For a quick check without creating an invitation,
+`--as teammate` uses the built-in `teammate@dev.localhost` member. Use an
+email-enabled test installation and a test mailbox to verify email delivery
+and confirmation.
 
 | Capability | Installation owner | Invited member |
 | --- | --- | --- |

@@ -285,27 +285,20 @@ supported kinds and limits.
 
 ## Move your product archive
 
-An operator can export the declared product tables and original R2 files from a
-running installation over HTTPS using an owner-only session input file. Keep that
-file separate from the private archive; never put a cookie in command arguments
-or a URL.
+Use [the backup and restore guide](docs/data-ownership.md#choose-a-format) to
+match the export to its restore procedure. **Data → Download backup** saves a
+bounded JSON bundle for **Restore a backup** on a running empty destination.
+The installation owner's hosted **Export workspace** and the stopped local
+`rer export` command both create a streaming `.rer` archive and a journal
+sidecar. Restore those files with local `rer import` before setting up the
+destination owner. Under **Feedback settings → Boards**, the request CSV is
+available for spreadsheet analysis.
 
-```bash
-rer queue data -- npm run data:export -- --origin https://your-penny-origin --session-file ./private-session.json ./private-archive.json
-rer queue data -- npm run data:import -- --origin http://127.0.0.1:8787 --session-file ./destination-session.json ./private-archive.json --journal ./private-archive.json.erasure-journal.json
-```
-
-Restore targets an empty isolated local installation and needs the latest erasure
-journal. It preserves the destination's native owner, holds restored delivery
-work and never replays historical mail. Base sessions, authority and signing or
-provider credentials are excluded; this is a product archive, not a portable
-identity backup. These commands are for scripts and agents. On a local or hosted
-copy the Data page does all of it in the browser: once you confirm an erasure,
-a restore or a saved-feedback import, Penny finishes it on the server, so the
-tab can close. Coming back shows its progress or how it ended, and anything that
-stopped has a plain **Resume** (and **Cancel** while nothing has changed yet)
-button there. No session file, copied cookie or command is needed.
-[Data ownership](docs/data-ownership.md) describes bounds, resume and recovery.
+The archives carry the declared product data and original files. Keep the
+current erasure journal and source revision with the archive. Reconfigure the
+destination's owner and member access, sign-in and provider credentials
+separately. The guide includes the command-line paths, limits and recovery steps
+for interrupted operations.
 
 ## The decision loop
 
