@@ -15,11 +15,12 @@ interface SelectionControls {
   enabled: boolean
   disabled: boolean
   selected: ReadonlyMap<string, string>
+  label: (item: EvidenceSelection) => string
   toggle: (item: EvidenceSelection) => void
   ownerRevision: string
 }
 
-export function evidenceSelectionLabel(item: EvidenceSelection) {
+function evidenceSelectionLabel(item: EvidenceSelection) {
   return item.wording.length > 100 ? item.wording.slice(0, 100).trimEnd() + '…' : item.wording || 'Screenshot capture'
 }
 
@@ -117,11 +118,11 @@ export function EvidenceBulk({ items, refresh, children }: {
         <form aria-label="Preview bulk evidence changes" onSubmit={previewBatch} className="mt-5 space-y-4 border-t border-penny-line pt-5">
           <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
             <legend className="sr-only">Batch changes</legend>
-            <label className={fieldLabelClass}>Add tag<select className={fieldClass} value={tagId} onChange={event => { setTagId(event.target.value); setPreview(null) }}>
+            <label className={fieldLabelClass}>Add tag<select aria-label="Add tag" className={fieldClass} value={tagId} onChange={event => { setTagId(event.target.value); setPreview(null) }}>
               <option value="">Keep existing tags</option>
               {options.data.tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
             </select></label>
-            <label className={fieldLabelClass}>Assign owner<select className={fieldClass} value={operatorId} onChange={event => { setOperatorId(event.target.value); setPreview(null) }}>
+            <label className={fieldLabelClass}>Assign owner<select aria-label="Assign owner" className={fieldClass} value={operatorId} onChange={event => { setOperatorId(event.target.value); setPreview(null) }}>
               <option value="">Keep existing owners</option>
               <option value="unassigned">Unassigned</option>
               {options.data.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}
@@ -136,7 +137,7 @@ export function EvidenceBulk({ items, refresh, children }: {
         {operatorId ? <p>{preview.items.filter(item => item.canAssign).length} can be assigned</p> : null}
         <details>
           <summary className={disclosureSummaryClass}>View eligibility by item</summary>
-          <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pl-5 text-sm">
+          <ul tabIndex={0} aria-label="Evidence eligibility" className="mt-2 max-h-72 space-y-2 overflow-y-auto pl-5 text-sm">
             {preview.items.map(item => <li key={item.id} className="list-disc break-words">
               {selected.get(item.id)}
               <span className="block text-penny-muted">{[
@@ -157,6 +158,6 @@ export function EvidenceBulk({ items, refresh, children }: {
       </div> : null}
       {error ? <p role="alert" className="mt-3 text-sm text-penny-danger">{error}</p> : null}
     </OperatorCard>
-    {children({ enabled: options.kind === 'ready', disabled: busy, selected, toggle, ownerRevision })}
+    {children({ enabled: options.kind === 'ready', disabled: busy, selected, label: evidenceSelectionLabel, toggle, ownerRevision })}
   </>
 }

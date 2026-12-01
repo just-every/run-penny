@@ -8,7 +8,7 @@ import { OperatorPageHeader } from '@/core/app/ui/operator-page-header'
 import { useOperatorList, ListControls } from '@/core/features/workspace/ui/list-controls'
 import { OperatorEmpty, OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { EvidenceCard } from './evidence-card'
-import { EvidenceBulk, evidenceSelectionLabel } from '../../triage/ui/evidence-bulk'
+import { EvidenceBulk } from '../../triage/ui/evidence-bulk'
 import { EVIDENCE_BATCH_LIMIT } from '../../triage/evidence-batch-types'
 
 export function EvidenceInboxPage() {
@@ -33,12 +33,12 @@ export function EvidenceInboxPage() {
         {evidence.kind === 'error' ? <OperatorResourceFailure title="We could not load evidence." status={evidence.status} message={evidence.message} onRetry={retry} /> : null}
         {empty ? <OperatorEmpty title={unreviewed ? 'No evidence is awaiting review.' : 'No evidence has been recorded.'}>{unreviewed ? 'All recorded evidence currently has a review state.' : 'Recorded sales, support, interview, email, and portal signals will appear here.'}</OperatorEmpty> : null}
         <EvidenceBulk items={visibleEvidence} refresh={saved}>
-          {({ enabled, disabled, selected, toggle, ownerRevision }) => (
+          {({ enabled, disabled, selected, label, toggle, ownerRevision }) => (
             <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
               {visibleEvidence.map(item => <div key={item.id}>
                 {enabled ? <label className="inline-flex min-h-11 items-center gap-2 px-2 font-semibold">
                   <input type="checkbox" className="size-5 shrink-0 accent-penny-accent"
-                    aria-label={`Select evidence ${evidenceSelectionLabel(item)}`}
+                    aria-label={`Select evidence ${label(item)}`}
                     checked={selected.has(item.id)}
                     disabled={disabled || (!selected.has(item.id) && selected.size >= EVIDENCE_BATCH_LIMIT)}
                     onChange={() => toggle(item)} />

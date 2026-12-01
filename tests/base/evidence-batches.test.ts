@@ -18,7 +18,7 @@ it('[TRIAGE-005] previews, applies and conditionally undoes one audited batch on
   const ids: string[] = []
   for (let index = 0; index < 201; index++) {
     const evidence = await good<{ id: string }>('/api/operator/evidence', {
-      sourceType: 'interview', wording: `Private finance workflow ${index + 1}`, observedAt: '2026-10-18T00:00:00Z',
+      sourceType: 'interview', wording: `Private finance workflow [${index + 1}]`, observedAt: '2026-10-18T00:00:00Z',
     }, cookie, 'POST', 201)
     ids.push(evidence.id)
   }
@@ -111,4 +111,16 @@ it('[TRIAGE-005] previews, applies and conditionally undoes one audited batch on
   expect(archive.tables.penny_evidence_batches.find(row => row.id === result.id)).toMatchObject({ held: 1, restored: 198 })
   expect(archive.tables.penny_evidence_batch_items).toHaveLength(201)
   expect(JSON.stringify(archive.tables.penny_evidence_batch_items)).not.toContain('Private finance workflow')
+
+  const target = { table: 'evidence_items', id: ids[4] }
+  const erasure = await good<{ planHash: string; counts: Record<string, number>; blockedCopies: unknown[] }>('/api/operator/data/erasure/preview', target, cookie)
+  expect(erasure.counts.penny_evidence_batch_items).toBe(2)
+  expect(erasure.blockedCopies).toEqual([])
+  expect(await good('/api/operator/data/erasure', { ...target, planHash: erasure.planHash }, cookie)).toMatchObject({ status: 'complete' })
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM penny_evidence_batch_items WHERE evidence_id=?').bind(target.id).first('n')).toBe(0)
+  expect(await good(undoPath, {}, cookie)).toEqual(undone)
+  expect(await audit()).toEqual(expect.arrayContaining([
+    { action: 'triage.batch_applied', actor_id: member.id, entity_id: result.id },
+    { action: 'triage.batch_undone', actor_id: self.id, entity_id: result.id },
+  ]))
 })

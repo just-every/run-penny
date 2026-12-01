@@ -5974,7 +5974,7 @@
       "executable": false
     },
     "src/core/features/evidence/ui/evidence-inbox-page.tsx": {
-      "sha256": "85afedca843c38bf3a0495989339b5905af5089ff9edab63359b8a8432e9b731",
+      "sha256": "d4f2ba283f4a6b9f834d65dba695cf3c946604359e15a7cb9c42bb47ec2aafa1",
       "executable": false
     },
     "src/core/features/evidence/ui/evidence-suggestions.tsx": {
@@ -7890,7 +7890,7 @@
       "executable": false
     },
     "src/core/features/triage/ui/evidence-bulk.tsx": {
-      "sha256": "c4605f7d02b89f17a4fb5dfd304ae17e430782f7f7e7e1924b241733913e538d",
+      "sha256": "66c8fa35439a4b6edb094aad1594d45717dd86a55a3248af66f1e6f4b53bfa3c",
       "executable": false
     },
     "src/core/features/triage/ui/request-bulk.tsx": {
@@ -8514,7 +8514,7 @@
       "executable": false
     },
     "tests/base/evidence-batches.test.ts": {
-      "sha256": "3039b0579c2b36e6103b2792d2156e2041d1e64e47bf2d2891a0615f65791d94",
+      "sha256": "b83e56e46fbbf2d725876c4a49b847998a75608267dbbbd38deea3222be4673f",
       "executable": false
     },
     "tests/base/explicit-consent-board.ts": {
@@ -8958,7 +8958,7 @@
       "executable": false
     },
     "tests/browser/evidence-bulk.mjs": {
-      "sha256": "b17429d046b555c01ba4ffe2175d2a12e0c5dd586855c9c867c00e1a20716aff",
+      "sha256": "78a9cc97ca83235e01ab8b3cd9a385965c107db972855a871bc9dd72eaeea113",
       "executable": false
     },
     "tests/browser/explicit-consent-board.mjs": {
