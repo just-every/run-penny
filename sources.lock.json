@@ -7274,7 +7274,7 @@
       "executable": false
     },
     "src/core/features/requests/comment-input.ts": {
-      "sha256": "f975042014d32b7eff07b42d8fa8693b20fd8ef3e1806be6ea67bc75b4f380b2",
+      "sha256": "497e84498bcae5c4925dfe26aaf93114b4520013313aab4bf0932e228f0930d7",
       "executable": false
     },
     "src/core/features/requests/comment-visibility.ts": {
@@ -7374,7 +7374,7 @@
       "executable": false
     },
     "src/core/features/requests/public-routes.ts": {
-      "sha256": "fd598551a809b9b684a7d5a816deabbcda50c8def6308c6b95702d2ab9dab247",
+      "sha256": "994abc3d5316c0316236a11a64a47d4e77772567c0dddd5af2c2dde3b7155a76",
       "executable": false
     },
     "src/core/features/requests/publication-predicate.ts": {
@@ -8470,7 +8470,7 @@
       "executable": false
     },
     "tests/base/board.test.ts": {
-      "sha256": "52f1c144d1b8be0bae588316e444d3eab7461640ee15eb129e2f74198d42cbf0",
+      "sha256": "545ab7c97298f7a4461d090ad39f2afa949acd92466ccc0f89a107814653359b",
       "executable": false
     },
     "tests/base/csv-vote-reconciliation.ts": {

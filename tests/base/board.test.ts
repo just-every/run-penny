@@ -40,12 +40,13 @@ it('[REQ-037] public comment routes keep reply scope, original image custody and
  expect((await call(`/api/public/requests/${other}/comments`,reply,commenter)).status).toBe(404)
  expect((await call(`/api/operator/requests/${other}/comments`,reply,g.operator)).status).toBe(404)
  const bytes=new Uint8Array([137,80,78,71,42])
- const upload=(type:string,requestOrigin=origin)=>{
+ const upload=(type:string,requestOrigin=origin,identity:Record<string,string>=commenter)=>{
   const body=new FormData()
   body.set('body',reply.body);body.set('parentId',parentId);body.set('file',new File([bytes],'preview.png',{type}))
-  return exports.default.fetch(new Request(origin+publicPath,{method:'POST',headers:{Origin:requestOrigin,...commenter},body}))
+  return exports.default.fetch(new Request(origin+publicPath,{method:'POST',headers:{Origin:requestOrigin,...identity},body}))
  }
  expect((await upload('application/pdf')).status).toBe(400)
+ expect((await upload('application/pdf',origin,{})).status).toBe(401)
  expect((await upload('image/png','https://other.example')).status).toBe(403)
  const replyId=await create(upload('image/png'))
  const context=await (await call(`/api/operator/requests/${slug}/context`,undefined,g.operator)).json() as RequestContext
@@ -90,9 +91,15 @@ it('[REQ-037] public comment routes keep reply scope, original image custody and
  expect((await call(`/api/public/attachments/${topLevel.comments[0].images?.[0].id}`)).status).toBe(200)
 
  expect((await approve(parentId)).status).toBe(200)
+ const heldOnMerge=await create(upload('image/png'))
  expect((await call(`/api/operator/requests/${slug}/merge`,{targetSlug:other,notifySubscribers:false},g.operator)).status).toBe(200)
  const merged=await (await call(`/api/public/requests/${other}`)).json() as PublicRequestDetail
  expect(merged.comments.find(comment=>comment.id===parentId)?.replies?.[0].images?.[0].id).toBe(image.id)
+ const mergedContext=await (await call(`/api/operator/requests/${other}/context`,undefined,g.operator)).json() as RequestContext
+ const heldImage=mergedContext.attachments.find(file=>file.comment_id===heldOnMerge)
+ expect(heldImage).toMatchObject({public_state:'operator_only'})
+ expect((await approve(heldOnMerge)).status).toBe(200)
+ expect((await call(`/api/public/attachments/${heldImage?.id}`)).status).toBe(200)
  expect((await call(`/api/operator/requests/${slug}/unmerge`,{},g.operator)).status).toBe(200)
  expect((await detail()).comments.find(comment=>comment.id===parentId)?.replies?.[0].images?.[0].id).toBe(image.id)
 })

@@ -10,9 +10,13 @@ const commentSchema = z.object({
 const operatorSchema = commentSchema.extend({ aiDraft: z.literal(true).optional() })
 type CommentInput = z.infer<typeof operatorSchema> & {file?:File}
 
+export function isMultipartComment(request:Request):boolean {
+  return request.headers.get('Content-Type')?.startsWith('multipart/form-data;')??false
+}
+
 export async function readComment(request: Request, operator = false):Promise<CommentInput|null> {
   const schema:z.ZodType<z.infer<typeof operatorSchema>> = operator ? operatorSchema : commentSchema
-  if (!request.headers.get('Content-Type')?.startsWith('multipart/form-data;')) {
+  if (!isMultipartComment(request)) {
     return parseInput(request, schema).catch(error => {
       if (error instanceof NativeError && error.status === 400) return null
       throw error
