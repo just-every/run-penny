@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 111 | 68 | 258 |
+| Core | 79 | 112 | 67 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 127 | 75 | 281 |
+| Full target | 79 | 128 | 74 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -306,8 +306,8 @@ Core · published · **partial**
 **Acceptance.**
 1. A portal response shows the requester's chosen display name and never their email address or account.
 
-**Evidence.** `tests/base/no-mail-identity.test.ts`
-**Gap.** The requester's chosen display name in a portal response has no passing assertion, and the check that no email address or account appears reads the public request list while it holds no published request, so it checks an empty list; submissions under a valid host-signed identity, with and without outbound mail, and the refusal of invalid or new host identities without mail are asserted.
+**Evidence.** `tests/base/no-mail-identity.test.ts`; `tests/base/feedback-moderation.test.ts`
+**Gap.** Populated signed-out request responses show the chosen display name and keep verified email and host commercial context private. Email-like names fall back to Customer in auto-published posts, comments and voter lists. Host-signed submission with and without outbound mail and refusal of invalid or new host identities without mail are asserted. Widget and SSO identity remain open.
 
 #### REQ-003 — Submission
 
@@ -542,8 +542,8 @@ Core · published · **partial**
 **Acceptance.**
 1. An edit to already-public text re-enters moderation under `request.moderation.v1`, and the previously approved text stays public until the edit is approved or rejected; on an auto-publish board (REQ-033) an unflagged edit is public on submission and the earlier text stays in the request's history for operators.
 
-**Evidence.** `tests/base/ownership.test.ts` — requester comments retain approved public text through own-edit review and follow the request owner (native comment edit, rejection, approval, public readback, unchanged-state refusal and private activity isolation throughout review, and rejected-edit approval replay refusal); `tests/browser/requester-repair.mjs` with `tests/browser/requester-comment-edit.mjs` — mounted own-comment edit and operator rejection and approval, signed-out public wording and identity readback, activity and review screens at 1440 and 390
-**Gap.** Gap: Request title and description edit retention, and auto-publish edits with earlier wording retained for operators still lack complete passing assertions. Holding-board own-comment editing and approved-text retention through pending, rejected and approved edits are proved.
+**Evidence.** `tests/base/ownership.test.ts` — requester comments retain approved public text through own-edit review and follow the request owner (native comment edit, rejection, approval, public readback, unchanged-state refusal and private activity isolation throughout review, and rejected-edit approval replay refusal); `tests/browser/requester-repair.mjs` with `tests/browser/requester-comment-edit.mjs` — mounted own-comment edit and operator rejection and approval, signed-out public wording and identity readback, activity and review screens at 1440 and 390; `tests/base/feedback-moderation.test.ts`; `tests/browser/feedback-moderation.mjs`
+**Gap.** Native request-edit approval and rejection preserve the current public wording until an edit is approved. Auto-published request and comment edits retain previous wording for operators. The browser journey for holding and reviewing request edits remains open.
 
 #### REQ-021 — Requester withdrawal
 
@@ -2393,7 +2393,7 @@ Core · target · **partial**
 
 #### REQ-033 — Auto-publish for identified requesters
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Owners and Admins choose each public board's moderation in settings: hold everything (REQ-003's holding) or auto-publish. On an auto-publish board, a submission (REQ-003), comment (REQ-007) or edit (REQ-020) from a requester verified under REQ-023 or identified through host or SSO identity (REQ-031, WIDGET-002) is public on submission in the requester's own wording, with the public status Open, unless it is held: flagged by AI-007, matched by a hold rule (TRIAGE-003), from a requester an operator set to always-moderate, or carrying a file other than an image within `seed.json` upload limits. A held item enters moderation with its reason and follows REQ-030. Image attachments on an unheld post publish with it; this supersedes REQ-011's separate file approval on auto-publish boards only, and every other file stays held under REQ-011. An operator can take down an auto-published post or comment at any time with a reason; this is REQ-041's removal, which works on every board: it leaves the portal within 5 seconds, its URL answers 404, it counts toward no public total and its author can see the reason. Operators edit auto-published wording under REQ-038. A blocked requester is still refused (REQ-022), duplicate suggestions still appear before submission (REQ-004), and each submission still creates its evidence item (EVID-001). When AI-007 cannot run (AI-010), the board's choice applies: publish and mark the item "not screened" for operator review (default), or hold. New public boards default to auto-publish; boards that exist when this ships keep holding until the owner chooses. *Policy: `request.moderation.v1` reads this setting.*
 
@@ -2405,8 +2405,8 @@ Core · target · **missing**
 5. With the model unavailable, posts publish marked not screened, or are held when the board chooses hold.
 6. With the setting off, REQ-003's holding applies unchanged.
 
-**Evidence.** None.
-**Gap.** With auto-publish on, a verified requester's post and comment are public on submission and a widget-identified user's post is listed at once; an AI-007-flagged post and a hold-rule match are held with their reason; a PDF post is held while an image post publishes with its image; a takedown (REQ-041's removal) removes the post from every public read within 5 seconds and its URL answers 404; with the model unavailable, posts publish marked not screened, or are held when the board chooses hold; with the setting off, REQ-003's holding applies unchanged.
+**Evidence.** `tests/base/feedback-moderation.test.ts`; `tests/base/no-mail-identity.test.ts`; `tests/browser/feedback-moderation.mjs`; `tests/browser/host-identity.mjs`
+**Gap.** Email-verified posts, comments and edits and signed host posts publish under the board policy, including from the embedded portal. Legacy boards hold by default; new public boards auto-publish by default. PDF submissions and boards requiring unavailable screening hold with reasons. Images on eligible posts publish with their original bytes. Operators see not-screened markers and previous wording. An archive round trip retains board policy, moderation history and held originals. Standalone widget publication, AI flags, automation hold rules, per-requester always-moderate and reasoned operator takedown remain open.
 
 #### REQ-034 — Public categories
 

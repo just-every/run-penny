@@ -8,6 +8,7 @@ import { requestContextRowsSql, type RequestContextRowName } from './request-con
 export type RequestContext = Record<RequestContextRowName, Record<string, unknown>[]> & {
   statusDetails: Pick<RequestAvailabilityRow,'status'|'statusSource'|'publicEta'|'internalStatusId'|'internalStatusName'>
   requestId: string
+  notScreened: boolean
   importanceLabels:readonly string[]
   boardId:string
   boardSlug:string
@@ -52,7 +53,7 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
   const contextsById = new Map<string, RequestContext>()
   for (const request of requests) {
     contextsById.set(request.id, {
-      requestId: request.id,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
+      requestId: request.id,notScreened:!!request.notScreened,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
       statusVersions: [], deliveryCounts: emptyCounts(),
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
       voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],

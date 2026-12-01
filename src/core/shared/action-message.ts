@@ -5,6 +5,8 @@ const messages: Record<string, string> = {
   rate_limited: 'Too many attempts. Wait a moment, then try again.',
   not_found: 'This record is no longer available. Refresh the page to continue.',
   idempotency_conflict: 'This action has changed since it was saved. Refresh the page and try again.',
+  attachment_invalid: 'Choose a PNG, JPEG, GIF or PDF within the upload limits.',
+  attachment_upload_pending: 'Your feedback is saved. The original file is still awaiting upload confirmation.',
   attachment_original_missing: 'Choose the original file, then try recovery again.',
   attachment_original_mismatch: 'This file does not match the original upload. Choose the original file and try again.',
 }

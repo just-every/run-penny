@@ -25,7 +25,7 @@ beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrat
 afterEach(()=>vi.restoreAllMocks())
 async function setup(){
  const operator=await owner({timezone:'UTC'}),person=await requester()
- expect((await call('/api/operator/boards',{name:'Feedback',slug:'product',visibility:'public'},operator)).status).toBe(201)
+ expect((await call('/api/operator/boards',{name:'Feedback',slug:'product',visibility:'public',moderationMode:'hold'},operator)).status).toBe(201)
  await explicitConsentBoard('product',(path,method,body)=>call(path,body,operator,method))
  const response=await call('/api/public/requests',{title:'Private original title',description:'Private commercial evidence',boardSlug:'product',idempotencyKey:crypto.randomUUID()},person)
  expect(response.status).toBe(201);const {slug}=await response.json() as {slug:string}

@@ -674,6 +674,12 @@
       "name": "0115_saved_views.sql",
       "sha256": "c58f244f2dcde3a2d420a22eff95ff73c60947785420630287354600cc89f2bc",
       "sql": "CREATE TABLE penny_saved_views (\n id TEXT PRIMARY KEY NOT NULL,\n entity TEXT NOT NULL CHECK(entity IN ('evidence','requests')),\n name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 120),\n visibility TEXT NOT NULL CHECK(visibility IN ('private','shared')),\n filters_json TEXT NOT NULL CHECK(json_valid(filters_json) AND json_type(filters_json)='object'),\n created_by_operator_id TEXT NOT NULL REFERENCES operators(id),\n created_at TEXT NOT NULL\n);\nCREATE INDEX penny_saved_views_entity ON penny_saved_views(entity,visibility,created_by_operator_id);\nCREATE INDEX penny_saved_views_creator ON penny_saved_views(created_by_operator_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0116_feedback_moderation.sql",
+      "sha256": "750ccc669edd83b27679eee6611c531765653426390aab3aabeae0f2613871f4",
+      "sql": "ALTER TABLE boards ADD COLUMN moderation_mode TEXT NOT NULL DEFAULT 'hold'\n  CHECK (moderation_mode IN ('hold','auto_publish','require_screening'));\n\nALTER TABLE requests ADD COLUMN hold_reason TEXT;\nALTER TABLE requests ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\n\nALTER TABLE request_comments ADD COLUMN hold_reason TEXT;\nALTER TABLE request_comments ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\n\nALTER TABLE request_content_submissions ADD COLUMN hold_reason TEXT;\nALTER TABLE request_content_submissions ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\nALTER TABLE request_content_submissions ADD COLUMN previous_title TEXT;\nALTER TABLE request_content_submissions ADD COLUMN previous_description TEXT;\n\nALTER TABLE request_comment_edits ADD COLUMN hold_reason TEXT;\nALTER TABLE request_comment_edits ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\nALTER TABLE request_comment_edits ADD COLUMN previous_body TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

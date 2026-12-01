@@ -1,3 +1,4 @@
+import { imageType } from '@/core/platform/image-type'
 import { publicationGuard } from './publication-policy'
 import { audit } from '../decisions/write-support'
 import seed from '../../../../seed.json'
@@ -11,15 +12,6 @@ async function releaseId(db:D1Database,slug:string){
  const row=await db.prepare('SELECT id FROM releases WHERE slug=?').bind(slug).first<{id:string}>()
  if(!row)throw new MutationError(404,'Release not found.')
  return row.id
-}
-function imageType(bytes:Uint8Array):string|null {
- const starts=(values:number[])=>values.every((v,i)=>bytes[i]===v)
- if(starts([137,80,78,71,13,10,26,10]))return 'image/png'
- if(starts([255,216,255]))return 'image/jpeg'
- const text=new TextDecoder('ascii').decode(bytes.slice(0,12))
- if(text.startsWith('GIF87a')||text.startsWith('GIF89a'))return 'image/gif'
- if(text.startsWith('RIFF')&&text.slice(8)==='WEBP')return 'image/webp'
- return null
 }
 export async function listReleaseAttachments(db:D1Database,slug:string){
  const id=await releaseId(db,slug)

@@ -10,7 +10,7 @@ export const runtime=()=>createPennyRuntime({...env,WORKSPACE_TIMEZONE:'UTC'},{w
 export async function graph(count=1,otherAuthor=false){
  mockMail()
  const operator=await owner({timezone:'UTC'}),person=await requester(),author=otherAuthor?await requester('Other author'):person
- expect((await call('/api/operator/boards',{name:'Notifications',slug:'regression',visibility:'public'},operator)).status).toBe(201)
+ expect((await call('/api/operator/boards',{name:'Notifications',slug:'regression',visibility:'public',moderationMode:'hold'},operator)).status).toBe(201)
  await explicitConsentBoard('regression',(path,method,body)=>call(path,body,operator,method))
  const requests:{id:string;slug:string}[]=[]
  for(let index=0;index<count;index++){

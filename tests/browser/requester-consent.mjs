@@ -4,7 +4,7 @@ import {shot} from './requester-evidence.mjs'
 
 export async function proveRequesterConsent(harness){
  const {origin,api,sql}=harness,operator=await harness.operator(1440)
- for(const slug of ['consent-explicit','consent-automatic'])await api('/api/operator/boards',{slug,name:slug==='consent-explicit'?'Explicit consent':'Automatic subscriptions',visibility:'public'},operator.page.request)
+ for(const slug of ['consent-explicit','consent-automatic'])await api('/api/operator/boards',{slug,name:slug==='consent-explicit'?'Explicit consent':'Automatic subscriptions',visibility:'public',moderationMode:'hold'},operator.page.request)
  await harness.explicitConsentBoard('consent-explicit',operator.page.request)
  const boards=await (await api('/api/public/boards')).json(),automatic=boards.find(board=>board.slug==='consent-automatic').subscriptionDisclosure
  assert.equal(automatic.enabled,true)

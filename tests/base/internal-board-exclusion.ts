@@ -10,7 +10,7 @@ type Envelope={personalizations:{to:{email:string}[]}[];custom_args:{rer_deliver
 export async function proveInternalBoardExclusion(subject:{operator:Record<string,string>;person:Record<string,string>;slug:string;file:string}){
  const {operator,person,slug,file}=subject
  expect((await call('/api/operator/settings/workspace-clock',{timezone:'UTC',quietEnabled:false,quietStart:20,quietEnd:8},operator,'PUT')).status).toBe(200)
- expect((await call('/api/operator/boards',{name:'Public control board',slug:'public-control',visibility:'public'},operator)).status).toBe(201)
+ expect((await call('/api/operator/boards',{name:'Public control board',slug:'public-control',visibility:'public',moderationMode:'hold'},operator)).status).toBe(201)
  await explicitConsentBoard('public-control',(path,method,body)=>call(path,body,operator,method))
  const created=await call('/api/public/requests',{title:'synthetic-penny-public-control',description:'Public control description',boardSlug:'public-control',idempotencyKey:crypto.randomUUID()},person)
  expect(created.status).toBe(201)

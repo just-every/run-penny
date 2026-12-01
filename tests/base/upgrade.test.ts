@@ -115,11 +115,23 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const previousModerationHead=migrations.filter(m=>m.name<'0116')
+ await applyD1Migrations(env.DB,previousModerationHead)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,previousModerationHead)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ // Moderation adds columns to populated tables. Compare every predecessor cell.
+ const moderationPredecessor=await Promise.all((await env.DB.prepare(tableQuery).all<{name:string}>()).results.map(async table=>({
+  name:table.name,columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const moderationSnapshot=async()=> (await env.DB.batch(moderationPredecessor.map(table=>env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const moderationBefore=await moderationSnapshot()
+ await applyD1Migrations(env.DB,migrations)
+ expect(await moderationSnapshot()).toEqual(moderationBefore)
+ await applyD1Migrations(env.DB,migrations)
+ expect(await moderationSnapshot()).toEqual(moderationBefore)
+ expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

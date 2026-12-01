@@ -9,7 +9,7 @@ export const body=(message:ProviderMessage)=>message.content.find(part=>part.typ
 export async function accepted(response:Promise<Response>,status=200){const result=await response;expect(result.status,await result.clone().text()).toBe(status);return result}
 export async function graph(existing?:{Cookie:string}){
  const operator=existing??await owner({finishSetup:false});if(!existing)await accepted(finishFirstRun(operator,'UTC'),303)
- await accepted(call('/api/operator/boards',{slug:'subscriptions',name:'Subscription board',visibility:'public'},operator),201)
+ await accepted(call('/api/operator/boards',{slug:'subscriptions',name:'Subscription board',visibility:'public',moderationMode:'hold'},operator),201)
  const author=await requester('Author'),voter=await requester('Voter')
  // Historical upgrade journeys run before newer public board dependencies
  // exist. Read only this fixture's stored consent inputs at that schema head;

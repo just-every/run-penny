@@ -24,7 +24,7 @@ export const copy = {
     eyebrow: 'The board',
     title: 'A board your customers will actually use.',
     key: 'actually use.',
-    body: 'Customers post requests, vote, follow and comment on a public board. Nothing goes public until you approve it.',
+    body: 'Customers post requests, vote, follow and comment on a public board. Choose whether each board reviews feedback first or auto-publishes verified posts, comments and edits.',
     points: ['Duplicate suggestions before anyone posts', 'Email-verified votes, one per address', 'Statuses everyone understands'],
   },
   evidence: {
@@ -45,8 +45,8 @@ export const copy = {
     eyebrow: 'Private by default',
     title: 'What’s private stays private.',
     key: 'stays private.',
-    body: 'Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. Customers see only what you publish.',
-    points: ['Customer-safe wording you approve', 'Internal boards and notes', 'No tracking, no cookies on public pages'],
+    body: 'Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. Customers see published feedback, roadmap updates and release notes.',
+    points: ['Approved roadmap and release wording', 'Internal boards and notes', 'No tracking, no cookies on public pages'],
   },
   yours: {
     eyebrow: 'Yours',

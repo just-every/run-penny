@@ -11,11 +11,15 @@ const app = createPennyApp({ runtimeConfiguration: {
  operatorAllowlist: ['owner@penny.invalid'], workspaceTimezone: 'Australia/Brisbane', publicOriginAllowlist: [origin],
 } })
 
-export async function seedLoop() {
+export async function seedLoopRows() {
  await env.DB.prepare('INSERT OR IGNORE INTO operators(id,email,display_name,created_at,updated_at) VALUES(?,?,?,?,?)')
   .bind(operatorId, 'owner@penny.invalid', 'Loop owner', stamp, stamp).run()
  await env.DB.prepare('INSERT OR IGNORE INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES(?,?,?,?,?,?,?)')
   .bind(boardId, 'loop-board', 'Loop board', 'public', 0, stamp, stamp).run()
+}
+
+export async function seedLoop() {
+ await seedLoopRows()
  cookie = (await owner()).Cookie
 }
 

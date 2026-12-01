@@ -22,18 +22,13 @@ interface PublicRequestRouteEnvironment {
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(128)
 const opaquePendingToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/u)
 const text = z.string().trim().min(1).max(20_000)
-const submissionSchema = z.object({
-  title: z.string().trim().min(1).max(280),
-  description: text,
-  proposedSolution: z.string().trim().min(1).max(10_000).nullable().optional().default(null),
-  impactStatement: z.string().trim().min(1).max(10_000).nullable().optional().default(null),
-  boardSlug: slug,
-  categoryId: z.string().regex(/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/u).nullable().optional(),
-  emailUpdates: z.boolean().optional().default(false), subscriptionVersion:z.number().int().positive().optional(),
-}).strict()
 const voteSchema = z.object({ importance:importanceValue.optional(),emailUpdates: z.boolean().optional().default(false), subscriptionVersion:z.number().int().positive().optional() }).strict()
 const commentSchema = z.object({ body: text }).strict()
-const requestEditSchema = submissionSchema.pick({ title: true, description: true, proposedSolution: true, impactStatement: true })
+const requestEditSchema = z.object({
+  title: z.string().trim().min(1).max(280), description: text,
+  proposedSolution: z.string().trim().min(1).max(10_000).nullable().optional(),
+  impactStatement: z.string().trim().min(1).max(10_000).nullable().optional(),
+}).strict()
 const appealSchema = z.object({
   subjectType: z.enum(['request', 'request_edit', 'comment', 'comment_edit']),
   subjectId: z.string().trim().min(1).max(128),
@@ -169,14 +164,14 @@ export function registerPublicRequestMutationRoutes(app: Hono<PublicRequestRoute
   }))
 }
 
-export async function identityOrHold(context: Context<PublicRequestRouteEnvironment>, action: PendingRequesterAction, existingHost?: ExistingHostIdentity) {
+export async function identityOrHold(context: Context<PublicRequestRouteEnvironment>, action: PendingRequesterAction, existingHost?: ExistingHostIdentity, allowDeferred = true) {
   try {
     const identity=await requireRequesterIdentity(context.get('runtime'),context.req.raw,existingHost)
     await limitPublicWrite(context.get('runtime'),context.req.raw)
     if(action.type!=='submission')await limitPublicWrite(context.get('runtime'),context.req.raw,identity.requesterId)
     return identity
   } catch (error) {
-    if (error instanceof RequesterIdentityError && error.status === 401 && !hasRequesterIdentity(context.req.raw)) {
+    if (allowDeferred && error instanceof RequesterIdentityError && error.status === 401 && !hasRequesterIdentity(context.req.raw)) {
       const pendingToken = opaquePendingToken.safeParse(context.req.header('X-Penny-Pending-Token'))
       if (pendingToken.success) {
         await limitPublicWrite(context.get('runtime'),context.req.raw)

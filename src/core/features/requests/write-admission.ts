@@ -34,11 +34,11 @@ export const ownRequestAdmission = `EXISTS(SELECT 1 FROM requests WHERE id=? AND
   AND withdrawn_at IS NULL AND merged_into_request_id IS NULL)`
 
 /** The transient assertion and all effects execute in one D1 transaction. */
-export async function requesterWrite(database: DatabaseConnection, identity: RequesterReference,
+export async function requesterWrite<T = unknown>(database: DatabaseConnection, identity: RequesterReference,
   statements: D1PreparedStatement[], scope = {sql:'1',values:[] as (string|number|null)[]}) {
   const id=createRequestId(), actor=requesterAdmission(identity), db=database.binding
   try {
-    return await db.batch([
+    return await db.batch<T>([
       db.prepare(`INSERT INTO requester_write_guards(id,permitted) VALUES(?,CASE WHEN ${actor.sql} AND (${scope.sql}) THEN 1 ELSE 0 END)`).bind(id,...actor.values,...scope.values),
       ...statements,
       db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(id),

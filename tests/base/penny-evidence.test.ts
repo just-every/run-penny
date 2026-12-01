@@ -44,7 +44,7 @@ async function fixture(){
  // Map the native actor using a private route, as on the first operator visit.
  await call('/api/operator/evidence',undefined,operator)
  const ownerId=actor??(await env.DB.prepare('SELECT id FROM operators').first<{id:string}>())?.id
- await json(call('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public'},operator),201)
+ await json(call('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public',moderationMode:'hold'},operator),201)
  await explicitConsentBoard('feedback',async(path,method,body)=>call(path,body,operator,method))
  const request=await json<{id:string;slug:string}>(call('/api/operator/requests',{title:'Export project reports',description:'CSV workspace reports',boardSlug:'feedback',evidenceIds:[]},operator),201)
  const id=ownerId??(await env.DB.prepare('SELECT id FROM operators').first<{id:string}>())!.id

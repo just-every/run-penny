@@ -33,17 +33,19 @@ function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   if (counts.unknown > 0) parts.push(`${counts.unknown} need review`)
   return parts.length > 0 ? parts.join(', ') : 'No followers to notify.'
 }
-interface Context extends HeldContext,RequestDemandContext {boardId:string;categoryId:string|null; statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
+interface Context extends HeldContext,RequestDemandContext {notScreened:boolean;boardId:string;categoryId:string|null; statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
 
 export function OperatorRequestControls({ slug }: { slug: string }) {
   const [context, refresh] = usePublicResource<Context>(`/api/operator/requests/${slug}/context`), [message, setMessage] = useState(''), router = useRouter()
   async function act(path: string, body: unknown, method = 'POST', inline = false) { try { await operatorMutation(path, body, method); setMessage('Saved.'); refresh(); await router.invalidate(); return null } catch (e) { const text = e instanceof Error ? e.message : 'Action failed.'; if (!inline) setMessage(text); return text } }
   const held = context.kind === 'ready' ? heldItems(context.data) : []
+  const history = context.kind === 'ready' ? [...context.data.edits, ...context.data.commentEdits].filter(edit=>edit.not_screened) : []
   const mailSuppressed = useMailSuppressed()
   return (
     <>
+      {context.kind==='ready'&&context.data.notScreened?<p className="mt-3 text-sm font-semibold text-penny-muted">Auto-published · Not screened</p>:null}
       <OwnerControl entity="requests" value={slug} />
-      {context.kind==='ready'?<><DraftPanel kind="request" id={context.data.requestId}/>{context.data.comments.map(comment=><div key={comment.id} className="mt-4"><p className="text-sm leading-6 text-penny-ink">{comment.body}</p><DraftPanel kind="comment" id={comment.id} onSent={refresh}/></div>)}</>:null}
+      {context.kind==='ready'?<><DraftPanel kind="request" id={context.data.requestId}/>{context.data.comments.map(comment=><div key={comment.id} className="mt-4"><p className="text-sm leading-6 text-penny-ink">{comment.body}</p>{comment.not_screened?<p className="text-sm text-penny-muted">Auto-published · Not screened</p>:null}<DraftPanel kind="comment" id={comment.id} onSent={refresh}/></div>)}</>:null}
       {context.kind==='ready'?<><RequestDemand context={context.data}/><ProxyVoteForm slug={slug} onSaved={()=>{refresh();void router.invalidate()}}/></>:null}
       {context.kind === 'ready' ? (
         <section className="mt-6 border-t border-penny-line pt-5" aria-label="Status update delivery">
@@ -65,6 +67,13 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
         <summary className={disclosureSummaryClass}><span>Discussion, status and request controls</span>{held.length ? <span className="ml-2 rounded-full bg-penny-copper/15 px-2 py-0.5 text-xs font-bold text-penny-ink">{held.length} awaiting review</span> : null}</summary>
         <div className="max-w-3xl space-y-5">
           <p className="mt-3 text-sm font-semibold text-penny-ink empty:hidden" role="status">{message}</p>
+          {history.length>0?<details><summary className={disclosureSummaryClass}>Auto-published edit history</summary>
+            {history.map(edit=><article key={edit.id} className={subformClass}>
+              <p className="text-sm text-penny-muted">Previous wording</p>
+              {edit.previous_title?<p className="mt-2 font-bold text-penny-ink">{edit.previous_title}</p>:null}
+              <p className="whitespace-pre-wrap break-words text-penny-ink">{edit.previous_description??edit.previous_body}</p>
+            </article>)}
+          </details>:null}
           {context.kind === 'ready' ? held.map(({ item, path, label }) => <HeldItemForm key={item.id} item={item} path={path} label={label} act={act} canReview={context.data.actions.moderation} />) : null}
           {context.kind === 'ready' ? <TrackerLinks requestId={context.data.requestId} /> : null}
           {context.kind === 'ready' && context.data.actions.publish ? <StatusUpdateForm key={`${slug}-${JSON.stringify(context.data.statusDetails)}`} current={context.data.statusDetails} slug={slug} onSaved={()=>{refresh();void router.invalidate()}} onMessage={setMessage} onReverse={context.data.actions.reverseDecline ? () => void act(`/api/operator/requests/${slug}/decline/reverse`, {}) : undefined} /> : null}

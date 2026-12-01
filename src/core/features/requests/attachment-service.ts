@@ -7,8 +7,11 @@ import { createRequestId } from './lifecycle-ids'
 import type { RequesterReference } from './lifecycle-types'
 import { RequestLifecycleError } from './lifecycle-types'
 
-const allowedContentTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'application/pdf'])
-const maximumFileBytes = 10 * 1024 * 1024
+export function validateRequestAttachment(file: File) {
+  if (!seed.limits.uploadTypes.includes(file.type) || file.size > seed.limits.uploadBytesPerFile || file.size === 0 || file.name.length > 255) {
+    throw new RequestLifecycleError(400, 'attachment_invalid', 'The attachment does not meet the portal file limits.')
+  }
+}
 // Finished files and outstanding reservations both count, so concurrent uploads cannot overbook a request.
 const requestBytesFit = 'COALESCE((SELECT SUM(byte_size) FROM attachments WHERE request_id=?),0)+COALESCE((SELECT SUM(byte_size) FROM request_attachment_uploads WHERE request_id=?),0)+?<=?'
 
@@ -22,9 +25,7 @@ export class RequestAttachmentService {
   }
 
   async upload(identity: RequesterReference, slug: string, file: File, now: string): Promise<{ readonly id: string }> {
-    if (!allowedContentTypes.has(file.type) || file.size > maximumFileBytes || file.size === 0 || file.name.length > 255) {
-      throw new RequestLifecycleError(400, 'attachment_invalid', 'The attachment does not meet the portal file limits.')
-    }
+    validateRequestAttachment(file)
     const request = await this.database.binding.prepare(`
       SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()

@@ -1,4 +1,5 @@
 import {publicationFlags} from '../ai/drafts'
+import { registerBoardModerationSettings } from './moderation-settings'
 import { registerVoteImportanceSettings } from './vote-importance-settings'
 import { registerProxyVoteRoutes } from './proxy-vote-routes'
 import { requestCategoryCsv } from '../categories/request-csv'
@@ -32,7 +33,7 @@ const moderationSchema = z.object({
 }).strict()
 const simpleVerdictSchema = z.object({ body:text.optional(), notifyAuthor:z.boolean().optional(), verdict: z.enum(['approved', 'rejected']), reason: z.string().trim().min(1).max(2_000).optional(), publicAuthorDisplayName: z.string().trim().min(1).max(160).optional() }).strict()
 const noteSchema = z.object({ body: text }).strict()
-const boardCreateSchema = z.object({ slug, name: z.string().trim().min(1).max(160), visibility: z.enum(['public', 'internal']) }).strict()
+const boardCreateSchema = z.object({ slug, name: z.string().trim().min(1).max(160), visibility: z.enum(['public', 'internal']), moderationMode: z.literal('hold').optional() }).strict()
 const boardUpdateSchema = z.object({ categoryMode:z.enum(['off','optional','required']).optional(), postingPolicy:z.enum(['requesters','operators']).optional(), commentsAllowed:z.boolean().optional(), showVoteCounts:z.boolean().optional(), showVoters:z.boolean().optional(), anonymousRequesters:z.boolean().optional(), name: z.string().trim().min(1).max(160).optional(), visibility: z.enum(['public', 'internal']).optional(), position: z.number().int().min(0).optional(), archived: z.boolean().optional() }).strict()
 const mergeSchema = z.object({ targetSlug: slug, notifySubscribers:z.boolean().default(true) }).strict()
 const requesterMergeSchema = z.object({ targetRequesterId: identifier }).strict()
@@ -41,6 +42,7 @@ const moveSchema = z.object({ boardSlug: slug }).strict()
 export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironment>): void {
   registerProxyVoteRoutes(app)
   registerVoteImportanceSettings(app)
+  registerBoardModerationSettings(app)
   app.get('/api/operator/requests/export.csv',async context=>operatorMutation(context,async()=>requestCategoryCsv(context.get('runtime').database)))
   const categorySchema=z.object({name:z.string().trim().min(1).max(160),parentId:identifier.nullable().optional(),position:z.number().int().min(0).optional(),archived:z.boolean().optional()}).strict()
   app.post('/api/operator/boards/:slug/categories',async context=>{

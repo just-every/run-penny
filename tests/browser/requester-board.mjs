@@ -10,7 +10,7 @@ try{
  const harness=await requesterAuth(browser);runtime=harness.runtime
  const {origin,api,explicitConsentBoard}=harness,unique=Date.now().toString(36),board=`capture-${unique}`
  const setup=await harness.operator(1440)
- await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public'},setup.page.request)
+ await api('/api/operator/boards',{name:'Product feedback',slug:board,visibility:'public',moderationMode:'hold'},setup.page.request)
  await explicitConsentBoard(board,setup.page.request);await setup.context.close()
  for(const width of [1440,390]){
   const {context:requester,page,token}=await harness.requester(width,`capture-${unique}-${width}@example.test`)

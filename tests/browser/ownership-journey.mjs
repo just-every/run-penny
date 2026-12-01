@@ -52,7 +52,7 @@ try {
     captures++
    }
    await page.goto(origin + '/setup'); await finishFirstRun(page, audit)
-   await json('/api/operator/boards', { slug: 'accountability', name: 'Accountability board', visibility: 'public' }, ownerCookie, 'POST', 201)
+   await json('/api/operator/boards', { slug: 'accountability', name: 'Accountability board', visibility: 'public', moderationMode: 'hold' }, ownerCookie, 'POST', 201)
    await json('/api/operator/settings/operators', { email: 'accountable-peer@example.test' }, ownerCookie, 'POST', 202)
    const inviteToken = new URL(runtime.outbox.findLast(message => message.email === 'accountable-peer@example.test').url).searchParams.get('token')
    const confirmation = await send('/auth/confirm', { token: inviteToken }, null, 'POST', 303)

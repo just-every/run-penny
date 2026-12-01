@@ -22,7 +22,7 @@ export type SubmissionInput = {
   readonly idempotencyKey: string
 }
 
-export type RequestEditInput = Pick<SubmissionInput, 'title' | 'description' | 'proposedSolution' | 'impactStatement'>
+export type RequestEditInput = Pick<SubmissionInput, 'title' | 'description'> & Partial<Pick<SubmissionInput, 'proposedSolution' | 'impactStatement'>>
 
 export type PublicMutationResult = {
   readonly slug: string

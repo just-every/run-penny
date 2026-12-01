@@ -43,7 +43,7 @@ export function BoardSettings() {
   const ready = data.kind === 'ready' ? data.data : null
   return (
     <section ref={section} className="min-w-0">
-      <OperatorPageHeader eyebrow="Customer feedback" title="Feedback settings" art={data.kind === 'error' ? null : { note: 'Better feedback builds better products.' }}>Requester submissions, edits and comments are reviewed before publication.</OperatorPageHeader>
+      <OperatorPageHeader eyebrow="Customer feedback" title="Feedback settings" art={data.kind === 'error' ? null : { note: 'Better feedback builds better products.' }}>Choose how each board publishes requester posts, comments and edits.</OperatorPageHeader>
       <div className="mt-6 space-y-6 sm:mt-8">
         <OperatorSettings />
         <ModelSettings />

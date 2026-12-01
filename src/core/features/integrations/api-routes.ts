@@ -37,7 +37,11 @@ export function registerIntegrationApi(app:Hono<OperatorMutationEnvironment>) {
   const key=slug.parse(c.req.param('slug')),auth=await apiAuthority(c.get('runtime'),c.req.raw,'votes:write','proxy-votes'),input=await parseInput(c.req.raw,proxyVoteSchema)
   return c.json(await recordProxyVote(auth.database.binding,key,input,auth.actor.id))
  })
- app.get('/api/v1/boards',async c=>{const auth=await apiAuthority(c.get('runtime'),c.req.raw,'requests:read','boards');return c.json(await portalReadService(auth.database).listBoards())})
+ app.get('/api/v1/boards',async c=>{
+  const auth=await apiAuthority(c.get('runtime'),c.req.raw,'requests:read','boards')
+  const boards=await portalReadService(auth.database).listBoards()
+  return c.json(boards.map(({autoPublishes:_portalPolicy,...board})=>board))
+ })
  app.get('/api/v1/requests',async c=>{const auth=await apiAuthority(c.get('runtime'),c.req.raw,'requests:read','requests');const filters=publicRequestFiltersSchema.safeParse(Object.fromEntries(Object.entries(c.req.query()).filter(([,value])=>value!=='')));if(!filters.success)throw new NativeError('validation_failed',400);return c.json(await portalReadService(auth.database).listRequests(filters.data))})
  app.get('/api/v1/requests/:slug',async c=>{
   const key=slug.parse(c.req.param('slug')),auth=await apiAuthority(c.get('runtime'),c.req.raw,'requests:read','requests')

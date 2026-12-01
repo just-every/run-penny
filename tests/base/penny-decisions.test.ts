@@ -222,7 +222,7 @@ it('[DEC-008] requester outcome revisions and release-linked evidence appear imm
  const token=new URL(message.message.text!.match(/https?:\/\/\S+/)![0]).hash.slice(7)
  const identity=await good('/api/public/identity/email/verify',{token},{})
  const person={Authorization:`Bearer ${identity.token}`}
- await good('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public'},g.cookie)
+ await good('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public',moderationMode:'hold'},g.cookie)
  const request=await good('/api/public/requests',{title:'Improve onboarding',description:'Make starting easier',boardSlug:'feedback',idempotencyKey:crypto.randomUUID()},person)
  await good(`/api/operator/moderation/${request.slug}`,{verdict:'approved',title:'Improve onboarding',description:'Make starting easier',boardSlug:'feedback',displayName:'Reader'},g.cookie)
  expect((await call(`/api/public/requests/${request.slug}/follow`,{},person)).status).toBe(204)

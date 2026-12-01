@@ -6,7 +6,7 @@ import { publicRequestPredicate } from './publication-predicate'
 export async function readRequesterActivity(connection: DatabaseConnection, identity: RequesterReference) {
   const [requests, votes, follows, comments] = await Promise.all([
     connection.binding.prepare(`
-      SELECT id, slug, title, description, proposed_solution AS proposedSolution, impact_statement AS impactStatement,
+      SELECT id, slug, title, description, (SELECT slug FROM boards WHERE id=requests.board_id) AS boardSlug, proposed_solution AS proposedSolution, impact_statement AS impactStatement,
         moderation_state AS moderationState, (SELECT status FROM penny_request_status WHERE request_id=requests.id) AS publicState, withdrawn_at AS withdrawnAt,
         CASE WHEN moderation_state = 'rejected' THEN (
           SELECT event.reason FROM request_moderation_events event
@@ -14,7 +14,7 @@ export async function readRequesterActivity(connection: DatabaseConnection, iden
           ORDER BY event.created_at DESC, event.id DESC LIMIT 1
         ) ELSE NULL END AS rejectionReason
       FROM requests WHERE author_requester_id = ? AND EXISTS(SELECT 1 FROM boards WHERE boards.id=requests.board_id AND visibility='public') ORDER BY updated_at DESC, id ASC
-    `).bind(identity.requesterId).all<{ id: string; slug: string; title: string; description: string; proposedSolution: string | null; impactStatement: string | null; moderationState: string; publicState: string; withdrawnAt: string | null; rejectionReason: string | null }>(),
+    `).bind(identity.requesterId).all<{ id: string; slug: string; boardSlug: string; title: string; description: string; proposedSolution: string | null; impactStatement: string | null; moderationState: string; publicState: string; withdrawnAt: string | null; rejectionReason: string | null }>(),
     connection.binding.prepare(`
       SELECT DISTINCT CASE WHEN ${publicRequestPredicate} THEN r.slug ELSE original.slug END AS slug,
         CASE WHEN ${publicRequestPredicate} THEN r.public_title END AS title,
@@ -41,12 +41,12 @@ export async function readRequesterActivity(connection: DatabaseConnection, iden
       SELECT c.id, CASE WHEN ${publicRequestPredicate} THEN r.id ELSE original.id END AS requestId,
         CASE WHEN ${publicRequestPredicate} THEN r.slug ELSE original.slug END AS slug,
         CASE WHEN ${publicRequestPredicate} THEN 1 ELSE 0 END AS available,
-        c.body, c.moderation_state AS moderationState, c.rejection_reason AS rejectionReason
+        CASE WHEN ${publicRequestPredicate} THEN b.slug END AS boardSlug,c.body, c.moderation_state AS moderationState, c.rejection_reason AS rejectionReason
       FROM request_comments c JOIN requests original ON original.id=c.origin_request_id
       JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id
       LEFT JOIN requesters author ON author.id=r.author_requester_id
       WHERE c.requester_id=? ORDER BY c.updated_at DESC,c.id ASC
-    `).bind(identity.requesterId).all<{ id: string; requestId: string; slug: string; body: string; moderationState: string; rejectionReason: string | null; available: number }>(),
+    `).bind(identity.requesterId).all<{ id: string; requestId: string; slug: string; boardSlug: string | null; body: string; moderationState: string; rejectionReason: string | null; available: number }>(),
   ])
   const [edits,commentEdits]=await Promise.all([
     connection.binding.prepare(`SELECT e.id,r.slug,e.title,e.description,e.moderation_state AS moderationState,e.rejection_reason AS rejectionReason FROM request_content_submissions e JOIN requests r ON r.id=e.request_id JOIN boards b ON b.id=r.board_id WHERE e.requester_id=? AND b.visibility='public' AND e.is_initial=0 ORDER BY e.created_at DESC,e.id DESC`).bind(identity.requesterId).all(),

@@ -1,3 +1,4 @@
+import { holdReasons } from '../moderation-policy'
 import type { PublicBoard } from '@/core/shared/api/public'
 import { OperatorCard } from '@/core/app/ui/operator-primitives'
 import { Chip, type ChipTone } from '@/core/ui/app/Chip'
@@ -16,6 +17,7 @@ export interface QueueRequest extends Pick<OperatorRequestCard, 'slug' | 'title'
   boardSlug: string
   displayName: string | null
   reason: string | null
+  holdReason?: string | null
   moderationAvailability: ModerationAvailability
 }
 
@@ -36,6 +38,7 @@ export function ModerationCard({ row, report }: { row: QueueRequest; report: (me
         <h2 className="min-w-0 text-xl font-bold tracking-[-0.02em] break-words text-penny-ink">{row.title}</h2>
         <Chip tone={history ? 'muted' : stateTones[row.moderationState] ?? 'neutral'}><span className="first-letter:uppercase">{statusLabel}</span></Chip>
       </div>
+      {row.moderationState === 'awaiting_review' && row.holdReason ? <p className="mt-3 text-sm text-penny-muted">{holdReasons[row.holdReason]}</p> : null}
       {history || row.moderationState !== 'awaiting_review' ? (
         <>
           <p className="mt-3 leading-7 whitespace-pre-wrap text-penny-ink">{row.description}</p>

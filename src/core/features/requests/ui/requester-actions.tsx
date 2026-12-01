@@ -16,8 +16,9 @@ export function RequesterActions({slug,onChange,compact=false,commentsAllowed=tr
   const canVerify=!hostOnly&&(verification.kind==='ready'&&verification.data.transport!=='unavailable'||social.kind==='ready'&&social.data.providers.length>0)
   const [request]=usePublicResource<{board:{slug:string};status:string}>(`/api/public/requests/${slug}`)
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
-  const disclosure=boards.kind==='ready'&&request.kind==='ready'?boards.data.find(b=>b.slug===request.data.board.slug)?.subscriptionDisclosure:undefined
-  const importanceChoices=boards.kind==='ready'&&request.kind==='ready'?boards.data.find(b=>b.slug===request.data.board.slug)?.importanceChoices??[]:[]
+  const board=boards.kind==='ready'&&request.kind==='ready'?boards.data.find(b=>b.slug===request.data.board.slug):undefined
+  const disclosure=board?.subscriptionDisclosure
+  const importanceChoices=board?.importanceChoices??[]
   const [importance,setImportance]=useState('')
   const declined=request.kind==='ready'&&request.data.status==='declined'
   const votingClosed=request.kind==='ready'&&['declined','shipped'].includes(request.data.status)
@@ -65,7 +66,7 @@ export function RequesterActions({slug,onChange,compact=false,commentsAllowed=tr
     </div>
     {!voted&&!following?<label className="flex min-h-11 items-center gap-2 text-sm text-penny-ink"><input type="checkbox" className="size-4 accent-penny-ink" checked={updates} onChange={e=>setUpdates(e.target.checked)}/>Email me updates</label>:null}
     {verified&&(voted||following)?<p className="text-sm text-penny-muted">{following?'Email updates are on for this request.':'Email updates are off for this request. Follow it to get them.'}</p>:null}
-    {!compact&&verified&&commentsAllowed&&!declined?<form className="space-y-3 border-t border-penny-line pt-5" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;setBusy(true);try{await requesterMutation(`/api/public/requests/${slug}/comments`,'POST',{body:new FormData(form).get('body')},hostOnly);form.reset();setMessage('Your comment is awaiting review.');onChange?.()}catch(error){setMessage(error instanceof Error?error.message:'Comment failed.')}finally{setBusy(false)}}}><label className={fieldLabelClass}>Add a comment<textarea required maxLength={20000} name="body" rows={3} className={fieldClass}/></label><button className={buttonClass} disabled={busy||checkingIdentity}>Send comment for review</button></form>:null}
+    {!compact&&verified&&commentsAllowed&&!declined?<form className="space-y-3 border-t border-penny-line pt-5" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;setBusy(true);try{const comment=await requesterMutation<{moderationState:string}>(`/api/public/requests/${slug}/comments`,'POST',{body:new FormData(form).get('body')},hostOnly);form.reset();setMessage(comment?.moderationState==='approved'?'Your comment is published.':'Your comment is awaiting review.');onChange?.()}catch(error){setMessage(error instanceof Error?error.message:'Comment failed.')}finally{setBusy(false)}}}><label className={fieldLabelClass}>Add a comment<textarea required maxLength={20000} name="body" rows={3} className={fieldClass}/></label><button className={buttonClass} disabled={busy||checkingIdentity||!board}>{board?.autoPublishes?'Post comment':'Send comment for review'}</button></form>:null}
     {!compact&&!commentsAllowed?<p className="text-sm text-penny-muted">Requester comments are disabled on this board.</p>:null}
     <p role="status" className="text-sm leading-6 text-penny-ink">{message}</p>
   </section>

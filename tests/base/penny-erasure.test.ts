@@ -38,7 +38,7 @@ async function graph({betTitle='Better workflow',onRequest}:{betTitle?:string;on
  const operator={Cookie:boot.headers.get('set-cookie')!.split(';')[0]}
  const email='erasure-canary@example.test',displayName='Erasure private identity'
  const {person,requester}=await verified(email,displayName)
- await good('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public'},operator)
+ await good('/api/operator/boards',{name:'Feedback',slug:'feedback',visibility:'public',moderationMode:'hold'},operator)
  const request=await good('/api/public/requests',{title:'A public improvement',description:'A public description',boardSlug:'feedback',emailUpdates:true,idempotencyKey:crypto.randomUUID()},person)
  await good(`/api/operator/moderation/${request.slug}`,{verdict:'approved',title:'A public improvement',description:'A public description',boardSlug:'feedback',displayName:'Reader'},operator)
  await onRequest?.(request.slug)

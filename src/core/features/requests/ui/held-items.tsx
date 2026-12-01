@@ -1,3 +1,4 @@
+import { holdReasons } from '../moderation-policy'
 import { useState, type FormEvent } from 'react'
 import { fieldLabelClass, primaryButtonClass, secondaryButtonClass } from '@/core/ui/app/classes'
 import { fieldClass } from '@/core/features/auth/client-mutations'
@@ -30,6 +31,7 @@ export function HeldItemForm({ item, path, label, act, canReview }: { item: Mode
   if (!canReview) return <article className={`${subformClass} space-y-3`}>
     <h3 className="font-bold text-penny-ink">{label}</h3>
     <p className="break-words whitespace-pre-wrap text-penny-ink">{item.title} {item.body ?? item.description ?? item.original_filename}</p>
+    {item.hold_reason ? <p className="text-sm text-penny-muted">{holdReasons[item.hold_reason]}</p> : null}
     {label === 'Attachment' ? <a className="underline" href={`/api/operator/attachments/${item.id}`}>Download private attachment</a> : null}
     <p className="text-sm text-penny-muted">Retained as history. This request is not eligible for moderation.</p>
   </article>
@@ -52,6 +54,7 @@ function HeldItemReview({ item, path, label, act }: { item: ModeratedItem; path:
   return (
     <form className={`${subformClass} space-y-3`} onSubmit={(e) => void submit(e)} aria-busy={busy}>
       <h3 className="font-bold text-penny-ink">{label}</h3>
+      {item.hold_reason ? <p className="text-sm text-penny-muted">{holdReasons[item.hold_reason]}</p> : null}
       <p className="break-words whitespace-pre-wrap text-penny-ink">{item.title} {item.body ?? item.description ?? item.original_filename}</p>
       {label === 'Attachment' ? <a className="inline-flex min-h-11 items-center font-semibold break-words text-penny-ink underline decoration-penny-ink/40 underline-offset-4 hover:decoration-penny-copper" href={`/api/operator/attachments/${item.id}`}>Download for review</a> : null}
       {named ? <label className={fieldLabelClass}>Approved display name<input name="displayName" defaultValue={item.public_author_display_name ?? item.requester_display_name ?? 'Customer'} className={fieldClass} maxLength={160} aria-describedby={`held-${item.id}-error`} /></label> : null}

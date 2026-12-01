@@ -7,7 +7,7 @@ import { drainAging,agingSummary } from '../../src/core/features/triage/reminder
 import type { AgingSummary } from '../../src/core/features/triage/reminders'
 beforeEach(async()=>{await reset();mockMail()})
 afterEach(()=>vi.restoreAllMocks())
-async function setup(){await applyD1Migrations(env.DB,inject('migrations'));const cookie=await owner(),self=(await catalog(cookie)).operators[0];await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public'},cookie,'POST',201);await assign('boards','follow-up',self.id,cookie);return {cookie,self}}
+async function setup(){await applyD1Migrations(env.DB,inject('migrations'));const cookie=await owner(),self=(await catalog(cookie)).operators[0];await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public',moderationMode:'hold'},cookie,'POST',201);await assign('boards','follow-up',self.id,cookie);return {cookie,self}}
 it("[TRIAGE-002] triage aging survives upgrades and archives and clears attention when work moves",async()=>{
  // Send reminders once per age step and clear stale work on response or status change.
  {
@@ -61,7 +61,7 @@ it("[TRIAGE-002] triage aging survives upgrades and archives and clears attentio
   await reset();mockMail()
   const migrations=inject('migrations') as {name:string}[],cut=migrations.findIndex(m=>m.name.startsWith('0075_'))
   await applyD1Migrations(env.DB,migrations.slice(0,cut) as never)
-  let cookie=await owner();await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public'},cookie,'POST',201)
+  let cookie=await owner();await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public',moderationMode:'hold'},cookie,'POST',201)
   const {request,evidence}=await capture(cookie,'follow-up'),before=await env.DB.prepare('SELECT * FROM requests WHERE id=?').bind(request.id).first()
   await applyD1Migrations(env.DB,migrations as never);await applyD1Migrations(env.DB,migrations as never)
   expect(await env.DB.prepare('SELECT * FROM requests WHERE id=?').bind(request.id).first()).toEqual(before)

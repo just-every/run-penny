@@ -37,6 +37,7 @@ it('[G.3 REQ-023 REQ-003] delivered verification consumes once and replays its h
  expect(provider).toHaveBeenCalledTimes(1)
 })
 it("[G.3 REQ-002 REQ-003 REQ-010 REQ-014 REQ-023 REQ-031 DATA-002 REL-011 BASE-ACCESS-003] admission without mail preserves trust, privacy, consent and blocking",async()=>{
+ await env.DB.prepare("UPDATE boards SET moderation_mode='auto_publish' WHERE slug='feedback'").run()
  const headers=await host()
  // Reject unverified writes before provisioning any identity.
  {
@@ -62,6 +63,10 @@ it("[G.3 REQ-002 REQ-003 REQ-010 REQ-014 REQ-023 REQ-031 DATA-002 REL-011 BASE-A
   expect(await env.DB.prepare('SELECT count(*) n FROM requester_addresses').first('n')).toBe(1)
   expect(await env.DB.prepare('SELECT count(*) n FROM requester_update_permissions').first('n')).toBe(0)
   const published=await app.fetch(new Request(origin+'/api/public/requests'),noMail())
+  expect(await published.clone().json()).toEqual(expect.arrayContaining([
+   expect.objectContaining({title:'Provider configured control',status:'open'}),
+   expect.objectContaining({title:'Same identity without mail',status:'open'}),
+  ]))
   const text=await published.text();for(const privateValue of ['host-verified@example.test','private-account','Private host account','revenueCents','123456'])expect(text).not.toContain(privateValue)
  }
  // Preserve suppression, rate limits and blocking for that existing identity.

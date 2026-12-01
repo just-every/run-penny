@@ -16,7 +16,7 @@ export function ModerationPage() {
   const includesAccountHistory = search.view ? page?.savedView?.filters.account : search.account
   return (
     <section>
-      <OperatorPageHeader eyebrow="Customer feedback" title="Review feedback before it becomes public." art={resource.kind === 'ready' && resource.data.length === 0 || resource.kind === 'error' ? null : { note: 'Nothing goes public until approved.' }} action={<a href="/app/settings" className={secondaryButtonClass}><Icon name="settings" />Feedback settings</a>}>Approve customer-safe wording, board and display name explicitly. Original evidence remains private and unchanged.</OperatorPageHeader><ListControls page={page} entity="requests" unavailableView={resource.kind === 'not_found'} />
+      <OperatorPageHeader eyebrow="Customer feedback" title="Review customer feedback." art={resource.kind === 'ready' && resource.data.length === 0 || resource.kind === 'error' ? null : { note: 'Keep a record of what was reviewed.' }} action={<a href="/app/settings" className={secondaryButtonClass}><Icon name="settings" />Feedback settings</a>}>Review held feedback and check auto-published feedback that hasn’t been screened. Original evidence stays private.</OperatorPageHeader><ListControls page={page} entity="requests" unavailableView={resource.kind === 'not_found'} />
       <AgingPanel staleOnly/>
       {includesAccountHistory ? <p className="text-sm text-penny-muted">Account results include current feedback and retained history, including withdrawn and merged requests and inactive authors.</p> : null}
       <p role="status" className="mt-5 text-base font-semibold text-penny-ink empty:hidden">{message}</p>
