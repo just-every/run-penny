@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "af09b9262f2bb02d08e06e9233a70a1910fc77c4459c8254c06d58d5b2a87d81",
+      "sha256": "a843877efea84bea0763f2f156117360882aaa1bbe21e2f2c09cb89a9227a2ab",
       "executable": false
     },
     "CLAUDE.md": {
@@ -8934,7 +8934,7 @@
       "executable": false
     },
     "tests/browser/feedback-import.mjs": {
-      "sha256": "4706850ff2d51037a7ac06f0aa4bfed6cd9845a7de04442bcae1685538982a37",
+      "sha256": "3202c677eab4433990124f0a0cdec7adea3c4a7cfd351d7d0d54613fe20c21a2",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {
