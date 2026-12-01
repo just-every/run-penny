@@ -682,7 +682,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5cfca6df1ffce5772ca0c1c4fbec94eaa47c8bcc8a04d904b259bdacc39ec968",
+      "sha256": "c963419dadac3a5c753e7a75ef748b55521edb3364f1c60a4f78dd8425402c58",
       "executable": false
     },
     "base-copies.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "9e4d319be4fe1281f27afcdac825b3f3b761bc5e578e565729a93266468526f7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3554,7 +3554,7 @@
       "executable": false
     },
     "docs/INSTALL.md": {
-      "sha256": "6d5e29554eec4c01a0d192734ebab91943a79ad232b67569103f1db5af6e542f",
+      "sha256": "249a55b78d2dce2744bff03d72a7525328dc050de4d00d2336fa12065248645b",
       "executable": false
     },
     "docs/INTEGRATIONS.md": {
@@ -4242,7 +4242,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "185dacea2e44c45b4b2e59b3864b417efda609b8aa68c30816bae5a0d701dc8c",
+      "sha256": "ef6c4991c0ae595a7b90f64a3ab839f434672ea581e838025537a4daa8a9e0e2",
       "executable": false
     },
     "release-history/0.2.1.json": {

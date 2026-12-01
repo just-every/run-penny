@@ -25,7 +25,7 @@ npx -y @runeditrun/rer setup --owner-email you@example.com
 npx -y @runeditrun/rer dev
 ```
 
-Replace the example email with yours. Repeat the same command if setup or start is interrupted; it preserves your saved owner and data. If rer reports a problem obtaining the pinned Node runtime, follow its printed recovery command first. To set up from outside a clone without starting it, use `npx -y @runeditrun/rer setup just-every/run-penny --owner-email you@example.com`.
+Replace the example email with yours. Repeat the same command if setup or start is interrupted. It preserves your saved owner and data. If rer cannot download the pinned pnpm or Node, follow its printed npm recovery command, keep the pnpm PATH update, and pass your original flags again. Continue to use the recovered Node for later commands. To set up from outside a clone without starting it, use `npx -y @runeditrun/rer setup just-every/run-penny --owner-email you@example.com`.
 
 A few things to know about setup:
 

@@ -50,7 +50,7 @@ delivery.
 
 ## Run it on your computer
 
-You install nothing first. This one line fetches `rer`, the Run Edit Run command, clones
+With Git and Node 22 or newer installed, this one line fetches `rer`, the Run Edit Run command, clones
 Penny's `main` branch (the newest source, which can be ahead of the latest release) and
 starts it; to start it again later, run `cd run-penny && rer dev`. `rer` downloads the
 exact Node (22.20.0) and pnpm (10.12.4) this checkout pins into its own cache and never
@@ -89,8 +89,13 @@ npx -y @runeditrun/rer dev
 claims the owner and exits; a repeat keeps the owner, the data, the saved origin
 and the private settings. Its `--port` (first run only) picks the address.
 If setup or start is interrupted, repeat the same command from this folder.
-If the command reports a problem obtaining the pinned Node runtime, follow its
-printed recovery command first; that runtime is maintained by rer.
+If rer cannot download pinned pnpm or Node, follow its printed npm recovery
+command. With restricted network access the npm registry may be reachable even
+when the default tool downloads fail. Keep the pnpm PATH update for subsequent
+commands. If you use npm to supply Node, keep using that Node for `dev`, `verify`
+and `dev --stop`. The Node recovery command shows the checkout's installed rer
+entry point. Append your original options, including `--owner-email` on the
+first setup.
 
 `rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
@@ -99,7 +104,9 @@ foreground (Ctrl-C stops it); started from a script or an agent it returns once
 Penny is ready and keeps running in the background until `rer dev --stop`. Open
 `RER_OPEN` in your
 browser; it trades the key for a local cookie and lands on `/setup`, the owner's
-first-run setup: enter your company and postal address, choose the workspace timezone and requester quiet hours, then press **Finish setup** to open the app.
+first-run setup. Enter your company and postal address, choose the workspace
+timezone and requester quiet hours, tick the owner and address confirmation, and
+press **Finish setup** to open the app.
 Until you do, every `/app` page sends the owner back to `/setup`; afterwards
 `/setup` opens the app. Keep `RER_OPEN` to yourself: anyone holding the key can
 sign in to this local copy. To act as a dev teammate (`teammate@dev.localhost`,
