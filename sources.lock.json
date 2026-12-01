@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8d5b2a8c83d05b12ed8b1cda95f9b94dbb9b3647f0a59a7e638f2999e66052a9",
+      "sha256": "e256cb7bae9d50128bc6067920c0cdee78dbf56215b6c9edcd278877cf2a0e32",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9010,7 +9010,7 @@
       "executable": false
     },
     "tests/browser/host-identity.mjs": {
-      "sha256": "71520fdc2ad03bd6a918f1839efee292a72d8f7c8df2a463fe16e8f801ea3c23",
+      "sha256": "28f40f7323ce1c8a2af2f26b03580f6b59f4f94a24e1225078e2e7fa4019edb9",
       "executable": false
     },
     "tests/browser/import-board-policy.mjs": {

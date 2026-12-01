@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Let verified customers open shared audience roadmap links after qualifying for the segment, and offer email verification from the same generic 404 page. Status-based named roadmaps cannot move approved items off the default roadmap. Extend the browser journey and compare complete named roadmap tables across archive restore. Update the no-mail journey to verify submission and the default absence of email consent against the current feedback form.
+- Let verified customers open shared audience roadmap links after qualifying for the segment, and offer email verification from the same generic 404 page. Status-based named roadmaps cannot move approved items off the default roadmap. Extend the browser journey and compare complete named roadmap tables across archive restore. Update the no-mail journey to verify submission and the default absence of email consent against the current feedback form. Check the portal header and the email fallback separately in the signed-host browser journey.
 
 - Publish named product and audience roadmaps from Settings. Select roadmap items before approving audience-only wording. Only approved items appear on the selected roadmaps. Signed-in customers in the saved segment can open a restricted roadmap and its item links. Other visitors receive 404. ROAD-010 has browser coverage at both widths and a populated migration and archive test. Migration 0114 retains the default roadmap and its approvals. The portal uses a read-only session cookie for verified segment members. See OPERATIONS.md for setup and rollback.
 
