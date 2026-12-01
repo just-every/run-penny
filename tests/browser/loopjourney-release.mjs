@@ -165,8 +165,73 @@ export async function expectPublicUpdates(requester, origin, audit) {
   await audit(requester, 'E.1-public-updates')
 }
 
+async function announcementJourney({ runtime, origin, operator, json, send, person, pageFor, capture, owner }) {
+  const email = 'announcement-reader@example.test'
+  const reader = await person(email, 'Announcement reader')
+  await json('/api/public/updates/subscription', { subscribed: true }, { Authorization: `Bearer ${reader.token}` }, 'PATCH')
+  await json('/api/operator/releases/labels', { name: 'Service news' }, operator, 'POST', 201)
+  const visitor = await pageFor({ token: reader.token })
 
-export async function scheduledPublicationJourney({ runtime, origin, operator, json, person, pageFor, capture }) {
+  async function createDraft(title, notify) {
+    await owner.goto(origin + '/app/releases', { waitUntil: 'networkidle' })
+    const editor = owner.locator('form').filter({ has: owner.getByRole('heading', { name: 'Create release draft', exact: true }) })
+    await editor.getByLabel('Title', { exact: true }).fill(title)
+    await editor.getByLabel('Body', { exact: true }).fill('The new schedule starts next week.')
+    await editor.locator('select[name="releaseType"]').selectOption('improved')
+    await editor.getByLabel('Service news', { exact: true }).check()
+    const notification = editor.getByLabel('Notify subscribers', { exact: true })
+    await expect(notification).toBeChecked()
+    if (!notify) await notification.uncheck()
+    await capture(owner, 'REL-018-announcement-editor')
+    const saved = await save(owner, editor, 'Save draft', '/api/operator/releases')
+    await owner.getByRole('link').filter({ has: owner.getByRole('heading', { name: title, exact: true }) }).click()
+    await owner.waitForURL(`**/app/releases/${saved.slug}`)
+    const savedChoice = owner.getByLabel('Notify subscribers', { exact: true })
+    await expect(savedChoice).toBeChecked({ checked: notify })
+    return saved
+  }
+
+  const scheduledTitle = 'Weekend support begins next week'
+  const draft = await createDraft(scheduledTitle, true)
+  const publicPath = `/api/public/releases/${draft.slug}`
+  const audit = (page, label) => capture(page, label.replace('REL-014-release-', 'REL-018-announcement-'))
+  const { schedule } = await schedulePublication(owner, 'Release', /^\/api\/operator\/releases\/[^/]+\/schedule$/, audit)
+  const due = Date.parse(schedule.scheduledAt)
+  await runtime.schedule(due - 1)
+  await send(publicPath, undefined, {}, 'GET', 404)
+  await visitor.goto(origin + '/portal/updates', { waitUntil: 'networkidle' })
+  await expect(visitor.getByRole('heading', { name: scheduledTitle, exact: true })).toHaveCount(0)
+  await runtime.schedule(due)
+  await runtime.schedule(due)
+  assert.equal((await json(`/api/operator/releases/${draft.slug}`, undefined, operator)).publishedAt, schedule.scheduledAt)
+  const deliveries = version => runtime.db.prepare('SELECT id FROM notification_outbox WHERE subject_id=? ORDER BY id').bind(version).all()
+  assert.equal((await deliveries(draft.versionId)).results.length, 1)
+  await visitor.reload({ waitUntil: 'networkidle' })
+  await visitor.getByLabel('Filter by label', { exact: true }).selectOption({ label: 'Service news' })
+  await visitor.getByRole('link', { name: scheduledTitle, exact: true }).click()
+  await visitor.waitForURL(`**/portal/updates/${draft.slug}`)
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Product update', exact: true })).toBeVisible()
+  await expect(visitor.getByRole('heading', { name: scheduledTitle, exact: true })).toBeVisible()
+  await expect(visitor.getByText('Service news', { exact: true })).toBeVisible()
+  await expect(visitor.getByRole('region', { name: 'Release outcomes' })).toHaveCount(0)
+  await capture(visitor, 'REL-018-public-announcement')
+
+  await owner.setViewportSize({ width: 390, height: 844 })
+  await visitor.setViewportSize({ width: 390, height: 844 })
+  const silentTitle = 'Holiday support calendar'
+  const silent = await createDraft(silentTitle, false)
+  const publishPath = `/api/operator/releases/${silent.slug}/publish`
+  await save(owner, owner, 'Publish release', publishPath)
+  await json(publishPath, {}, operator)
+  assert.deepEqual((await deliveries(silent.versionId)).results, [])
+  await visitor.goto(origin + `/portal/updates/${silent.slug}`, { waitUntil: 'networkidle' })
+  await expect(visitor.getByRole('heading', { name: silentTitle, exact: true })).toBeVisible()
+  await expect(visitor.getByRole('region', { name: 'Release outcomes' })).toHaveCount(0)
+  await capture(visitor, 'REL-018-public-announcement')
+}
+
+
+export async function scheduledPublicationJourney({ runtime, origin, operator, json, send, person, pageFor, capture }) {
   const actor = await runtime.db.prepare('SELECT id FROM operators LIMIT 1').first('id')
   const requester = await person('onboarding-reader@example.test', 'Onboarding reader')
   const request = await json('/api/public/requests', { title: 'Make onboarding progress visible', description: 'Show every step left before our team can start.', boardSlug: 'finance', emailUpdates: true, idempotencyKey: crypto.randomUUID() }, { Authorization: `Bearer ${requester.token}` }, 'POST', 201)
@@ -222,6 +287,7 @@ export async function scheduledPublicationJourney({ runtime, origin, operator, j
   await expect(notices.getByText('No new mentions.', { exact: true })).toBeVisible()
   await expect(notice).toHaveCount(0)
   await capture(owner, 'REL-014-author-failure-notice-dismissed', notices)
+  await announcementJourney({ runtime, origin, operator, json, send, person, pageFor, capture, owner })
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href

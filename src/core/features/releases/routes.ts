@@ -21,7 +21,7 @@ export function registerReleaseMutationRoutes(app:Hono<OperatorMutationEnvironme
  })
  for(const method of ['post','patch'] as const)app[method](method==='post'?'/api/operator/releases':'/api/operator/releases/:slug',async c=>{
   const actor=await requireOperator(c);if(!actor)return c.json({authenticated:false},401)
-  const input=await parseMutationBody(c,releaseDraftSchema);if(!input)return c.json({message:'Provide a valid type, at least one tag, publication date, author, and optional http(s) URL.'},400)
+  const input=await parseMutationBody(c,releaseDraftSchema);if(!input)return c.json({message:'Provide a valid type, publication date, author, and optional http(s) URL.'},400)
   try{return c.json(await saveReleaseDraft(await decisionDatabase(c.get('runtime'),c.req.raw),input,method==='patch'?c.req.param('slug'):undefined,undefined,actor.id),method==='post'?201:200)}catch(e){return mutationFailure(c,e)}
  })
  app.post('/api/operator/releases/:slug/publish',async c=>{

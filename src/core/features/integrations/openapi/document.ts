@@ -24,6 +24,9 @@ createProperties.evidenceIds.uniqueItems = true
 const releaseProperties = schemas.CreateRelease.properties as Record<string, Schema>
 releaseProperties.publicationDate.format = 'date'
 releaseProperties.setupUrl = { anyOf: [{ const: '' }, { type: 'string', format: 'uri', pattern: '^https?://' }] }
+releaseProperties.notifySubscribers.description = 'For an announcement, defaults to true. Releases with roadmap targets retain their existing recipient selection.'
+schemas.CreateRelease.if = { properties: { targetIds: { minItems: 1 } } }
+schemas.CreateRelease.then = { properties: { tagIds: { minItems: 1 } } }
 const proxyProperties = schemas.RecordProxyVote.properties as Record<string, Schema>
 proxyProperties.sourceUrl.pattern = '^[Hh][Tt][Tt][Pp][Ss]?:'
 proxyProperties.sourceUrl.not = { pattern: '^[Hh][Tt][Tt][Pp][Ss]?://[^/?#]*@' }
@@ -33,7 +36,7 @@ schemas.RecordProxyVote.oneOf = [
 ]
 schemas.RecordProxyVote.description = 'Select exactly one active requesterId or new contact. A source URL uses HTTP or HTTPS without embedded credentials. Importance requires the board setting. No identity verification or email permission is granted.'
 schemas.CreateRequest.description = 'Evidence identifiers must be distinct and exist. Creates held wording awaiting native moderation; this operation does not publish it.'
-schemas.CreateRelease.description = 'A valid calendar publication date is required. Setup URL is empty or HTTP or HTTPS. Tags must exist; targets must have current approved request mappings. Creates a draft attributed to the key issuer.'
+schemas.CreateRelease.description = 'A valid calendar publication date is required. Setup URL is empty or HTTP or HTTPS. Tags must exist. An empty targetIds list creates an announcement. Roadmap targets require a private tag and current approved request mappings. The draft is attributed to the key issuer.'
 schemas.PublishStatus.description = 'Explicit approval and an idempotency key are required. Repeating the same action reuses its result; changed wording under that key is refused. ETA is a month or quarter.'
 
 type Scope = typeof apiScopes[number]
@@ -100,7 +103,7 @@ export const integrationOpenApi = {
       post: operation('createRelease', 'Create a release draft', 'releases:write', 'CreatedRelease', 201, 'CreateRelease'),
     },
     '/api/v1/releases/{slug}': { get: operation('getRelease', 'Read a published current release', 'releases:read', 'Release', 200, undefined, [slug]) },
-    '/api/v1/releases/{slug}/publish': { post: operation('publishRelease', 'Publish an explicitly approved release with current Shipped targets', 'releases:write', 'PublishedRelease', 200, 'Approval', [slug]) },
+    '/api/v1/releases/{slug}/publish': { post: operation('publishRelease', 'Publish an explicitly approved announcement or a release with current Shipped targets', 'releases:write', 'PublishedRelease', 200, 'Approval', [slug]) },
   },
   components: {
     securitySchemes: { integrationKey: { type: 'http', scheme: 'bearer', bearerFormat: 'installation integration key', description: 'Reveal-once key issued by this installation. Each operation names its required native scope in x-required-scopes. Insufficient scope returns 401.' } },

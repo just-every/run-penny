@@ -3,9 +3,12 @@ import { z } from 'zod'
 import { MutationError } from '@/core/app/operator-mutations'
 import { publicationGuard } from './publication-policy'
 import { createUlid } from '@/core/shared/ulid'
-export const releaseDraftSchema=z.object({title:z.string().trim().max(300),body:z.string().trim().max(30000),releaseType:z.enum(['new','improved','fixed']),labelIds:z.array(z.string().min(1)).max(30).optional(),productIds:z.array(z.string().min(1)).max(30).optional(),tagIds:z.array(z.string().min(1)).min(1),publicationDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const parsed=new Date(value+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value}),setupUrl:z.union([z.url().refine(v=>/^https?:\/\//.test(v)),z.literal('')]).optional(),targetIds:z.array(z.string().min(1)),authorOperatorId:z.string().min(1)}).strict()
+export const releaseDraftSchema=z.object({title:z.string().trim().max(300),body:z.string().trim().max(30000),releaseType:z.enum(['new','improved','fixed']),labelIds:z.array(z.string().min(1)).max(30).optional(),productIds:z.array(z.string().min(1)).max(30).optional(),tagIds:z.array(z.string().min(1)),publicationDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const parsed=new Date(value+'T00:00:00Z');return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value}),setupUrl:z.union([z.url().refine(v=>/^https?:\/\//.test(v)),z.literal('')]).optional(),targetIds:z.array(z.string().min(1)),notifySubscribers:z.boolean().optional(),authorOperatorId:z.string().min(1)}).strict()
 export type ReleaseDraft=z.infer<typeof releaseDraftSchema>
 export async function saveReleaseDraft(db:D1Database,input:ReleaseDraft,slug?:string,now=new Date().toISOString(),actorId?:string){
+ const targeted=input.targetIds.length>0
+ if(targeted&&!input.tagIds.length)throw new MutationError(400,'Select at least one private tag for a release with roadmap targets.')
+ const notifySubscribers=targeted?1:input.notifySubscribers===undefined?null:Number(input.notifySubscribers)
  const old=slug?await db.prepare('SELECT id,current_version_id AS versionId,state FROM releases WHERE slug=?').bind(slug).first<{id:string;versionId:string;state:string}>():null
  if(slug&&!old)throw new MutationError(404,'Release not found.')
  if(old?.state==='published')throw new MutationError(409,'Published wording is immutable.')
@@ -28,10 +31,10 @@ export async function saveReleaseDraft(db:D1Database,input:ReleaseDraft,slug?:st
     AND EXISTS(SELECT 1 FROM roadmap_request_mappings m WHERE m.roadmap_item_id=i.id AND m.approved_at IS NOT NULL AND m.withdrawn_at IS NULL)))`,[id,input.authorOperatorId,JSON.stringify(labels),JSON.stringify(products),JSON.stringify(input.tagIds),JSON.stringify(input.targetIds)]),
   ...(old?[]:[db.prepare("INSERT INTO releases(id,slug,state,current_version_id,author_operator_id,created_at,updated_at) VALUES (?,?,'draft',?,?,?,?)").bind(id,releaseSlug,versionId,input.authorOperatorId,now,now)]),
   db.prepare(`INSERT INTO release_versions(id,release_id,version_number,title,release_type,body,publication_date,setup_url,outcome_prompt,subject_tags_json,is_portal_current,created_at,updated_at)
-   VALUES (?,?,1,?,?,?,?,?,'Have you adopted this update?',?,0,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,release_type=excluded.release_type,body=excluded.body,publication_date=excluded.publication_date,setup_url=excluded.setup_url,subject_tags_json=excluded.subject_tags_json,updated_at=excluded.updated_at
-   WHERE EXISTS(SELECT 1 FROM releases WHERE id=excluded.release_id AND state='draft')`).bind(versionId,id,input.title,input.releaseType,input.body,input.publicationDate,input.setupUrl||null,JSON.stringify([...new Set(input.tagIds)]),now,now),
+   VALUES (?,?,1,?,?,?,?,?,?,?,0,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,release_type=excluded.release_type,body=excluded.body,publication_date=excluded.publication_date,setup_url=excluded.setup_url,outcome_prompt=excluded.outcome_prompt,subject_tags_json=excluded.subject_tags_json,updated_at=excluded.updated_at
+   WHERE EXISTS(SELECT 1 FROM releases WHERE id=excluded.release_id AND state='draft')`).bind(versionId,id,input.title,input.releaseType,input.body,input.publicationDate,input.setupUrl||null,targeted?'Have you adopted this update?':'',JSON.stringify([...new Set(input.tagIds)]),now,now),
   db.prepare("UPDATE release_versions SET public_labels_json=?,public_products_json=? WHERE id=? AND snapshot_sealed_at IS NULL").bind(JSON.stringify(labels),JSON.stringify(products),versionId),
-  db.prepare("UPDATE releases SET author_operator_id=?,updated_at=? WHERE id=? AND state='draft'").bind(input.authorOperatorId,now,id),
+  db.prepare("UPDATE releases SET author_operator_id=?,notify_subscribers=COALESCE(?,notify_subscribers),updated_at=? WHERE id=? AND state='draft'").bind(input.authorOperatorId,notifySubscribers,now,id),
   db.prepare("DELETE FROM release_draft_mappings WHERE release_id=? AND EXISTS(SELECT 1 FROM releases WHERE id=? AND state='draft')").bind(id,id),
   db.prepare("DELETE FROM release_targets WHERE release_id=? AND EXISTS(SELECT 1 FROM releases WHERE id=? AND state='draft')").bind(id,id),
   ...[...new Set(input.targetIds)].flatMap(item=>[
