@@ -396,7 +396,6 @@ export const releases = sqliteTable('releases', {
   currentVersionId: text('current_version_id'),
   authorOperatorId: text('author_operator_id').notNull().references(() => operators.id),
   publishedAt: text('published_at'),
-  notifySubscribers: integer('notify_subscribers', { mode: 'boolean' }).notNull().default(true),
   ...timestamps,
 })
 

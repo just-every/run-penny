@@ -72,4 +72,5 @@ export async function proveAnnouncementDelivery(
  expect(await capture.list()).toEqual(mail)
  expect(await rows('release_recipient_snapshots')).toEqual(sealed)
  expect((await rows('notification_outbox')).map(row=>row.id)).toEqual(queued.map(row=>row.id))
+ await json(await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH'))
 }

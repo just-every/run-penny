@@ -5534,7 +5534,7 @@
       "executable": false
     },
     "src/core/features/data/schema-inventory.json": {
-      "sha256": "1d5d16b11c2f2daece8714f2cf6272d2f0ef5fea3bfc0b165297f8a669a13cf5",
+      "sha256": "b7e2ed5ac5df2a3d19d495f0b26dce5c92af1ec3f7782c1db285d55c51bfc8f7",
       "executable": false
     },
     "src/core/features/data/ui/audit-copy-choices.tsx": {
@@ -7194,7 +7194,7 @@
       "executable": false
     },
     "src/core/features/releases/ui/release-history.tsx": {
-      "sha256": "f1546b20d6063d0464fa8048356b6b0fd752814943bd659921e023848f1e7a35",
+      "sha256": "6b7363eaae5c58063791c254a866eec89f00df9263597a6a6d9fa6e289cac9ce",
       "executable": false
     },
     "src/core/features/releases/ui/release-image-recovery.tsx": {
@@ -7986,7 +7986,7 @@
       "executable": false
     },
     "src/core/shared/schema.ts": {
-      "sha256": "25614609be513440d7a1b2db7889675180871f8e309ea3ea26fd5dfb2a9232bf",
+      "sha256": "7be30fbf5111e81df7dd9f3ddd507e6abe842d0121d2b4f6e9692ce19d65de54",
       "executable": false
     },
     "src/core/shared/tag-names.ts": {
@@ -8738,7 +8738,7 @@
       "executable": false
     },
     "tests/base/release-announcement-fixture.ts": {
-      "sha256": "4f151d4b6c9c2f8ed74428a35aa78f2bbe289b6cebc2e0a5934c319c23445e50",
+      "sha256": "2c973b51a5fd0d3b3aa7f1ae0e1cdc0f8104aa4ebec1082c8962736b3e2eca4d",
       "executable": false
     },
     "tests/base/release-custody.test.ts": {
@@ -8826,7 +8826,7 @@
       "executable": false
     },
     "tests/base/scheduled-publication-fixture.ts": {
-      "sha256": "8bb1407bed4ba98bcabfd109dc3c2803311721fcb80c616507a9cd8917961a78",
+      "sha256": "0bdac33b769f63738d70bf41c689a94f427b200ae4f7c796afd0288197e793ab",
       "executable": false
     },
     "tests/base/segments.test.ts": {
@@ -9050,7 +9050,7 @@
       "executable": false
     },
     "tests/browser/loopjourney-release.mjs": {
-      "sha256": "3dd2a4747edd175a5327fa185754aca623814601e756d7b254705abb568f7f2f",
+      "sha256": "a2a117f2688259182b69418a0ac3b7d10d652f746160c99504948c8ee6e8a7af",
       "executable": false
     },
     "tests/browser/merge-notices.mjs": {

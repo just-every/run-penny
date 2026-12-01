@@ -88,6 +88,7 @@ export async function proveScheduledPublications(g:Graph,instant:Date,clock:Cloc
  await reset();await applyD1Migrations(env.DB,inject('migrations'))
  const destination=await owner()
  await json(await call('/api/operator/data/import',saved,destination))
+ expect(await rows('releases')).toEqual([...saved.archive.tables.releases].sort((a,b)=>String(a.id).localeCompare(String(b.id))))
  expect((await rows('penny_publication_schedules')).sort((a,b)=>String(a.id).localeCompare(String(b.id)))).toEqual([...saved.archive.tables.penny_publication_schedules].sort((a,b)=>String(a.id).localeCompare(String(b.id))))
  clock.mockReturnValue(later.getTime()+7200000);await cron()
  expect((await rows('releases')).find(row=>row.id===pending.id)).toMatchObject({state:'draft'})
