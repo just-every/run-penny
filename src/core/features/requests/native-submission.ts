@@ -12,6 +12,8 @@ export interface Submission {categoryId?:string|null;title:string;description:st
 export async function submitNativeRequest(database:DatabaseConnection,identity:RequesterIdentity,input:Submission,defaultFrameOrigins:readonly string[]=[]):Promise<{slug:string;moderationState:string}> {
   const db=database.binding,now=new Date().toISOString()
   const context=input.widgetContext
+  // Keep host context in the evidence's private provenance field. Published
+  // wording, requester activity and the moderation copy use separate fields.
   const sourceLabel=context?['In-app feedback',context.pageUrl,context.metadata&&JSON.stringify(context.metadata,null,2)].filter(Boolean).join('\n'):null
   const captured=await redactCaptured(db,{...input,sourceLabel},['title','description','proposedSolution','impactStatement','sourceLabel']),fence=redactionFence(db,captured.revision)
   const {sourceLabel:privateSource,...redacted}=captured.input

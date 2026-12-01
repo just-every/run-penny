@@ -29,12 +29,13 @@ try{
    await explicitConsentBoard(runtime.origin,'feedback',cookie)
    context=await browser.newContext({viewport:{width,height:width===390?844:900}})
    const page=await context.newPage(),errors=[],external=[]
+   let signIns=0
    page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push({message:message.text(),resource:message.location().url?.split('?')[0]})})
-   page.on('request',request=>{if(![runtime.origin,hostOrigin].includes(new URL(request.url()).origin))external.push(new URL(request.url()).origin)})
+   page.on('request',request=>{const url=new URL(request.url());if(![runtime.origin,hostOrigin].includes(url.origin))external.push(url.origin);if(url.origin===hostOrigin&&url.pathname==='/identity')signIns++})
    assert.equal((await page.goto(hostOrigin)).status(),200)
    await page.getByLabel('Host password').fill(password);await page.getByRole('button',{name:'Sign in to host',exact:true}).click()
    const frame=page.frameLocator('iframe[data-penny]')
-   await frame.getByText('Signed in as Host customer',{exact:false}).waitFor()
+   await frame.getByRole('link',{name:'Signed in as Host customer',exact:true}).waitFor()
    await frame.getByLabel('Title',{exact:true}).fill('A host customer problem')
    await frame.getByLabel('Problem description',{exact:true}).fill('Original feedback from the signed host application.')
    await frame.locator('select[name=board]').selectOption('feedback')
@@ -59,7 +60,7 @@ try{
    assert.equal((await fetch(runtime.origin+'/app',{redirect:'manual'})).status,401)
    const operatorDocument=await fetch(runtime.origin+'/app',{redirect:'manual',headers:{Accept:'text/html'}});assert.equal(operatorDocument.status,302);assert.equal(operatorDocument.headers.get('Location'),'/signin')
    const signIn=await fetch(runtime.origin+'/signin');assert.equal(signIn.status,200);assert.ok(signIn.headers.get('Content-Security-Policy')?.includes("frame-ancestors 'self'"))
-   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(runtime.outbox.length,0)
+   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(runtime.outbox.length,0);assert.equal(signIns,1)
   }finally{await context?.close();host.closeAllConnections();await new Promise(done=>host.close(done));await runtime.close()}
  }
  await writeFile(join(output,'results.json'),JSON.stringify({clauses:['REQ-014','REQ-031','BASE-ACCESS-002'],checks,unexpectedErrors:0,externalRequests:0,providerCalls:0,teardown:'fulfilled'},null,2)+'\n')

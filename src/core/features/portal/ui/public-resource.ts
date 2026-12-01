@@ -26,6 +26,7 @@ class PublicResourceError extends Error {
 
 export function usePublicResource<T>(path: string): readonly [PublicResourceState<T>, () => void] {
   const matches = useMatches()
+  const widget = matches.some(match => match.routeId === '/portal/widget')
   const prefetched = matches.map((match) => (match.loaderData as Resources | undefined)?.[path]).find((resource) => resource !== undefined)
   const [attempt, setAttempt] = useState(0)
   const key = `${path}\u0000${attempt}`
@@ -36,7 +37,7 @@ export function usePublicResource<T>(path: string): readonly [PublicResourceStat
   useEffect(() => {
     if (attempt === 0 && prefetched) return
     const controller = new AbortController()
-    void resourceRequest(path, controller.signal)
+    void resourceRequest(path, controller.signal, widget ? 'omit' : 'same-origin')
       .then(async (response) => {
         if (!response.ok) throw new PublicResourceError(response.status)
         return await response.json() as T
@@ -50,7 +51,7 @@ export function usePublicResource<T>(path: string): readonly [PublicResourceStat
       })
 
     return () => controller.abort()
-  }, [key, path, attempt, prefetched])
+  }, [key, path, attempt, prefetched, widget])
 
   // One state object per snapshot: consumers key effects on it.
   const snapshot = useMemo<PublicResourceState<T> | null>(() => !prefetched ? null : prefetched.status === 200 ? { kind: 'ready', data: prefetched.data as T } : { kind: 'error', status: prefetched.status }, [prefetched])

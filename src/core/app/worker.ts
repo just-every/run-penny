@@ -37,6 +37,7 @@ export function createPennyApp(options: PennyAppOptions = {}) {
   app.get('/portal/feedback/', renderDocument)
   app.get('/portal/feedback/activity', renderDocument)
   app.get('/portal/feedback/new', renderDocument)
+  app.get('/portal/widget', renderDocument)
   app.get('/portal/verify', renderDocument)
   app.get('/portal/roadmap', renderDocument)
   app.get('/portal/roadmap/', renderDocument)

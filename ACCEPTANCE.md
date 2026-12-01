@@ -1982,8 +1982,8 @@ Core · target · **partial** · Cites BASE-PUBLIC-001
 2. The page URL appears only in private evidence.
 3. The documented CSP directives suffice.
 
-**Evidence.** `src/core/features/settings/frame-settings.ts`; `tests/browser/operator-completeness-security.mjs`
-**Gap.** Allow-listed iframe embedding of the portal (REQ-027) ships today. A browser test on a fixture host page at both widths: an identified user submits, votes and follows, and on an auto-publish board sees their post listed at once; the page URL appears only in private evidence; the documented CSP directives suffice; no third-party cookie is set.
+**Evidence.** `integrations/widget`; `docs/PORTAL.md`; `tests/browser/widget.mjs`; `tests/base/host-identity.test.ts`
+**Gap.** The source-installable launcher uses signed host identity and the native held workflow. Desktop and mobile fixture journeys cover search, submit, vote, comment and follow, the documented host CSP, and private page URL and metadata without requester cookies. Immediate listing on auto-publish boards still depends on REQ-033. Custom uploaded branding remains tracked in INT-008.
 
 #### WIDGET-002 — SSO identify
 
@@ -1995,8 +1995,8 @@ Core · target · **partial**
 1. Host-identity tests extended to JWT and to the widget origin: a valid token identifies the user and links the account with private attributes.
 2. Expired, future-dated and forged tokens are refused and change nothing.
 
-**Evidence.** `src/core/features/auth/host-identity.ts`; `tests/base/host-identity.test.ts`
-**Gap.** REQ-031 host identity ships for the portal today, by `postMessage` from an allow-listed parent frame only. Host-identity tests extended to JWT and to the widget origin: a valid token identifies the user and links the account with private attributes; expired, future-dated and forged tokens are refused and change nothing.
+**Evidence.** `src/core/features/auth/host-identity.ts`; `tests/base/host-identity.test.ts`; `tests/browser/widget.mjs`
+**Gap.** REQ-031 host identity works from the allow-listed parent frame for the portal and widget. JWT, additional identity attributes and standalone sign-in redirects remain unproved.
 
 #### WIDGET-003 — Changelog widget and announcements
 

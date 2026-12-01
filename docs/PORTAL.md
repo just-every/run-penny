@@ -140,3 +140,37 @@ Owner-enabled deterministic redaction also applies to new requester submission
 wording before its pending action, request, evidence and moderation copies are
 stored. Existing captured copies require the explicitly bounded reapplication
 work described in [data ownership](data-ownership.md); AI-008 remains partial.
+
+### In-app feedback launcher
+
+Add a **Feedback** button to your product so signed-in customers can search published requests, vote, comment, follow and submit without leaving the page. Penny holds new submissions and comments for review and applies the board's posting, commenting and subscription settings.
+
+1. Save your product's exact origin in **Feedback settings → Portal embedding**. Set the panel's accent and mark in **Feedback settings → Portal branding**.
+2. On your product server, expose a same-origin endpoint for signed-in customers that returns the existing [Penny host identity](HOST-IDENTITY.md) as `{ claims, signature }`. Resolve the current customer from your own session. Keep `PORTAL_IDENTITY_SECRET` on the server and use the exact Penny origin as the token audience. Penny verifies the signature for host sign-in. Provisioning a first-time host customer requires configured mail transport.
+3. From a Penny checkout, run `npm pack ./integrations/widget`. Install the resulting tarball in your product with `npm install /path/to/runeditrun-penny-widget-0.2.2.tgz`. Copy `widget.js` and `widget.css` from the package to the same directory under your product's static assets, for example `/assets/penny/`.
+4. Add `<script type="module" src="/feedback.js"></script>` to your product. Serve the following as `/feedback.js` on that same origin.
+
+```js
+import { mountPennyWidget } from '/assets/penny/widget.js'
+
+mountPennyWidget({
+  origin: 'https://feedback.example.com',
+  label: 'Product feedback',
+  identify: async (signal) => {
+    const response = await fetch('/feedback/identity', { signal, cache: 'no-store' })
+    if (!response.ok) throw new Error('Feedback sign-in is unavailable.')
+    return response.json()
+  },
+  metadata: { area: 'billing' },
+})
+```
+
+The installable package also exports `mountPennyWidget` for bundlers that serve the stylesheet referenced by its module URL as a browser asset. Place the launcher in a specific element with `container`. Set `--penny-widget-accent` and `--penny-widget-ink` in your host stylesheet to match your product's colors. The panel uses the Penny installation's accent.
+
+Add the following to the host page's Content Security Policy, merging these sources with its existing directives. Keep the host JS and CSS on the host origin.
+
+```text
+script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://feedback.example.com
+```
+
+The launcher waits until a customer opens it to load Penny and request identity. It uses no requester cookie or saved browser session. Penny stores the host-page URL sampled when the panel opens and any supplied metadata only as private evidence on submission. Operators can read it under **Host context** in the feedback inbox. The URL can contain query parameters and fragments. Keep credentials out of page URLs and metadata. Penny accepts HTTP(S) URLs up to 2,048 characters and a JSON metadata object up to 4,096 UTF-8 bytes.
