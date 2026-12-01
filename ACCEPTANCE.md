@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 111 | 68 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 127 | 75 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -1995,8 +1995,8 @@ Core · target · **partial**
 1. Host-identity tests extended to JWT and to the widget origin: a valid token identifies the user and links the account with private attributes.
 2. Expired, future-dated and forged tokens are refused and change nothing.
 
-**Evidence.** `src/core/features/auth/host-identity.ts`; `tests/base/host-identity.test.ts`
-**Gap.** REQ-031 host identity ships for the portal today, by `postMessage` from an allow-listed parent frame only. Host-identity tests extended to JWT and to the widget origin: a valid token identifies the user and links the account with private attributes; expired, future-dated and forged tokens are refused and change nothing.
+**Evidence.** `src/core/features/auth/host-identity.ts`; `tests/base/host-identity.test.ts`; `tests/browser/company-signin.mjs`
+**Gap.** REQ-031 host identity supports an allow-listed parent frame and the standalone portal's optional company sign-in. JWT and widget-origin identify still need their own implementation and tests.
 
 #### WIDGET-003 — Changelog widget and announcements
 
@@ -2072,7 +2072,7 @@ Core · target · **missing**
 
 #### WIDGET-008 — SSO sign-in redirect
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** As Canny's SSO redirect does, the owner sets a login URL on their own site (an `https` URL) in settings, beside WIDGET-002's signing key, and the portal signs visitors in through the owner's product. An unidentified visitor to any page of an SSO-required portal (WIDGET-006), or a visitor on any portal who chooses "Sign in with <company name>" (offered beside REQ-023 and REQ-039 when a login URL is set), is answered with a 302 to the login URL carrying a `redirect` parameter: Penny's callback path on the portal's own origin with a `state` value.
 
@@ -2082,12 +2082,12 @@ Core · target · **missing**
 3. With SSO required and no token, the response for the request page carries no request content.
 4. No redirect leaves the portal's origin except to the configured login URL.
 
-**Evidence.** None.
-**Gap.** Today host identity reaches the portal only by `postMessage` from an allow-listed parent frame (`src/core/features/auth/ui/host-identity-bridge.tsx`); there is no login URL, redirect or state. At both widths against a fixture host: a signed-out visitor to `/portal/feedback/<request>` on an SSO-required portal is redirected to the login URL; with SSO required and no token the request page response carries no request content.
+**Evidence.** `src/core/features/auth/company-signin-routes.ts`; `tests/browser/company-signin.mjs`
+**Gap.** The owner can configure an HTTPS login URL and visitors can explicitly sign in with the company. At both widths, the fixture follows the configured login redirect, refuses expired or replayed state and replaces an off-origin return with the board home. Automatic redirects and suppression of request content on an SSO-required portal still depend on WIDGET-006.
 
 #### WIDGET-009 — SSO return and refusals
 
-Core · target · **missing** · From WIDGET-008
+Core · target · **partial** · From WIDGET-008
 
 **Requirement.** The owner's server authenticates the user in its own product and sends the browser to the callback with a WIDGET-002 token in the URL fragment or a form POST, never the query string, so the token reaches no request log. The callback verifies the token's signature and REQ-014's expiry and the state's signature, expiry and single use; consumes the state; establishes REQ-023's browser-local session for the identified requester (no cookie), linking the account and private attributes as WIDGET-002 does; removes the token from the address bar and history; applies any action held before sign-in (REQ-023); and lands the visitor on the page they asked for. A visitor already signed in to the owner's product passes through with no prompt.
 
@@ -2097,8 +2097,8 @@ Core · target · **missing** · From WIDGET-008
 3. An expired token, a forged token, a reused state, a tampered return path and a return path on another origin are each refused with a page that offers to try again, and change nothing.
 4. A refusal reveals no identity match (REQ-014).
 
-**Evidence.** None.
-**Gap.** There is no login URL, callback or state today. At both widths against a fixture host: the visitor returns with a valid token and lands on the request identified, with no cookie and no token left in the address bar; a vote chosen before sign-in is applied once after return; an expired token, a forged token, a reused state, a tampered return path and a return path on another origin are each refused and change nothing.
+**Evidence.** `src/core/features/auth/company-signin-routes.ts`; `tests/browser/company-signin.mjs`
+**Gap.** A fixture host returns a signed fragment assertion and the requester lands on the original request with a browser-local session and the held vote applied once. The portal scrubs the assertion and refuses forged or expired assertions and used state. The host's existing-session pass-through and wider refusal coverage still need proof.
 
 #### WIDGET-010 — Links from email into the owner's product
 

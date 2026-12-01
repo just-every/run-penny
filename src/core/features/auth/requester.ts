@@ -81,13 +81,17 @@ export async function existingVerifiedHostIdentity(runtime: PennyRuntime, reques
   if (!claims || !signature) return null
   try {
     const verified = await verifyHostClaims(runtime, claims, signature)
-    return await runtime.database.binding.prepare(`SELECT r.id AS requesterId,r.display_name AS displayName,a.id AS addressId,a.email AS verifiedEmail,a.verified_at AS verifiedAt,
+    return await verifiedHostAddress(runtime,verified.email)
+  }
+  catch (error) { if (error instanceof RequesterIdentityError || (error instanceof NativeError && error.status===401)) return null; throw error }
+}
+
+export async function verifiedHostAddress(runtime:PennyRuntime,email:string):Promise<ExistingHostIdentity|null>{
+  return runtime.database.binding.prepare(`SELECT r.id AS requesterId,r.display_name AS displayName,a.id AS addressId,a.email AS verifiedEmail,a.verified_at AS verifiedAt,
       (SELECT count(*) FROM native_requester_sessions WHERE address_id=a.id) AS verificationSessions
       FROM requester_addresses a JOIN requesters r ON r.id=a.requester_id
       WHERE a.email=? AND a.verified_at IS NOT NULL
-        AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=r.id)`).bind(verified.email).first<ExistingHostIdentity>()
-  }
-  catch (error) { if (error instanceof RequesterIdentityError || (error instanceof NativeError && error.status===401)) return null; throw error }
+        AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=r.id)`).bind(email).first<ExistingHostIdentity>()
 }
 
 function requesterBearerToken(value: string | null): string | null {

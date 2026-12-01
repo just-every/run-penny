@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent and survey upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008 WIDGET-008] populated previous-head data and originals survive additive upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -115,10 +115,18 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0114'))
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ const companyPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const companyPreviousSnapshot=async()=> (await env.DB.batch(companyPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const companyPreviousRows=await companyPreviousSnapshot()
  await applyD1Migrations(env.DB,migrations)
+ expect(await companyPreviousSnapshot()).toEqual(companyPreviousRows)
+ expect(await env.DB.prepare('SELECT login_url FROM penny_requester_company_signin').first()).toBeNull()
+ expect(await env.DB.prepare('SELECT count(*) AS n FROM penny_requester_company_states').first('n')).toBe(0)
+ await applyD1Migrations(env.DB,migrations)
+ expect(await companyPreviousSnapshot()).toEqual(companyPreviousRows)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

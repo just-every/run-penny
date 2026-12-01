@@ -3,6 +3,7 @@ import {HelpScoutSettings} from '../../helpscout/settings-ui'
 import {DiscordSettings} from '../../discord/settings-ui'
 import {RedactionSettings} from '../../redaction/settings-ui'
 import {RequesterOAuthSettings} from '../../auth/ui/requester-oauth-settings'
+import {CompanySignInSettings} from '../../auth/ui/company-signin-settings'
 import {ModelSettings} from '../../ai/ui/model-settings'
 import {AgingSettings} from '../../triage/aging-settings'
 import {BoardOwnerSettings} from '../../ownership/ui/board-owner-settings'
@@ -48,6 +49,7 @@ export function BoardSettings() {
         <OperatorSettings />
         <ModelSettings />
         <RequesterOAuthSettings />
+        <CompanySignInSettings />
         <RedactionSettings />
         <TestCustomers />
         <DeliveryReview />

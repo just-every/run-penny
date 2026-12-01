@@ -494,6 +494,8 @@
       "/api/public/identity/email",
       "/api/public/identity/email/verify",
       "/api/public/identity/session",
+      "/api/public/identity/company",
+      "/api/public/identity/company/",
       "/api/portal/oauth/",
       "/auth/confirm",
       "/auth/bootstrap",

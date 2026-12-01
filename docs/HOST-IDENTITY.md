@@ -61,3 +61,26 @@ In your real application, reuse your existing authenticated server user in
 Hosts upgrading from the earlier audience-free format must add `aud` before
 enabling this version. Claims and votes never imply email permission. Follow
 and email-update choices continue to require an explicit user action.
+
+## Standalone portal sign-in
+
+Apply migration 0114 and configure the shared `PORTAL_IDENTITY_SECRET`. In
+**Feedback settings → Requester company sign-in**, save your product's HTTPS
+login URL. If you restore a product archive into another installation, configure
+its signing key and login URL there. Clearing the URL disables the portal action
+and cancels outstanding sign-ins.
+
+Penny adds a `redirect` query parameter to your login URL. Your login handler
+should parse it and require the exact configured Penny origin, the path
+`/portal/verify` and a `companyState` query parameter before authenticating or
+redirecting. After authenticating the customer in your product, pass that
+`companyState` value as the `state` option to `signRequester`. Put the returned
+`claims` and `signature` into the callback URL fragment using
+`new URLSearchParams({ claims, signature })`, and send the same browser tab to
+that URL. Keep the assertion in the fragment to keep it out of request logs.
+
+The initiating tab has ten minutes to finish. Penny consumes the matching state
+once, creates a browser-local requester session, and returns to the feedback
+page. The destination is held by Penny. The host supplies the signed identity and
+reuses the callback URL Penny provided. Portal embedding continues to use its
+own allowlist and message handshake.

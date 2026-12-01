@@ -10,6 +10,8 @@ import {registerBulkRoutes} from '@/core/features/triage/bulk-routes'
 import {registerRedactionRoutes} from '../features/redaction/routes'
 import {registerOAuthSettings} from '../features/auth/oauth-settings'
 import {registerOAuthRoutes} from '../features/auth/oauth-routes'
+import {registerCompanySignInRoutes} from '../features/auth/company-signin-routes'
+import {registerCompanySignInSettings} from '../features/auth/company-signin-settings'
 import {registerEmailCaptureSettings} from '../features/evidence/email-settings'
 import {registerAiRoutes} from '@/core/features/ai/routes'
 import {registerPlanningRoutes} from '@/core/features/planning/routes'
@@ -103,6 +105,10 @@ export function createPennyApi(options: PennyAppOptions = {}) {
     }
     if (!validPathParameters(context)) return context.json({ error: 'validation_failed' }, 400)
     if (context.req.path.startsWith('/api/auth/') || context.req.path.startsWith('/api/public/identity/')) context.header('Cache-Control', 'no-store')
+    if (context.req.path === '/portal/verify' && context.req.query('companyState') !== undefined) {
+      context.header('Cache-Control', 'no-store')
+      context.header('Referrer-Policy', 'no-referrer')
+    }
     await next()
     if (context.res.ok && publishesNotification(context.req.method, context.req.path)) {
       try { await queueNotificationWork(context.get('runtime')) } catch (error) {
@@ -133,6 +139,8 @@ export function createPennyApi(options: PennyAppOptions = {}) {
   registerRedactionRoutes(app)
   registerOAuthSettings(app)
   registerOAuthRoutes(app)
+  registerCompanySignInSettings(app)
+  registerCompanySignInRoutes(app)
   registerEmailCaptureSettings(app)
   registerMailIdentityRoutes(app)
   registerWorkspaceClockRoutes(app)

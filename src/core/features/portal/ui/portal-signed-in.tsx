@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
+import { CompanySignIn } from '@/core/features/auth/ui/company-signin'
 import { hostRequesterName } from '@/core/features/auth/host-client'
 import { requesterStorageKey } from '@/core/features/auth/client-mutations'
 
@@ -26,6 +27,10 @@ function useVerifiedCustomer(): string | null {
 
 export function PortalSignedIn({ className }: { readonly className: string }) {
   const name = useVerifiedCustomer()
-  if (!name) return <Link to="/signin" className={className}>Sign in</Link>
+  const pathname = useLocation({ select: location => location.pathname })
+  if (!name) return <>
+    {pathname === '/portal/feedback/new' || pathname === '/portal/verify' ? null : <CompanySignIn className={className} />}
+    <Link to="/signin" className={className}>Sign in</Link>
+  </>
   return <Link to="/portal/feedback/activity" className={`${className} max-w-full gap-1 break-words`}><span className="text-penny-muted">Signed in as</span> <span className="font-semibold text-penny-ink">{name}</span></Link>
 }

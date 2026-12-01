@@ -3092,6 +3092,22 @@
       "count"
     ]
   },
+  "penny_requester_company_signin": {
+    "classification": "installation",
+    "columns": [
+      "singleton",
+      "login_url"
+    ]
+  },
+  "penny_requester_company_states": {
+    "classification": "installation",
+    "columns": [
+      "state_hash",
+      "challenge",
+      "return_path",
+      "expires_at"
+    ]
+  },
   "penny_requester_oauth": {
     "classification": "product",
     "columns": [

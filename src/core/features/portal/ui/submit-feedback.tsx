@@ -1,4 +1,5 @@
 import {SocialSignIn} from '../../auth/ui/social-signin'
+import {CompanySignIn} from '../../auth/ui/company-signin'
 import {pendingRequesterToken} from '../../auth/requester-pending'
 import {hostRequesterName} from '@/core/features/auth/host-client'
 import { RequestSuggestions } from './request-suggestions'
@@ -49,6 +50,7 @@ export function SubmitFeedbackPage({content}:{readonly content:PublicPortalConte
         <form className="mt-5 space-y-5" onSubmit={async event=>{event.preventDefault();const data=new FormData(event.currentTarget);setBusy(true);try{await postJson('/api/public/identity/email',{email:data.get('email'),displayName:data.get('displayName'),pendingToken:pendingRequesterToken()});setMessage('Check your email for a verification link; it expires after 30 minutes.')}catch(error){setMessage(error instanceof Error?error.message:'Verification failed.')}finally{setBusy(false)}}}>
           <label className={fieldLabelClass}>Display name<input name="displayName" className={fieldClass} required maxLength={160}/></label><label className={fieldLabelClass}>Email<input name="email" type="email" autoComplete="email" className={fieldClass} required maxLength={254}/></label><button className={buttonClass} disabled={!ready||busy}>{busy?'Requesting…':'Send verification link'}</button>
         </form>}<SocialSignIn/></>}
+      {!identity ? <CompanySignIn className={buttonClass} groupClass="mt-5 block" /> : null}
       <p role="status" className="mt-4 text-sm leading-6 text-penny-ink">{message}</p>
     </PublicCard><Link to="/" className={`${textLinkClass} mt-6 inline-flex min-h-11 items-center`}>Browse published feedback</Link>
   </div></PublicPortalLayout>

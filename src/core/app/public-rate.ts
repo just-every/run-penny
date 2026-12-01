@@ -12,7 +12,7 @@ export const publicWriteRatePolicy={...publicRatePolicy,scope:'public_entry_writ
 export const publicAssetRatePolicy={...publicRatePolicy,scope:'public_entry_asset',allowance:manifest.limits.publicAssetRequestsPerMinutePerIp} as const
 // Every public document fetches its branding and frame policy once; charging
 // them to page reads would make 120 reads 40 page views. They keep their own bound.
-export const publicChromePaths=new Set(['/api/public/branding','/api/public/identity/host/frames'])
+export const publicChromePaths=new Set(['/api/public/branding','/api/public/identity/host/frames','/api/public/identity/company'])
 export const publicChromeRatePolicy={...publicRatePolicy,scope:'public_entry_chrome',allowance:manifest.limits.publicChromeRequestsPerMinutePerIp} as const
 const mailEventRatePolicy={...publicRatePolicy,scope:'public_entry_mail',allowance:manifest.limits.mailEventsPerMinutePerIp} as const
 const admitted=new WeakSet<Request>()

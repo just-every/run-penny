@@ -11,17 +11,20 @@ export interface HostClaim {
   email: string; displayName: string; aud: string; issuedAt: string; claimHash: string; accountId?: string; accountName?: string
   revenueCents?: number; renewalDate?: string; health?: string
 }
+interface HostSignIn { stateHash:string; sessionHash:string }
 
 /** Called only after signature, schema and freshness verification. */
-export async function verifyHostRequester(runtime: PennyRuntime, claim: HostClaim, existing?: ExistingHostIdentity): Promise<VerifiedRequester> {
+export async function verifyHostRequester(runtime: PennyRuntime, claim: HostClaim, existing?: ExistingHostIdentity, signIn?: HostSignIn): Promise<VerifiedRequester> {
   const db = runtime.database.binding, now = new Date().toISOString()
   const blocked = await db.prepare('SELECT r.blocked_at AS blocked FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=?').bind(claim.email).first<{blocked:string|null}>()
   if (blocked?.blocked) throw new NativeError('requester_blocked', 403)
   const emailHash=await hostEmailHash(claim.email),guardId=createUlid()
   const gate=`NOT EXISTS(SELECT 1 FROM host_identity_tombstones WHERE email_hash=?)
     AND NOT EXISTS(SELECT 1 FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=? AND (r.blocked_at IS NOT NULL OR EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=r.id)))
-    AND NOT EXISTS(SELECT 1 FROM host_identity_claims WHERE email_hash=? AND (issued_at>? OR (issued_at=? AND claim_hash!=?)))`
+    AND NOT EXISTS(SELECT 1 FROM host_identity_claims WHERE email_hash=? AND (issued_at>? OR (issued_at=? AND claim_hash!=?)))
+    ${signIn?"AND EXISTS(SELECT 1 FROM penny_requester_company_states WHERE state_hash=? AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))":''}`
   const gateValues=[emailHash,claim.email,emailHash,claim.issuedAt,claim.issuedAt,claim.claimHash]
+  if(signIn)gateValues.push(signIn.stateHash)
   const admitted=()=>db.prepare(`INSERT INTO requester_write_guards(id,permitted) VALUES(?,CASE WHEN ${gate} THEN 1 ELSE 0 END)`).bind(guardId,...gateValues)
   const requesterId = createUlid(), accountId = createUlid()
   // Existing-only admission never executes requester/address provisioning. The
@@ -40,6 +43,11 @@ export async function verifyHostRequester(runtime: PennyRuntime, claim: HostClai
   statements.push(db.prepare(`INSERT INTO host_identity_claims(email_hash,requester_id,issued_at,claim_hash) SELECT ?,requester_id,?,? FROM requester_addresses WHERE email=?
     ON CONFLICT(email_hash) DO UPDATE SET requester_id=excluded.requester_id,issued_at=excluded.issued_at,claim_hash=excluded.claim_hash`).bind(emailHash,claim.issuedAt,claim.claimHash,claim.email),
     db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guardId),admitted(),db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guardId))
+  if(signIn)statements.push(
+    db.prepare(`INSERT INTO native_requester_sessions(id,requester_id,address_id,token_hash,expires_at,last_used_at,created_at,updated_at)
+      SELECT ?,requester_id,id,?,?,?,?,? FROM requester_addresses WHERE email=?`).bind(createUlid(),signIn.sessionHash,new Date(Date.parse(now)+30*86400000).toISOString(),now,now,now,claim.email),
+    db.prepare('DELETE FROM penny_requester_company_states WHERE state_hash=?').bind(signIn.stateHash),
+  )
   if (existing) {
     if (existing.verifiedEmail !== claim.email) throw new NativeError('mail_unavailable', 503)
     try { await requesterWrite(runtime.database, existing, statements) }
