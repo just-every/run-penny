@@ -55,9 +55,10 @@ await moderationJourney('response-resolution-report', async ({ runtime, origin, 
   const item = 'report-roadmap-item'
   await db.prepare(`INSERT INTO roadmap_items(id,slug,title,summary,status,created_at,updated_at)
     VALUES(?,?,?,?,'planned',?,?)`).bind(item, item, 'Finance roadmap improvement', 'Improve finance workflows.', shipped.created, shipped.created).run()
-  await json(`/api/operator/roadmap/${item}/approve`, {
-    publicTitle: 'Finance roadmap improvement', publicSummary: 'Improve finance workflows.', boardSlug: 'finance', requestIds: [shipped.id],
+  const approve = (...requestIds) => json(`/api/operator/roadmap/${item}/approve`, {
+    publicTitle: 'Finance roadmap improvement', publicSummary: 'Improve finance workflows.', boardSlug: 'finance', requestIds,
   }, operator)
+  await approve(shipped.id)
   const move = status => json(`/api/operator/roadmap/${item}/move`, { status, reason: 'Finance roadmap progress.', idempotencyKey: crypto.randomUUID() }, operator)
   const progress = await move('in_progress')
   await json(`/api/operator/roadmap-updates/${progress.transitionId}/publish`, {}, operator)
@@ -126,6 +127,30 @@ await moderationJourney('response-resolution-report', async ({ runtime, origin, 
   await page.goto(origin + dashboard + '?from=2026-10-04&to=2026-10-04')
   assert.equal(await page.getByText('No data', { exact: true }).count(), 4)
   await page.getByText('0 requests created in this date range', { exact: true }).waitFor()
+
+  const mapped = await request('Finance feedback mapped after delivery', '2026-10-04T09:00:00.000Z')
+  const mappedDates = '?from=2026-10-04&to=2026-10-04'
+  await approve(shipped.id, mapped.id)
+  await db.prepare('UPDATE roadmap_request_mappings SET approved_at=? WHERE request_id=?').bind(at(mapped, 6), mapped.id).run()
+  assert.equal((await json(`/api/public/requests/${mapped.slug}`)).status, 'shipped')
+  const firstResolution = { count: 1, medianSeconds: 6, p90Seconds: 6 }
+  assert.deepEqual((await json(api + mappedDates, undefined, operator)).resolution, firstResolution)
+
+  // Reopening and replacing the mapping leaves the original approval in history.
+  const reopen = await move('in_progress')
+  await db.prepare('UPDATE roadmap_transitions SET created_at=? WHERE id=?').bind(at(mapped, 12), reopen.transitionId).run()
+  assert.equal((await json(`/api/public/requests/${mapped.slug}`)).status, 'in_progress')
+  assert.deepEqual((await json(api + mappedDates, undefined, operator)).resolution, firstResolution)
+  await approve(shipped.id, mapped.id)
+  assert.equal((await json(`/api/public/requests/${mapped.slug}`)).status, 'in_progress')
+  const mappedReport = await json(api + mappedDates, undefined, operator)
+  assert.deepEqual(mappedReport.resolution, firstResolution)
+  assert.deepEqual(mappedReport.response, { count: 0, medianSeconds: null, p90Seconds: null })
+  const mappedCsv = await send(api + '.csv' + mappedDates, undefined, operator)
+  assert.ok((await mappedCsv.text()).endsWith('"2026-10-04","2026-10-04","resolution","1","1","6","6"\r\n'))
+  await page.goto(origin + dashboard + mappedDates)
+  assert.deepEqual(await page.getByRole('region', { name: 'Time to resolution' }).locator('dd').allTextContents(), ['6 seconds', '6 seconds'])
+
   await send('/api/auth/sign-out', {}, operator, 'POST', 204)
   for (const path of [api, api + '.csv']) await send(path + dates, undefined, operator, 'GET', 401)
 })

@@ -429,8 +429,26 @@ embedded quotes are doubled, rows use CRLF, and potentially active spreadsheet
 formulas receive a leading apostrophe. These reports contain private board names
 and are never part of public request projections.
 
-This bounded count and export slice does not complete MEAS-004. Dashboards,
-votes, account and segment and theme dimensions, top requests, rising themes,
-response and resolution percentiles with snooze exclusion, original-thread
-response timing, and scheduled email and Slack delivery remain open. Existing
-provider and release holds remain unchanged.
+## Native response and resolution report
+
+Open **Reports → Response and resolution** in the operator app. The report
+defaults to the last 30 UTC calendar days, including today. Both dates are
+inclusive. They filter request creation, so responses and resolutions after
+the end date count. The dashboard and CSV show how many requests were measured,
+the median and the nearest-rank 90th percentile. Requests without a qualifying
+event contribute to the cohort count only. The report uses retained records
+and excludes merged and withdrawn requests and inactive requester identities.
+
+The first public operator comment or published status update supplies the
+response time for a public request. Resolution measures the first Shipped or
+Declined event, including the approval of a mapping to an already shipped
+roadmap item. A later reversal or replacement mapping retains the first
+resolution where the underlying records are retained. The JSON and CSV routes
+at `/api/operator/reports/response-resolution` and its `.csv` counterpart
+require a current native operator session. Omit both dates for the default or
+provide `from` and `to` as `YYYY-MM-DD` for a range of up to 366 days. CSV uses
+seconds and leaves percentile cells blank when the metric has no samples.
+
+MEAS-004 remains partial. Inbox timing and snooze exclusion, original-thread
+replies, wider volume dimensions and rankings, theme trends, the other
+dashboards and scheduled email and Slack delivery remain open.

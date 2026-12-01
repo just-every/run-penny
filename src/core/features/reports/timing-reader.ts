@@ -13,6 +13,8 @@ export type TimingReport = {
 // Keep event selection and ranking inside the guarded database read. Each
 // request contributes at most one sample to each metric. Materialization also
 // keeps SQLite from flattening the event sources past D1's compound SELECT limit.
+// An approval can expose an already shipped item. Read its status at approval
+// from transitions so reopening or replacing the mapping keeps that resolution.
 const sql = `WITH cohort AS MATERIALIZED (
   SELECT r.id, unixepoch(r.created_at,'subsec') AS created, (${publicRequestPredicate}) AS is_public
   FROM requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
@@ -31,13 +33,33 @@ const sql = `WITH cohort AS MATERIALIZED (
   SELECT c.id, v.published_at
   FROM cohort c JOIN roadmap_update_histories h ON h.request_id=c.id JOIN roadmap_update_versions v ON v.id=h.version_id
   WHERE c.is_public AND v.published_at IS NOT NULL
+), mapping_approvals AS MATERIALIZED (
+  SELECT c.id, m.roadmap_item_id, m.approved_at
+  FROM cohort c JOIN roadmap_request_mappings m ON m.request_id=c.id WHERE m.approved_at IS NOT NULL
+  UNION ALL
+  SELECT c.id, h.roadmap_item_id, h.approved_at
+  FROM cohort c JOIN roadmap_mapping_history h ON h.request_id=c.id WHERE h.approved_at IS NOT NULL
+), shipped_on_approval AS (
+  SELECT a.id, a.approved_at AS event_at
+  FROM mapping_approvals a JOIN roadmap_items i ON i.id=a.roadmap_item_id
+  WHERE COALESCE(
+    (SELECT t.to_status FROM roadmap_transitions t
+     WHERE t.roadmap_item_id=i.id AND t.kind='status' AND julianday(t.created_at)<=julianday(a.approved_at)
+     ORDER BY julianday(t.created_at) DESC,t.id DESC LIMIT 1),
+    (SELECT COALESCE(t.from_status,'') FROM roadmap_transitions t
+     WHERE t.roadmap_item_id=i.id AND t.kind='status' AND julianday(t.created_at)>julianday(a.approved_at)
+     ORDER BY julianday(t.created_at),t.id LIMIT 1),
+    i.status
+  )='shipped'
 ), resolutions AS MATERIALIZED (
   SELECT id, event_at FROM direct_updates WHERE public_status IN ('shipped','declined')
   UNION ALL
   SELECT c.id, t.created_at
   FROM cohort c JOIN roadmap_update_targets a ON a.request_id=c.id
   JOIN roadmap_update_versions v ON v.id=a.version_id JOIN roadmap_transitions t ON t.id=v.transition_id
-  WHERE t.to_status='shipped' AND t.from_status<>'shipped'
+  WHERE t.to_status='shipped' AND t.from_status IS NOT 'shipped'
+  UNION ALL
+  SELECT id, event_at FROM shipped_on_approval
   UNION ALL
   SELECT c.id, s.changed_at
   FROM cohort c JOIN penny_request_status s ON s.request_id=c.id WHERE s.status IN ('shipped','declined')
