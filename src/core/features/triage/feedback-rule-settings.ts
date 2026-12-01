@@ -1,4 +1,4 @@
-import { audit } from '../decisions/write-support'
+import { createUlid } from '@/core/shared/ulid'
 import { NativeError } from '../auth/native-tokens'
 import { ownershipCatalog } from '../ownership/repository'
 import { availableRoutingTargets, routingMatches } from './feedback-routing'
@@ -36,7 +36,7 @@ export async function feedbackRuleSettings(db: D1Database): Promise<FeedbackRule
  }
 }
 
-export async function previewFeedbackRules(db: D1Database, rules: FeedbackRule[]): Promise<FeedbackRulePreview> {
+export async function previewFeedbackRules(db: D1Database, rules: FeedbackRule[]): Promise<Omit<FeedbackRulePreview, 'previewReceipt'>> {
  const value = JSON.stringify(rules)
  const [invalid, results] = await db.batch([
   db.prepare(`WITH ${incomingRules} SELECT 1 FROM rules rule WHERE NOT (${availableRoutingTargets}) LIMIT 1`).bind(value),
@@ -50,19 +50,19 @@ export async function previewFeedbackRules(db: D1Database, rules: FeedbackRule[]
    LEFT JOIN requests p ON p.id=(SELECT k.request_id FROM request_submission_keys k
     WHERE k.evidence_id=r.id AND r.source_type='portal_request' AND c.evidence_id IS NULL LIMIT 1)
   ),${routingMatches}
-  SELECT (SELECT count(*) FROM recent) AS scanned,COALESCE((
+  SELECT (SELECT count(*) FROM recent) AS scanned,(SELECT count(*) FROM matched) AS totalMatches,COALESCE((
    SELECT json_group_array(json_object('evidenceId',id,'sourceType',source_type,'boardName',board_name,
     'excerpt',substr(wording,1,160),'position',position))
    FROM (SELECT matched.*,b.name AS board_name FROM matched JOIN recent USING(id)
-    LEFT JOIN boards b ON b.id=matched.board_id ORDER BY recent.created_at DESC,matched.id DESC,position LIMIT 50)
+    LEFT JOIN boards b ON b.id=matched.board_id ORDER BY recent.created_at DESC,matched.id DESC,position LIMIT ${feedbackPreviewLimit})
   ),'[]') AS matches`).bind(value),
  ])
  if (invalid.results.length) throw unavailableTarget()
- const row = results.results[0] as { scanned: number; matches: string }
- return { scanned:row.scanned, matches:JSON.parse(row.matches) }
+ const row = results.results[0] as { scanned: number; totalMatches: number; matches: string }
+ return { scanned:row.scanned, totalMatches:row.totalMatches, matches:JSON.parse(row.matches) }
 }
 
-export async function saveFeedbackRules(db: D1Database, rules: FeedbackRule[], actor: string) {
+export async function saveFeedbackRules(db: D1Database, rules: FeedbackRule[], actor: { email: string; displayName: string }) {
  const now = new Date().toISOString()
  try {
   await db.batch([
@@ -71,7 +71,11 @@ export async function saveFeedbackRules(db: D1Database, rules: FeedbackRule[], a
     INSERT INTO penny_feedback_rules(${ruleColumns})
     SELECT CASE WHEN ${availableRoutingTargets} THEN position ELSE 0 END,source_type,board_id,keyword,owner_id,tag_id
     FROM rules rule`).bind(JSON.stringify(rules)),
-   audit(db,actor,'workspace','1','triage.rules_saved',now,{ count:rules.length }),
+   db.prepare(`INSERT INTO operators(id,email,display_name,created_at,updated_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(email) DO NOTHING`).bind(createUlid(),actor.email,actor.displayName,now,now),
+   db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at)
+    SELECT ?,'operator',id,'triage.rules_saved','workspace','1',json_object('count',?),?,?,?
+    FROM operators WHERE email=?`).bind(createUlid(),rules.length,now,now,now,actor.email),
   ])
  } catch (error) {
   if (String(error).includes('penny_feedback_rule_targets')) throw unavailableTarget()

@@ -49,12 +49,12 @@ function RuleForm({ settings }: {settings:EditableSettings}) {
   }
   setBusy(true)
   try {
-   if (save) {
-    await operatorMutation(path,{ rules },'PUT')
+   if (save && preview) {
+    await operatorMutation(path,{ rules,previewReceipt:preview.previewReceipt },'PUT')
     setDirty(false)
     setMessage('Routing rules saved.')
    } else {
-    setPreview(await operatorMutation(`${path}/preview`,{ rules }))
+    setPreview(await operatorMutation(`${path}/preview`,{ rules }) as FeedbackRulePreview)
    }
   } catch (error) {
    setMessage(error instanceof Error ? error.message : 'Could not update routing rules.')
@@ -119,12 +119,17 @@ function RuleForm({ settings }: {settings:EditableSettings}) {
   </div>
   <p role="status" className={`text-sm empty:hidden ${failed ? 'text-penny-danger' : 'text-penny-ink'}`}>{message}</p>
   {preview && <section aria-label="Routing preview" className={`${insetPanelClass} space-y-2 p-4`}>
-   <p role="status" className="text-sm">{preview.matches.length ? `Showing ${preview.matches.length} matching actions.` : 'No matching actions.'} Checked {preview.scanned} unreviewed items from the latest {feedbackPreviewLimit}.</p>
-   {preview.matches.length > 0 && <ul className="space-y-2 text-sm">{preview.matches.map(match =>
-    <li className="break-words" key={`${match.evidenceId}-${match.position}`}>
+   <p role="status" className="text-sm">{preview.totalMatches ? `Showing ${preview.matches.length} of ${preview.totalMatches} matching actions.` : 'No matching actions.'} Checked {preview.scanned} unreviewed items (up to {feedbackPreviewLimit}).</p>
+   {preview.matches.length > 0 && <ul className="space-y-2 text-sm">{preview.matches.map(match => {
+    const action = draft[match.position - 1].rule.action
+    const label = action.kind === 'owner'
+     ? `Assign owner: ${settings.operators.find(operator => operator.id === action.targetId)?.displayName ?? 'Unavailable owner'}`
+     : `Add private tag: ${settings.tags.find(tag => tag.id === action.targetId)?.name ?? 'Unavailable tag'}`
+    return <li className="break-words" key={`${match.evidenceId}-${match.position}`}>
      <a className={textLinkClass} href={`/app/feedback?item=${encodeURIComponent(match.evidenceId)}`}>{match.excerpt}</a>
+     <span className="block">{label}</span>
      <span className="block text-penny-muted">Rule {match.position} · {feedbackSources[match.sourceType as keyof typeof feedbackSources] ?? match.sourceType}{match.boardName ? ` · ${match.boardName}` : ''}</span>
-    </li>)}</ul>}
+    </li>})}</ul>}
   </section>}
  </form>
 }

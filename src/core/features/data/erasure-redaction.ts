@@ -43,7 +43,7 @@ export function planRedactions(found: { table: string; key: string; columns: str
   if (copies.has(copy.table)||(copy.table==='penny_redaction_settings'&&copy.columns.every(column=>column==='patterns_json'))) {
    const existing = redactions.get(id(copy.table, copy.key))
    redactions.set(id(copy.table, copy.key), { ...copy, columns: [...new Set([...(existing?.columns ?? []), ...copy.columns])] })
-  } else if (choices.has(copy.table)) {
+  } else if (choices.has(copy.table)||(copy.table==='penny_feedback_rules'&&copy.columns.every(column=>column==='keyword'))) {
    const row = rows.get(id(copy.table, copy.key))!
    blockedCopies.push({ ...copy, resolvable: true, values: Object.fromEntries(copy.columns.map(column => [column, { current: String(row[column]), redacted: redact(String(row[column]), literals) }])) })
   } else blockedCopies.push(copy)

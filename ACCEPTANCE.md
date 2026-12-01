@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -2595,7 +2595,7 @@ Core · target · **done**
 
 #### TRIAGE-003 — Automation rules
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Admins define ordered rules: when an item or request matches conditions (source, connector, board, tag, theme, segment, keyword, account attribute), assign an owner, add tags, set the board or category (REQ-034), link to a request, set a custom field or score input, hold an item for moderation on an auto-publish board (REQ-033), or post to a Slack or Teams channel. A rule previews its matches before saving, runs once per item and logs each action. Rules cannot publish, vote, notify a customer or commit.
 
@@ -2604,8 +2604,8 @@ Core · target · **missing**
 2. A hold rule keeps a matching auto-publish submission in moderation with the rule named as its reason.
 3. The rule editor offers no publication, vote, customer-notification or commitment action.
 
-**Evidence.** None.
-**Gap.** A rule dry-runs against a fixture inbox, then applies once per item with one audit entry each; a hold rule keeps a matching auto-publish submission in moderation with the rule as its reason; the rule editor offers no publication, vote, customer-notification or commitment action.
+**Evidence.** `tests/base/feedback-routing.test.ts`; `tests/browser/feedback-routing.mjs`
+**Gap.** In Feedback settings, owners and admins preview and save ordered source, board and wording rules. Native requester submissions and evidence capture apply the first matching owner and each distinct private tag once, with an audit entry per action. The draft preview is read-only and the editor offers only assignment and private tags. Connector-specific, tag, theme, segment and account conditions, other actions including named moderation holds, and broader channel coverage remain open.
 
 #### TRIAGE-004 — Mentions and internal discussion
 

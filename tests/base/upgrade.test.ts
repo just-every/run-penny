@@ -115,11 +115,20 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
+ const routingMigration=migrations.find(m=>m.name.includes('feedback_routing'))!
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<routingMigration.name))
+ const routingPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const routingSnapshot=async()=> (await env.DB.batch(routingPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const routingPreviousRows=await routingSnapshot()
  await applyD1Migrations(env.DB,migrations)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ expect(await routingSnapshot()).toEqual(routingPreviousRows)
+ expect((await env.DB.prepare('SELECT * FROM penny_feedback_rules').all()).results).toEqual([])
+ expect((await env.DB.prepare('SELECT * FROM penny_feedback_capture_boards').all()).results).toEqual([])
  await applyD1Migrations(env.DB,migrations)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ expect(await routingSnapshot()).toEqual(routingPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

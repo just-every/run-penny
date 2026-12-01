@@ -26,6 +26,7 @@ const rule = z.object({
 }).strict().refine(value => value.sourceType || value.boardId || value.keyword)
 
 export const feedbackRulesInput = z.object({ rules: z.array(rule).max(maxFeedbackRules) }).strict()
+export const saveFeedbackRulesInput = feedbackRulesInput.extend({ previewReceipt: z.string().regex(/^[\w-]{43}$/).optional() })
 export type FeedbackRule = z.infer<typeof rule>
 
 export type FeedbackRuleSettings = {
@@ -40,5 +41,7 @@ export type FeedbackRuleSettings = {
 
 export interface FeedbackRulePreview {
  scanned: number
+ totalMatches: number
  matches: { evidenceId: string; sourceType: string; boardName: string | null; excerpt: string; position: number }[]
+ previewReceipt: string
 }

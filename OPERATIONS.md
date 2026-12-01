@@ -434,3 +434,17 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Automatic feedback routing
+
+Apply additive migration `0114_feedback_routing.sql` with the normal migration
+runner before starting this version. Existing feedback is left as-is. Keep the
+expanded schema on source rollback. The product archive carries ordered rules,
+capture-board context, assignments, tags and audit history.
+
+Owners and admins open **Automatic feedback routing** in **Feedback settings**.
+All specified conditions must match. The first matching owner rule takes
+precedence over a default owner, and each distinct matching private tag is
+applied once. Preview checks the latest unreviewed items without applying actions.
+Saving applies the rules to future feedback. Edit or remove any rule that
+references an unavailable target and preview the updated draft before saving.

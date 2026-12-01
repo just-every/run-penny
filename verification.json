@@ -90,7 +90,8 @@
       "hosted": false,
       "commands": [
         "pnpm run build",
-        "node tests/browser/triage-aging.mjs"
+        "node tests/browser/triage-aging.mjs",
+        "node tests/browser/feedback-routing.mjs"
       ]
     },
     {

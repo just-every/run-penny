@@ -3270,8 +3270,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 69 | 76 | 165 |
-| All | 79 | 125 | 77 | 281 |
+| Target and push further | 20 | 70 | 75 | 165 |
+| All | 79 | 126 | 76 | 281 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3462,7 +3462,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `REQ-043` | Canny board settings in migration | target | done | `tests/base/board-categories.test.ts`; `tests/base/import-board-policy.test.ts`; `tests/browser/import-board-policy.mjs`; `visual/board-categories/REQ-040/` |  |
 | `TRIAGE-001` | Request owner | target | done | `tests/base/ownership.test.ts`; `tests/browser/ownership-journey.mjs` |  |
 | `TRIAGE-002` | Aging and reminders | target | done | `tests/base/triage-aging.test.ts`; `tests/browser/triage-aging.mjs` |  |
-| `TRIAGE-003` | Automation rules | target | missing |  | A rule dry-runs against a fixture inbox, then applies once per item with one audit entry each; a hold rule keeps a matching auto-publish submission in moderation with the rule as its reason; the rule editor offers no publication, vote, customer-notification or commitment action. |
+| `TRIAGE-003` | Automation rules | target | partial | `tests/base/feedback-routing.test.ts`; `tests/browser/feedback-routing.mjs` | In Feedback settings, owners and admins preview and save ordered source, board and wording rules. Native requester submissions and evidence capture apply the first matching owner and each distinct private tag once, with an audit entry per action. The draft preview is read-only and the editor offers only assignment and private tags. Connector-specific, tag, theme, segment and account conditions, other actions including named moderation holds, and broader channel coverage remain open. |
 | `TRIAGE-004` | Mentions and internal discussion | target | done | `tests/base/internal-discussion.test.ts`; `tests/browser/internal-discussion.mjs` |  |
 | `TRIAGE-005` | Bulk actions | target | partial | `tests/base/ownership.test.ts`; `tests/base/request-batches.ts`; `tests/browser/ownership-journey.mjs`; `tests/browser/triage-bulk.mjs` | Inbox-item batches, move board, set status, link, mark reviewed, REQ-041 bulk removal with one reason and propose merge remain unimplemented, as do per-record authorization of each verb, the eligible and refused preview and rechecked-authority commit and undo (RL-101); the tag and assignment batch is Owner/Admin only today. |
 | `TRIAGE-006` | Accountable background work | target | partial | `src/core/features/learning/scheduled.ts`; `tests/base/learning-stage3.test.ts`; `tests/base/notifications.test.ts` | Learning runs and mail drains meet this today. For each worker type, a kill-and-restart test resumes without duplicates and shows the failure state until resolved. |
