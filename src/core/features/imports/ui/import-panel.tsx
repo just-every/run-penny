@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { buttonClass, fieldClass } from '../../auth/client-mutations'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
@@ -95,6 +95,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
   const [error, setError] = useState('')
   const [actionExpired, setActionExpired] = useState(false)
   const [reviewedStatuses, setReviewedStatuses] = useState<Record<string, FeedbackStatus>>({})
+  const statusFieldId = useId()
   const receiveSource = useCallback((next: SavedFeedbackInput | null) => {
     setSource(next)
     setPreview(null)
@@ -205,12 +206,13 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
         {preview.erasedRecords ? <p className="text-sm leading-6">{preview.erasedRecords} {preview.erasedRecords === 1 ? 'record' : 'records'} in this file {preview.erasedRecords === 1 ? 'was' : 'were'} erased earlier, so applying it will be refused. An erased person or request cannot be brought back from a saved file.</p> : null}
       </div>
 
-      {source && preview.productboardStatuses?.length ? <fieldset className="space-y-3" disabled={busy || disabled}>
+      {source && preview.productboardStatuses?.length ? <fieldset className="min-w-0 space-y-3" disabled={busy || disabled}>
         <legend className="font-bold">Productboard status mapping</legend>
         <p className="text-sm leading-6 text-penny-muted">Choose the Penny status for each feature status. Unmapped features start open, and the receipt lists the source status field as omitted.</p>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {preview.productboardStatuses.map(status => <label className={fieldLabelClass + ' break-words'} key={status}>{status}
-            <select className={fieldClass} value={Object.hasOwn(reviewedStatuses, status) ? reviewedStatuses[status] : ''} onChange={event => {
+          {preview.productboardStatuses.map((status, index) => <div className="min-w-0" key={status}>
+            <label className={fieldLabelClass + ' break-words'} htmlFor={statusFieldId + index}>{status}</label>
+            <select id={statusFieldId + index} className={fieldClass} value={Object.hasOwn(reviewedStatuses, status) ? reviewedStatuses[status] : ''} onChange={event => {
               const value = event.target.value as FeedbackStatus | ''
               setReviewedStatuses(previous => {
                 const next = { ...previous }
@@ -222,7 +224,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
               <option value="">Leave unmapped</option>
               {pennyStatuses.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
             </select>
-          </label>)}
+          </div>)}
         </div>
         {statusMappingChanged ? <button type="button" className={buttonClass} onClick={() => review({ ...source, statuses: reviewedStatuses })}>Preview status mappings</button> : null}
       </fieldset> : null}

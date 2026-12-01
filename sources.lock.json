@@ -6270,7 +6270,7 @@
       "executable": false
     },
     "src/core/features/imports/ui/import-panel.tsx": {
-      "sha256": "ab1686cd2a71bdecdfdccea8dcd7dad7614d2585b330f455ba470db6aaab3e64",
+      "sha256": "4cf44289db3e5f58c000613f1cb3447fed03b5f2b9e41a908acd1067b1a41c07",
       "executable": false
     },
     "src/core/features/imports/ui/productboard-files.tsx": {
