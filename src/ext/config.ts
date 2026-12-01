@@ -1,16 +1,15 @@
 import branding from '../branding.json'
 
+const { feedbackHeading = 'What should we improve?' }: typeof branding & { readonly feedbackHeading?: string } = branding
+
 /**
- * BUYER-OWNED CONFIGURATION
- *
- * Replace these values to make the public portal your own. Example: set
- * `ownerName` to "Northstar" and `portalDescription` to a concise explanation of
- * what Northstar's customers can do here. `showPoweredByCredit` switches the
- * "Powered by" credit in both the portal footer and the product landing at `/`
- * (whose own copy lives in src/core/features/landing/copy.ts).
+ * Public configuration for the installation. Set the name, description and
+ * feedback heading in src/branding.json. The portal and the separate run-site
+ * footer both use showPoweredByCredit.
  */
 export const publicLandingConfig = {
   ownerName: branding.name,
   portalDescription: branding.description,
+  feedbackHeading,
   showPoweredByCredit: true,
 } as const

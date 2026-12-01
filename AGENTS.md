@@ -2,8 +2,11 @@
 
 ## Run it locally
 
-Everything runs through one dispatcher, `rer`, from the checkout
-root. It selects the pinned Node (22.20.0; pnpm 10.12.4 comes from
+Run the `rer` dispatcher from the checkout root. If you have Node 22 or
+newer and npm but no global `rer`, use `npx -y @runeditrun/rer` in place
+of `rer` below. See [README's local setup](README.md#run-it-on-your-computer)
+for npm-based recovery if the pinned tools cannot be fetched automatically.
+The dispatcher selects the pinned Node (22.20.0; pnpm 10.12.4 comes from
 `packageManager`), never changes global tools, and every command accepts
 `--help`, `--json` and `--non-interactive`.
 
@@ -18,7 +21,8 @@ migration, saves private settings (mode 0600) and claims the first owner, then
 exits with no server running; the first run needs the owner email, `--port`
 (default 8787) belongs to that first run, and a repeat run keeps the owner, the
 data, the saved origin and the exact private settings. `dev` stays in the
-foreground and opens signed in: it prints `RER_READY`, `RER_SIGNED_IN EMAIL` and
+foreground in a terminal and detaches in a non-interactive shell. It prints
+`RER_READY` for the app, `RER_SIGNED_IN EMAIL` and
 `RER_OPEN http://127.0.0.1:8787/__dev/key#rer-dev=KEY&as=owner`. `RER_OPEN` carries the
 checkout's dev key (`.rer/local/dev-key.env`, 0600) in its fragment; opening it
 trades the key for a local gate cookie and signs the browser in as the owner,
@@ -61,7 +65,8 @@ projections. Wider outcome and account requirements remain in CONTRACT.md and
 must not be represented as shipped merely because related tables exist.
 
 Read CONTRACT.md, BASELINE.md, ACCEPTANCE.md, HANDOVER.md, OPERATIONS.md and the
-package scripts before changing behavior. The public source repository is
+package scripts before changing behavior. For a business adaptation, start with
+[Adapting Penny](docs/ADAPTING.md) and its worked example. The public source repository is
 https://github.com/just-every/run-penny. Version 0.2.2 is prepared for a later
 native release; listing pre-flight creates no tag. Keep source
 custody records truthful and preserve all repository history and existing tags.
