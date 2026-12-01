@@ -25,8 +25,10 @@ try{
    const frames=await fetch(runtime.origin+'/api/operator/settings/frames',{method:'PUT',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({publicOriginAllowlist:[hostOrigin]})})
    assert.equal(frames.status,200)
    assert.deepEqual(await frames.json(),{publicOriginAllowlist:[hostOrigin]})
-   const board=await fetch(runtime.origin+'/api/operator/boards',{method:'POST',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({name:'Product feedback',slug:'feedback',visibility:'public',moderationMode:'hold'})});assert.equal(board.status,201)
-   await explicitConsentBoard(runtime.origin,'feedback',cookie)
+   for(const board of [{name:'Reviewed feedback',slug:'feedback',moderationMode:'hold'},{name:'Open feedback',slug:'open-feedback'}]){
+    const created=await fetch(runtime.origin+'/api/operator/boards',{method:'POST',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({...board,visibility:'public'})});assert.equal(created.status,201)
+    await explicitConsentBoard(runtime.origin,board.slug,cookie)
+   }
    context=await browser.newContext({viewport:{width,height:width===390?844:900}})
    const page=await context.newPage(),errors=[],external=[]
    page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push({message:message.text(),resource:message.location().url?.split('?')[0]})})
@@ -34,7 +36,7 @@ try{
    assert.equal((await page.goto(hostOrigin)).status(),200)
    await page.getByLabel('Host password').fill(password);await page.getByRole('button',{name:'Sign in to host',exact:true}).click()
    const frame=page.frameLocator('iframe[data-penny]')
-   await frame.getByText('Signed in as Host customer',{exact:false}).waitFor()
+   await frame.getByRole('link',{name:'Signed in as Host customer',exact:true}).waitFor()
    await frame.getByLabel('Title',{exact:true}).fill('A host customer problem')
    await frame.getByLabel('Problem description',{exact:true}).fill('Original feedback from the signed host application.')
    await frame.locator('select[name=board]').selectOption('feedback')
@@ -49,7 +51,18 @@ try{
    await capture('host-signed-in')
    await frame.getByRole('button',{name:'Send for review',exact:true}).click()
    await frame.getByRole('heading',{name:'Feedback is awaiting review',exact:true}).waitFor();await capture('host-submitted')
-   await frame.getByRole('link',{name:'Your feedback',exact:true}).last().click()
+   await frame.getByRole('button',{name:'Submit another request',exact:true}).click()
+   await frame.getByLabel('Title',{exact:true}).fill('Open feedback from the host')
+   await frame.getByLabel('Problem description',{exact:true}).fill('Verified host feedback appears immediately on this board.')
+   await frame.locator('select[name=board]').selectOption('open-feedback')
+   await frame.getByRole('button',{name:'Submit feedback',exact:true}).click()
+   await frame.getByRole('heading',{name:'Feedback is published',exact:true}).waitFor()
+   await frame.getByRole('link',{name:'View published feedback',exact:true}).click()
+   await frame.getByRole('heading',{name:'Open feedback from the host',exact:true}).waitFor()
+   const listed=await fetch(runtime.origin+'/api/public/requests?board=open-feedback').then(response=>response.json())
+   assert.deepEqual(listed.map(({title,status})=>({title,status})),[{title:'Open feedback from the host',status:'open'}])
+   await capture('host-published')
+   await frame.getByRole('link',{name:'Your feedback',exact:true}).click()
    await frame.getByText('A host customer problem',{exact:true}).waitFor();await capture('host-activity')
    assert.equal(await runtime.db.prepare('SELECT count(*) n FROM requester_update_permissions').first('n'),0)
    assert.equal(await runtime.db.prepare('SELECT count(*) n FROM native_requester_sessions').first('n'),0)
@@ -62,6 +75,6 @@ try{
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(runtime.outbox.length,0)
   }finally{await context?.close();host.closeAllConnections();await new Promise(done=>host.close(done));await runtime.close()}
  }
- await writeFile(join(output,'results.json'),JSON.stringify({clauses:['REQ-014','REQ-031','BASE-ACCESS-002'],checks,unexpectedErrors:0,externalRequests:0,providerCalls:0,teardown:'fulfilled'},null,2)+'\n')
+ await writeFile(join(output,'results.json'),JSON.stringify({clauses:['REQ-014','REQ-031','REQ-033','BASE-ACCESS-002'],checks,unexpectedErrors:0,externalRequests:0,providerCalls:0,teardown:'fulfilled'},null,2)+'\n')
  console.log('host-identity: '+checks.length+' captures passed')
 }finally{await browser?.close()}

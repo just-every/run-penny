@@ -2405,8 +2405,8 @@ Core · target · **partial**
 5. With the model unavailable, posts publish marked not screened, or are held when the board chooses hold.
 6. With the setting off, REQ-003's holding applies unchanged.
 
-**Evidence.** `tests/base/feedback-moderation.test.ts`; `tests/base/no-mail-identity.test.ts`; `tests/browser/feedback-moderation.mjs`
-**Gap.** Email-verified posts, comments and edits and signed host posts publish under the board policy. Legacy boards hold by default; new public boards auto-publish by default. PDF submissions and boards requiring unavailable screening hold with reasons. Images on eligible posts publish with their original bytes. Operators see not-screened markers and previous wording. An archive round trip retains board policy, moderation history and held originals. Widget-hosted publication, AI flags, automation hold rules, per-requester always-moderate and reasoned operator takedown remain open.
+**Evidence.** `tests/base/feedback-moderation.test.ts`; `tests/base/no-mail-identity.test.ts`; `tests/browser/feedback-moderation.mjs`; `tests/browser/host-identity.mjs`
+**Gap.** Email-verified posts, comments and edits and signed host posts publish under the board policy, including from the embedded portal. Legacy boards hold by default; new public boards auto-publish by default. PDF submissions and boards requiring unavailable screening hold with reasons. Images on eligible posts publish with their original bytes. Operators see not-screened markers and previous wording. An archive round trip retains board policy, moderation history and held originals. Standalone widget publication, AI flags, automation hold rules, per-requester always-moderate and reasoned operator takedown remain open.
 
 #### REQ-034 — Public categories
 

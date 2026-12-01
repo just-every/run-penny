@@ -12,6 +12,9 @@ export function HostIdentityBridge(){
   window.addEventListener('message',message);window.addEventListener('penny-requester-changed',changed);changed()
   void fetch('/api/public/identity/host/frames',{cache:'no-store'}).then(async response=>{if(!response.ok)throw new Error('unavailable');return response.json() as Promise<{origins:string[]}>}).then(result=>{
    if(!active)return;origins=result.origins
+   // The bridge remounts on portal navigation. Keep the current claim while
+   // the destination's authenticated reads are using it.
+   if(hostRequesterName())return
    for(const origin of origins)window.parent.postMessage({type:'penny-host-ready',version:1},origin)
   }).catch(()=>{if(active&&window.parent!==window)setError('Host sign-in could not be configured. Verify your email to continue.')})
   return ()=>{active=false;window.removeEventListener('message',message);window.removeEventListener('penny-requester-changed',changed)}
