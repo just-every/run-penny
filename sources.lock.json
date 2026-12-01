@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "77a7f163415395caf99697280261fd16f04c87997e26c1c0a76821bc28c215eb",
+      "sha256": "c0011ea4d6c25bec7e402b83d69569dc6c29e248bc4aab84a09fbf5defe02c32",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "245a3aa91fd71ded9d015cf0f9cf21b69c59c2a508daed59a5fe53a937e1b36b",
+      "sha256": "8e5ae88ccfb6991c228f1df2faa857bef87b11992f09825b27cfa836efafc8f2",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "902bae81de926fbaeb5fb3e7d890a042f38fdd0d4ce3698d52ff8bdeebbede57",
+      "sha256": "cf2a92d3c75a809cb3d19741ee019249b3781a039d3334129875e59c29c2dd8c",
       "executable": false
     },
     "DEMO.md": {
@@ -4178,7 +4178,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "935f3d74383be5df0dd153e55c4d79b2bcee36f8c422619e26526d10af688d3a",
+      "sha256": "6b34573638f1de401f67ec9daa982c99baab22abfc00635820095e83c6da8731",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -7062,7 +7062,7 @@
       "executable": false
     },
     "src/core/features/releases/captured-recipients.ts": {
-      "sha256": "294aa6f4b86db7334a6b9e2b1e40d6f9b344a57bdd860df359285d675f0bf8ad",
+      "sha256": "d186c9ae403e7bfe64a91de4f88ee10bb8822d1d6341a079485078a0fee37789",
       "executable": false
     },
     "src/core/features/releases/counts.ts": {
@@ -7070,7 +7070,7 @@
       "executable": false
     },
     "src/core/features/releases/delivery-admission.ts": {
-      "sha256": "d3352e916759b74c4cbde8f7fd472cb22481db4e953bf4484afdeab645c773da",
+      "sha256": "8d013c70ecfbaec1febd85de800f547269ee8a850aeafe994aab7622167d640c",
       "executable": false
     },
     "src/core/features/releases/delivery-order.ts": {
@@ -8470,7 +8470,7 @@
       "executable": false
     },
     "tests/base/captured-release-recipients.test.ts": {
-      "sha256": "c4bb92ed2a9f1a24e9fefade2021ee0c7eab5aa8aed94b1ab16e0943ae2ae90a",
+      "sha256": "17e15a15d7c12523ffefaca28dce32f61721d9ca3244c971d0129c7df7f51b7a",
       "executable": false
     },
     "tests/base/csv-vote-reconciliation.ts": {

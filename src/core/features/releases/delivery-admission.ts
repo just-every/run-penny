@@ -1,9 +1,11 @@
 import { activeSubscription } from './subscription'
 import { capturedRecipientEligible,postalAddressRecorded } from '../notifications/captured-contacts'
 import { eligibleRecipient } from '../notifications/eligibility'
+import { capturedAssociationStillCurrent } from './captured-recipients'
 export interface ReleaseMailContext {email:string;requestTitle:string|null;requestSlug:string|null;title:string;releaseType:string;body:string;publicationDate:string;setupUrl:string|null;slug:string;capturedContact:number}
 const capturedDelivery = `COALESCE(json_extract(n.payload_json,'$.capturedContact'),0)=1 AND v.id=s.release_version_id`
-const requestContextEligible = `((NOT (${capturedDelivery}) AND ${eligibleRecipient}) OR ((${capturedDelivery}) AND ${capturedRecipientEligible} AND ${postalAddressRecorded}))`
+const requestContextEligible = `((NOT (${capturedDelivery}) AND ${eligibleRecipient}) OR ((${capturedDelivery})
+ AND ${capturedRecipientEligible} AND ${postalAddressRecorded} AND ${capturedAssociationStillCurrent}))`
 export const releaseContentSql=`SELECT DISTINCT a.email,CASE WHEN ${requestContextEligible} THEN c.title END AS requestTitle,CASE WHEN ${requestContextEligible} THEN c.slug END AS requestSlug,v.title,v.release_type AS releaseType,v.body,v.publication_date AS publicationDate,v.setup_url AS setupUrl,release.slug,
  CASE WHEN ${capturedDelivery} THEN 1 ELSE 0 END AS capturedContact
  FROM notification_outbox n JOIN release_recipient_snapshots s ON s.id=n.release_snapshot_id

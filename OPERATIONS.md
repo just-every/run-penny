@@ -395,8 +395,9 @@ in place. Keep the expanded schema on source rollback.
 In a release draft, open **Preview captured contacts** to see the additional email
 addresses for its mapped public requests. An operator may include them in immediate
 publication once a business postal address is saved. The publish action records the
-choice and recipient counts, and the usual quiet hours, suppression and mute checks
-apply. An unsubscribe keeps that address out of future captured-contact mail.
+choice and recipient counts. Delivery checks quiet hours, suppression, mutes and
+whether the evidence or proxy vote still links the contact to the request. An
+unsubscribe keeps that address out of future captured-contact mail.
 Scheduled publication and correction delivery use their existing subscription rules.
 
 ## Evidence summaries and reply drafts

@@ -3088,7 +3088,7 @@ Core · target · **partial**
 4. The audit entry records the choice and the count.
 
 **Evidence.** `tests/base/captured-release-recipients.test.ts`; `tests/browser/loopjourney-release.mjs` — captured-contact preview and immediate release publication
-**Gap.** Immediate release publication previews additional structured evidence and proxy contacts, deduplicates them with followers, observes quiet hours and withdrawal, records the choice and counts, and grants no email permission. Status updates, declines, board defaults, wider connector attribution and live-provider proof remain open.
+**Gap.** Immediate release publication previews contacts linked by completed browser capture and active proxy votes, deduplicates them with followers, observes quiet hours and withdrawal, records the choice and counts, and grants no email permission. The Worker journey proves that an ordinary portal submission and a superseded proxy vote add no recipients, a removed source suppresses queued mail, and the archive retains capture delivery and opt-out fields. Status updates, declines, board defaults, Zendesk and other connector proofs, and live-provider proof remain open.
 
 #### NOTIFY-010 — Weekly requester digest
 
