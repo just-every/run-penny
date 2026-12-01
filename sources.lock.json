@@ -9870,7 +9870,7 @@
       "executable": false
     },
     "tests/browser/weekly-summary-choice.mjs": {
-      "sha256": "5896420d785c50be3988492256fc0b612bc3b1b28dab3be0429c52feb5c36f3a",
+      "sha256": "4ad943383d944188fccadbd46c593e78323b0042c6fc07b5f69611f1fd43681c",
       "executable": false
     },
     "tests/browser/widget.mjs": {
