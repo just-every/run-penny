@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e574e252d959a1838b55791f710ff398cabd26569dd8bedc62662042278e5703",
+      "sha256": "9c6485bb4504c391d53bf1f464805763a02bf805bc9a4df85da5dabe59a7ca6a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9094,11 +9094,11 @@
       "executable": false
     },
     "tests/browser/operator-completeness-notices.mjs": {
-      "sha256": "f2e7c243642e308aa788c1f1b230ffd8bad8b9251fe7600d8bf46052c30c2bed",
+      "sha256": "3ef18c0b9abcb5f136f7d3969819b32dfa5b4b96825f517ab56ebd2abf24a8d3",
       "executable": false
     },
     "tests/browser/operator-completeness-read.mjs": {
-      "sha256": "9eb337b71f6d2ad2fd29b7e2007294f26fd85d14ed3e25f6517ff801797d85bb",
+      "sha256": "4fdb318047de20cbc208a4a6072801454f97d17736c05d1b2dc1febc70bd8de7",
       "executable": false
     },
     "tests/browser/operator-completeness-requester.mjs": {
@@ -9122,7 +9122,7 @@
       "executable": false
     },
     "tests/browser/operator-field-public-proof.mjs": {
-      "sha256": "953b33bb046a5ff725b9d93b005832ddd1522070e7e8561109fc2938c6577335",
+      "sha256": "7a150812616ab41e995c90911929ac8e33b11e7d47e4da1c89b7adc442c3a5e5",
       "executable": false
     },
     "tests/browser/operator-navigation.mjs": {

@@ -65,6 +65,7 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
  await page.goto(origin+'/app/search?q=privateproof')
  // Capture the real record destinations at both widths; behavioural assertions run at desktop.
  for(const record of hierarchy) {
+  await page.waitForLoadState('networkidle')
   const destination=`/app/features#${record.entity}-${record.id}`
   await page.getByRole('link',{name:record.name,exact:true}).and(page.locator(`a[href="${destination}"]`)).click()
   await page.waitForURL(url=>url.pathname==='/app/features'&&url.hash===`#${record.entity}-${record.id}`)
