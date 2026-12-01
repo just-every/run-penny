@@ -5,10 +5,11 @@ import { buttonClass, fieldClass } from '../../auth/client-mutations'
 import { fieldLabelClass, textLinkClass } from '@/core/ui/app/classes'
 import { SectionCard } from '@/core/ui/app/SectionCard'
 import { checkboxClass, checkRowClass } from '../../requests/ui/form-classes'
+import { operatorMutation } from '../../requests/ui/operator-client'
 import { brandingSettingsPath, type PortalBrand } from '../portal-brand'
 
 export function BrandingSettings() {
-  const [resource, reload] = useOperatorResource<PortalBrand & { canEdit: boolean }>(brandingSettingsPath)
+  const [resource, reload] = useOperatorResource<PortalBrand & { canEdit: boolean; pendingUploads: string[] }>(brandingSettingsPath)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,7 +42,24 @@ export function BrandingSettings() {
       reload()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Portal branding could not be saved.')
+      reload()
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function discard(event: FormEvent<HTMLFormElement>, ids: string[]) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    setError('')
+    try {
+      await operatorMutation(`${brandingSettingsPath}/discard-uploads`, { ids, confirmPriorWriterStopped: true })
+      setMessage('Unfinished uploads cleared.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unfinished uploads could not be cleared.')
+    } finally {
+      reload()
       setBusy(false)
     }
   }
@@ -77,6 +95,13 @@ export function BrandingSettings() {
       ) : <p>Owner or admin access is required to configure portal branding.</p> : resource.kind === 'loading' ? <p>Loading portal branding…</p> : (
         <><p role="alert">Portal branding could not be loaded.</p><button className={`min-h-11 ${textLinkClass}`} onClick={reload}>Retry portal branding</button></>
       )}
+      {resource.kind === 'ready' && resource.data.pendingUploads.length > 0 && <form aria-label="Unfinished branding uploads" className="mt-5" onSubmit={event => void discard(event, resource.data.pendingUploads)}>
+        <fieldset disabled={busy} className="space-y-2">
+          <legend className="font-semibold">Unfinished uploads</legend>
+          <label className={checkRowClass}><input type="checkbox" required className={checkboxClass} />I confirm these uploads have stopped.</label>
+          <button className={buttonClass}>Discard unfinished uploads</button>
+        </fieldset>
+      </form>}
       {message ? <p role="status" className="mt-4">{message}</p> : null}
       {error ? <p role="alert" className="mt-4 text-penny-danger">{error}</p> : null}
     </SectionCard>

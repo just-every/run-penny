@@ -103,6 +103,10 @@ including detached children that changed directory or outlived their leader; an
 unverifiable owned process is a visible cleanup failure. The summary names the
 private command log.
 
+### Interrupted portal branding uploads
+
+A stopped logo or favicon upload can leave a reservation and an unfinished write in the installation's file store. The current portal brand stays live. Exports refuse until the upload is resolved. Once the original upload has stopped, an owner or admin can open **Settings → Portal branding**, confirm the upload has stopped and discard it. This removes only the listed unfinished uploads and leaves published versions available.
+
 ## Owner-account hosting
 
 Owner-account hosting requires `CLOUDFLARE_ACCOUNT_ID` and

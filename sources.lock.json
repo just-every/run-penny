@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c36d774032726a8e1db2eae32f387f6052997ba43a6711f0d011e0d09b78944d",
+      "sha256": "dbf2e545ba62f154848c11ec01ab80459042f4d7ed04379cd3e9654e2ed53019",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4178,7 +4178,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1e7a30a9ac52ad64aca4a770b89a0062bcae48e5f0d90d7fe84552f50ed61f48",
+      "sha256": "5057850f2f26b48716d0dbf0e6e64ce000f4907f33a96287803e3b9b486074fb",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -7698,7 +7698,7 @@
       "executable": false
     },
     "src/core/features/settings/branding-assets.ts": {
-      "sha256": "cc557371c0e550eb65f5a1368af8ec6e22172e81cca0582374afdc9bdab41ae1",
+      "sha256": "ef5e7a8b811dfe00b33f3b3755b1c6b2042d2aabb9412988cd6cfec41fc55d3d",
       "executable": false
     },
     "src/core/features/settings/branding-images.ts": {
@@ -7714,7 +7714,7 @@
       "executable": false
     },
     "src/core/features/settings/branding.ts": {
-      "sha256": "92ae9ebe4b0f8e09e4063f6b77987da3c237ef10e4e0f64720dc37110fbbdca4",
+      "sha256": "44880590c60f827c7c46d207bcfb58098485af0a0cc7c067c3c05112bbe34af1",
       "executable": false
     },
     "src/core/features/settings/custom-field-compatibility.ts": {
@@ -7770,7 +7770,7 @@
       "executable": false
     },
     "src/core/features/settings/ui/branding-settings.tsx": {
-      "sha256": "45fa84c99ab765c15c8cba29c4ce9a7842ab9ff6ab40da61d1f670f41cb99ec1",
+      "sha256": "31667d545a4b96bc5b530be02a61a4ab6894806dd0ab3d6e13a58276cf53657d",
       "executable": false
     },
     "src/core/features/settings/ui/custom-field-settings.tsx": {
@@ -8722,7 +8722,7 @@
       "executable": false
     },
     "tests/base/portal-branding.test.ts": {
-      "sha256": "406708695b190f492e1b1757de0a2b8da64145fe95c1818e6f473fd429627d96",
+      "sha256": "ed3c644ceb5ec20517aea0f7c09550dedbd27d7dbe4ab08bc156dfc8883d35e1",
       "executable": false
     },
     "tests/base/previous-notification-fixture.ts": {
@@ -9190,7 +9190,7 @@
       "executable": false
     },
     "tests/browser/portal-branding.mjs": {
-      "sha256": "08f3c6a59c40c8ee0dc64f07a347099c32b17647826346cdb66920a0f1804522",
+      "sha256": "39a4d3855aec80a470f5d2fabf2457b1e776646953fa596303097deeb909c87d",
       "executable": false
     },
     "tests/browser/prioritisation.mjs": {

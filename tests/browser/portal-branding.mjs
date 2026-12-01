@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { chromium, expect } from '@playwright/test'
 import { browserOptions } from './browser-options.mjs'
@@ -43,8 +44,8 @@ async function readBrand(page) {
   await expect(page.getByText(description, { exact: true })).toBeVisible()
   await expect(page).toHaveTitle(name)
   const portal = page.locator('.public-portal')
-  assert.equal(await portal.evaluate(node => getComputedStyle(node).colorScheme), 'dark')
-  assert.equal(await portal.evaluate(node => getComputedStyle(node).getPropertyValue('--penny-brand-accent')), accent)
+  await expect(portal).toHaveCSS('color-scheme', 'dark')
+  await expect.poll(() => portal.evaluate(node => getComputedStyle(node).getPropertyValue('--penny-brand-accent'))).toBe(accent)
   const image = link.locator('img')
   await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true)
   const icon = page.locator('head link[rel="icon"]')
@@ -143,6 +144,18 @@ try {
       assert.deepEqual(await readBrand(publicPage), saved)
       await checkAsset(runtime.origin, saved.logo, 'image/png', png)
       assert.equal(await runtime.db.prepare('SELECT count(*) n FROM penny_portal_brand_assets').first('n'), 2)
+
+      const stopped = crypto.randomUUID()
+      await runtime.db.prepare("INSERT INTO penny_portal_brand_assets VALUES(?,'logo',?,'image/png',?,?,'writing')")
+        .bind(stopped, `portal-brand/${stopped}`, png.length, createHash('sha256').update(png).digest('hex')).run()
+      await settings.reload()
+      const cleanup = settings.getByRole('form', { name: 'Unfinished branding uploads' })
+      await cleanup.getByRole('checkbox', { name: 'I confirm these uploads have stopped.' }).check()
+      await cleanup.getByRole('button', { name: 'Discard unfinished uploads' }).click()
+      await expect(settings.getByText('Unfinished uploads cleared.')).toBeVisible()
+      await expect(cleanup).toHaveCount(0)
+      assert.equal(await runtime.db.prepare('SELECT count(*) n FROM penny_portal_brand_assets').first('n'), 2)
+
       await logoInput.setInputFiles([])
       await form.getByLabel('Company website').fill('')
       await form.getByLabel('Portal theme').selectOption('system')

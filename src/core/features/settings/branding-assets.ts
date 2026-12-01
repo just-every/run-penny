@@ -36,16 +36,28 @@ export async function readBrandAsset(file: File, kind: BrandAssetKind) {
 
 type Upload = Awaited<ReturnType<typeof readBrandAsset>>
 
+export async function pendingBrandUploads(db: D1Database) {
+  const { results } = await db.prepare("SELECT id FROM penny_portal_brand_assets WHERE state IN ('writing','discarding') ORDER BY id LIMIT 100").all<{ id: string }>()
+  return results.map(row => row.id)
+}
+
 /** A failed reserve or publish can have committed even if the Worker received
  * an error. Claim discards in D1 first so a delayed publish cannot select them. */
-async function finishBrandDiscards(runtime: PennyRuntime) {
+async function finishBrandDiscards(runtime: PennyRuntime, ids: string) {
   const db = runtime.database.binding
-  const { results } = await db.prepare("SELECT id,storage_key FROM penny_portal_brand_assets WHERE state='discarding'")
+  const { results } = await db.prepare("SELECT id,storage_key FROM penny_portal_brand_assets WHERE state='discarding' AND id IN (SELECT value FROM json_each(?))").bind(ids)
     .all<{ id: string; storage_key: string }>()
   for (const { id, storage_key } of results) {
     await runtime.blobs.delete(storage_key)
     await db.prepare("DELETE FROM penny_portal_brand_assets WHERE id=? AND state='discarding'").bind(id).run()
   }
+}
+
+export async function discardBrandUploads(runtime: PennyRuntime, guard: AuthorityGuard, uploadIds: string[]) {
+  const ids = JSON.stringify(uploadIds)
+  const db = guardedDatabase(runtime.database.binding, guard)
+  await db.prepare("UPDATE penny_portal_brand_assets SET state='discarding' WHERE id IN (SELECT value FROM json_each(?)) AND state='writing'").bind(ids).run()
+  await finishBrandDiscards(runtime, ids)
 }
 
 export async function storeBrandAssets(runtime: PennyRuntime, guard: AuthorityGuard, uploads: Upload[], commit: D1PreparedStatement[]) {
@@ -55,7 +67,6 @@ export async function storeBrandAssets(runtime: PennyRuntime, guard: AuthorityGu
     await guarded.batch(commit)
     return
   }
-  await finishBrandDiscards(runtime)
   const ids = JSON.stringify(uploads.map(upload => upload.id))
   try {
     await guarded.batch(uploads.map(upload => db.prepare(`INSERT INTO penny_portal_brand_assets
@@ -71,7 +82,7 @@ export async function storeBrandAssets(runtime: PennyRuntime, guard: AuthorityGu
     ])
   } catch (error) {
     await db.prepare("UPDATE penny_portal_brand_assets SET state='discarding' WHERE id IN (SELECT value FROM json_each(?)) AND state='writing'").bind(ids).run()
-    await finishBrandDiscards(runtime)
+    await finishBrandDiscards(runtime, ids)
     throw error
   }
 }

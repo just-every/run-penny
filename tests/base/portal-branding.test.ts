@@ -2,9 +2,10 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import { afterEach, expect, inject, it, vi } from 'vitest'
 import { call, env, messages, mockMail, origin, owner } from './support'
-import { hash } from '../../src/core/features/data/archive'
+import { hash, type Archive, type ErasureJournal } from '../../src/core/features/data/archive'
 
 const settingsPath = '/api/operator/settings/branding'
+const discardPath = `${settingsPath}/discard-uploads`
 const brandPath = '/api/public/branding'
 const original = { description: 'Existing public feedback', accent: '#173c2b', showLogo: false }
 const replacement = { ...original, companyName: 'Acme', websiteUrl: 'https://acme.example/', theme: 'system' }
@@ -71,6 +72,7 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
   const member = await signIn(email)
   expect(await (await call(settingsPath, undefined, member)).json()).toMatchObject({ canEdit: false })
   expect((await upload(member)).status).toBe(403)
+  expect((await call(discardPath, {}, member)).status).toBe(403)
 
   await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE email=?").bind(email).run()
   expect((await upload(member)).status).toBe(401)
@@ -86,6 +88,7 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
   expect(first).toMatchObject(replacement)
   expect((await call(first.logoUrl!.replace('/logo/', '/favicon/'))).status).toBe(404)
   expect((await call(first.logoUrl!, undefined, {}, 'HEAD')).status).toBe(200)
+  expect((await exports.default.fetch(new Request('https://other.test' + first.logoUrl))).status).toBe(404)
   const header = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 32, 0, 0, 0, 32, 8, 6, 0, 0, 0, 115, 122, 122, 244])
   expect((await upload(admin, replacement, new File([header], 'incomplete.png', { type: 'image/png' }))).status).toBe(400)
   expect(await readBrand()).toEqual(first)
@@ -107,7 +110,7 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
 
   const exportResponse = await call('/api/operator/data/export', undefined, operator)
   expect(exportResponse.status, await exportResponse.clone().text()).toBe(200)
-  const archived = await exportResponse.json()
+  const archived = await exportResponse.json() as { archive: Archive; journal: ErasureJournal }
   await reset()
   await applyD1Migrations(env.DB, migrations)
   const freshOwner = await owner()
@@ -117,8 +120,7 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
 
   const tampered = structuredClone(archived)
   tampered.archive.tables.penny_portal_branding[0].favicon_id = tampered.archive.tables.penny_portal_branding[0].logo_id
-  const { sha256: previousHash, ...contents } = tampered.archive
-  expect(previousHash).toBe(archived.archive.sha256)
+  const { sha256: _previousHash, ...contents } = tampered.archive
   tampered.archive.sha256 = await hash(contents)
   const wrongKind = await call('/api/operator/data/import', tampered, freshOwner)
   expect(wrongKind.status).toBe(400)
@@ -132,4 +134,34 @@ it('[INT-007 INT-009] guards branding writes and round-trips the selected versio
   expect(await (await call(first.logoUrl!)).text()).toBe(svg)
   expect((await call(settingsPath, { ...replacement, websiteUrl: null }, freshOwner, 'PUT')).status).toBe(200)
   expect(await readBrand()).toMatchObject({ ...saved, websiteUrl: null })
+})
+
+it('[INT-007 INT-009] discards a stopped upload without touching published branding', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const operator = await owner()
+  expect((await upload(operator)).status).toBe(200)
+  const published = await readBrand()
+  const id = crypto.randomUUID(), key = `portal-brand/${id}`
+  const orphan = new TextEncoder().encode(svg)
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', orphan)), byte => byte.toString(16).padStart(2, '0')).join('')
+  await env.DB.prepare("INSERT INTO penny_portal_brand_assets VALUES(?,'logo',?,'image/svg+xml',?,?,'writing')")
+    .bind(id, key, orphan.byteLength, sha256).run()
+  await env.FILES.put(key, orphan)
+
+  expect(await (await call(settingsPath, undefined, operator)).json()).toMatchObject({ pendingUploads: [id] })
+  expect((await call(`${brandPath}/logo/${id}`)).status).toBe(404)
+  expect((await call('/api/operator/data/export', undefined, operator)).status).toBe(409)
+  expect((await call(discardPath, { ids: [id], confirmPriorWriterStopped: false }, operator)).status).toBe(400)
+  expect(await env.FILES.head(key)).not.toBeNull()
+  const ids = [id, published.logoUrl!.split('/').at(-1)]
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect((await call(discardPath, { ids, confirmPriorWriterStopped: true }, operator)).status).toBe(204)
+  }
+
+  expect(await (await call(settingsPath, undefined, operator)).json()).toMatchObject({ pendingUploads: [] })
+  expect(await env.FILES.head(key)).toBeNull()
+  expect(await readBrand()).toEqual(published)
+  expect(await (await call(published.logoUrl!)).text()).toBe(svg)
+  expect((await call('/api/operator/data/export', undefined, operator)).status).toBe(200)
 })
