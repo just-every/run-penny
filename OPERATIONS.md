@@ -434,3 +434,20 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+
+## Feedback moderation upgrade
+
+Apply additive migration `0114_feedback_moderation.sql` through `rer setup`
+or the existing hosted migration runner. Existing boards continue to hold
+feedback for review. New public boards default to auto-publish. Owners and
+Admins can change the policy under **Feedback settings → Boards → Feedback
+moderation**. Choose whether verified feedback may publish when screening is
+unavailable. The moderation view shows the reason for a hold and marks
+unscreened publications for operators. Earlier wording remains in private edit
+history. Board policy and moderation history travel in product archives.
+
+Keep the expanded schema on source rollback. An interrupted initial file upload
+stays private with an upload reservation. Use the existing attachment recovery
+control after the writer stops, then review the post or have the requester
+retry the original submission. No provider configuration is required.

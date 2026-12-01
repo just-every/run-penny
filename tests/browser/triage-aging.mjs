@@ -32,7 +32,7 @@ try{
     if(region&&typeof region.screenshot==='function')await region.screenshot({path:join(output,`${label}-detail-${width}.png`)})
    }
    await page.goto(origin+'/setup');await finishFirstRun(page,audit)
-   await json('/api/operator/boards',{slug:'finance',name:'Finance workflows',visibility:'public'},cookie,'POST',201)
+   await json('/api/operator/boards',{slug:'finance',name:'Finance workflows',visibility:'public',moderationMode:'hold'},cookie,'POST',201)
    const self=(await json('/api/operator/ownership/catalog',undefined,cookie)).operators[0]
    await json('/api/operator/ownership/boards/finance',{operatorId:self.id},cookie,'PATCH')
    const request=await json('/api/operator/requests',{title:'Schedule monthly finance exports',description:'Harbor Analytics needs a CSV before each monthly finance review.',boardSlug:'finance'},cookie,'POST',201)

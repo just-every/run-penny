@@ -41,7 +41,7 @@ export async function proveRequesterOAuth(){
   return {...result,verifier,code:'synthetic-penny-code'}
  }
  const complete=(state:Awaited<ReturnType<typeof started>>,provider='google')=>call(`/api/portal/oauth/${provider}/callback`,{state:state.state,code:state.code,verifier:state.verifier})
- await read<{slug:string}>(call('/api/operator/boards',{name:'Synthetic feedback',slug:'synthetic-penny-feedback',visibility:'public'},operator),201)
+ await read<{slug:string}>(call('/api/operator/boards',{name:'Synthetic feedback',slug:'synthetic-penny-feedback',visibility:'public',moderationMode:'hold'},operator),201)
  await explicitConsentBoard('synthetic-penny-feedback',async(path,method,body)=>call(path,body,operator,method))
  const request=await read<{id:string;slug:string}>(call('/api/operator/requests',{title:'Synthetic Penny export',description:'Export reports',boardSlug:'synthetic-penny-feedback',evidenceIds:[]},operator),201)
  await env.DB.prepare("UPDATE requests SET public_title=title,public_description=description,public_state='open',moderation_state='approved',published_at=? WHERE id=?").bind(new Date().toISOString(),request.id).run()

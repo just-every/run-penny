@@ -16,6 +16,7 @@ export interface PublicBoard {
   readonly showVoteCounts:boolean
   readonly showVoters:boolean
   readonly anonymousRequesters:boolean
+  readonly autoPublishes?: boolean
   readonly categories:readonly PublicCategory[]
 }
 

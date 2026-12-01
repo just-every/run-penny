@@ -12,7 +12,7 @@ export async function notificationRows() {
 }
 export async function notificationGraph(count = 2) {
  const operator = await owner(), person = await requester()
- expect((await call('/api/operator/boards', { name: 'Feedback board', slug: 'custody', visibility: 'public' }, operator)).status).toBe(201)
+ expect((await call('/api/operator/boards', { name: 'Feedback board', slug: 'custody', visibility: 'public', moderationMode: 'hold' }, operator)).status).toBe(201)
  await explicitConsentBoard('custody',(path,method,body)=>call(path,body,operator,method))
  const requests: { id: string; slug: string }[] = []
  for (let i = 0; i < count; i++) {

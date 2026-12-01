@@ -15,7 +15,7 @@ beforeAll(async()=>{
 afterAll(()=>vi.restoreAllMocks())
 it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category browsing, ranking, canonical merges and board participation and privacy through routes',async()=>{
  expect(await json(request(`/api/public/requests/${previous.slug}`))).toMatchObject({title:'Safe request',category:null,voteCount:0})
- await json(request('/api/operator/boards','POST',{slug:'category-lab',name:'Category lab',visibility:'public'}),201)
+ await json(request('/api/operator/boards','POST',{slug:'category-lab',name:'Category lab',visibility:'public',moderationMode:'hold'}),201)
  await explicitConsentBoard('category-lab',request)
  const base='/api/operator/boards/category-lab',patch=(body:unknown)=>json(request(base,'PATCH',body))
  const root=await json(request(`${base}/categories`,'POST',{name:'Platform'}),201)

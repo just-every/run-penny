@@ -26,13 +26,13 @@ export async function pagedModeration(database:DatabaseConnection,query:ListQuer
  // Account continuations, explicit withdrawn status and focused items include history; ordinary
  // moderation uses the same eligibility predicate as overview and verdicts.
  const page=await pagedList(database,'requests',query,query.account||query.status==='withdrawn'||query.item?undefined:currentModerationRequest('x'))
- const details=await database.binding.prepare(`SELECT r.id,${moderationAvailabilitySql('r')} AS moderationAvailability,
+ const details=await database.binding.prepare(`SELECT r.id,${moderationAvailabilitySql('r')} AS moderationAvailability,r.hold_reason AS holdReason,
  (SELECT reason FROM request_moderation_events e WHERE e.subject_type='request' AND e.subject_id=r.id ORDER BY e.rowid DESC LIMIT 1) AS reason
- FROM requests r WHERE r.id IN (${page.items.length?page.items.map(()=>'?').join(','):'NULL'}) LIMIT 25`).bind(...page.items.map(row=>row.id)).all<{id:string;reason:string|null;moderationAvailability:ModerationAvailability}>()
+ FROM requests r WHERE r.id IN (${page.items.length?page.items.map(()=>'?').join(','):'NULL'}) LIMIT 25`).bind(...page.items.map(row=>row.id)).all<{id:string;reason:string|null;holdReason:string|null;moderationAvailability:ModerationAvailability}>()
  return {...page,items:page.items.map(row=>{
  if(!('board' in row)||!('author' in row))throw new Error('Invalid request projection')
  const detail=details.results.find(detail=>detail.id===row.id)
  if(!detail)throw new Error('Missing moderation availability')
- return {...row,boardSlug:row.board.slug,displayName:row.author?.displayName??null,reason:detail.reason,moderationAvailability:detail.moderationAvailability}
+ return {...row,boardSlug:row.board.slug,displayName:row.author?.displayName??null,reason:detail.reason,holdReason:detail.holdReason,moderationAvailability:detail.moderationAvailability}
  })}
 }

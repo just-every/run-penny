@@ -662,6 +662,12 @@
       "name": "0113_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_feedback_moderation.sql",
+      "sha256": "750ccc669edd83b27679eee6611c531765653426390aab3aabeae0f2613871f4",
+      "sql": "ALTER TABLE boards ADD COLUMN moderation_mode TEXT NOT NULL DEFAULT 'hold'\n  CHECK (moderation_mode IN ('hold','auto_publish','require_screening'));\n\nALTER TABLE requests ADD COLUMN hold_reason TEXT;\nALTER TABLE requests ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\n\nALTER TABLE request_comments ADD COLUMN hold_reason TEXT;\nALTER TABLE request_comments ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\n\nALTER TABLE request_content_submissions ADD COLUMN hold_reason TEXT;\nALTER TABLE request_content_submissions ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\nALTER TABLE request_content_submissions ADD COLUMN previous_title TEXT;\nALTER TABLE request_content_submissions ADD COLUMN previous_description TEXT;\n\nALTER TABLE request_comment_edits ADD COLUMN hold_reason TEXT;\nALTER TABLE request_comment_edits ADD COLUMN not_screened INTEGER NOT NULL DEFAULT 0 CHECK (not_screened IN (0,1));\nALTER TABLE request_comment_edits ADD COLUMN previous_body TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

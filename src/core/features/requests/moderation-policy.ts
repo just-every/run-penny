@@ -8,6 +8,8 @@ export const holdReasons: Record<string, string> = {
   screening_unavailable: 'Spam and abuse screening is unavailable.',
   non_image_attachment: 'The submission includes a file that requires review.',
   image_pending: 'The image upload has yet to finish.',
+  attachment_rejected: 'The initial attachment was rejected.',
+  edited_during_upload: 'The wording changed while the image was uploading.',
   unpublished_original: 'The original feedback still needs review.',
 }
 
@@ -22,3 +24,7 @@ export function moderationHold(board: string, contentHold = 'NULL') {
 }
 
 export const moderationState = "CASE WHEN reason IS NULL THEN 'approved' ELSE 'awaiting_review' END"
+
+export function publicRequesterName(displayName: string, verifiedEmail: string) {
+  return displayName.toLowerCase().includes(verifiedEmail.toLowerCase()) ? 'Customer' : displayName
+}

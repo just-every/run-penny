@@ -1,3 +1,5 @@
+import { redactCaptured, redactionFence } from '../redaction/settings'
+import { moderationHold, moderationState, publicRequesterName, type SubmissionModeration } from './moderation-policy'
 import { checkImportance,importanceAdmission,importanceStatements } from './vote-importance'
 import { requesterCommentAdmission, commentsAllowedAdmission } from '../categories/comment-policy'
 import {boardConsent,consentScope,grantRequestPermission} from './subscription-consent'
@@ -27,7 +29,7 @@ export class RequestWriteRepository {
 
   async submit(identity: RequesterReference, input: SubmissionInput, _now: string): Promise<PublicMutationResult> {
     const addressId = await this.findVerifiedAddress(identity)
-    return await submitNativeRequest(this.connection, { id: identity.requesterId, addressId, email: identity.verifiedEmail, displayName: identity.displayName,sessionId:identity.sessionId,verifiedAt:identity.verifiedAt,verificationSessions:identity.verificationSessions,hostEmailHash:identity.hostEmailHash,hostClaimHash:identity.hostClaimHash }, { ...input, proposedSolution: input.proposedSolution ?? undefined, impactStatement: input.impactStatement ?? undefined }) as PublicMutationResult
+    return await submitNativeRequest(this.connection, { id: identity.requesterId, addressId, email: identity.verifiedEmail, displayName: identity.displayName,sessionId:identity.sessionId,verifiedAt:identity.verifiedAt,verificationSessions:identity.verificationSessions,hostEmailHash:identity.hostEmailHash,hostClaimHash:identity.hostClaimHash }, { ...input, proposedSolution: input.proposedSolution ?? undefined, impactStatement: input.impactStatement ?? undefined })
   }
 
   async vote(identity: RequesterReference, slug: string, emailUpdates: boolean, now: string, subscriptionVersion?:number,importance?:number|null): Promise<void> {
@@ -115,57 +117,90 @@ export class RequestWriteRepository {
     ])
   }
 
-  async comment(identity: RequesterReference, slug: string, body: string, now: string): Promise<{ readonly id: string; readonly moderationState: 'awaiting_review' }> {
+  async comment(identity: RequesterReference, slug: string, body: string, now: string): Promise<{ readonly id: string; readonly moderationState: SubmissionModeration }> {
     const request = await this.findVotableRequest(slug)
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The published request does not exist.')
     if (request.status === 'declined') throw new RequestLifecycleError(409, 'comments_closed', 'Comments are closed for this request.')
     await requesterCommentAdmission(this.connection,slug)
-    const id = createRequestId()
-    await requesterWrite(this.connection,identity,[this.connection.binding.prepare(`
-      INSERT INTO request_comments (id, request_id, requester_id, operator_id, body, moderation_state, published_at, created_at, updated_at)
-      VALUES (?, ?, ?, NULL, ?, 'awaiting_review', NULL, ?, ?)
-    `).bind(id, request.id, identity.requesterId, body, now, now)],{sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined')`,values:[request.id,request.id,request.id]})
-    return { id, moderationState: 'awaiting_review' }
+    const db = this.connection.binding, id = createRequestId()
+    const captured = await redactCaptured(db, { body }, ['body'])
+    const fence = redactionFence(db, captured.revision)
+    const [,,result] = await requesterWrite<{moderationState:SubmissionModeration}>(this.connection, identity, [fence.before, db.prepare(`
+      WITH decision AS (SELECT ${moderationHold('b')} AS reason FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id=?)
+      INSERT INTO request_comments (id, request_id, requester_id, body, moderation_state, hold_reason, not_screened,
+        public_author_display_name, public_author_kind, published_at, created_at, updated_at)
+      SELECT ?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN ? END,'requester',
+        CASE WHEN reason IS NULL THEN ? END,?,? FROM decision RETURNING moderation_state AS moderationState
+    `).bind(request.id, id, request.id, identity.requesterId, captured.input.body,
+      publicRequesterName(identity.displayName, identity.verifiedEmail), now, now, now), fence.after], {
+      sql:`${publishedAdmission} AND ${commentsAllowedAdmission} AND NOT EXISTS(SELECT 1 FROM requests WHERE id=? AND public_state='declined')`,
+      values:[request.id,request.id,request.id],
+    })
+    return { id, moderationState: result.results[0].moderationState }
   }
 
   async editOwnRequest(identity: RequesterReference, slug: string, input: RequestEditInput, now: string): Promise<PublicMutationResult> {
-    const request = await this.connection.binding.prepare(`
-      SELECT id
-      FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL
-      LIMIT 1
-    `).bind(slug, identity.requesterId).first<{ id: string }>()
+    const db = this.connection.binding
+    const request = await db.prepare(`
+      SELECT id FROM requests WHERE slug=? AND author_requester_id=? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL
+    `).bind(slug,identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
     const contentId = createRequestId()
-    const statements = [
-      this.connection.binding.prepare(`
-        INSERT INTO request_content_submissions (
-          id, request_id, requester_id, title, description, proposed_solution, impact_statement,
-          moderation_state, rejection_reason, approved_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_review', NULL, NULL, ?, ?)
-      `).bind(contentId, request.id, identity.requesterId, input.title, input.description, input.proposedSolution, input.impactStatement, now, now),
-    ]
-    // Publication may commit after the ownership read. Only update the private
-    // initial draft if it is still unpublished inside this transaction.
-    statements.push(this.connection.binding.prepare(`
-        UPDATE requests SET title = ?, description = ?, proposed_solution = ?, impact_statement = ?, moderation_state = 'awaiting_review', updated_at = ?
-        WHERE id = ? AND published_at IS NULL
-      `).bind(input.title, input.description, input.proposedSolution, input.impactStatement, now, request.id))
-    await requesterWrite(this.connection,identity,statements,{sql:ownRequestAdmission,values:[request.id,identity.requesterId]})
-    return { slug, moderationState: 'awaiting_review' }
+    const captured = await redactCaptured(db, { ...input }, ['title','description','proposedSolution','impactStatement'])
+    const fence = redactionFence(db, captured.revision)
+    const wording = captured.input
+    const [,,result] = await requesterWrite<{moderationState:SubmissionModeration}>(this.connection, identity, [
+      fence.before,
+      db.prepare(`WITH decision AS (
+        SELECT ${moderationHold('b',`CASE WHEN NOT (${publicRequestPredicate}) THEN COALESCE(r.hold_reason,'unpublished_original') END`)} AS reason,
+          r.public_title,r.public_description
+        FROM requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id WHERE r.id=?
+      )
+      INSERT INTO request_content_submissions (id,request_id,requester_id,title,description,proposed_solution,impact_statement,
+        moderation_state,hold_reason,not_screened,previous_title,previous_description,approved_at,created_at,updated_at)
+      SELECT ?,?,?,?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN public_title END,
+        CASE WHEN reason IS NULL THEN public_description END,CASE WHEN reason IS NULL THEN ? END,?,? FROM decision
+      RETURNING moderation_state AS moderationState`).bind(request.id,contentId,request.id,identity.requesterId,
+        wording.title,wording.description,wording.proposedSolution,wording.impactStatement,now,now,now),
+      db.prepare(`UPDATE requests SET title=edit.title,description=edit.description,proposed_solution=edit.proposed_solution,
+        impact_statement=edit.impact_statement,
+        public_title=CASE WHEN edit.not_screened=1 THEN edit.title ELSE public_title END,
+        public_description=CASE WHEN edit.not_screened=1 THEN edit.description ELSE public_description END,
+        moderation_state=edit.moderation_state,updated_at=?
+        FROM request_content_submissions edit WHERE requests.id=? AND edit.id=?
+          AND (requests.published_at IS NULL OR edit.not_screened=1)`).bind(now,request.id,contentId),
+      fence.after,
+    ], {sql:ownRequestAdmission,values:[request.id,identity.requesterId]})
+    return { slug, moderationState: result.results[0].moderationState }
   }
 
-  async editOwnComment(identity: RequesterReference, commentId: string, body: string, now: string): Promise<{ readonly moderationState: 'awaiting_review' }> {
-    const board=await this.connection.binding.prepare('SELECT b.comments_allowed FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id WHERE c.id=?').bind(commentId).first<{comments_allowed:number}>()
-    if(board?.comments_allowed===0)throw new RequestLifecycleError(403,'comments_disabled','Requester comments are disabled on this board.')
-    const comment = await this.connection.binding.prepare(`
-      SELECT id FROM request_comments WHERE id = ? AND requester_id = ? LIMIT 1
-    `).bind(commentId, identity.requesterId).first<{ id: string }>()
+  async editOwnComment(identity: RequesterReference, commentId: string, body: string, now: string): Promise<{ readonly moderationState: SubmissionModeration }> {
+    const db = this.connection.binding
+    const comment = await db.prepare(`SELECT b.comments_allowed FROM request_comments c JOIN requests r ON r.id=c.request_id
+      JOIN boards b ON b.id=r.board_id WHERE c.id=? AND c.requester_id=?`).bind(commentId,identity.requesterId).first<{comments_allowed:number}>()
     if (!comment) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned comment does not exist.')
-    await requesterWrite(this.connection,identity,[this.connection.binding.prepare(`
-      INSERT INTO request_comment_edits (id, comment_id, requester_id, body, moderation_state, rejection_reason, approved_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 'awaiting_review', NULL, NULL, ?, ?)
-    `).bind(createRequestId(), comment.id, identity.requesterId, body, now, now)],{sql:'EXISTS(SELECT 1 FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id WHERE c.id=? AND c.requester_id=? AND b.comments_allowed=1)',values:[comment.id,identity.requesterId]})
-    return { moderationState: 'awaiting_review' }
+    if (!comment.comments_allowed) throw new RequestLifecycleError(403, 'comments_disabled', 'Requester comments are disabled on this board.')
+    const editId = createRequestId()
+    const captured = await redactCaptured(db, { body }, ['body'])
+    const fence = redactionFence(db, captured.revision)
+    const [,,result] = await requesterWrite<{moderationState:SubmissionModeration}>(this.connection, identity, [
+      fence.before,
+      db.prepare(`WITH decision AS (
+        SELECT c.body, ${moderationHold('b',`CASE WHEN c.moderation_state!='approved' OR c.published_at IS NULL OR c.historical_private=1
+          OR NOT (${publicRequestPredicate}) THEN 'unpublished_original' END`)} AS reason
+        FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id
+        LEFT JOIN requesters author ON author.id=r.author_requester_id WHERE c.id=?
+      )
+      INSERT INTO request_comment_edits (id,comment_id,requester_id,body,moderation_state,hold_reason,not_screened,previous_body,approved_at,created_at,updated_at)
+      SELECT ?,?,?,?,${moderationState},reason,reason IS NULL,CASE WHEN reason IS NULL THEN body END,
+        CASE WHEN reason IS NULL THEN ? END,?,? FROM decision RETURNING moderation_state AS moderationState
+      `).bind(commentId,editId,commentId,identity.requesterId,captured.input.body,now,now,now),
+      db.prepare(`UPDATE request_comments SET body=edit.body,edited_at=?,updated_at=? FROM request_comment_edits edit
+        WHERE request_comments.id=? AND edit.id=? AND edit.not_screened=1`).bind(now,now,commentId,editId),
+      fence.after,
+    ], {sql:`EXISTS(SELECT 1 FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id
+      WHERE c.id=? AND c.requester_id=? AND b.comments_allowed=1)`,values:[commentId,identity.requesterId]})
+    return { moderationState: result.results[0].moderationState }
   }
 
   async withdraw(identity: RequesterReference, slug: string, now: string): Promise<void> {

@@ -25,7 +25,7 @@ export async function moderationJourney(name,journey){
    const Cookie=boot.headers.get('set-cookie').split(';')[0],operator={Cookie}
    const finish=await fetch(origin+'/setup',{method:'POST',redirect:'manual',headers:{Origin:origin,Cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({confirm:'yes',companyName:'Harbor Analytics',postalAddress:'14 Market Street, Boston MA 02110',timezone:'America/New_York',quietEnabled:'yes',quietStart:'20',quietEnd:'8'})})
    assert.equal(finish.status,303)
-   await json('/api/operator/boards',{slug:'finance',name:'Finance workflows',visibility:'public'},operator,'POST',201)
+   await json('/api/operator/boards',{slug:'finance',name:'Finance workflows',visibility:'public',moderationMode:'hold'},operator,'POST',201)
    const boards=await json('/api/public/boards'),version=boards.find(board=>board.slug==='finance').subscriptionDisclosure.version
    await json('/api/operator/boards/finance/vote-subscriptions',{enabled:false,version},operator,'PUT')
    async function person(email,displayName){

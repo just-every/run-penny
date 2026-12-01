@@ -16,7 +16,7 @@ try{
  const activity=token=>api('/api/public/requester/activity',undefined,{Authorization:`Bearer ${token}`}).then(response=>response.json())
  const setup=await harness.operator(1440)
  await seedOverviewAttention(runtime.db)
- await api('/api/operator/boards',{name:'Keyboard feedback',slug:'keyboard',visibility:'public'},setup.page.request)
+ await api('/api/operator/boards',{name:'Keyboard feedback',slug:'keyboard',visibility:'public',moderationMode:'hold'},setup.page.request)
  await harness.explicitConsentBoard('keyboard',setup.page.request)
  const approved=await (await api('/api/operator/requests',{title:'Schedule a finance export',description:'Finance needs a monthly CSV.',boardSlug:'keyboard'},setup.page.request)).json()
  await api(`/api/operator/moderation/${approved.slug}`,{verdict:'approved',title:'Schedule a finance export',description:'Finance needs a monthly CSV.',boardSlug:'keyboard',displayName:'Operator'},setup.page.request)

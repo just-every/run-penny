@@ -85,7 +85,7 @@ it('[LEARN-004] contribution erasure removes every dependent version/snapshot, p
  }finally{vi.restoreAllMocks()}
  const requesterId=(await env.DB.prepare('SELECT requester_id FROM requester_addresses WHERE email=? AND verified_at IS NOT NULL').bind(email).first<string>('requester_id'))!
  expect(requesterId).toBeTruthy()
- await json(call('/api/operator/boards',{name:'Native feedback',slug:'native-feedback',visibility:'public'},f.cookie),201)
+ await json(call('/api/operator/boards',{name:'Native feedback',slug:'native-feedback',visibility:'public',moderationMode:'hold'},f.cookie),201)
  await explicitConsentBoard('native-feedback',(path,method,body)=>publicCall(path,body,{Cookie:f.cookie},method))
  const nativeRequest=await json<{slug:string}>(publicCall('/api/public/requests',{title:'Clearer handoff',description:'A verified native contributor needs a clearer handoff.',boardSlug:'native-feedback',idempotencyKey:crypto.randomUUID()},{Authorization:`Bearer ${requesterToken}`}),201)
  const requestId=(await env.DB.prepare('SELECT id FROM requests WHERE slug=?').bind(nativeRequest.slug).first<string>('id'))!

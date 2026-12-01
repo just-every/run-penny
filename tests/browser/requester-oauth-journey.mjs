@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 export async function reviewRequesterOAuth({page,browser,runtime,width,goto,capture}){
  const origin=runtime.origin
  const api=async(path,body,method=body===undefined?'GET':'POST')=>{const response=await page.request.fetch(origin+path,{method,headers:{Origin:origin},...(body===undefined?{}:{data:body})});assert.ok(response.ok(),path+': '+response.status());return response.json()}
- await api('/api/operator/boards',{name:'Synthetic feedback',slug:'synthetic-penny',visibility:'public'})
+ await api('/api/operator/boards',{name:'Synthetic feedback',slug:'synthetic-penny',visibility:'public',moderationMode:'hold'})
  const boards=await api('/api/public/boards');await api('/api/operator/boards/synthetic-penny/vote-subscriptions',{enabled:false,version:boards.find(row=>row.slug==='synthetic-penny').subscriptionDisclosure.version},'PUT')
  const request=await api('/api/operator/requests',{title:'Schedule synthetic reports',description:'Prepare monthly reports',boardSlug:'synthetic-penny',evidenceIds:[]})
  await api(`/api/operator/moderation/${request.slug}`,{verdict:'approved',title:'Schedule synthetic reports',description:'Prepare monthly reports',boardSlug:'synthetic-penny',displayName:'Product team'})

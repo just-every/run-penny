@@ -11,7 +11,7 @@ try {
  const harness=await requesterAuth(browser);runtime=harness.runtime
  const {origin,api,sql,explicitConsentBoard}=harness,unique=Date.now().toString(36),board=`repair-${unique}`
  const setup=await harness.operator(1440)
- await api('/api/operator/boards',{slug:board,name:'Product feedback',visibility:'public'},setup.page.request)
+ await api('/api/operator/boards',{slug:board,name:'Product feedback',visibility:'public',moderationMode:'hold'},setup.page.request)
  await explicitConsentBoard(board,setup.page.request);await setup.context.close()
  for(const width of [1440,390]){
   const {context:requester,page,token,clientAddress}=await harness.requester(width,`repair-${unique}-${width}@example.test`),auth={Authorization:`Bearer ${token}`,'CF-Connecting-IP':clientAddress}

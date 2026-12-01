@@ -7,7 +7,7 @@ import { drainAging,agingSummary } from '../../src/core/features/triage/reminder
 import type { AgingSummary } from '../../src/core/features/triage/reminders'
 beforeEach(async()=>{await reset();mockMail()})
 afterEach(()=>vi.restoreAllMocks())
-async function setup(){await applyD1Migrations(env.DB,inject('migrations'));const cookie=await owner(),self=(await catalog(cookie)).operators[0];await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public'},cookie,'POST',201);await assign('boards','follow-up',self.id,cookie);return {cookie,self}}
+async function setup(){await applyD1Migrations(env.DB,inject('migrations'));const cookie=await owner(),self=(await catalog(cookie)).operators[0];await good('/api/operator/boards',{slug:'follow-up',name:'Follow up',visibility:'public',moderationMode:'hold'},cookie,'POST',201);await assign('boards','follow-up',self.id,cookie);return {cookie,self}}
 it('[TRIAGE-002] flags overdue work, reminds once per age step across repeated worker drains, snoozes until its date and clears public-response and stale attention',async()=>{
  const {cookie,self}=await setup(),{request,evidence}=await capture(cookie,'follow-up','Scheduled finance exports')
  await good(`/api/operator/moderation/${request.slug}`,{verdict:'approved',title:'Scheduled finance exports',description:'Finance needs a monthly file',boardSlug:'follow-up',displayName:'Product'},cookie)

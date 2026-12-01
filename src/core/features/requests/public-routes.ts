@@ -169,14 +169,14 @@ export function registerPublicRequestMutationRoutes(app: Hono<PublicRequestRoute
   }))
 }
 
-export async function identityOrHold(context: Context<PublicRequestRouteEnvironment>, action: PendingRequesterAction, existingHost?: ExistingHostIdentity) {
+export async function identityOrHold(context: Context<PublicRequestRouteEnvironment>, action: PendingRequesterAction, existingHost?: ExistingHostIdentity, allowDeferred = true) {
   try {
     const identity=await requireRequesterIdentity(context.get('runtime'),context.req.raw,existingHost)
     await limitPublicWrite(context.get('runtime'),context.req.raw)
     if(action.type!=='submission')await limitPublicWrite(context.get('runtime'),context.req.raw,identity.requesterId)
     return identity
   } catch (error) {
-    if (error instanceof RequesterIdentityError && error.status === 401 && !hasRequesterIdentity(context.req.raw)) {
+    if (allowDeferred && error instanceof RequesterIdentityError && error.status === 401 && !hasRequesterIdentity(context.req.raw)) {
       const pendingToken = opaquePendingToken.safeParse(context.req.header('X-Penny-Pending-Token'))
       if (pendingToken.success) {
         await limitPublicWrite(context.get('runtime'),context.req.raw)

@@ -123,7 +123,8 @@
         "pnpm run build",
         "node tests/runtime/duplicate-suggestions-scale.mjs",
         "PENNY_EVIDENCE=../evidence/requester-board pnpm run test:browser",
-        "PENNY_EVIDENCE=../evidence/requester-repair node tests/browser/requester-repair.mjs"
+        "PENNY_EVIDENCE=../evidence/requester-repair node tests/browser/requester-repair.mjs",
+        "PENNY_EVIDENCE=../evidence/feedback-moderation node tests/browser/feedback-moderation.mjs"
       ]
     },
     {

@@ -25,7 +25,7 @@ try{
    const frames=await fetch(runtime.origin+'/api/operator/settings/frames',{method:'PUT',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({publicOriginAllowlist:[hostOrigin]})})
    assert.equal(frames.status,200)
    assert.deepEqual(await frames.json(),{publicOriginAllowlist:[hostOrigin]})
-   const board=await fetch(runtime.origin+'/api/operator/boards',{method:'POST',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({name:'Product feedback',slug:'feedback',visibility:'public'})});assert.equal(board.status,201)
+   const board=await fetch(runtime.origin+'/api/operator/boards',{method:'POST',headers:{Origin:runtime.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({name:'Product feedback',slug:'feedback',visibility:'public',moderationMode:'hold'})});assert.equal(board.status,201)
    await explicitConsentBoard(runtime.origin,'feedback',cookie)
    context=await browser.newContext({viewport:{width,height:width===390?844:900}})
    const page=await context.newPage(),errors=[],external=[]

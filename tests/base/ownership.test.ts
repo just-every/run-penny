@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks())
 async function setup() {
  await applyD1Migrations(env.DB, inject('migrations'))
  const cookie = await owner(), self = (await catalog(cookie)).operators[0]
- await good('/api/operator/boards', { slug: 'owned-feedback', name: 'Ownership board', visibility: 'public' }, cookie, 'POST', 201)
+ await good('/api/operator/boards', { slug: 'owned-feedback', name: 'Ownership board', visibility: 'public', moderationMode: 'hold' }, cookie, 'POST', 201)
  return { cookie, self }
 }
 const ownerOf = (entity: string, id: string, cookie: Cookie) => good<{ owner: ItemOwner | null }>(`/api/operator/ownership/${entity}/${id}`, undefined, cookie)
@@ -25,7 +25,7 @@ it('[TRIAGE-001 TRIAGE-005] upgrades populated records without granting an owner
  const migrations = inject('migrations') as { name: string }[], previousHead = migrations.slice(0, migrations.findIndex(migration => migration.name.startsWith('0073_')))
  await applyD1Migrations(env.DB, previousHead as never)
  const cookie = await owner()
- await good('/api/operator/boards', { slug: 'owned-feedback', name: 'Ownership board', visibility: 'public' }, cookie, 'POST', 201)
+ await good('/api/operator/boards', { slug: 'owned-feedback', name: 'Ownership board', visibility: 'public', moderationMode: 'hold' }, cookie, 'POST', 201)
  const prior = await good('/api/operator/requests', { title: 'Existing request', description: 'Retained original context', boardSlug: 'owned-feedback' }, cookie, 'POST', 201)
  const before = await env.DB.prepare('SELECT * FROM requests WHERE slug=?').bind(prior.slug).first()
  await applyD1Migrations(env.DB, migrations as never); await applyD1Migrations(env.DB, migrations as never)
