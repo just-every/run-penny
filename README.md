@@ -122,9 +122,9 @@ working.
 Stop dev before verification and export:
 
 ```bash
-pnpm exec rer dev --stop
-pnpm exec rer verify
-pnpm exec rer export --output exports/penny.rer
+npm exec -- rer dev --stop
+npm exec -- rer verify
+npm exec -- rer export --output exports/penny.rer
 ```
 
 Stop dev first with `rer dev --stop`: `verify`, `reset`, `export`, `import` and

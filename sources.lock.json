@@ -682,7 +682,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "05fad43ee325a51917f1e895c451a2e2a726a2dbc817d09d0a790d96b6e351ca",
+      "sha256": "d51b12e7315e716241a593f3a1cdb23b52b81ec582edfc41636addb40d33ac53",
       "executable": false
     },
     "base-copies.json": {
@@ -4258,7 +4258,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "30a921fd8503316b0d0e9c2a7e51d46175c675437740a5d96e1179581f675a72",
+      "sha256": "3431c07a2eb521504e6b7eac3ba755f4a8f72938b76582388af2e5a7138efc22",
       "executable": false
     },
     "release-history/0.2.1.json": {
@@ -8458,7 +8458,7 @@
       "executable": false
     },
     "tests/base/board-categories.test.ts": {
-      "sha256": "cfe545940d73ad10a9b9de14e888144edaf6b22e6b52c31bd444412a041d5d62",
+      "sha256": "3a2538cd38b62ae6c480e1033911102893049a0f29495ed64e5a6fa65b1e501f",
       "executable": false
     },
     "tests/base/board.test.ts": {

@@ -105,6 +105,8 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
  expect(portable.archive.tables).not.toHaveProperty('penny_workspace_clock')
  await reset();await applyD1Migrations(env.DB,inject('migrations'))
  const restoredOperator=await owner()
+ const destinationClock=()=>json(request('/api/operator/settings/workspace-clock','GET',undefined,restoredOperator))
+ const clockBeforeRestore=await destinationClock()
  let restoredResponse=await request('/api/operator/data/import','POST',portable,restoredOperator)
  expect([200,202],await restoredResponse.clone().text()).toContain(restoredResponse.status)
  let restored=await restoredResponse.json() as {operationId:string;status:string}
@@ -115,7 +117,7 @@ it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category 
  }
  expect(restored.status).toBe('complete')
  expect(await json(request('/api/public/branding'))).toEqual(appearance)
- expect(await json(request('/api/operator/settings/workspace-clock','GET',undefined,restoredOperator))).toMatchObject({confirmed:false})
+ expect(await destinationClock()).toEqual(clockBeforeRestore)
  await json(request(base,'PATCH',{visibility:'public'},restoredOperator))
  expect(await detail()).toMatchObject({category:{id:root.id},authorDisplayName:'Anonymous',showVoters:true})
  expect(await detail()).not.toHaveProperty('voteCount')

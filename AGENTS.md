@@ -3,14 +3,15 @@
 ## Run it locally
 
 Everything runs through `rer` from the checkout root. Bootstrap it with
-`npx`, then use the checkout's pinned dispatcher through `pnpm exec rer`.
-See [Run it on your computer](README.md#run-it-on-your-computer) for pinned
-tool recovery. Commands accept `--help`, `--json` and `--non-interactive`.
+`npx`, then use the checkout's pinned dispatcher through `npm exec -- rer`
+or `pnpm exec rer` if pnpm is on your PATH. See
+[Run it on your computer](README.md#run-it-on-your-computer) for pinned tool
+recovery. Commands accept `--help`, `--json` and `--non-interactive`.
 
 ```bash
 npx -y @runeditrun/rer install
-pnpm exec rer setup --owner-email you@example.com
-pnpm exec rer dev
+npm exec -- rer setup --owner-email you@example.com
+npm exec -- rer dev
 ```
 
 `install` is the frozen dependency install. `setup` builds, applies every
@@ -32,9 +33,9 @@ and dev credentials are refused, and dev credentials are never exported.
 Stop dev before verification or export:
 
 ```bash
-pnpm exec rer dev --stop
-pnpm exec rer verify
-pnpm exec rer export --output exports/penny.rer
+npm exec -- rer dev --stop
+npm exec -- rer verify
+npm exec -- rer export --output exports/penny.rer
 ```
 
 `verify` is the full verification (stop dev first with `dev --stop`).
