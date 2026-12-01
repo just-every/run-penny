@@ -1,7 +1,7 @@
 import { applyD1Migrations,type D1Migration } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { expect,inject,it } from 'vitest'
-it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent and survey upgrades and repeat',async()=>{
+it('[BASE-OPS-002 DATA-001 REL-014 REL-019 AI-010 AI-008] populated previous-head data and originals survive Discord, Help Scout, browser capture, agent, survey and request-target upgrades and repeat',async()=>{
  const {reset}=await import('cloudflare:test');await reset()
  const {populatePreviousPennySample}=await import('./previous-sample-fixture')
  const sample=(await import('../../sample-data/penny.v1.json')).default
@@ -115,11 +115,22 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const predecessor=migrations.filter(m=>m.name<'0114')
+ await applyD1Migrations(env.DB,predecessor)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ const releasePredecessor=await Promise.all((await env.DB.prepare(tableQuery).all<{name:string}>()).results.map(async table=>({
+  name:table.name,columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const releaseSnapshot=async()=> (await env.DB.batch(releasePredecessor.map(table=>env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM release_targets').first<number>('count')).toBeGreaterThan(0)
+ const releaseBefore=await releaseSnapshot()
  await applyD1Migrations(env.DB,migrations)
- expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
- expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ expect(await releaseSnapshot()).toEqual(releaseBefore)
+ expect(await env.DB.prepare('SELECT DISTINCT mark_linked_requests_shipped AS enabled FROM releases').all()).toMatchObject({results:[{enabled:0}]})
+ expect(await env.DB.prepare('SELECT * FROM release_request_targets').all()).toMatchObject({results:[]})
+ await applyD1Migrations(env.DB,migrations)
+ expect(await releaseSnapshot()).toEqual(releaseBefore)
+ expect(new Uint8Array(await (await env.FILES.get('upgrade-preserved-bytes'))!.arrayBuffer())).toEqual(bytes)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })

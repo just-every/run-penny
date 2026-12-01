@@ -1775,6 +1775,36 @@
       "verification_epoch"
     ]
   },
+  "release_request_contexts": {
+    "classification": "product",
+    "columns": [
+      "snapshot_id",
+      "request_id",
+      "title",
+      "slug",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "release_request_outcomes": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "snapshot_id",
+      "request_id",
+      "outcome",
+      "revision_number",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "release_request_targets": {
+    "classification": "product",
+    "columns": [
+      "version_id",
+      "request_id"
+    ]
+  },
   "release_target_snapshots": {
     "classification": "product",
     "columns": [
@@ -1838,7 +1868,8 @@
       "author_operator_id",
       "published_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "mark_linked_requests_shipped"
     ]
   },
   "request_attachment_uploads": {
@@ -2084,7 +2115,8 @@
       "internal_status_id",
       "previous_status_source",
       "previous_direct_status_changed_at",
-      "previous_internal_status_id"
+      "previous_internal_status_id",
+      "notify_requesters"
     ]
   },
   "request_submission_keys": {

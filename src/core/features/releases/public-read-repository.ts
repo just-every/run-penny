@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@/core/platform/database'
 import type { ReleaseRichFields } from './rich-content'
 import type { ReleaseFilters } from './rich-repository'
 
+export type PublicReleaseDetail=CurrentPublicRelease & {requests:{slug:string;title:string}[]}
 export type CurrentPublicRelease=PublicRelease & ReleaseRichFields & {versionNumber:number;isCurrent:true}
 type ReleaseRow=Omit<CurrentPublicRelease,'isCurrent'|'labels'|'products'>&{labelsJson:string;productsJson:string}
 const currentReleases=`SELECT r.slug AS slug,rv.version_number AS versionNumber,rv.title AS title,rv.release_type AS releaseType,rv.body AS body,

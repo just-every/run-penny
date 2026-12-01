@@ -1,3 +1,4 @@
+import { publicReleaseRequests } from '../releases/request-targets'
 import {releaseFiltersSchema} from '../releases/rich-repository'
 import type { Hono } from 'hono'
 import { z } from 'zod'
@@ -40,7 +41,8 @@ export function registerPortalRoutes(app: Hono<PortalRouteEnvironment>): void {
   app.get('/api/public/releases/:slug', async (context) => {
     const slug = publicSlugSchema.safeParse(context.req.param('slug'))
     if (!slug.success) return context.json({ error: 'validation_failed', message: 'Invalid public release slug.' }, 400)
-    const release = await portalReadService(context.get('runtime').database).getRelease(slug.data)
-    return release ? context.json(release) : context.json({ error: 'not_found' }, 404)
+    const database = context.get('runtime').database
+    const release = await portalReadService(database).getRelease(slug.data)
+    return release ? context.json({ ...release, requests: await publicReleaseRequests(database.binding,slug.data) }) : context.json({ error: 'not_found' }, 404)
   })
 }

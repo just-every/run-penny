@@ -10,14 +10,14 @@ const scheduler={system:'publication.scheduler'}
  * outbox, audit and completion all commit, or the entire batch rolls back. */
 export async function drainScheduledPublications(db:D1Database,scheduledTime:number){
  const now=new Date(scheduledTime).toISOString()
- const due=(await db.prepare(`SELECT s.id,s.release_id AS releaseId,s.roadmap_update_id AS updateId,r.slug FROM penny_publication_schedules s LEFT JOIN releases r ON r.id=s.release_id
-  WHERE s.state='scheduled' AND s.scheduled_at<=? AND (SELECT phase FROM data_state WHERE singleton=1)='idle' ORDER BY s.scheduled_at,s.id LIMIT 50`).bind(now).all<{id:string;releaseId:string|null;updateId:string|null;slug:string|null}>()).results
+ const due=(await db.prepare(`SELECT s.id,s.release_id AS releaseId,s.roadmap_update_id AS updateId,s.scheduled_by_operator_id AS operatorId,r.slug FROM penny_publication_schedules s LEFT JOIN releases r ON r.id=s.release_id
+  WHERE s.state='scheduled' AND s.scheduled_at<=? AND (SELECT phase FROM data_state WHERE singleton=1)='idle' ORDER BY s.scheduled_at,s.id LIMIT 50`).bind(now).all<{id:string;releaseId:string|null;updateId:string|null;operatorId:string;slug:string|null}>()).results
  for(const row of due){
   const guarded=guardedDatabase(db,{sql:"EXISTS(SELECT 1 FROM penny_publication_schedules WHERE id=? AND state='scheduled' AND scheduled_at<=?) AND (SELECT phase FROM data_state WHERE singleton=1)='idle'",params:[row.id,now]})
   const complete=()=>guarded.prepare("UPDATE penny_publication_schedules SET state='published',completed_at=?,updated_at=? WHERE id=? AND state='scheduled'").bind(now,now,row.id)
   const publicationDb=new Proxy(guarded,{get(target,key){if(key==='batch')return (statements:D1PreparedStatement[])=>target.batch([...statements,complete()]);const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value}})
   try{
-   if(row.releaseId)await publishRelease(publicationDb,row.slug!,now,scheduler)
+   if(row.releaseId)await publishRelease(publicationDb,row.slug!,now,{...scheduler,operatorId:row.operatorId})
    else await publishRoadmapUpdate(publicationDb,row.updateId!,now,scheduler)
    // A manually published release returns before making a batch. Settle its
    // schedule without re-sending; a concurrent tick may already have settled it.

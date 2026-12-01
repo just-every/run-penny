@@ -1,3 +1,4 @@
+import { releaseRequestTargets } from './request-targets'
 import { boundedIds } from '@/core/features/workspace/list-query'
 import { releaseDeliveryCounts } from './counts'
 import type { OperatorReleaseCard, OperatorReleaseDetail } from '@/core/shared/api/operator'
@@ -25,14 +26,14 @@ export class ReleasesReadRepository {
         CASE WHEN r.state = 'published' THEN (SELECT COUNT(*) FROM release_recipient_snapshots rrs WHERE rrs.release_version_id = COALESCE(rv.original_publication_version_id,rv.id)) ELSE NULL END AS recipientSnapshotCount,
         CASE WHEN r.state = 'published' THEN (
           SELECT COUNT(*)
-          FROM release_outcomes outcome
+          FROM penny_release_outcomes outcome
           WHERE outcome.release_version_id = COALESCE(rv.original_publication_version_id,rv.id)
             AND outcome.revision_number = (
               SELECT MAX(current_outcome.revision_number)
-              FROM release_outcomes current_outcome
+              FROM penny_release_outcomes current_outcome
               WHERE current_outcome.release_version_id = outcome.release_version_id
                 AND current_outcome.requester_id = outcome.requester_id
-                AND current_outcome.roadmap_item_id = outcome.roadmap_item_id
+                AND current_outcome.target_id = outcome.target_id
             )
         ) ELSE NULL END AS outcomeTotal
       FROM releases r
@@ -58,9 +59,9 @@ export class ReleasesReadRepository {
     const release = record ? (await this.list([record.id]))[0] : undefined
     if (!release) return null
     const version = await this.connection.binding.prepare(`
-      SELECT rv.public_products_json AS productsJson,rv.public_labels_json AS labelsJson,rv.id AS versionId,rv.subject_tags_json AS tagIdsJson, rv.body AS body, rv.setup_url AS setupUrl, rv.outcome_prompt AS outcomePrompt
+      SELECT r.mark_linked_requests_shipped AS markShipped,COALESCE(rv.original_publication_version_id,rv.id) AS originalVersionId,rv.public_products_json AS productsJson,rv.public_labels_json AS labelsJson,rv.id AS versionId,rv.subject_tags_json AS tagIdsJson, rv.body AS body, rv.setup_url AS setupUrl, rv.outcome_prompt AS outcomePrompt
       FROM releases r INNER JOIN release_versions rv ON rv.id = r.current_version_id WHERE r.slug = ? LIMIT 1
-    `).bind(slug).all<{ readonly productsJson:string; readonly labelsJson:string; readonly versionId: string; readonly tagIdsJson:string; readonly body: string; readonly setupUrl: string | null; readonly outcomePrompt: string }>()
+    `).bind(slug).all<{ readonly markShipped:number; readonly originalVersionId:string; readonly productsJson:string; readonly labelsJson:string; readonly versionId: string; readonly tagIdsJson:string; readonly body: string; readonly setupUrl: string | null; readonly outcomePrompt: string }>()
     const targets = await this.connection.binding.prepare(`
       SELECT ri.slug AS roadmapSlug, ri.title AS roadmapTitle, ri.status AS roadmapStatus, d.slug AS decisionSlug, d.title AS decisionTitle
       FROM releases r
@@ -70,7 +71,9 @@ export class ReleasesReadRepository {
       WHERE r.slug = ? ORDER BY ri.title ASC
     `).bind(slug).all<OperatorReleaseDetail['targets'][number]>()
     const fields = version.results[0]
+    if (!fields) return null
+    const requestTargets = await releaseRequestTargets(this.connection.binding,fields.originalVersionId)
     const targetIds=(await this.connection.binding.prepare('SELECT roadmap_item_id AS id FROM release_targets WHERE release_id=?').bind(release.id).all<{id:string}>()).results.map(r=>r.id)
-    return fields ? { ...release, ...fields, productIds:(JSON.parse(fields.productsJson) as {id:string}[]).map(product=>product.id),labelIds:(JSON.parse(fields.labelsJson) as {id:string}[]).map(label=>label.id),tagIds:JSON.parse(fields.tagIdsJson) as string[],targetIds, deliveryCounts:await releaseDeliveryCounts(this.connection.binding,fields.versionId), targets: targets.results } : null
+    return { ...release, ...fields, requestTargets, markLinkedRequestsShipped:Boolean(fields.markShipped), productIds:(JSON.parse(fields.productsJson) as {id:string}[]).map(product=>product.id),labelIds:(JSON.parse(fields.labelsJson) as {id:string}[]).map(label=>label.id),tagIds:JSON.parse(fields.tagIdsJson) as string[],targetIds, deliveryCounts:await releaseDeliveryCounts(this.connection.binding,fields.versionId), targets: targets.results }
   }
 }

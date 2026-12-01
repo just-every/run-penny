@@ -207,7 +207,8 @@
       "commands": [
         "pnpm run build",
         "node tests/browser/release-planning.mjs",
-        "node tests/browser/loopjourney-release.mjs"
+        "node tests/browser/loopjourney-release.mjs",
+        "node tests/browser/release-request-targets.mjs"
       ]
     },
     {

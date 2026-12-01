@@ -385,6 +385,18 @@ Apply `0085_rich_changelog.sql` through `rer setup` or the existing hosted path.
 
 YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog documents, and load only after the reader chooses **Load video**. No provider account is required to publish Markdown, labels or local images. Keep the expanded schema on source rollback.
 
+## Direct request targets on releases
+
+Apply `0114_release_request_targets.sql` through `rer setup` or the existing
+hosted upgrade path. In **Releases**, choose published requests and save the
+optional **Mark linked requests Shipped** setting. Publish now and scheduled
+publication both recheck target visibility and status. Requests shipped by the
+release record their status change and receive the release notification through
+the existing recipient and quiet-hour rules. The public note links to requests
+while they remain public. Archives preserve draft links, original recipient
+contexts and outcome revisions. Keep the expanded schema on source rollback
+and finish pending direct-request release deliveries with this source.
+
 ## Evidence summaries and reply drafts
 
 Expand **Evidence summary** on a request, decision or account, or **Reply draft** on a comment or inbox item. AI-010 selects the capability model, reserves the installation budget and applies the private-context policy. Drafts are editable client state, not stored conversations; only nonpersonal metered usage is retained. Every displayed citation is resolved again against current operator-visible records after the call. Unresolvable references are removed with a notice, and revoked authority or a changed data epoch refuses the result.

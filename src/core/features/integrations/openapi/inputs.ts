@@ -12,5 +12,5 @@ export const integrationComment = z.object({ body: text, approve: z.literal(true
 export const integrationStatus = statusPublicationSchema.extend({
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]+$/).min(1).max(128), approve: z.literal(true),
 }).strict()
-export const integrationRelease = releaseDraftSchema.omit({ authorOperatorId: true })
+export const integrationRelease = releaseDraftSchema.omit({ authorOperatorId: true, requestIds: true, markLinkedRequestsShipped: true })
 export const integrationApproval = z.object({ approve: z.literal(true) }).strict()

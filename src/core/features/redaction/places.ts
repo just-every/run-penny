@@ -35,6 +35,7 @@ export const places:Place[]=[
  held('release_versions','Release wording and display snapshots',sealed),
  held('release_targets','Release target wording',history),
  held('release_recipient_contexts','Release recipient contexts',sealed),
+ held('release_request_contexts','Release recipient contexts',sealed),
  held('notification_events','Notification wording copies',history),
  held('integration_replays','Signed inbound envelopes',sealed),
  held('integration_deliveries','Outbound delivery envelopes',sealed),

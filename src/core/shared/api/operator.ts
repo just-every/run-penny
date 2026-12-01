@@ -98,6 +98,8 @@ export interface OperatorReleaseCard {
 export interface OperatorReleaseDetail extends OperatorReleaseCard {
   readonly tagIds: readonly string[]
   readonly targetIds: readonly string[]
+  readonly requestTargets: readonly import('@/core/features/releases/request-targets').ReleaseRequestTarget[]
+  readonly markLinkedRequestsShipped: boolean
   readonly deliveryCounts: import('@/core/features/releases/counts').DeliveryCounts
   readonly body: string
   readonly setupUrl: string | null

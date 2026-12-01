@@ -15,7 +15,7 @@ const words: Record<string, string> = {
   attachments: 'Original attachments', evidence_attachment_uploads: 'Unfinished uploads', request_attachment_uploads: 'Unfinished uploads',
   accounts: 'Accounts', candidate_bet_evidence_links: 'Evidence on bets', candidate_bet_account_links: 'Accounts on bets',
   decision_evidence_snapshots: 'Evidence copies in decisions', decision_bet_snapshots: 'Bet copies in decisions', roadmap_evidence_links: 'Evidence on the roadmap',
-  release_outcomes: 'Release feedback', release_recipient_snapshots: 'Release recipients', release_recipient_contexts: 'Release recipients',
+  release_outcomes: 'Release feedback', release_request_outcomes: 'Release feedback', release_request_targets: 'Linked release requests', release_request_contexts: 'Release recipients', release_recipient_snapshots: 'Release recipients', release_recipient_contexts: 'Release recipients',
   notification_outbox: 'Queued emails', notification_attempts: 'Email attempts', notification_outbox_attempts: 'Email attempts', notification_intents: 'Planned emails',
   feedback_import_records: 'Imported records', audit_anonymized: 'Audit references to anonymize',
   native_magic_links: 'Sign-in links', local_auth_outbox: 'Prepared sign-in links', native_requester_sessions: 'Requester sessions', native_rate_limits: 'Rate-limit entries',

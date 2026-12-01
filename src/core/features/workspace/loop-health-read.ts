@@ -12,7 +12,7 @@ const cohorts=`WITH public_responses AS (
  UNION ALL SELECT request_id,published_at FROM request_status_updates
  UNION ALL SELECT h.request_id,v.published_at FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id WHERE v.published_at IS NOT NULL
 ), delivered_snapshots AS (
- SELECT c.request_id,s.release_version_id FROM release_recipient_contexts c JOIN release_recipient_snapshots s ON s.id=c.snapshot_id
+ SELECT c.request_id,s.release_version_id FROM penny_release_contexts c JOIN release_recipient_snapshots s ON s.id=c.snapshot_id
  JOIN release_versions v ON v.id=s.release_version_id JOIN releases published ON published.id=v.release_id AND published.state='published'
  GROUP BY c.request_id,s.release_version_id
  HAVING COUNT(DISTINCT s.id)=COUNT(DISTINCT CASE WHEN EXISTS(SELECT 1 FROM notification_outbox n WHERE n.release_snapshot_id=s.id AND n.delivery_state='delivered') THEN s.id END)

@@ -6,7 +6,7 @@ import { ReleaseSubscription } from './release-subscription'
 import { WeeklySummary } from '@/core/features/notifications/ui/weekly-summary'
 import { ReleaseOutcomeForm } from './release-outcome-form'
 import { Link } from '@tanstack/react-router'
-import type { CurrentPublicRelease as PublicRelease } from '../public-read-repository'
+import type { CurrentPublicRelease as PublicRelease,PublicReleaseDetail } from '../public-read-repository'
 import type { PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { formatPublicDate } from '@/core/features/portal/ui/public-format'
@@ -38,7 +38,7 @@ export function PublicUpdatesPage({ content }: { readonly content: PublicPortalC
 }
 
 export function PublicReleaseDetailPage({ content, releaseSlug }: { readonly content: PublicPortalContent; readonly releaseSlug: string }) {
-  const [release, retry] = usePublicResource<PublicRelease>(`/api/public/releases/${encodeURIComponent(releaseSlug)}`)
+  const [release, retry] = usePublicResource<PublicReleaseDetail>(`/api/public/releases/${encodeURIComponent(releaseSlug)}`)
 
   return (
     <PublicPortalLayout content={content}>
@@ -66,7 +66,7 @@ function ReleaseListItem({ release }: { readonly release: PublicRelease }) {
   )
 }
 
-function ReleaseDetail({ release }: { readonly release: PublicRelease }) {
+function ReleaseDetail({ release }: { readonly release: PublicReleaseDetail }) {
   return (
     <PublicCard className="p-5 sm:p-7">
       <div className="flex flex-wrap items-center gap-3"><ReleaseType type={release.releaseType} /><ChangelogLabels release={release}/><time className="text-sm font-medium text-penny-muted" dateTime={release.publicationDate}>{formatPublicDate(release.publicationDate)}</time></div>
@@ -74,6 +74,10 @@ function ReleaseDetail({ release }: { readonly release: PublicRelease }) {
       <p className="mt-3 text-sm text-penny-muted">{release.authorName}{release.versionNumber > 1 ? ` · Corrected (version ${release.versionNumber})` : null}</p>
       <div className="mt-5"><ReleaseMarkdown body={release.body} slug={release.slug}/></div>
       {release.setupUrl ? <a href={release.setupUrl} className={`${secondaryButtonClass} mt-7`}>Learn more <PortalIcon name="external" /></a> : null}
+      {release.requests.length?<section aria-label="Linked requests" className="mt-7 border-t border-penny-line pt-5">
+        <h3 className="font-bold text-penny-ink">Linked requests</h3>
+        <ul className="mt-2 space-y-1">{release.requests.map(request=><li key={request.slug}><Link to="/portal/feedback/$requestSlug" params={{requestSlug:request.slug}} className={`${textLinkClass} inline-flex min-h-11 items-center break-words`}>{request.title}</Link></li>)}</ul>
+      </section>:null}
       <ReleaseOutcomeForm slug={release.slug}/>
     </PublicCard>
   )
