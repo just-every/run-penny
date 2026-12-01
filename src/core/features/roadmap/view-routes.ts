@@ -1,6 +1,7 @@
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import type { OperatorRoadmapCard } from '@/core/shared/api/operator'
-import { MutationError, parseMutationBody, type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
+import { MutationError, mutationFailure, parseMutationBody, type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
+import { decisionDatabase } from '../decisions/authority'
 import { evidenceMutation } from '../evidence/admission'
 import { workspaceDate } from '../settings/workspace-clock'
 import { ListQueryError, type OperatorPage } from '../workspace/list-query'
@@ -20,28 +21,33 @@ export interface RoadmapViewOptions {
  saved: SavedRoadmapView[]
 }
 
+async function readRoadmap(c: Context<OperatorMutationEnvironment>, read: (db: D1Database) => Promise<Response>) {
+ c.header('Cache-Control', 'no-store')
+ try {
+  return await read(await decisionDatabase(c.get('runtime'), c.req.raw))
+ } catch (error) {
+  return mutationFailure(c, error instanceof ListQueryError ? new MutationError(400, error.message) : error)
+ }
+}
+
 export function registerRoadmapViewRoutes(app: Hono<OperatorMutationEnvironment>) {
- app.get('/api/operator/roadmap', c => evidenceMutation(c, async (_actor, now, db) => {
-  try {
-   const input = validateRoadmapSearch(c.req.query())
-   const view = input.view ? await readRoadmapView(db, input.view) : null
-   const definition = view?.definition ?? roadmapDefinition(input)
-   const [page, today] = await Promise.all([
-    pagedList({ binding: db }, 'roadmap', { ...definition, page: input.page }, roadmapPredicate(definition)),
-    workspaceDate(c.get('runtime'), now),
-   ])
-   return c.json({
-    ...page,
-    definition,
-    saved: view ? { id: view.id, name: view.name } : null,
-    today,
-   })
-  } catch (error) {
-   if (error instanceof ListQueryError) throw new MutationError(400, error.message)
-   throw error
-  }
+ app.get('/api/operator/roadmap', c => readRoadmap(c, async db => {
+  const input = validateRoadmapSearch(c.req.query())
+  const view = input.view ? await readRoadmapView(db, input.view) : null
+  const definition = view?.definition ?? roadmapDefinition(input)
+  const database = { binding: db }
+  const [page, today] = await Promise.all([
+   pagedList(database, 'roadmap', { ...definition, page: input.page }, roadmapPredicate(definition)),
+   workspaceDate({ ...c.get('runtime'), database }, new Date().toISOString()),
+  ])
+  return c.json({
+   ...page,
+   definition,
+   saved: view ? { id: view.id, name: view.name } : null,
+   today,
+  })
  }))
- app.get(roadmapViewsPath, c => evidenceMutation(c, async (_actor, _now, db) => {
+ app.get(roadmapViewsPath, c => readRoadmap(c, async db => {
   const [facets, saved] = await Promise.all([roadmapFacetChoices(db), listRoadmapViews(db)])
   return c.json({ facets, saved } satisfies RoadmapViewOptions)
  }))

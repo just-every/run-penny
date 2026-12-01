@@ -81,7 +81,9 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  // The archive uses the same service and product policy as ordinary local import.
  await reset(); await applyD1Migrations(env.DB, inject('migrations'))
  const destinationOwner = await owner(), service = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy: policy(journal) })
+ expect((await call('/api/operator/roadmap/views', undefined, destinationOwner)).status).toBe(200)
  expect((await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)).status).toBe(404)
+ expect(await env.DB.prepare('SELECT count(*) n FROM operators').first('n')).toBe(0)
  let imported: string | undefined, closing: Closing | undefined
  for await (const record of readArchive(blob.stream())) {
   if (record.kind === 'manifest') imported = await service.imports.create(record)

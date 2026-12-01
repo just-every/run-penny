@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1bd6b654c0a82a9b86a0b12851411c1f9b8eed6594efe4303a7118647d32257b",
+      "sha256": "346d42c52cd7b3ac5adc07a8b61f60572af04a53b68432158715a085cc762afb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7654,7 +7654,7 @@
       "executable": false
     },
     "src/core/features/roadmap/view-routes.ts": {
-      "sha256": "50b3b1f29c079f83b441095eb66fbed60c1f4271c299c8a4406605b030122f52",
+      "sha256": "c84bd3289e0d2483338226f2807210b82c50554233b9bcdaeb0b2419a08c2710",
       "executable": false
     },
     "src/core/features/roadmap/views.ts": {
@@ -8794,7 +8794,7 @@
       "executable": false
     },
     "tests/base/remote-portability.test.ts": {
-      "sha256": "3a2768dae759182d5253a8ffcccb0eda298f8689651d5148241b1cda61bf1546",
+      "sha256": "ce1b356612931208997a80b592147f942235a391c5119fb0f7228a248214f846",
       "executable": false
     },
     "tests/base/request-batch-custody.ts": {
