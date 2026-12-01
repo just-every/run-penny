@@ -1,5 +1,5 @@
 import { createDatabaseConnection } from '@/core/platform/database'
-import { importAccountsSample } from '@/core/features/accounts/service'
+import { AccountsRepository } from '@/core/features/accounts/repository'
 import { importCatalogSample } from '@/core/features/catalog/service'
 import { importEvidenceSample } from '@/core/features/evidence/service'
 import { importDecisionsSample } from '@/core/features/decisions/service'
@@ -8,13 +8,17 @@ import { importReleasesSample } from '@/core/features/releases/service'
 import { pennySampleSchema,type PennySample } from '@/core/features/sample-data/schema'
 
 type Cell=string|number|null
-/** Only the sample-owned pre-0009 columns are written. Today's request ORM also
- * declares direct statuses/ETA, which must not exist until their migration. */
+async function writePreviousRows(db:D1Database,table:string,rows:Record<string,Cell>[]){
+ if(!rows.length)return
+ await db.batch(rows.map(row=>{
+  const columns=Object.keys(row)
+  return db.prepare(`INSERT INTO ${table}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`).bind(...Object.values(row))
+ }))
+}
+
+/** Only the sample-owned pre-0009 columns are written. */
 async function previousRequests(db:D1Database,requests:PennySample['requests'],now:string){
- const write=async(table:string,rows:Record<string,Cell>[])=>{
-  if(!rows.length)return
-  await db.batch(rows.map(row=>{const columns=Object.keys(row);return db.prepare(`INSERT INTO ${table}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`).bind(...Object.values(row))}))
- }
+ const write=(table:string,rows:Record<string,Cell>[])=>writePreviousRows(db,table,rows)
  await write('requests',requests.map(r=>({id:r.id,slug:r.slug,board_id:r.boardId,author_requester_id:r.authorRequesterId,title:r.title,description:r.description,
   proposed_solution:r.proposedSolution,impact_statement:r.impactStatement,moderation_state:r.moderationState,public_state:r.publicState,
   public_title:r.publicTitle,public_description:r.publicDescription,published_at:r.publishedAt,declined_reason:r.declinedReason,withdrawn_at:r.withdrawnAt,created_at:now,updated_at:now})))
@@ -34,9 +38,14 @@ async function previousRequests(db:D1Database,requests:PennySample['requests'],n
 
 export async function populatePreviousPennySample(db:D1Database,payload:unknown,now=new Date().toISOString()){
  const sample=pennySampleSchema.parse(payload),database=createDatabaseConnection(db)
- // These writers' sample fields are unchanged at this boundary. The historical
- // request graph above is independent of today's request routes and ORM defaults.
- await importAccountsSample(database,sample,now)
+ const accounts=new AccountsRepository(database)
+ await accounts.insertOperators(sample.operators,now)
+ // The historical accounts omit the recurring-revenue columns added in 0114.
+ await writePreviousRows(db,'accounts',sample.accounts.map(account=>({
+  id:account.id,slug:account.slug,name:account.name,internal_owner_id:account.internalOwnerId,
+  revenue_cents:account.revenueCents,renewal_date:account.renewalDate,health:account.health,created_at:now,updated_at:now,
+ })))
+ await accounts.insertRequesters(sample.requesters,now)
  await importCatalogSample(database,sample,now)
  await importEvidenceSample(database,sample.evidence,now)
  await previousRequests(db,sample.requests,now)

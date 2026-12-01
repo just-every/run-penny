@@ -8694,7 +8694,7 @@
       "executable": false
     },
     "tests/base/previous-sample-fixture.ts": {
-      "sha256": "e135481249e6285a6c02ade1d8b6183ac0d2622fca5ade468746344caa02cd67",
+      "sha256": "31619288dea953be7c7dbcf7237abb96bd251d7ed73d34d86f2aa77001f44ad2",
       "executable": false
     },
     "tests/base/prioritisation.test.ts": {
@@ -8842,7 +8842,7 @@
       "executable": false
     },
     "tests/base/upgrade.test.ts": {
-      "sha256": "ac97258a522fb3921aa95630a64bff6c4e542d0a11d1c6618283e66554ef5082",
+      "sha256": "e2391cb6a9fb3a1ac655b64baee674b389889b7612fa95d6ffb04a38804b46ed",
       "executable": false
     },
     "tests/base/uservoice-fixture.ts": {
