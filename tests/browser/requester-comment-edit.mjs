@@ -26,7 +26,7 @@ export async function proveRequesterCommentEdit({browser,harness,page,review,car
  const submitted=body=>page.locator('section').filter({has:page.getByRole('heading',{name:'Comment edit',exact:true})}).filter({has:page.getByText(body,{exact:true})}).last()
  async function readPublic(body,label){
   const current=await detail()
-  assert.deepEqual(current.comments,[{...comment,body}])
+  assert.deepEqual(current.comments,[{...comment,body,...(body===replacement?{edited:true}:{})}])
   assert.deepEqual({...current,comments:original.comments},original)
   assert.deepEqual(await(await api(listPath)).json(),originalList)
   await publicPage.goto(origin+`/portal/feedback/${slug}`)

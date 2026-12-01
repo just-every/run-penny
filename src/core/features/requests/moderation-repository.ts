@@ -66,7 +66,8 @@ export async function moderateAttachment(db: DatabaseConnection, input: VerdictI
   requireRejectionReason(input)
   const query = `SELECT attachment.id,attachment.request_id AS requestId,attachment.public_state AS publicState,
     r.author_requester_id AS requesterId,${lastModeration('attachment','attachment.id')} AS lastVerdict
-    FROM attachments attachment JOIN requests r ON r.id=attachment.request_id WHERE attachment.id=? AND ${currentModerationRequest('r')}`
+    FROM attachments attachment JOIN requests r ON r.id=attachment.request_id WHERE attachment.id=?
+    AND attachment.publication_withdrawn_at IS NULL AND ${currentModerationRequest('r')}`
   const attachment = await db.binding.prepare(query).bind(input.attachmentId).first<{id:string;requestId:string;publicState:string;requesterId:string|null;lastVerdict:string|null}>()
   if (!attachment) throw new RequestLifecycleError(404,'not_found','The request attachment does not exist.')
   const state=input.verdict==='approved'?'published':'rejected'

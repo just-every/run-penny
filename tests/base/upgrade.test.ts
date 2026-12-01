@@ -115,10 +115,21 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const suggestionPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const suggestionSnapshot=async()=> (await env.DB.batch(suggestionPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const suggestionPreviousRows=await suggestionSnapshot()
- await applyD1Migrations(env.DB,migrations)
+ const correctionMigration=migrations.find(migration=>migration.name.startsWith('0114_'))!
+ await applyD1Migrations(env.DB,migrations.filter(migration=>migration.name<correctionMigration.name))
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ const correctionPredecessor=await Promise.all((await env.DB.prepare(tableQuery).all<{name:string}>()).results.map(async table=>({
+  name:table.name, columns:(await env.DB.prepare(`PRAGMA table_info(${quote(table.name)})`).all<{name:string}>()).results.map(column=>column.name),
+ })))
+ const correctionSnapshot=async()=> (await env.DB.batch(correctionPredecessor.map(table=>
+  env.DB.prepare(`SELECT ${table.columns.map(quote).join(',')} FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const beforeCorrections=await correctionSnapshot()
+ await applyD1Migrations(env.DB,[correctionMigration])
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
+ expect((await env.DB.prepare('SELECT * FROM penny_published_edits').all()).results).toEqual([])
  await applyD1Migrations(env.DB,migrations)
+ expect(await correctionSnapshot()).toEqual(beforeCorrections)
  expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
  expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])

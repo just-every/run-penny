@@ -12,6 +12,7 @@ export type RequestContext = Record<RequestContextRowName, Record<string, unknow
   boardId:string
   boardSlug:string
   categoryId:string|null
+  publishedWording: {title:string;description:string} | null
   actions: RequestActions
   statusVersions: ReturnType<typeof requestVersionCounts>
   deliveryCounts: DeliveryCounts
@@ -53,10 +54,11 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
   for (const request of requests) {
     contextsById.set(request.id, {
       requestId: request.id,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
+      publishedWording: request.canEditPublished ? {title: request.publicTitle ?? '', description: request.publicDescription ?? ''} : null,
       statusVersions: [], deliveryCounts: emptyCounts(),
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
       voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],
-      commentEdits: [], appeals: [], uploads: [], votesByAccount: [], tags: [],
+      commentEdits: [], appeals: [], uploads: [], votesByAccount: [], tags: [], publishedStatusUpdates: [], publishedEdits: [],
     })
   }
   rowQueries.forEach(([name], index) => {

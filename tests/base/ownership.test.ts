@@ -95,7 +95,7 @@ it('[TRIAGE-001 REQ-020] requester comments retain approved public text through 
  const proposed = 'An updated workflow question', replacement = 'Please explain the approved replacement workflow'
  async function publicComment(body: string) {
   const detail = await good<PublicRequestDetail>(`/api/public/requests/${request.slug}`)
-  expect(detail.comments).toEqual([{ ...original.comments[0], body }])
+  expect(detail.comments).toEqual([{ ...original.comments[0], body, ...(body === replacement ? {edited:true} : {}) }])
   expect({ ...detail, comments: original.comments }).toEqual(original)
   const list = await good<PublicRequestCard[]>(`/api/public/requests?board=owned-feedback`)
   expect(list).toEqual(originalList)

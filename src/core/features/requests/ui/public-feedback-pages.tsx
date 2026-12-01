@@ -139,7 +139,7 @@ function FeedbackDetail({ request, onChange }: { readonly request: PublicRequest
           {request.comments.length === 0 ? <PublicEmpty title="No published comments">Comments appear here after review.</PublicEmpty> : null}
           {request.comments.map((comment) => (
             <PublicCard key={comment.id} className="p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><p className="break-words font-semibold text-penny-ink">{comment.author.displayName}</p><time className="text-xs font-medium text-penny-muted" dateTime={comment.publishedAt}>{formatPublicDate(comment.publishedAt)}</time></div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><p className="break-words font-semibold text-penny-ink">{comment.author.displayName}</p><p className="text-xs font-medium text-penny-muted"><time dateTime={comment.publishedAt}>{formatPublicDate(comment.publishedAt)}</time>{comment.edited ? ' · Edited' : null}</p></div>
               <p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-penny-ink">{comment.body}</p>
             </PublicCard>
           ))}

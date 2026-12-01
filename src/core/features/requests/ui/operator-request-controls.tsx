@@ -23,6 +23,7 @@ import { fieldClass } from '@/core/features/auth/client-mutations'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import type { RequestActions } from '../operator-availability'
 import { useRouter } from '@tanstack/react-router'
+import { PublishedFeedback, type PublishedFeedbackContext } from './published-feedback'
 
 function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   const parts: string[] = []
@@ -33,7 +34,7 @@ function followerSummary(counts: Counts, mailSuppressed: boolean): string {
   if (counts.unknown > 0) parts.push(`${counts.unknown} need review`)
   return parts.length > 0 ? parts.join(', ') : 'No followers to notify.'
 }
-interface Context extends HeldContext,RequestDemandContext {boardId:string;categoryId:string|null; statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
+interface Context extends HeldContext,RequestDemandContext,PublishedFeedbackContext {statusDetails:RequestStatusDetails; actions: RequestActions; statusVersions: { id: string; title: string; publicStatus: string; counts: Counts }[]; deliveryCounts: Counts; uploads: { id: string; original_filename: string; writing: number }[]; requestId: string; voters: RequestVoter[]; notes: InternalNote[]; tags: { id: string; name: string }[] }
 
 export function OperatorRequestControls({ slug }: { slug: string }) {
   const [context, refresh] = usePublicResource<Context>(`/api/operator/requests/${slug}/context`), [message, setMessage] = useState(''), router = useRouter()
@@ -65,6 +66,7 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
         <summary className={disclosureSummaryClass}><span>Discussion, status and request controls</span>{held.length ? <span className="ml-2 rounded-full bg-penny-copper/15 px-2 py-0.5 text-xs font-bold text-penny-ink">{held.length} awaiting review</span> : null}</summary>
         <div className="max-w-3xl space-y-5">
           <p className="mt-3 text-sm font-semibold text-penny-ink empty:hidden" role="status">{message}</p>
+          {context.kind === 'ready' ? <PublishedFeedback slug={slug} context={context.data} act={act}/> : null}
           {context.kind === 'ready' ? held.map(({ item, path, label }) => <HeldItemForm key={item.id} item={item} path={path} label={label} act={act} canReview={context.data.actions.moderation} />) : null}
           {context.kind === 'ready' ? <TrackerLinks requestId={context.data.requestId} /> : null}
           {context.kind === 'ready' && context.data.actions.publish ? <StatusUpdateForm key={`${slug}-${JSON.stringify(context.data.statusDetails)}`} current={context.data.statusDetails} slug={slug} onSaved={()=>{refresh();void router.invalidate()}} onMessage={setMessage} onReverse={context.data.actions.reverseDecline ? () => void act(`/api/operator/requests/${slug}/decline/reverse`, {}) : undefined} /> : null}
@@ -72,7 +74,7 @@ export function OperatorRequestControls({ slug }: { slug: string }) {
           {context.kind === 'ready' && context.data.actions.publish ? <form className={`${subformClass} space-y-3`} onSubmit={(e) => { e.preventDefault(); void act(`/api/operator/requests/${slug}/comments`, { body: new FormData(e.currentTarget).get('body') }) }}><label className={fieldLabelClass}>Operator comment<textarea name="body" required className={fieldClass} /></label><button className={primaryButtonClass}>Post public comment</button></form> : null}
           {context.kind === 'ready' && context.data.actions.merge ? <MergeRequestForm slug={slug} onMerged={()=>{refresh();void router.invalidate()}}/> : null}
           {context.kind === 'ready' && context.data.actions.unmerge ? <button type="button" className={quietButtonClass} onClick={() => void act(`/api/operator/requests/${slug}/unmerge`, {})}>Unmerge</button> : null}
-          {context.kind === 'ready' ? <RequestCategoryForm slug={slug} boardId={context.data.boardId} categoryId={context.data.categoryId} act={act}/> : null}
+          {context.kind === 'ready' && !context.data.publishedWording ? <RequestCategoryForm slug={slug} boardId={context.data.boardId} categoryId={context.data.categoryId} act={act}/> : null}
           {context.kind === 'ready' ? <form className={`${subformClass} space-y-3`} onSubmit={(e) => { e.preventDefault(); void act(`/api/operator/requests/${slug}/board`, { boardSlug: new FormData(e.currentTarget).get('board') }, 'PATCH') }}><label className={fieldLabelClass}>Move to board<input name="board" required className={fieldClass} /></label><button className={primaryButtonClass}>Move request</button></form> : null}
           {context.kind === 'ready' ? <>
             <RequestMetadata requestId={context.data.requestId} tags={context.data.tags} onChanged={refresh} />

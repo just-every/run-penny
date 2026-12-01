@@ -240,6 +240,7 @@ export const attachments = sqliteTable('attachments', {
   contentType: text('content_type').notNull(),
   byteSize: integer('byte_size').notNull(),
   publicState: text('public_state', { enum: ['operator_only', 'published', 'rejected'] }).notNull(),
+  publicationWithdrawnAt: text('publication_withdrawn_at'),
   rejectionReason: text('rejection_reason'),
   ...timestamps,
 })

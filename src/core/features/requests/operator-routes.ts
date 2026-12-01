@@ -16,6 +16,7 @@ import { createOperatorRequest, requestContext, postOperatorComment } from './op
 import { RequestMergeRepository } from './merge-repository'
 import { RequestOperatorRepository } from './operator-repository'
 import { RequestLifecycleError } from './lifecycle-types'
+import { correctPublishedRequest, correctPublishedBody, withdrawPublishedAttachment } from './published-edits'
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(128)
 const identifier = z.string().regex(/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/u)
@@ -32,6 +33,11 @@ const moderationSchema = z.object({
 }).strict()
 const simpleVerdictSchema = z.object({ body:text.optional(), notifyAuthor:z.boolean().optional(), verdict: z.enum(['approved', 'rejected']), reason: z.string().trim().min(1).max(2_000).optional(), publicAuthorDisplayName: z.string().trim().min(1).max(160).optional() }).strict()
 const noteSchema = z.object({ body: text }).strict()
+const publishedWordingSchema = z.object({
+  title: z.string().trim().min(1).max(280),
+  description: text,
+  categoryId: identifier.nullable().optional(),
+}).strict()
 const boardCreateSchema = z.object({ slug, name: z.string().trim().min(1).max(160), visibility: z.enum(['public', 'internal']) }).strict()
 const boardUpdateSchema = z.object({ categoryMode:z.enum(['off','optional','required']).optional(), postingPolicy:z.enum(['requesters','operators']).optional(), commentsAllowed:z.boolean().optional(), showVoteCounts:z.boolean().optional(), showVoters:z.boolean().optional(), anonymousRequesters:z.boolean().optional(), name: z.string().trim().min(1).max(160).optional(), visibility: z.enum(['public', 'internal']).optional(), position: z.number().int().min(0).optional(), archived: z.boolean().optional() }).strict()
 const mergeSchema = z.object({ targetSlug: slug, notifySubscribers:z.boolean().default(true) }).strict()
@@ -87,7 +93,40 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
       return context.json(await postOperatorComment(context.get('runtime').database,context.req.param('slug'),input.body,operator),201)
     })
   })
-  app.get('/api/operator/requests/:slug/context' , async context => operatorMutation(context, async () => context.json(await requestContext(context.get('runtime').database, context.req.param('slug')))))
+  app.get('/api/operator/requests/:slug/context', async context => {
+    context.header('Cache-Control', 'private, no-store')
+    return operatorMutation(context, async () => context.json(await requestContext(context.get('runtime').database, context.req.param('slug'))))
+  })
+  app.patch('/api/operator/requests/:slug', async context => {
+    const input = await parseMutationBody(context, publishedWordingSchema)
+    const requestSlug = slug.safeParse(context.req.param('slug'))
+    if (!input || !requestSlug.success) return invalid(context)
+    return operatorMutation(context, async operator => {
+      const found = await correctPublishedRequest(context.get('runtime').database, requestSlug.data, input, {operatorId:operator.id, now:now()})
+      if (!found) return context.json({error:'not_found'},404)
+      return context.json({ok:true})
+    })
+  })
+  for (const [path, kind] of [['comments','comment'],['status-updates','status_update']] as const) {
+    app.patch(`/api/operator/requests/:slug/${path}/:id`, async context => {
+      const input = await parseMutationBody(context, noteSchema)
+      const requestSlug = slug.safeParse(context.req.param('slug')), id = identifier.safeParse(context.req.param('id'))
+      if (!input || !requestSlug.success || !id.success) return invalid(context)
+      return operatorMutation(context, async operator => {
+        await correctPublishedBody(context.get('runtime').database,requestSlug.data,kind,id.data,input.body,{operatorId:operator.id,now:now()})
+        return context.json({ok:true})
+      })
+    })
+  }
+  app.post('/api/operator/requests/:slug/attachments/:id/withdraw', async context => {
+    const input = await parseMutationBody(context, z.object({}).strict())
+    const requestSlug = slug.safeParse(context.req.param('slug')), id = identifier.safeParse(context.req.param('id'))
+    if (!input || !requestSlug.success || !id.success) return invalid(context)
+    return operatorMutation(context, async operator => {
+      await withdrawPublishedAttachment(context.get('runtime').database,requestSlug.data,id.data,{operatorId:operator.id,now:now()})
+      return context.json({ok:true})
+    })
+  })
   app.post('/api/operator/requests', async context => {
     const input = await parseMutationBody(context, z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: slug, evidenceIds: z.array(identifier).max(100).default([]) }).strict())
     if (!input || new Set(input.evidenceIds).size !== input.evidenceIds.length) return invalid(context)

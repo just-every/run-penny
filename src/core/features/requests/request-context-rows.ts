@@ -1,5 +1,6 @@
 import { voteImportanceSql } from './vote-importance'
 import { nativeProxyPredicate } from './proxy-votes'
+import { publishedCommentEditable } from './published-edits'
 // A UserVoice proxy vote stays visibly proxy; a supporter with any unmarked
 // origin vote is shown unmarked. Native and Canny votes have no source type.
 const supporterOrigins = (type: string) => `EXISTS(SELECT 1 FROM request_vote_supporter_types t JOIN request_canonical_roots root ON root.origin_id = t.request_id WHERE root.canonical_id = v.request_id AND t.requester_id = v.requester_id AND t.supporter_type = '${type}')`
@@ -23,11 +24,28 @@ export function requestContextRowsSql(requestIdsSql: string) {
       LEFT JOIN operators o ON o.id=n.operator_id LEFT JOIN penny_integration_receipts r ON r.note_id=n.id
       LEFT JOIN penny_integration_destinations d ON r.namespace='penny-inbound:'||d.id
       WHERE n.request_id IN (${requestIdsSql}) ORDER BY n.created_at,n.id`,
-    comments: `SELECT comment.request_id AS contextRequestId,comment.*,requester.display_name AS requester_display_name
+    comments: `SELECT comment.request_id AS contextRequestId,comment.*,requester.display_name AS requester_display_name,
+      (${publishedCommentEditable('comment')}) AS can_edit_published
       FROM request_comments comment LEFT JOIN requesters requester ON requester.id=comment.requester_id
       WHERE comment.request_id IN (${requestIdsSql}) ORDER BY comment.created_at,comment.id`,
     edits: `SELECT request_id AS contextRequestId,* FROM request_content_submissions WHERE is_initial=0 AND request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
     attachments: `SELECT request_id AS contextRequestId,* FROM attachments WHERE request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
+    publishedStatusUpdates: `SELECT request_id AS contextRequestId,id,public_status AS status,
+      COALESCE(corrected_body,body) AS body,published_at AS publishedAt FROM request_status_updates
+      WHERE request_id IN (${requestIdsSql}) ORDER BY published_at DESC,id DESC`,
+    publishedEdits: `WITH selected AS (${requestIdsSql}), subjects AS (
+      SELECT e.request_id AS contextRequestId,'Request' AS subject,e.* FROM penny_published_edits e JOIN selected r ON r.id=e.request_id
+      UNION ALL SELECT c.request_id,'Comment',e.* FROM penny_published_edits e
+        JOIN request_comments c ON c.id=e.comment_id JOIN selected r ON r.id=c.request_id
+      UNION ALL SELECT s.request_id,'Status update',e.* FROM penny_published_edits e
+        JOIN request_status_updates s ON s.id=e.status_update_id JOIN selected r ON r.id=s.request_id
+      UNION ALL SELECT a.request_id,'Attachment',e.* FROM penny_published_edits e
+        JOIN attachments a ON a.id=e.attachment_id JOIN selected r ON r.id=a.request_id
+    )
+    SELECT e.contextRequestId,e.id,e.subject,COALESCE(e.request_id,e.comment_id,e.status_update_id,e.attachment_id) AS subjectId,
+      e.previous_title AS previousTitle,e.previous_body AS previousBody,e.previous_category AS previousCategory,
+      e.created_at AS editedAt,o.display_name AS editor FROM subjects e JOIN operators o ON o.id=e.editor_id
+      ORDER BY e.created_at DESC,e.id DESC`,
     commentEdits: `SELECT comments.request_id AS contextRequestId,edits.* FROM request_comment_edits edits JOIN request_comments comments ON comments.id=edits.comment_id
       WHERE comments.request_id IN (${requestIdsSql}) ORDER BY edits.created_at,edits.id`,
     appeals: `SELECT request_id AS contextRequestId,* FROM request_moderation_appeals WHERE request_id IN (${requestIdsSql}) ORDER BY created_at,id`,
