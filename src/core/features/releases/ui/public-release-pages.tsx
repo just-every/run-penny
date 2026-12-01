@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { changelogFeeds } from '../feed-links'
 import { ChangelogFilters,ChangelogLabels } from './changelog-filters'
 import { ReleaseMarkdown } from './release-markdown'
 import { HydrationUnit } from '@/base/hydration/unit'
@@ -25,6 +26,9 @@ export function PublicUpdatesPage({ content }: { readonly content: PublicPortalC
     <PublicPortalLayout content={content}>
       <HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="updates-heading">
         <header className="min-w-0"><PageTitle id="updates-heading" eyebrow="Updates">Product updates</PageTitle><p className={ledeClass}>Published updates describe shipped customer-facing changes.</p></header>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 text-sm">
+          {changelogFeeds.map(feed => <a key={feed.name} href={feed.href} type={feed.type} className={`${textLinkClass} inline-flex min-h-11 items-center`}>{feed.name} feed</a>)}
+        </div>
         <ReleaseSubscription/><WeeklySummary/>{releases.kind==='ready'?<ChangelogFilters releases={releases.data} label={label} product={product} onLabel={setLabel} onProduct={setProduct}/>:null}<div className="mt-8 space-y-4">
           {releases.kind === 'loading' ? <ResourceLoading label="Loading published updates…" /> : null}
           {releases.kind === 'error' ? <ResourceFailure status={releases.status} onRetry={retry} /> : null}

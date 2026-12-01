@@ -2222,7 +2222,7 @@ commit together.
 **Requirement.** Besides email to subscribers (REL-012), the changelog has RSS and Atom feeds, a segment-targeted email send that reaches only consented recipients in the segment, and the widget (WIDGET-003).
 
 **Acceptance.**
-1. The feeds validate and list only published versions.
+1. The Updates page advertises valid RSS and Atom feeds that link to the public release pages and carry only current published wording, including after a correction and while drafts and scheduled releases exist.
 2. A segment send reaches exactly the intersection of consent and segment.
 
 #### REL-017 — Release notes from delivered work
@@ -3480,7 +3480,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `ROAD-014` | Status roadmap | target | done | `tests/base/request-status-workflow.test.ts`; `tests/base/import-roadmap.test.ts`; `tests/browser/import-roadmap.mjs` |  |
 | `REL-014` | Scheduled publication | target | done | `tests/base/penny-releases.test.ts`; `tests/browser/loopjourney-release.mjs` |  |
 | `REL-015` | Rich changelog | target | done | `tests/base/rich-changelog.test.ts`; `tests/browser/rich-changelog.mjs` |  |
-| `REL-016` | Changelog distribution | target | partial | `src/core/features/releases/recipients.ts`; `tests/base/penny-releases.test.ts` | Subscriber email ships today. The feeds validate and list only published versions; a segment send reaches exactly the intersection of consent and segment. |
+| `REL-016` | Changelog distribution | target | partial | `src/core/features/releases/recipients.ts`; `tests/base/penny-releases.test.ts`; `tests/browser/changelog-feeds.mjs` | Subscriber email and public RSS and Atom feeds ship. A segment send must reach exactly the intersection of consent and segment, and the widget still needs the changelog. |
 | `REL-017` | Release notes from delivered work | target | missing |  | A Linear fixture completion drafts a release containing only approved wording and marked items. |
 | `REL-018` | Announcements | target | missing |  | Today every release needs a roadmap target; REL-014 supplies scheduling for the entry types this clause will add. An entry with no target publishes, appears on the changelog page, both feeds and the widget, and emails each updates subscriber once and nobody else; with Notify subscribers unticked it emails nobody; it shows no outcome prompt. |
 | `REL-019` | Request targets on any release | target | missing |  | Today every release needs a roadmap target. A release whose roadmap target is Planned is still refused; a release with an Open request target is refused unless Mark linked requests Shipped is ticked, which makes the request Shipped and adds its subscribed voters to the snapshot once each. |

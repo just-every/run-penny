@@ -46,6 +46,10 @@ export class PortalReadService {
     return this.releases.list(filters)
   }
 
+  listReleaseFeedEntries() {
+    return this.releases.listForFeed()
+  }
+
   async getRelease(slug: string): Promise<PublicRelease | null> {
     return this.releases.find(slug)
   }

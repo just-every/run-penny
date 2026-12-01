@@ -3,6 +3,10 @@ import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
+import { publicLandingConfig } from '@/core/app/extension-config'
+import { changelogFeeds } from '../releases/feed-links'
+import { renderChangelogFeed } from '../releases/feeds'
+import { portalBranding } from '../settings/branding'
 import { portalReadService } from './service'
 
 interface PortalRouteEnvironment {
@@ -36,6 +40,25 @@ export function registerPortalRoutes(app: Hono<PortalRouteEnvironment>): void {
     return result.kind === 'withdrawn' ? context.json({ error: 'withdrawn' }, 410) : context.json({ error: 'not_found' }, 404)
   })
   app.get('/api/public/roadmap', async (context) => context.json(await portalReadService(context.get('runtime').database).listRoadmap()))
+  for (const feed of changelogFeeds) {
+    app.get(feed.href, async (context) => {
+      const runtime = context.get('runtime')
+      const origin = runtime.configuration.appOrigin ?? new URL(context.req.url).origin
+      const [releases, branding] = await Promise.all([
+        portalReadService(runtime.database).listReleaseFeedEntries(),
+        portalBranding(runtime),
+      ])
+      const body = renderChangelogFeed(feed, origin, {
+        name: publicLandingConfig.ownerName,
+        description: branding.description,
+      }, releases)
+      return context.body(body, 200, {
+        'Content-Type': `${feed.type}; charset=utf-8`,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+      })
+    })
+  }
   app.get('/api/public/releases', async context => {const filters=releaseFiltersSchema.safeParse(context.req.query());if(!filters.success)return context.json({error:'validation_failed'},400);return context.json(await portalReadService(context.get('runtime').database).listReleases(filters.data))})
   app.get('/api/public/releases/:slug', async (context) => {
     const slug = publicSlugSchema.safeParse(context.req.param('slug'))

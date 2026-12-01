@@ -2855,11 +2855,11 @@ Core · target · **partial**
 **Requirement.** Besides email to subscribers (REL-012), the changelog has RSS and Atom feeds, a segment-targeted email send that reaches only consented recipients in the segment, and the widget (WIDGET-003).
 
 **Acceptance.**
-1. The feeds validate and list only published versions.
+1. The Updates page advertises valid RSS and Atom feeds that link to the public release pages and carry only current published wording, including after a correction and while drafts and scheduled releases exist.
 2. A segment send reaches exactly the intersection of consent and segment.
 
-**Evidence.** `src/core/features/releases/recipients.ts`; `tests/base/penny-releases.test.ts`
-**Gap.** Subscriber email ships today. The feeds validate and list only published versions; a segment send reaches exactly the intersection of consent and segment.
+**Evidence.** `src/core/features/releases/recipients.ts`; `tests/base/penny-releases.test.ts`; `tests/browser/changelog-feeds.mjs`
+**Gap.** Subscriber email and public RSS and Atom feeds ship. A segment send must reach exactly the intersection of consent and segment, and the widget still needs the changelog.
 
 #### REL-017 — Release notes from delivered work
 
