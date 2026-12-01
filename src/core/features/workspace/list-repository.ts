@@ -19,6 +19,7 @@ export function listPredicate(entity: ListEntity, query: ListQuery): { sql: stri
  if(query.status && !states[entity]?.includes(query.status))throw new ListQueryError('Invalid status for this list')
  if(query.account && !['requests','evidence','decisions','requesters'].includes(entity))throw new ListQueryError('Unsupported account filter')
  if(query.unreviewed && entity!=='evidence' || query.attention && entity!=='decisions' || query.active && entity!=='roadmap')throw new ListQueryError('Unsupported attention filter')
+ if((query.objective||query.group)&&entity!=='roadmap')throw new ListQueryError('Objective filters or groups require the roadmap')
  const clauses:string[]=[], values:(string|number)[]=[]
  const add=(sql:string,value?:string)=>{clauses.push(sql);if(value!==undefined)values.push(value)}
  if(query.q) add(`instr(lower(${entitySource[entity].wording}),lower(?)) > 0`,query.q)
@@ -36,7 +37,7 @@ export function listPredicate(entity: ListEntity, query: ListQuery): { sql: stri
   if(query.status)add('x.state=?',query.status);if(query.attention)add("x.state IN ('ready','review_due')")
   if(query.account)add(`EXISTS(SELECT 1 FROM candidate_bets cb JOIN accounts a ON (a.id=? OR a.slug=?) WHERE cb.decision_id=x.id AND (EXISTS(SELECT 1 FROM candidate_bet_account_links l WHERE l.candidate_bet_id=cb.id AND l.account_id=a.id) OR EXISTS(SELECT 1 FROM candidate_bet_evidence_links l JOIN evidence_items e ON e.id=l.evidence_id WHERE l.candidate_bet_id=cb.id AND e.account_id=a.id)))`,query.account),values.push(query.account)
  }
- else if(entity==='roadmap'){if(query.status)add('x.status=?',query.status);if(query.active)add("x.status IN ('planned','in_progress')")}
+ else if(entity==='roadmap'){if(query.status)add('x.status=?',query.status);if(query.active)add("x.status IN ('planned','in_progress')");if(query.objective)add('EXISTS(SELECT 1 FROM penny_roadmap_objectives o WHERE o.roadmap_item_id=x.id AND o.objective_id=?)',query.objective)}
  else if(entity==='releases'){if(query.status)add('x.state=?',query.status)}
  else if(entity==='requesters') {if(query.account)add('EXISTS(SELECT 1 FROM requester_account_links l JOIN accounts a ON a.id=l.account_id WHERE l.requester_id=x.id AND (a.id=? OR a.slug=?))',query.account),values.push(query.account)}
  else if(entity!=='requests' && (query.status || query.account)) throw new ListQueryError('Unsupported filter for this list')

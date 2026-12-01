@@ -1,5 +1,8 @@
 import { ReleasePlanning } from '@/core/features/planning/panel'
 import { useState } from 'react'
+import { useOperatorResource } from '@/core/app/ui/operator-resource'
+import type { ObjectiveOption } from '@/core/features/hierarchy/objectives/repository'
+import { ObjectiveBoard } from './objective-board'
 import { StatusDrafts } from '@/core/features/releases/ui/status-drafts'
 import { useLocation } from '@tanstack/react-router'
 import { OperatorPageHeader } from '@/core/app/ui/operator-page-header'
@@ -16,9 +19,11 @@ export function RoadmapPage() {
  const [generation, setGeneration] = useState(0)
  const location = useLocation()
  const [roadmap, retry] = useOperatorResource<RoadmapPageData>(`/api/operator/roadmap${location.searchStr}`)
+ const [objectives, retryObjectives] = useOperatorResource<ObjectiveOption[]>('/api/operator/objectives')
  const refresh = () => { retry(); setGeneration(value => value + 1) }
  const data = roadmap.kind === 'ready' ? roadmap.data : null
- const empty = data?.items.length === 0
+ const byObjective = data?.definition.group === 'objective' && (data.definition.layout ?? 'status') === 'status'
+ const empty = !byObjective && data?.items.length === 0
  const filtered = data && Object.keys(data.definition).some(key => key !== 'layout' && key !== 'sort')
  const planningItemHref = (id: string) => {
   const anchor = `#roadmap-${id}`
@@ -31,7 +36,7 @@ export function RoadmapPage() {
     art={empty || roadmap.kind === 'error' ? null : { note: 'Planned → In\u00a0progress → Shipped' }}>
     Track delivery without confusing internal confidence, notes, or account context with what customers are told publicly.
    </OperatorPageHeader>
-   {data ? <RoadmapViewControls data={data} /> : null}
+   {data ? <RoadmapViewControls data={data} objectives={objectives.kind==='ready'?objectives.data:undefined} /> : null}
    <section className="mt-6 sm:mt-8" aria-labelledby="roadmap-heading">
     <h2 id="roadmap-heading" className="sr-only">Roadmap items</h2>
     {data?.definition.active ? <p className="mb-4 text-base font-semibold text-penny-muted">Showing Planned and In progress delivery items.</p> : null}
@@ -48,7 +53,14 @@ export function RoadmapPage() {
     {empty && !data.definition.active ? <OperatorEmpty title={filtered ? 'No roadmap items match.' : data.total ? 'No roadmap items on this page.' : 'No roadmap items have been created.'}>
      {filtered ? <WorkspaceLink className={textLinkClass} href={roadmapHref({ layout: data.definition.layout }, location.searchStr)}>Clear roadmap filters</WorkspaceLink> : 'A committed decision can create an internal roadmap item.'}
     </OperatorEmpty> : null}
-    {data && !empty ? <RoadmapLanes data={data} onSaved={refresh} /> : null}
+    {data && byObjective ? (
+     objectives.kind === 'ready' ? <ObjectiveBoard items={data.items} objectives={objectives.data} selected={data.definition.objective}
+      showFeatureOnly={data.page === 1 && Object.keys(data.definition).every(key => ['layout','objective','group','sort'].includes(key))} onSaved={refresh}/> :
+     objectives.kind === 'loading' ? <OperatorResourceLoading label="Loading objectives…"/> :
+     objectives.kind === 'session_expired' ? <OperatorSessionExpired/> :
+     <OperatorResourceFailure title="Could not load objectives." onRetry={retryObjectives}/>
+    ) : null}
+    {data && !byObjective && !empty ? <RoadmapLanes data={data} onSaved={refresh} /> : null}
    </section>
    <ReleasePlanning generation={generation} onPlanSaved={retry} itemHref={planningItemHref} />
    <StatusDrafts generation={generation} />

@@ -1,3 +1,4 @@
+import type { ObjectiveOption } from '@/core/features/hierarchy/objectives/repository'
 import { useEffect, useId, useState } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { LoopForm, controlClass } from '@/core/app/ui/loop-form'
@@ -13,7 +14,7 @@ import type { RoadmapPageData, RoadmapViewOptions } from '../view-routes'
 const layouts = Object.entries(roadmapLayouts) as [keyof typeof roadmapLayouts, string][]
 const facets = Object.entries(roadmapFacets) as [RoadmapFacet, string][]
 
-export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
+export function RoadmapViewControls({ data, objectives }: { data: RoadmapPageData; objectives?: readonly ObjectiveOption[] }) {
  const location = useLocation()
  const [options, reload] = useOperatorResource<RoadmapViewOptions>(roadmapViewsPath)
  useEffect(() => {
@@ -34,7 +35,7 @@ export function RoadmapViewControls({ data }: { data: RoadmapPageData }) {
       aria-current={layout === value ? 'true' : undefined} href={layout === value ? location.href : roadmapHref({ ...definition, layout: value, page: data.page > 1 ? data.page : undefined }, location.searchStr)}>{label}</WorkspaceLink>
     ))}
    </div>
-   <ListControls page={data} entity="roadmap" formSearch={search} clearHref={roadmapHref({ layout }, location.searchStr)}>
+   <ListControls page={data} entity="roadmap" roadmapObjectives={objectives} formSearch={search} clearHref={roadmapHref({ layout }, location.searchStr)}>
     <input type="hidden" name="layout" value={layout} />
     {facets.filter(([key]) => key !== 'linkedTag' || definition.linkedTag).map(([key, label]) => {
      const choices = options.data.facets[key], value = definition[key] ?? ''

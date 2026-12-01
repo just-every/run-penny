@@ -21,6 +21,19 @@ export async function operatorSnapshot(url:URL, primary:string|undefined, read:R
   const paths=['/api/operator/notifications','/api/operator/learning/availability']
   if(path==='/app/feedback')paths.push('/api/operator/data/maintenance', savedViewsEndpoint('evidence'))
   if(primary)paths.push(primary)
+  if(path==='/app/features')paths.push('/api/operator/hierarchy/objectives')
+  if(path==='/app/roadmap'||path==='/app/prioritisation')paths.push('/api/operator/objectives')
+  if(path==='/app/prioritisation'){
+    const view=url.searchParams.get('view')
+    if(view&&/^[0-9A-HJKMNPQRSTVWXYZ]{26}$/.test(view)){
+      const query=new URLSearchParams()
+      for(const key of ['objective','group']){
+        const value=url.searchParams.get(key)
+        if(value)query.set(key,value)
+      }
+      paths.push(`/api/operator/prioritisation/${view}${query.size?`?${query}`:''}`)
+    }
+  }
   if(['/app/feedback','/app/decisions','/app/roadmap','/app/customers','/app/learning'].includes(path)||path.startsWith('/app/decisions/'))paths.push('/api/operator/loop/options')
   if(path==='/app/learning'||path.startsWith('/app/decisions/'))paths.push('/api/operator/evidence')
   if(path==='/app/roadmap')paths.push('/api/operator/evidence?q=&page=1', roadmapViewsPath)

@@ -565,3 +565,21 @@ until their email is verified and the poll must still be open. Saved-segment
 reports use current account membership. Settings and answers are included in the
 product archive. Keep the expanded schema in place during a source rollback.
 Let held poll responses complete before rolling back the application source.
+
+
+## Product objectives upgrade
+
+Apply additive migration `0129_product_objectives.sql` through `rer setup` or
+the existing hosted deployment path before running this source. Keep the
+expanded schema on source rollback. No provider or account setup is required.
+
+On **Features → Product objectives**, choose a current operator, enter start
+and end dates, and add any manual key-result targets. Use **Manage objective
+links** to attach features, decisions or roadmap items. An internal delivery
+item can also inherit objectives from its linked feature or decision.
+In **Prioritisation**, filter or group the open comparison by objective.
+Both choices persist in the URL, and grouping keeps the comparison's overall
+rank. **Roadmap** can filter or group by objective. When several groups
+include a roadmap item, the first group shows its editable card and the
+others link to that card. Archives carry the objectives and their links.
+Public roadmap responses use the separately approved customer wording.

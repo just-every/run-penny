@@ -7,6 +7,7 @@ import { pagedList } from './paged-service'
 import { searchRecords } from './search-repository'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
+import { decisionDatabase } from '../decisions/authority'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import type { AppBindings } from '@/core/shared/bindings'
 import { workspaceReadService } from './service'
@@ -35,7 +36,12 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
   app.get('/api/operator/moderation', context => readQueue(context, 'requests'))
   for (const entity of ['requests','decisions','releases','accounts','requesters'] as ListEntity[]) {
     app.get(`/api/operator/${entity}`, async context => {
-      try { return context.json(await pagedList(context.get('runtime').database, entity, validateListSearch(context.req.query()))) }
+      try {
+        const query = validateListSearch(context.req.query()), runtime = context.get('runtime')
+        const database = entity === 'roadmap' && (query.objective || query.group)
+          ? {binding: await decisionDatabase(runtime, context.req.raw)} : runtime.database
+        return context.json(await pagedList(database, entity, query))
+      }
       catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
     })
   }

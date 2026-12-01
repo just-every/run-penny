@@ -2971,6 +2971,32 @@
       "created_at"
     ]
   },
+  "penny_objectives": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "name",
+      "owner_id",
+      "starts_on",
+      "ends_on",
+      "key_results_json",
+      "revision",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "penny_objective_features": {
+    "classification": "product",
+    "columns": ["objective_id", "feature_id"]
+  },
+  "penny_objective_decisions": {
+    "classification": "product",
+    "columns": ["objective_id", "decision_id"]
+  },
+  "penny_objective_roadmap_items": {
+    "classification": "product",
+    "columns": ["objective_id", "roadmap_item_id"]
+  },
   "penny_priority_views": {
     "classification": "product",
     "columns": [

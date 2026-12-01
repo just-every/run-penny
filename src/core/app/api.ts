@@ -16,6 +16,7 @@ import {registerEmailCaptureSettings} from '../features/evidence/email-settings'
 import {registerAiRoutes} from '@/core/features/ai/routes'
 import {registerPlanningRoutes} from '@/core/features/planning/routes'
 import {registerPrioritisationRoutes} from '@/core/features/prioritisation/routes'
+import {registerObjectiveRoutes} from '@/core/features/hierarchy/objectives/routes'
 import {registerHierarchyRoutes} from '@/core/features/hierarchy/routes'
 import {registerTriageRoutes} from '@/core/features/triage/routes'
 import {registerDiscussionRoutes} from '@/core/features/discussion/routes'
@@ -130,6 +131,7 @@ export function createPennyApi(options: PennyAppOptions = {}) {
   registerPlanningRoutes(app)
   registerPrioritisationRoutes(app)
   registerHierarchyRoutes(app)
+  registerObjectiveRoutes(app)
   registerLearningRoutes(app)
   registerOpenApiRoute(app)
   registerIntegrationApi(app)

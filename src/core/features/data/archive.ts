@@ -1,5 +1,6 @@
 import { validateSavedViewArchive } from '../workspace/saved-view-archive'
 import { validateRoadmapViewArchive } from '../roadmap/archive'
+import { validateObjectiveArchive } from '../hierarchy/objectives/archive'
 import { validateSegmentArchive } from '../segments/archive'
 import { validateScorecardArchive } from '../prioritisation/scorecard-archive'
 import { assertAgentCustodyClear } from '../agent-door/custody'
@@ -166,8 +167,8 @@ export async function exportArchive(db:D1Database,bucket:R2Bucket,authority?:Dat
  const id=await reserve(db,'export',{},authority)
  try {
   await assertPlatformLedger(db)
-  const tables=await schema(db);let data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
-  if(await eraseExportedSourceOptions(db,id,data,authority)){data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)}
+  const tables=await schema(db);let data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
+  if(await eraseExportedSourceOptions(db,id,data,authority)){data=await rows(db,tables);limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)}
   if(data.request_attachment_uploads?.length||data.evidence_attachment_uploads?.length)fail('unfinished_attachment_uploads')
   const journal=await readErasureJournal(db)
   if(data.release_attachments.some(row=>row.state==='writing'))fail('unfinished_attachment_uploads')
@@ -210,7 +211,7 @@ async function validated(db:D1Database,value:unknown,journalValue:unknown):Promi
  const sourceTables=beforeSavedViews?tables.filter(table=>table.name!=='penny_saved_views'):tables
  if(await schemaHash(sourceTables)!==archive.schemaHash||canonical(Object.keys(archive.tables).sort())!==canonical(sourceTables.map(table=>table.name).sort()))fail('unsupported_archive_schema')
  const data=beforeSavedViews?{...archive.tables,penny_saved_views:[]}:archive.tables
- limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateCategoryArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
+ limits(data);validateNativeIdentity(data);validateSegmentArchive(data);validateSavedViewArchive(data);validateRoadmapViewArchive(data);validateScorecardArchive(data);validateObjectiveArchive(data);await validateBrowserArchive(data);await validateDiscordArchive(data);await validateSurveyArchive(data);await validateHelpScoutArchive(data);validateCategoryArchive(data);validateMailIdentityArchive(data);validateFeedbackArchive(data);await validateLearningArchive(data)
  if(data.request_attachment_uploads.length||data.evidence_attachment_uploads.length)fail('unfinished_attachment_uploads')
  for(const table of tables){
   const keys=new Set<string>()

@@ -21,6 +21,8 @@ export const roadmapFacets = {
 
 const viewShape = z.object({
  layout: z.enum(['status', 'horizon', 'month', 'quarter']).optional(),
+ objective: id.optional(),
+ group: z.literal('objective').optional(),
  product: id.optional(),
  component: id.optional(),
  owner: id.optional(),
