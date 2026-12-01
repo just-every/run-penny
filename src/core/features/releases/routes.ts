@@ -6,6 +6,7 @@ import { registerReleaseEngagementRoutes } from './engagement-routes'
 import type { Hono } from 'hono'
 import { mutationFailure,parseMutationBody,requireOperator,type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
 import { releaseDraftSchema,saveReleaseDraft } from './drafts'
+import { capturedRecipientPreview,releasePublishInput } from './recipient-preview'
 import { publishRelease } from './publication'
 import { discardStaleRoadmapUpdate } from '../roadmap/update-review'
 import { publishRoadmapUpdate } from '../roadmap/update-publication'
@@ -24,9 +25,16 @@ export function registerReleaseMutationRoutes(app:Hono<OperatorMutationEnvironme
   const input=await parseMutationBody(c,releaseDraftSchema);if(!input)return c.json({message:'Provide a valid type, at least one tag, publication date, author, and optional http(s) URL.'},400)
   try{return c.json(await saveReleaseDraft(await decisionDatabase(c.get('runtime'),c.req.raw),input,method==='patch'?c.req.param('slug'):undefined,undefined,actor.id),method==='post'?201:200)}catch(e){return mutationFailure(c,e)}
  })
+ app.get('/api/operator/releases/:slug/captured-recipient-preview',async c=>{
+  if(!await requireOperator(c))return c.json({authenticated:false},401)
+  c.header('Cache-Control','private, no-store')
+  try{return c.json(await capturedRecipientPreview(await decisionDatabase(c.get('runtime'),c.req.raw),c.req.param('slug')))}catch(e){return mutationFailure(c,e)}
+ })
  app.post('/api/operator/releases/:slug/publish',async c=>{
   const actor=await requireOperator(c);if(!actor)return c.json({authenticated:false},401)
-  try{return c.json(await publishRelease(await decisionDatabase(c.get('runtime'),c.req.raw),c.req.param('slug'),undefined,actor.id))}catch(e){return mutationFailure(c,e)}
+  const input=c.req.raw.body===null?{}:await parseMutationBody(c,releasePublishInput)
+  if(!input)return c.json({message:'Provide a valid captured-recipient preview or publish without it.'},400)
+  try{return c.json(await publishRelease(await decisionDatabase(c.get('runtime'),c.req.raw),c.req.param('slug'),undefined,actor.id,input.capturedRecipientPreview))}catch(e){return mutationFailure(c,e)}
  })
  app.post('/api/operator/roadmap-updates/:id/discard',async c=>{
   const actor=await requireOperator(c)

@@ -385,6 +385,19 @@ Apply `0085_rich_changelog.sql` through `rer setup` or the existing hosted path.
 
 YouTube privacy-enhanced and Vimeo embeds are allowed only on changelog documents, and load only after the reader chooses **Load video**. No provider account is required to publish Markdown, labels or local images. Keep the expanded schema on source rollback.
 
+## Captured contacts on releases
+
+Apply migration `0114_captured_contact_opt_out.sql` through `rer setup` or the existing
+hosted migration path. It records existing withdrawal and mute signals on their
+addresses. Keep the expanded schema on source rollback.
+
+In a release draft, open **Preview captured contacts** to see the additional email
+addresses for its mapped public requests. An operator may include them in immediate
+publication once a business postal address is saved. The publish action records the
+choice and recipient counts, and the usual quiet hours, suppression and mute checks
+apply. An unsubscribe keeps that address out of future captured-contact mail.
+Scheduled publication and correction delivery use their existing subscription rules.
+
 ## Evidence summaries and reply drafts
 
 Expand **Evidence summary** on a request, decision or account, or **Reply draft** on a comment or inbox item. AI-010 selects the capability model, reserves the installation budget and applies the private-context policy. Drafts are editable client state, not stored conversations; only nonpersonal metered usage is retained. Every displayed citation is resolved again against current operator-visible records after the call. Unresolvable references are removed with a notice, and revoked authority or a changed data epoch refuses the result.
