@@ -50,11 +50,11 @@ delivery.
 
 ## Run it on your computer
 
-You install nothing first. This one line fetches `rer`, the Run Edit Run command, clones
-Penny's `main` branch (the newest source, which can be ahead of the latest release) and
-starts it; to start it again later, run `cd run-penny && rer dev`. `rer` downloads the
-exact Node (22.20.0) and pnpm (10.12.4) this checkout pins into its own cache and never
-changes your global tools, so you do not install pnpm:
+With Node 22 or newer and npm, this one line fetches `rer`, the Run Edit Run command,
+clones Penny's `main` branch (which can be ahead of the latest release) and starts it.
+To start again from that checkout, run `cd run-penny && npx -y @runeditrun/rer dev`.
+`rer` normally downloads the exact Node (22.20.0) and pnpm (10.12.4) this checkout
+pins into its own cache:
 
 <!-- penny-local-commands -->
 ```bash
@@ -62,7 +62,7 @@ npx -y @runeditrun/rer dev just-every/run-penny
 ```
 <!-- /penny-local-commands -->
 
-It needs Node 22 or newer. Without Node, the installer on
+Without Node, the installer on
 [run-penny.com/run](https://run-penny.com/run) brings its own:
 `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-penny`.
 To set Penny up without starting it, use `npx -y @runeditrun/rer setup just-every/run-penny --owner-email you@example.com`.
@@ -89,16 +89,30 @@ npx -y @runeditrun/rer dev
 claims the owner and exits; a repeat keeps the owner, the data, the saved origin
 and the private settings. Its `--port` (first run only) picks the address.
 If setup or start is interrupted, repeat the same command from this folder.
-If the command reports a problem obtaining the pinned Node runtime, follow its
-printed recovery command first; that runtime is maintained by rer.
+If automatic downloads fail and npm registry access works, the pinned tools can
+be made available to this shell. This works from a fresh clone and requires no
+global install. Run it from the checkout, then repeat the original command with
+its original options:
+
+```bash
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+penny_node="$(npm exec --yes --package=node@22.20.0 -- node -p 'process.execPath')" &&
+  export PATH="$(dirname "$penny_node"):$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+node --version
+pnpm --version
+```
+
+Use the same shell for later commands, or restore its PATH in a new shell.
 
 `rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
 checkout's private dev key in its `#` fragment. In a terminal it stays in the
 foreground (Ctrl-C stops it); started from a script or an agent it returns once
-Penny is ready and keeps running in the background until `rer dev --stop`. Open
-`RER_OPEN` in your
-browser; it trades the key for a local cookie and lands on `/setup`, the owner's
+Penny is ready and keeps running in the background until `rer dev --stop`
+(`npx -y @runeditrun/rer dev --stop` if you started with npx). `RER_READY` identifies
+the application and `RER_SITE`, when printed, identifies its separate help and
+marketing preview. Open `RER_OPEN` privately in your browser. It trades the key
+for a local cookie and lands on `/setup`, the owner's
 first-run setup: enter your company and postal address, choose the workspace timezone and requester quiet hours, then press **Finish setup** to open the app.
 Until you do, every `/app` page sends the owner back to `/setup`; afterwards
 `/setup` opens the app. Keep `RER_OPEN` to yourself: anyone holding the key can
