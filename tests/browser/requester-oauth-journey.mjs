@@ -33,7 +33,7 @@ export async function reviewRequesterOAuth({page,browser,runtime,width,goto,capt
   })
   await customer.goto(origin+`/portal/feedback/${request.slug}`)
   await customer.getByRole('button',{name:'Vote',exact:true}).click()
-  await customer.waitForURL(origin+'/portal/feedback/new')
+  await customer.waitForURL(url=>url.origin===origin&&url.pathname==='/portal/feedback/new'&&url.searchParams.get('returnTo')==='/portal/feedback/'+request.slug)
   await customer.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();await capture('REQ-039-verification-choice',customer)
   await customer.getByRole('button',{name:'Continue with Google',exact:true}).click()
   await customer.waitForURL(origin+`/portal/feedback/${request.slug}`)

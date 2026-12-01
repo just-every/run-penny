@@ -27,7 +27,7 @@ function useVerifiedCustomer(): string | null {
 
 export function PortalSignedIn({ className }: { readonly className: string }) {
   const name = useVerifiedCustomer()
-  const pathname = useLocation({ select: location => location.pathname })
+  const pathname = useLocation({ select: location => location.pathname.replace(/\/$/u, '') })
   if (!name) return <>
     {pathname === '/portal/feedback/new' || pathname === '/portal/company-signin/return' ? null : <CompanySignIn className={className} />}
     <Link to="/signin" className={className}>Sign in</Link>

@@ -31,6 +31,12 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  expect((await env.DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'rer_portability_snap_%'").all()).results).toHaveLength(0)
  await env.FILES.delete('untracked-original')
  expect((await call('/api/operator/settings/ai',{monthlyBudgetMicros:12345000,includePrivate:false,choices:[]},cookie,bindings,'PUT')).status).toBe(200)
+ const companyBindings = { ...bindings, PORTAL_IDENTITY_SECRET: 'synthetic-archive-host-signing-key' }
+ const companyLogin = 'https://product.example.test/login'
+ const companySettings = '/api/operator/settings/company-signin'
+ expect((await call(companySettings, { loginUrl: companyLogin }, cookie, companyBindings, 'PUT')).status).toBe(200)
+ const signIn = await call('/api/public/identity/company/start?challenge=' + 'a'.repeat(64), undefined, {}, companyBindings)
+ expect(signIn.status).toBe(302)
  await env.DB.batch([
   env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('remote-board','remote-board','Remote records','public',0,?,?)").bind(stamp, stamp),
   env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES('remote-request','remote-request','remote-board','Hosted marker','Private original','awaiting_review','open',?,?)").bind(stamp, stamp),
@@ -62,6 +68,7 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  expect(() => laterJournalFence(priorJournal, journal)).toThrow('erasure_epoch')
  expect(() => laterJournalFence(journal, priorJournal)).toThrow('later_journal')
  expect(manifest.tables.some(table => table.name.startsWith('oa_'))).toBe(false)
+ expect(manifest.tables.some(table => table.name.startsWith('penny_requester_company_'))).toBe(false)
  expect(manifest.objects).toHaveLength(1)
  expect((await call(`${base}/${id}/abort`, {}, cookie)).status).toBe(200)
  expect(await env.DB.prepare("SELECT lock_id FROM data_state").first('lock_id')).toBeNull()
@@ -77,6 +84,8 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  }
  expect((await service.imports.finalize(imported!, { contentHash: closing!.contentHash, archiveHash: closing!.archiveHash })).phase).toBe('complete')
  expect(await env.DB.prepare('SELECT monthly_budget_micros,include_private FROM penny_ai_settings WHERE singleton=1').first()).toEqual({monthly_budget_micros:12345000,include_private:0})
+ expect(await (await call(companySettings, undefined, destinationOwner, companyBindings)).json()).toMatchObject({ loginUrl: null })
+ expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM penny_requester_company_states').first('count')).toBe(0)
  expect(await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()).toEqual(expected)
  const original = await env.FILES.get('remote-original')
  expect(new Uint8Array(await original!.arrayBuffer())).toEqual(new Uint8Array([5, 4, 3, 2])); expect(original!.customMetadata).toEqual({ purpose: 'original' })

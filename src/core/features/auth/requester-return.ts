@@ -6,8 +6,9 @@ export function rememberReturn(path: string): void {
   try { if (requestPath.test(path)) localStorage.setItem(key, path) } catch { /* storage unavailable: the page still works */ }
 }
 export function takeReturn(): string | null {
-  try { const path = peekReturn(); localStorage.removeItem(key); return path } catch { return null }
+  try { const path = localStorage.getItem(key); localStorage.removeItem(key); return path && requestPath.test(path) ? path : null } catch { return null }
 }
-export function peekReturn(): string | null {
-  try { const path = localStorage.getItem(key); return path && requestPath.test(path) ? path : null } catch { return null }
+export function clearMatchingReturn(destination: string): void {
+  const path = destination.split('?')[0].replace(/\/$/u, '')
+  try { if (localStorage.getItem(key) === path) localStorage.removeItem(key) } catch { /* storage unavailable */ }
 }

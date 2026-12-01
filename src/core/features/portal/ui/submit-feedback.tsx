@@ -14,7 +14,7 @@ import { PublicCard } from './public-primitives'
 import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from './public-resource'
 const h2Class='text-xl font-bold tracking-[-0.02em] text-penny-ink'
-export function SubmitFeedbackPage({content}:{readonly content:PublicPortalContent}){
+export function SubmitFeedbackPage({content,returnTo}:{readonly content:PublicPortalContent;readonly returnTo?:string}){
   const [capabilities]=usePublicResource<{transport:string;testCustomers?:boolean}>('/api/auth/capabilities')
   const ready=capabilities.kind==='ready'&&capabilities.data.transport!=='unavailable'
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
@@ -50,7 +50,7 @@ export function SubmitFeedbackPage({content}:{readonly content:PublicPortalConte
         <form className="mt-5 space-y-5" onSubmit={async event=>{event.preventDefault();const data=new FormData(event.currentTarget);setBusy(true);try{await postJson('/api/public/identity/email',{email:data.get('email'),displayName:data.get('displayName'),pendingToken:pendingRequesterToken()});setMessage('Check your email for a verification link; it expires after 30 minutes.')}catch(error){setMessage(error instanceof Error?error.message:'Verification failed.')}finally{setBusy(false)}}}>
           <label className={fieldLabelClass}>Display name<input name="displayName" className={fieldClass} required maxLength={160}/></label><label className={fieldLabelClass}>Email<input name="email" type="email" autoComplete="email" className={fieldClass} required maxLength={254}/></label><button className={buttonClass} disabled={!ready||busy}>{busy?'Requesting…':'Send verification link'}</button>
         </form>}<SocialSignIn/></>}
-      {!identity ? <CompanySignIn className={buttonClass} groupClass="mt-5 block" /> : null}
+      {!identity ? <CompanySignIn className={buttonClass} groupClass="mt-5 block" returnTo={returnTo ?? '/portal/feedback/new'} /> : null}
       <p role="status" className="mt-4 text-sm leading-6 text-penny-ink">{message}</p>
     </PublicCard><Link to="/" className={`${textLinkClass} mt-6 inline-flex min-h-11 items-center`}>Browse published feedback</Link>
   </div></PublicPortalLayout>

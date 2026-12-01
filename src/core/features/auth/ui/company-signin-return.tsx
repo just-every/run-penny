@@ -6,12 +6,13 @@ import { buttonClass } from '../../portal/ui/portal-classes'
 import { PageTitle } from '@/core/ui/app/PageTitle'
 import { requesterStorageKey } from '../client-mutations'
 import { clearPendingRequesterToken, readPendingRequesterToken } from '../requester-pending'
-import { peekReturn, takeReturn } from '../requester-return'
-import { companyVerifierKey } from './company-signin'
+import { clearMatchingReturn } from '../requester-return'
+import { companyAttemptKey, type CompanySignInAttempt } from './company-signin'
 
 export function CompanySignInReturn({ content, state }: { readonly content: PublicPortalContent; readonly state: string }) {
   const started = useRef(false)
   const [failed, setFailed] = useState(false), [continueTo, setContinueTo] = useState('')
+  const [retryReturnTo, setRetryReturnTo] = useState<string>()
 
   useEffect(() => {
     if (started.current) return
@@ -20,9 +21,12 @@ export function CompanySignInReturn({ content, state }: { readonly content: Publ
     // Scrub the assertion even when the state or signature will be refused.
     history.replaceState(history.state, '', location.pathname)
     async function complete() {
-      const verifier = sessionStorage.getItem(companyVerifierKey)
-      sessionStorage.removeItem(companyVerifierKey)
-      if (!verifier || !params.has('claims') || !params.has('signature')) throw new Error('Incomplete company sign-in')
+      const stored = sessionStorage.getItem(companyAttemptKey)
+      sessionStorage.removeItem(companyAttemptKey)
+      if (!stored) throw new Error('Incomplete company sign-in')
+      const { verifier, returnTo } = JSON.parse(stored) as CompanySignInAttempt
+      setRetryReturnTo(returnTo)
+      if (!params.has('claims') || !params.has('signature')) throw new Error('Incomplete company sign-in')
       const response = await fetch('/api/public/identity/company/complete', {
         method: 'POST', credentials: 'omit', referrerPolicy: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ state, verifier, claims: params.get('claims'), signature: params.get('signature'), pendingToken: readPendingRequesterToken() }),
@@ -31,7 +35,7 @@ export function CompanySignInReturn({ content, state }: { readonly content: Publ
       const result = await response.json() as { token: string; returnPath: string; rejectedPendingActions: boolean }
       localStorage.setItem(requesterStorageKey, result.token)
       clearPendingRequesterToken()
-      if (peekReturn() === result.returnPath) takeReturn()
+      clearMatchingReturn(result.returnPath)
       if (result.rejectedPendingActions) setContinueTo(result.returnPath)
       else location.replace(result.returnPath)
     }
@@ -43,7 +47,7 @@ export function CompanySignInReturn({ content, state }: { readonly content: Publ
       <PageTitle id="company-signin-heading" eyebrow="Feedback">Company sign-in</PageTitle>
       <PublicCard className="mt-8 space-y-4 p-5 sm:p-7">
         <p role="status">{failed ? 'Company sign-in could not be completed.' : continueTo ? 'Signed in. Some held actions could not be applied.' : 'Finishing company sign-in…'}</p>
-        {failed ? <Link to="/portal/feedback/new" className={buttonClass}>Try signing in again</Link> : null}
+        {failed ? <Link to="/portal/feedback/new" search={{ returnTo: retryReturnTo }} className={buttonClass}>Try signing in again</Link> : null}
         {continueTo ? <a href={continueTo} className={buttonClass}>Continue to feedback</a> : null}
       </PublicCard>
     </div>

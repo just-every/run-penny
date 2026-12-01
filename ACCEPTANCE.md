@@ -2098,7 +2098,7 @@ Core · target · **partial** · From WIDGET-008
 4. A refusal reveals no identity match (REQ-014).
 
 **Evidence.** `src/core/features/auth/company-signin-routes.ts`; `tests/browser/company-signin.mjs`
-**Gap.** A fixture host returns a signed fragment assertion and the requester lands on the original request with a browser-local session and the held vote applied once. The portal scrubs the assertion and refuses forged or expired assertions and used state. The host's existing-session pass-through and wider refusal coverage still need proof.
+**Gap.** At both widths, the fixture host returns a signed fragment assertion, including a direct redirect for an already authenticated customer. Penny scrubs the assertion, restores the original request including its query, applies a held vote once and gives the requester a browser-local session without a cookie. Expired or forged assertions and expired, reused or tampered state lead to the retry page. Wider refusal coverage still needs proof.
 
 #### WIDGET-010 — Links from email into the owner's product
 

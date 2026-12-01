@@ -72,7 +72,11 @@ async function startHost(tls) {
       return
     }
     try {
-      const callback = await handle(target)
+      const { callback, alreadySignedIn } = await handle(target)
+      if (alreadySignedIn) {
+        response.writeHead(302, { Location: callback.href, 'Cache-Control': 'no-store' }).end()
+        return
+      }
       response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
       const href = callback.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
       response.end(`<!doctype html><html lang="en"><title>Fixture product</title>
@@ -108,15 +112,18 @@ async function journey(runtime, host, browser, width, secret, setupToken) {
     assert.equal((await (await fetch(origin + flow)).json()).enabled, false)
     const { slug, clear } = await prepareOwner(runtime, owner, await owner.newPage(), setupToken, host.login)
     const requestPath = '/portal/feedback/' + slug
+    const requestDestination = requestPath + '?source=fixture'
     const user = { email: 'company-customer@example.test', displayName: hostName, accountId: 'fixture-account',
       accountName: 'Private account context', revenueCents: 98211 }
     let accepted
-    for (const scenario of ['held vote', 'expired state', 'replayed state', 'expired assertion', 'forged assertion', 'off-origin return']) {
+    for (const scenario of ['fresh submission', 'held vote', 'expired state', 'replayed state', 'tampered state', 'expired assertion', 'forged assertion', 'off-origin return']) {
       const context = await browser.newContext({ viewport, ignoreHTTPSErrors: true })
       try {
-        if (scenario === 'replayed state') await context.addInitScript(({ origin, verifier }) => {
-          if (location.origin === origin && location.pathname === '/portal/company-signin/return') sessionStorage.setItem('penny_company_signin_verifier', verifier)
-        }, { origin, verifier: accepted.verifier })
+        if (scenario === 'replayed state') await context.addInitScript(({ origin, verifier, returnTo }) => {
+          if (location.origin === origin && location.pathname === '/portal/company-signin/return') {
+            sessionStorage.setItem('penny_company_signin_attempt', JSON.stringify({ verifier, returnTo }))
+          }
+        }, { origin, verifier: accepted.verifier, returnTo: requestDestination })
         const page = await context.newPage()
         let hostVisits = 0, cookiesSet = 0, status
         const external = [], navigationFailures = []
@@ -159,14 +166,23 @@ async function journey(runtime, host, browser, width, secret, setupToken) {
               ...(scenario === 'expired assertion' ? { now: new Date(Date.now() - 2 * 86400000) } : {}),
             })
           if (scenario === 'replayed state') callback.searchParams.set('companyState', accepted.state)
+          if (scenario === 'tampered state') callback.searchParams.set('companyState', (state[0] === 'A' ? 'B' : 'A') + state.slice(1))
           callback.hash = new URLSearchParams(assertion).toString()
-          return callback
+          return { callback, alreadySignedIn: scenario === 'fresh submission' }
         })
-        await page.goto(absolute(origin, requestPath))
+        await page.goto(absolute(origin, requestDestination))
         await page.getByRole('heading', { name: title }).waitFor()
+        if (scenario === 'fresh submission') {
+          const otherTab = await context.newPage()
+          await otherTab.goto(absolute(origin, requestPath))
+          await otherTab.getByRole('button', { name: 'Vote', exact: true }).click()
+          await otherTab.getByRole('button', { name: 'Send verification link' }).waitFor()
+          await otherTab.close()
+          await page.goto(origin + '/portal/feedback/new')
+        }
         if (scenario === 'held vote') {
           await page.getByRole('button', { name: 'Vote', exact: true }).click()
-          await page.waitForURL(origin + '/portal/feedback/new')
+          await page.waitForURL(url => url.origin === origin && url.pathname === '/portal/feedback/new' && url.searchParams.get('returnTo') === requestDestination)
           await page.getByRole('button', { name: 'Send verification link' }).waitFor()
         }
         const start = page.waitForResponse(response => new URL(response.url()).pathname === flow + '/start')
@@ -174,24 +190,31 @@ async function journey(runtime, host, browser, width, secret, setupToken) {
         const redirect = await start
         assert.equal(redirect.status(), 302, scenario)
         assert.equal(new URL(redirect.headers().location).origin, host.origin, scenario)
-        await page.getByRole('link', { name: 'Continue to Penny' }).click({ timeout: 10_000 }).catch(() => {
-          const current = new URL(page.url())
-          assert.fail(`${scenario}: product login did not render at ${current.origin}${current.pathname}; host visits ${hostVisits}; ${navigationFailures.join(', ')}`)
-        })
-        if (scenario === 'held vote' || scenario === 'off-origin return') {
-          await page.waitForURL(absolute(origin, scenario === 'held vote' ? requestPath : '/'))
+        if (scenario !== 'fresh submission') {
+          await page.getByRole('link', { name: 'Continue to Penny' }).click({ timeout: 10_000 }).catch(() => {
+            const current = new URL(page.url())
+            assert.fail(`${scenario}: product login did not render at ${current.origin}${current.pathname}; host visits ${hostVisits}; ${navigationFailures.join(', ')}`)
+          })
+        }
+        if (scenario === 'fresh submission' || scenario === 'held vote' || scenario === 'off-origin return') {
+          const expected = scenario === 'fresh submission' ? '/portal/feedback/new' : scenario === 'held vote' ? requestDestination : '/'
+          await page.waitForURL(absolute(origin, expected), { timeout: 10_000 })
           await page.getByText('Signed in as ' + hostName).waitFor()
+          if (scenario === 'fresh submission') await page.getByRole('button', { name: 'Send for review' }).waitFor()
           if (scenario === 'held vote') await page.getByRole('button', { name: 'Remove vote', exact: true }).waitFor()
           assert.ok(await page.evaluate(() => Boolean(localStorage.getItem('penny_requester_session'))))
           assert.equal(status, 200)
           await verifyAxe(page)
           assert.equal(await page.getByText('Private account context').count(), 0)
         } else {
-          await page.getByRole('link', { name: 'Try signing in again' }).waitFor()
+          const retry = page.getByRole('link', { name: 'Try signing in again' })
+          await retry.waitFor()
+          assert.equal(new URL(await retry.getAttribute('href'), origin).searchParams.get('returnTo'), requestDestination)
           assert.equal(status, 401)
           assert.ok(await page.evaluate(() => !localStorage.getItem('penny_requester_session')))
         }
-        assert.ok(!new URL(page.url()).hash && !new URL(page.url()).search)
+        assert.equal(new URL(page.url()).hash, '')
+        assert.equal(new URL(page.url()).search, scenario === 'held vote' ? '?source=fixture' : '')
         assert.equal(hostVisits, 1)
         assert.equal(cookiesSet, 0)
         assert.equal((await context.cookies()).length, 0)
@@ -200,13 +223,15 @@ async function journey(runtime, host, browser, width, secret, setupToken) {
         await context.close()
       }
     }
-    assert.equal(await db.prepare('SELECT count(*) n FROM native_requester_sessions').first('n'), 2)
+    assert.equal(await db.prepare('SELECT count(*) n FROM native_requester_sessions').first('n'), 3)
     assert.equal(await db.prepare('SELECT count(*) n FROM request_votes').first('n'), 1)
     assert.equal(await db.prepare('SELECT count(*) n FROM requester_update_permissions').first('n'), 0)
     assert.equal(await db.prepare('SELECT revenue_cents FROM accounts').first('revenue_cents'), 98211)
     assert.equal(runtime.outbox.length, 0)
     assert.equal((await fetch(origin + '/portal/feedback/absent-request')).status, 404)
+    assert.ok(await db.prepare('SELECT count(*) n FROM penny_requester_company_states').first('n') > 0)
     await clear()
+    assert.equal(await db.prepare('SELECT count(*) n FROM penny_requester_company_states').first('n'), 0)
     assert.equal((await (await fetch(origin + flow)).json()).enabled, false)
   } finally {
     await owner.close()

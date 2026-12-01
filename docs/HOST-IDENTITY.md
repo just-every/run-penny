@@ -70,6 +70,9 @@ login URL. If you restore a product archive into another installation, configure
 its signing key and login URL there. Clearing the URL disables the portal action
 and cancels outstanding sign-ins.
 
+Installations with mail turned off continue to admit only previously verified
+addresses through host identity, including company sign-in.
+
 Penny adds a `redirect` query parameter to your login URL. Your login handler
 should parse it and require the exact configured Penny origin, the path
 `/portal/company-signin/return` and a `companyState` query parameter before authenticating or

@@ -4,13 +4,15 @@ import type {PublicBoard} from '@/core/shared/api/public'
 import {usePublicResource} from '@/core/features/portal/ui/public-resource'
 import { requesterMutation } from './requester-client'
 import { useEffect, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { requesterHeaders } from '@/core/features/auth/client-mutations'
 import { buttonClass, fieldClass, accentLinkClass, fieldLabelClass, secondaryButtonClass } from '@/core/features/portal/ui/portal-classes'
 import { PortalIcon } from '@/core/features/portal/ui/public-primitives'
 import { rememberReturn } from '@/core/features/auth/requester-return'
 
 export function RequesterActions({slug,onChange,compact=false,commentsAllowed=true,showVoters=false,onSelected}:{slug:string;onChange?:()=>void;compact?:boolean;commentsAllowed?:boolean;showVoters?:boolean;onSelected?:(action:'vote'|'follow')=>void}) {
+  const requestPath = `/portal/feedback/${slug}`
+  const returnTo = useLocation({ select: ({ pathname, searchStr }) => pathname === requestPath || pathname === requestPath + '/' ? pathname + searchStr : requestPath })
   const [verification]=usePublicResource<{transport:string}>('/api/auth/capabilities')
   const [social]=usePublicResource<{providers:string[]}>('/api/portal/oauth/providers')
   const canVerify=verification.kind==='ready'&&verification.data.transport!=='unavailable'||social.kind==='ready'&&social.data.providers.length>0
@@ -43,7 +45,9 @@ export function RequesterActions({slug,onChange,compact=false,commentsAllowed=tr
       if(!verified){
         const response=await fetch(`/api/public/requests/${slug}/${kind}`,{method:'POST',headers:{'Content-Type':'application/json','X-Penny-Pending-Token':pendingRequesterToken()},body:JSON.stringify(kind==='vote'?{emailUpdates:updates,subscriptionVersion:disclosure?.version,...(importanceChoices.length?{importance:importance?Number(importance):null}:{})}:{})})
         if(response.status!==202)throw new Error('Could not hold this action for verification.')
-        rememberReturn(`/portal/feedback/${slug}`);location.assign('/portal/feedback/new');return
+        rememberReturn(requestPath)
+        location.assign('/portal/feedback/new?' + new URLSearchParams({ returnTo }))
+        return
       }
       const active=kind==='vote'?voted:following;await requesterMutation(`/api/public/requests/${slug}/${kind}`,active?'DELETE':'POST',active?undefined:kind==='vote'?{emailUpdates:updates,subscriptionVersion:disclosure?.version,...(importanceChoices.length?{importance:importance?Number(importance):null}:{})}:{})
       if(kind==='vote')setVoted(!active);else setFollowing(!active)
@@ -53,7 +57,7 @@ export function RequesterActions({slug,onChange,compact=false,commentsAllowed=tr
     }catch(e){setMessage(e instanceof Error?e.message:'Action failed.')}finally{setBusy(false)}
   }
   return <section className="mt-6 space-y-4" aria-label="Participate in feedback">
-    {!verified?<p className="text-sm text-penny-ink"><Link to="/portal/feedback/new" onClick={()=>rememberReturn(`/portal/feedback/${slug}`)} className={`${accentLinkClass} inline-flex min-h-11 items-center`}>Verify your email</Link> to vote, follow or comment.</p>:null}
+    {!verified?<p className="text-sm text-penny-ink"><Link to="/portal/feedback/new" search={{ returnTo }} onClick={()=>rememberReturn(requestPath)} className={`${accentLinkClass} inline-flex min-h-11 items-center`}>Verify your email</Link> to vote, follow or comment.</p>:null}
     {showVoters?<p className="text-sm text-penny-ink">Voter display names are listed publicly on this board. Anonymous boards display Anonymous.</p>:null}
     {declined?<p className="text-sm text-penny-ink">This request is declined. New votes and comments are closed; existing discussion stays visible.</p>:null}
     {votingClosed&&!declined?<p className="text-sm text-penny-ink">This request has shipped. New votes are closed.</p>:null}
