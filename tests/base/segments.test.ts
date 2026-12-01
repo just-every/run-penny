@@ -53,6 +53,7 @@ it('[SEG-006] saved native owner rules follow exact current account membership a
  await applyD1Migrations(env.DB, inject('migrations')); expect(await priorRows()).toEqual(before)
  const upgradedLedger = await ledger()
  expect(upgradedLedger.slice(0, ledgerBefore.length)).toEqual(ledgerBefore)
+ expect(inject('migrations').some(m => m.name.endsWith('_saved_segments.sql') && !appliedBefore.has(m.name))).toBe(true)
  expect(upgradedLedger.slice(ledgerBefore.length).map(row => row.name)).toEqual(inject('migrations').filter(m => !appliedBefore.has(m.name)).map(m => m.name))
  await applyD1Migrations(env.DB, inject('migrations')); expect(await priorRows()).toEqual(before)
  expect(await ledger()).toEqual(upgradedLedger)

@@ -11,7 +11,7 @@ const words: Record<string, string> = {
   request_merges: 'Merged requests', request_status_updates: 'Status updates', request_notes: 'Internal notes', request_submission_keys: 'Submission reservations',
   request_moderation_events: 'Moderation history', native_moderation_events: 'Moderation history', request_notification_mutes: 'Muted notifications',
   penny_products: 'Products', penny_components: 'Components', penny_features: 'Features', penny_feature_requests: 'Requests on features',
-  boards: 'Boards', tags: 'Tags',
+  boards: 'Boards', tags: 'Tags', penny_feedback_rules: 'Routing rules',
   evidence_items: 'Evidence items', evidence_versions: 'Evidence history', evidence_tag_assignments: 'Tags on evidence',
   attachments: 'Original attachments', evidence_attachment_uploads: 'Unfinished uploads', request_attachment_uploads: 'Unfinished uploads',
   accounts: 'Accounts', candidate_bet_evidence_links: 'Evidence on bets', candidate_bet_account_links: 'Accounts on bets',
@@ -40,7 +40,7 @@ export function byPlainName<T extends Record<string, number>>(rows: { table: str
 
 // Where wording can be repeated, in the words an operator sees in the app.
 export const places: Record<string, string> = {
-  requests: 'A feedback request', request_comments: 'A comment', request_content_submissions: 'A submitted edit',
+  requests: 'A feedback request', request_comments: 'A comment', request_content_submissions: 'A submitted edit', penny_feedback_rules: 'A feedback routing rule',
   evidence_items: 'An evidence item', evidence_versions: 'An evidence item’s wording', roadmap_items: 'A roadmap item',
   roadmap_publications: 'A roadmap item’s approved public wording', roadmap_transitions: 'A roadmap move reason',
   request_status_updates: 'A status update', release_versions: 'A release', decisions: 'A decision', decision_reviews: 'A decision review note', decision_revisions: 'A decision commitment', request_notes: 'An internal note', releases: 'A release',

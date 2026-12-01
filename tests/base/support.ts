@@ -33,10 +33,10 @@ export function finishFirstRun(cookie:{Cookie:string},timezone='Australia/Brisba
 // The owner signs in with first-run setup finished, so app documents open; pass false to start from an unfinished setup.
 /** Populated-upgrade fixtures use current HTTP admission to create historical
  * product rows. Install its additive auth, integration guard, admission, capture-policy
- * evidence-writer, submission forms and feedback-moderation prerequisites first; the product/import schema remains at the chosen head.
+ * evidence-writer, submission forms, feedback moderation and routing prerequisites first.
  * The upgrade still compares every prior table/column and skips applied SQL. */
 async function installCurrentWritePrerequisites(){
- const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('oa_auth_settings','penny_integration_guards','penny_public_admission','penny_redaction_settings','penny_board_submission_forms')").all<{name:string}>()).results.map(row=>row.name))
+ const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('oa_auth_settings','penny_integration_guards','penny_public_admission','penny_redaction_settings','penny_board_submission_forms','penny_board_owners','penny_feedback_rules')").all<{name:string}>()).results.map(row=>row.name))
  const evidenceColumns=(await env.DB.prepare('PRAGMA table_info(evidence_items)').all<{name:string}>()).results
  const needsProvenance=evidenceColumns.length>0&&!evidenceColumns.some(column=>column.name==='admitted_sender')
  const boardColumns=(await env.DB.prepare('PRAGMA table_info(boards)').all<{name:string}>()).results
@@ -48,7 +48,8 @@ async function installCurrentWritePrerequisites(){
   ||(!tables.has('penny_redaction_settings')&&/^0090_/.test(migration.name))
   ||(!tables.has('penny_board_submission_forms')&&/^0127_/.test(migration.name))
   ||(needsProvenance&&/^0091_/.test(migration.name))
-  ||(needsModeration&&/^0116_/.test(migration.name)))
+  ||(needsModeration&&/^0116_/.test(migration.name))
+  ||(tables.has('penny_board_owners')&&!tables.has('penny_feedback_rules')&&migration.name.endsWith('_feedback_routing.sql')))
  if(prerequisites.length)await applyD1Migrations(env.DB,prerequisites as never)
 }
 export async function owner({finishSetup=true,timezone='Australia/Brisbane'}={}){await installCurrentWritePrerequisites();const r=await call('/auth/bootstrap',{token:'synthetic-base-setup-token-for-worker-tests',displayName:'Owner',returnTo:'/app'});expect(r.status,await r.clone().text()).toBe(303);const cookie={Cookie:r.headers.get('Set-Cookie')!.split(';')[0]};// A store still on a prior schema head has no first-run record yet; the migration marks its existing owner done.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add automatic feedback routing in Feedback settings. Owners and admins preview an ordered draft before saving rules that assign an owner or add a private tag to new native submissions and captured evidence. The first matching owner wins, and each matching tag and route audit entry is recorded once. Migration 0130 adds portable rule settings and capture-board context. TRIAGE-003 is partial for the remaining conditions and actions, including moderation holds.
+
 - Integrate the 16 Penny cloud branches. The additive migrations now occupy 0114–0129 in order. A JSON backup from the preceding product schema restores with the new tables empty and the same defaults as the migrations, including existing outreach withdrawals. Combined route and browser checks retain the source branch scenarios. Related Worker cases share parameterized registrations, keeping the counted verification plan at 200.
 
 - Reduce the test budget from 253 to the 200 cap. Consolidate repeated sign-in, publication, import, archive, erasure, notification and learning scenarios. The populated owner-claim upgrade covers the two removed legacy upgrade replays. Keep deployed bootstrap without mail and refusal of development mail as one route journey. The no-mail browser journey checks that a verified requester can submit at either width without granting email consent. Reuse the reviewed Canny board import for reversal, replay and public participation checks. Check concurrent Queue and Cron wakes while the first mail send is in progress. Verify checks the budget, including namespace imports and Vitest parameter tables, and runs automatically on branch pushes. Nightly verification remains scheduled and can still be dispatched manually.

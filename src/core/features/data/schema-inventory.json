@@ -2782,6 +2782,24 @@
       "updated_at"
     ]
   },
+  "penny_feedback_rules": {
+    "classification": "product",
+    "columns": [
+      "position",
+      "source_type",
+      "board_id",
+      "keyword",
+      "owner_id",
+      "tag_id"
+    ]
+  },
+  "penny_feedback_capture_boards": {
+    "classification": "product",
+    "columns": [
+      "evidence_id",
+      "board_id"
+    ]
+  },
   "penny_evidence_owners": {
     "classification": "product",
     "columns": [

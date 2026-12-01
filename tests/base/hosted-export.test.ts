@@ -4,10 +4,11 @@ import {env} from 'cloudflare:workers'
 import {createPennyApi} from '../../src/core/app/api'
 import {exportArchive} from '../../src/core/features/data/archive'
 import {digest,opaqueToken} from '../../src/core/features/auth/native-tokens'
+import type {FeedbackRule,FeedbackRulePreview} from '../../src/core/features/triage/feedback-rule-input'
 import inventory from '../../src/core/features/data/schema-inventory.json'
 const origin='https://penny.test',app=createPennyApi()
 const bindings={...env,PENNY_ENVIRONMENT:'production',APP_ORIGIN:origin,MAIL_PROVIDER:undefined,MAIL_FROM:undefined,MAIL_API_KEY:undefined}
-const call=(path:string,body?:unknown,headers:Record<string,string>={})=>app.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.1',...headers,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})}),bindings)
+const call=(path:string,body?:unknown,headers:Record<string,string>={},method=body===undefined?'GET':'POST')=>app.fetch(new Request(origin+path,{method,headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.1',...headers,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})}),bindings)
 async function owner(){const r=await call('/auth/bootstrap',{token:bindings.SETUP_TOKEN,displayName:'Owner',returnTo:'/app'});expect(r.status).toBe(303);return {Cookie:r.headers.get('Set-Cookie')!.split(';')[0]}}
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 it('[DATA-001 BASE-ACCESS-002] hosted data mutations and recovery require current native operator authority and the configured origin',async()=>{
@@ -118,6 +119,18 @@ async function refused(response:Response,error:string){expect(response.status).t
 it('[DATA-001] a RER Managed archive round trips while each installation keeps its own validated Platform migration ledger and unknown schema is refused',async()=>{
  await managedInstall('2026-10-01 00:00:00')
  let cookie=await owner();const bytes=await seedOriginal(),source=await platformLedger()
+ const route='/api/operator/triage/rules',boardSlug='race-board'
+ const tag=await call('/api/operator/catalog/tags',{name:'Private export assignment'},cookie)
+ expect(tag.status).toBe(201)
+ const {id:targetId}=await tag.json() as {id:string}
+ const rules:FeedbackRule[]=[{sourceType:'interview',boardId:boardSlug,keyword:'quarterly export',action:{kind:'tag',targetId}}]
+ const draft=await call(`${route}/preview`,{rules},cookie)
+ expect(draft.status).toBe(200)
+ const {previewReceipt}=await draft.json() as FeedbackRulePreview
+ expect((await call(route,{rules,previewReceipt},cookie,'PUT')).status).toBe(200)
+ const capture=await call('/api/operator/evidence',{sourceType:'interview',boardSlug,wording:'Customers need quarterly export reports.',observedAt:new Date().toISOString()},cookie)
+ expect(capture.status).toBe(201)
+ const {id:evidenceId}=await capture.json() as {id:string}
  // v0.1.3 refused this database at the export door with unclassified_archive_schema.
  const response=await call('/api/operator/data/export',undefined,cookie)
  expect(response.status).toBe(200)
@@ -125,6 +138,8 @@ it('[DATA-001] a RER Managed archive round trips while each installation keeps i
  expect(Object.keys(bundle.archive.tables)).not.toContain('rer_migrations')
  expect(JSON.stringify(bundle)).not.toContain(source[0].sha256 as string)
  expect(bundle.archive.tables.requests).toHaveLength(1)
+ expect(bundle.archive.tables.penny_feedback_rules).toEqual([{position:1,source_type:'interview',board_id:boardSlug,keyword:'quarterly export',owner_id:null,tag_id:targetId}])
+ expect(bundle.archive.tables.penny_feedback_capture_boards).toEqual([{evidence_id:evidenceId,board_id:boardSlug}])
  // The ledger is checked, not merely skipped: it must list exactly this revision's migrations and file hashes.
  const last=source.at(-1)!.name as string,first=source[0].name as string
  const tampering=[`UPDATE rer_migrations SET sha256='changed-sql-bytes' WHERE name='${first}'`,`UPDATE rer_migrations SET name='9999_unrecognized.sql' WHERE name='${first}'`,`UPDATE rer_migrations SET name='${last}#0-1' WHERE name='${last}'`,`DELETE FROM rer_migrations WHERE name='${last}'`]
@@ -141,7 +156,10 @@ it('[DATA-001] a RER Managed archive round trips while each installation keeps i
 
  // A fresh Managed destination: a tampered ledger refuses the restore before anything is written.
  await reset();await applyD1Migrations(env.DB,inject('migrations'));await managedInstall('2026-10-19 00:00:00')
+ const sourceCookie=cookie
  cookie=await owner();const destination=await platformLedger()
+ expect((await call(route,undefined,sourceCookie)).status).toBe(401)
+ expect(await (await call(route,undefined,cookie)).json()).toMatchObject({rules:[]})
  expect(destination).not.toEqual(source)
  for(const change of tampering){
   await env.DB.exec(change);const tampered=await platformLedger()
@@ -152,6 +170,7 @@ it('[DATA-001] a RER Managed archive round trips while each installation keeps i
  expect((await env.FILES.list()).objects).toHaveLength(0)
  expect(await env.DB.prepare('SELECT phase,lock_id FROM data_state').first()).toEqual({phase:'idle',lock_id:null})
  expect((await call('/api/operator/data/import',bundle,cookie)).status).toBe(200)
+ expect(await (await call(route,undefined,cookie)).json()).toMatchObject({rules})
  expect(await platformLedger()).toEqual(destination)
  expect(new Uint8Array(await (await env.FILES.get('race-original'))!.arrayBuffer())).toEqual(bytes)
  // Re-export from the destination is the same archive, apart from the destination's own restore audit entry.

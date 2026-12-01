@@ -4,6 +4,7 @@ import {DiscordSettings} from '../../discord/settings-ui'
 import {RedactionSettings} from '../../redaction/settings-ui'
 import {RequesterOAuthSettings} from '../../auth/ui/requester-oauth-settings'
 import {ModelSettings} from '../../ai/ui/model-settings'
+import { FeedbackRuleEditor } from '../../triage/feedback-rule-editor'
 import {AgingSettings} from '../../triage/aging-settings'
 import {BoardOwnerSettings} from '../../ownership/ui/board-owner-settings'
 import {WorkspaceClockSettings} from '../../settings/ui/workspace-clock-settings'
@@ -58,6 +59,7 @@ export function BoardSettings() {
         <SurveySettings />
         <HelpScoutSettings />
         <MailIdentitySettings />
+        <FeedbackRuleEditor key={JSON.stringify([ready?.boards,ready?.tags])} />
         <AgingSettings/><WorkspaceClockSettings />
         <WeeklySummarySetting />
         <BrandingSettings />

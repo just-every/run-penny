@@ -1,3 +1,4 @@
+import { proveFeedbackRouting } from './feedback-routing-flow'
 import {assertBatchArchive,assertRestoredBatchHeld,assertBatchErased} from './request-batch-custody'
 import { proveRequestBatches } from './request-batches'
 import { applyD1Migrations, reset } from 'cloudflare:test'
@@ -21,7 +22,12 @@ async function setup() {
 }
 const ownerOf = (entity: string, id: string, cookie: Cookie) => good<{ owner: ItemOwner | null }>(`/api/operator/ownership/${entity}/${id}`, undefined, cookie)
 
-it('[TRIAGE-001 TRIAGE-005] upgrades populated records without granting an owner, captures the current board default, and moves only assigned work between native operator queues', async () => {
+it.each([
+ ['[TRIAGE-001 TRIAGE-005] upgrades populated records without granting an owner, captures the current board default, and moves only assigned work between native operator queues', proveBoardOwnership],
+ ['[TRIAGE-003] previews draft rules without writes and routes new feedback once through native capture', proveFeedbackRouting],
+] as const)('%s', async (_name, prove) => { await prove() })
+
+async function proveBoardOwnership() {
  const migrations = inject('migrations') as { name: string }[], previousHead = migrations.slice(0, migrations.findIndex(migration => migration.name.startsWith('0073_')))
  await applyD1Migrations(env.DB, previousHead as never)
  const cookie = await owner()
@@ -73,7 +79,7 @@ it('[TRIAGE-001 TRIAGE-005] upgrades populated records without granting an owner
  expect((await call('/api/operator/ownership/queue', undefined, other.cookie)).status).toBe(401)
  await assign('boards', 'owned-feedback', null, cookie)
  await proveRequestBatches()
-})
+}
 
 it('[TRIAGE-001 REQ-020] requester comments retain approved public text through own-edit review and follow the request owner', async () => {
  const { cookie, self } = await setup(), other = await peer(cookie)

@@ -596,3 +596,20 @@ rank. **Roadmap** can filter or group by objective. When several groups
 include a roadmap item, the first group shows its editable card and the
 others link to that card. Archives carry the objectives and their links.
 Public roadmap responses use the separately approved customer wording.
+
+## Automatic feedback routing
+
+Apply additive migration `0130_feedback_routing.sql` with the normal migration
+runner before starting this version. Existing feedback is left as-is. Keep the
+expanded schema on source rollback. The product archive carries ordered rules,
+capture-board context, assignments, tags and audit history.
+
+Owners and admins open **Automatic feedback routing** in **Feedback settings**.
+All specified conditions must match. The first matching owner rule takes
+precedence over a default owner, and each distinct matching private tag is
+applied once. Preview checks the latest unreviewed items without applying actions.
+Saving applies the rules to future feedback. Edit or remove any rule that
+references an unavailable target and preview the updated draft before saving.
+Erasing a former operator removes rules that would assign them. If a keyword
+repeats wording selected for erasure, the erasure preview offers the existing
+choice to redact or rename it.
