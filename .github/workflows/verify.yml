@@ -3,7 +3,6 @@ name: Verify Penny
 on:
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -18,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: seed-verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: seed-verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
