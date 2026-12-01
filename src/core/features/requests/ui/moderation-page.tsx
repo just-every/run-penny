@@ -6,16 +6,17 @@ import { Icon } from '@/core/ui/app/Icon'
 import { secondaryButtonClass } from '@/core/ui/app/classes'
 import { useOperatorList, ListControls } from '@/core/features/workspace/ui/list-controls'
 import { useState } from 'react'
-import { useLocation } from '@tanstack/react-router'
+import { useSearch } from '@tanstack/react-router'
 import { ModerationCard, type QueueRequest } from './moderation-card'
 import { RequestBulk } from '../../triage/ui/request-bulk'
 
 export function ModerationPage() {
   const [resource, refresh, page] = useOperatorList<QueueRequest & { id: string }>('/api/operator/moderation'), [message, setMessage] = useState('')
-  const includesAccountHistory = new URLSearchParams(useLocation().searchStr).has('account')
+  const search = useSearch({ from: '/app/moderation' })
+  const includesAccountHistory = search.view ? page?.savedView?.filters.account : search.account
   return (
     <section>
-      <OperatorPageHeader eyebrow="Customer feedback" title="Review feedback before it becomes public." art={resource.kind === 'ready' && resource.data.length === 0 || resource.kind === 'error' ? null : { note: 'Nothing goes public until approved.' }} action={<a href="/app/settings" className={secondaryButtonClass}><Icon name="settings" />Feedback settings</a>}>Approve customer-safe wording, board and display name explicitly. Original evidence remains private and unchanged.</OperatorPageHeader><ListControls page={page} entity="requests"/>
+      <OperatorPageHeader eyebrow="Customer feedback" title="Review feedback before it becomes public." art={resource.kind === 'ready' && resource.data.length === 0 || resource.kind === 'error' ? null : { note: 'Nothing goes public until approved.' }} action={<a href="/app/settings" className={secondaryButtonClass}><Icon name="settings" />Feedback settings</a>}>Approve customer-safe wording, board and display name explicitly. Original evidence remains private and unchanged.</OperatorPageHeader><ListControls page={page} entity="requests" unavailableView={resource.kind === 'not_found'} />
       <AgingPanel staleOnly/>
       {includesAccountHistory ? <p className="text-sm text-penny-muted">Account results include current feedback and retained history, including withdrawn and merged requests and inactive authors.</p> : null}
       <p role="status" className="mt-5 text-base font-semibold text-penny-ink empty:hidden">{message}</p>
