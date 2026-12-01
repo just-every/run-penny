@@ -78,6 +78,23 @@ it('[REQ-037] public comment routes keep reply scope, original image custody and
  expect((await call(imagePath)).status).toBe(404)
  expect((await call(publicPath,reply,commenter)).status).toBe(404)
  expect((await call(operatorPath,reply,g.operator)).status).toBe(404)
+
+ const operatorImage=new FormData()
+ operatorImage.set('body','Another top-level comment')
+ operatorImage.set('file',new File([bytes],'operator.png',{type:'image/png'}))
+ const topLevelId=await create(exports.default.fetch(new Request(origin+operatorPath,{
+  method:'POST',headers:{Origin:origin,...g.operator},body:operatorImage,
+ })))
+ const topLevel=await detail()
+ expect(topLevel).toMatchObject({commentCount:1,attachments:[],comments:[{id:topLevelId,images:[{filename:'operator.png'}]}]})
+ expect((await call(`/api/public/attachments/${topLevel.comments[0].images?.[0].id}`)).status).toBe(200)
+
+ expect((await approve(parentId)).status).toBe(200)
+ expect((await call(`/api/operator/requests/${slug}/merge`,{targetSlug:other,notifySubscribers:false},g.operator)).status).toBe(200)
+ const merged=await (await call(`/api/public/requests/${other}`)).json() as PublicRequestDetail
+ expect(merged.comments.find(comment=>comment.id===parentId)?.replies?.[0].images?.[0].id).toBe(image.id)
+ expect((await call(`/api/operator/requests/${slug}/unmerge`,{},g.operator)).status).toBe(200)
+ expect((await detail()).comments.find(comment=>comment.id===parentId)?.replies?.[0].images?.[0].id).toBe(image.id)
 })
 
 it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts, comments, status and merge reversal with real requester mail',async()=>{

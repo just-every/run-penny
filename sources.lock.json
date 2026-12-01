@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "55072c13e48103e3f8bc030de4c66fd053007c6ab6198b1a43058955bd66b086",
+      "sha256": "3c5752b815c47762b1ddcaeb3106b298279fc7f54cf19feec8fc8c3c40345e8f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -7286,7 +7286,7 @@
       "executable": false
     },
     "src/core/features/requests/contributions.ts": {
-      "sha256": "e68a25cee93ce030ad7e10cc9e3b676c33b4abc62bc0b3469f6b4158329c2eab",
+      "sha256": "b45748a2e9e8e8e07c791b79a382e87ce59a079a457982088515bea404b553ac",
       "executable": false
     },
     "src/core/features/requests/edit-moderation.ts": {
@@ -7310,7 +7310,7 @@
       "executable": false
     },
     "src/core/features/requests/merge-repository.ts": {
-      "sha256": "a9dc427cc7865ddb9292c3d428868f1f8d2e7248b7ee781565397dd0cabfdb5a",
+      "sha256": "2ed1204ccb1b9064a66d0268654ca6a6d8090f015780b82009f8cfcda059713f",
       "executable": false
     },
     "src/core/features/requests/moderation-claim.ts": {
@@ -8470,7 +8470,7 @@
       "executable": false
     },
     "tests/base/board.test.ts": {
-      "sha256": "95960fd4dc84ef5a58d6317ab57cbfcc4f6230e9978a98b4c8c1b89dc0fd4d96",
+      "sha256": "52f1c144d1b8be0bae588316e444d3eab7461640ee15eb129e2f74198d42cbf0",
       "executable": false
     },
     "tests/base/csv-vote-reconciliation.ts": {
@@ -8878,7 +8878,7 @@
       "executable": false
     },
     "tests/base/weekly-summary-flow.ts": {
-      "sha256": "ec182fa847ae1da787b13dadc56a65836956046c3baf2b0c3ede6b0d9963447e",
+      "sha256": "a8f33dbbacacf227e561fa81758ae4654fbfad786db3798f02cef1078962c5d5",
       "executable": false
     },
     "tests/base/weekly-summary-portability.ts": {

@@ -32,9 +32,16 @@ export function projectContributions(database: DatabaseConnection, roots: readon
     // Private originals stay at their origin. Once transferred, custody follows
     // reversals even when the file is subsequently rejected.
     db.prepare(`UPDATE attachments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
-      WHERE (public_state='published' OR request_id!=origin_request_id OR EXISTS(SELECT 1 FROM request_comments c WHERE c.id=comment_id))
-      AND origin_request_id IN (${origins})`).bind(...roots),
+      WHERE (public_state='published' OR request_id!=origin_request_id) AND origin_request_id IN (${origins})`).bind(...roots),
   ]
+}
+
+/** Move held comment images with their comments when the merge graph changes. */
+export function moveCommentImages(database: DatabaseConnection, roots: readonly string[]): D1PreparedStatement {
+  const canonical = `SELECT canonical_id FROM request_canonical_roots WHERE origin_id IN (${roots.map(() => '?').join(',')})`
+  return database.binding.prepare(`UPDATE attachments AS image SET request_id=c.request_id
+    FROM request_comments c JOIN request_canonical_roots root ON root.origin_id=c.origin_request_id
+    WHERE image.comment_id=c.id AND image.request_id<>c.request_id AND root.canonical_id IN (${canonical})`).bind(...roots)
 }
 
 export const contributionScope = 'SELECT origin_id FROM request_canonical_roots WHERE canonical_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=?)'
