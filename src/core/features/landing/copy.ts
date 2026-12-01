@@ -39,7 +39,7 @@ export const copy = {
     title: 'Tell everyone who asked.',
     key: 'who asked.',
     body: 'When the roadmap moves, followers hear about it. When it ships, the release note goes to every customer who asked — held during your quiet hours.',
-    points: ['Public roadmap and updates', 'Release notes in your own words', 'Email updates'],
+    points: ['Public roadmap and updates', 'Release notes in your own words', 'Email updates', 'Saved internal roadmap views'],
   },
   privacy: {
     eyebrow: 'Private by default',

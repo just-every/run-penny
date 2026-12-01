@@ -46,9 +46,14 @@ export function validateListSort(entity: ListEntity, sort?: string) {
  if(sort==='observed' && entity!=='evidence')throw new ListQueryError('Observed time sort requires evidence')
  if(sort==='votes' && entity!=='requests')throw new ListQueryError('Votes sort requires requests')
 }
-export async function listIds(database: DatabaseConnection, entity: ListEntity, query: ListQuery, extra?: string) {
+export type ListPredicate = { sql: string; values: (string | number)[] }
+
+export async function listIds(database: DatabaseConnection, entity: ListEntity, query: ListQuery, extra?: string | ListPredicate) {
  const source=entitySource[entity], predicate=listPredicate(entity,query), page=query.page??1
- if(extra)predicate.sql += `${predicate.sql ? ' AND ' : ' WHERE '}(${extra})`
+ if (extra) {
+  predicate.sql += `${predicate.sql ? ' AND ' : ' WHERE '}(${typeof extra === 'string' ? extra : extra.sql})`
+  if (typeof extra !== 'string') predicate.values.push(...extra.values)
+ }
  validateListSort(entity, query.sort)
  let order=`${source.title} COLLATE NOCASE ASC`
  if(query.sort==='age')order='x.created_at ASC'

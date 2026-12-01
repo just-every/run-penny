@@ -7,10 +7,10 @@ import { RequestsReadRepository } from '@/core/features/requests/read-repository
 import { currentModerationRequest } from '@/core/features/requests/moderation-claim'
 import { moderationAvailabilitySql, type ModerationAvailability } from '@/core/features/requests/operator-availability'
 import { RoadmapReadRepository } from '@/core/features/roadmap/read-repository'
-import { listIds } from './list-repository'
+import { listIds, type ListPredicate } from './list-repository'
 import type { ListEntity, ListQuery } from './list-query'
 export interface OperatorRequesterCard {id:string;displayName:string;email:string|null;blockedAt:string|null}
-export async function pagedList(database:DatabaseConnection,entity:ListEntity,query:ListQuery,extra?:string) {
+export async function pagedList(database:DatabaseConnection,entity:ListEntity,query:ListQuery,extra?:string | ListPredicate) {
  const {ids,...page}=await listIds(database,entity,query,extra)
  const rows = entity==='requests' ? await new RequestsReadRepository(database).list(ids)
  : entity==='evidence' ? await new EvidenceReadRepository(database).list(undefined,undefined,ids)

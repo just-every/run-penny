@@ -2,6 +2,7 @@ import { type Context } from 'hono'
 import { createPennyApi } from './api'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { portalReadService } from '@/core/features/portal/service'
+import { invalidRoadmapQuery } from '@/core/features/roadmap/view-query'
 import { invalidListQuery } from '@/core/features/workspace/list-query'
 import { validateQueueSearch } from '@/core/features/workspace/saved-view-search'
 import type { PennyRuntime } from './runtime'
@@ -89,7 +90,8 @@ async function serveOperatorWorkspace(context: PennyWorkerContext) {
   const path = url.pathname.replace(/\/$/, '')
   const queue = path === '/app/feedback' || path === '/app/moderation'
   const query = Object.fromEntries(url.searchParams)
-  const status = response.status === 500 && invalidListQuery(query, queue ? validateQueueSearch : undefined) ? 400 : response.status
+  const invalidQuery = path === '/app/roadmap' ? invalidRoadmapQuery(query) : invalidListQuery(query, queue ? validateQueueSearch : undefined)
+  const status = response.status === 500 && invalidQuery ? 400 : response.status
   const headers = new Headers(response.headers)
   headers.set('Cache-Control', 'private, no-store, no-transform')
   return new Response(response.body, { status, headers })

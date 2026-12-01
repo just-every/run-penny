@@ -17,6 +17,12 @@ export async function workspaceClock(runtime:PennyRuntime):Promise<WorkspaceCloc
  if(row)return {...row,quietEnabled:Boolean(row.quietEnabled),confirmed:true}
  return {timezone:runtime.configuration.workspaceTimezone,quietEnabled:true,quietStart:20,quietEnd:8,confirmed:false}
 }
+export async function workspaceDate(runtime: PennyRuntime, now: string): Promise<string> {
+ const { timezone } = await workspaceClock(runtime)
+ const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now))
+ const part = (type: string) => parts.find(value => value.type === type)!.value
+ return `${part('year')}-${part('month')}-${part('day')}`
+}
 export function withinQuietHours(now:Date,clock:WorkspaceClockInput):boolean{
  if(!clock.quietEnabled)return false
  const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:clock.timezone,hour:'2-digit',hourCycle:'h23'}).format(now))

@@ -8,8 +8,8 @@ import { OperatorCard } from './operator-primitives'
 
 /** A list page's error boundary. A filter or page the list does not have (a stale bookmark or an edited address) gets a
  * way back to the plain list; the worker answers that document as 400. Any other failure keeps the router's own error. */
-export function ListQueryRefusal(props: ErrorComponentProps) {
+export function ListQueryRefusal({ invalid = invalidListQuery, ...props }: ErrorComponentProps & { invalid?: typeof invalidListQuery }) {
   const location = useLocation()
-  if (!invalidListQuery(location.search)) return <ErrorComponent {...props} />
+  if (!invalid(location.search)) return <ErrorComponent {...props} />
   return <><OperatorPageHeader eyebrow="Operator workspace" title="This filter is not valid.">The address asks for a filter or page this list does not have.</OperatorPageHeader><OperatorCard className="mt-8 px-5 py-8 text-center sm:py-10"><WorkspaceLink href={location.pathname} className={primaryButtonClass}>Clear filters <Icon name="arrow" /></WorkspaceLink></OperatorCard></>
 }

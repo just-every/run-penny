@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {moderationJourney} from './moderation-runtime.mjs'
-await moderationJourney('release-planning',async({runtime,origin,operator,json,pageFor,capture})=>{
+import {verifySavedRoadmap} from './saved-roadmap.mjs'
+await moderationJourney('release-planning',async({runtime,origin,operator,json,send,pageFor,capture})=>{
  const clock=new Date(),[year,month]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(clock).split('-').map(Number)
  const date=(offset)=>new Date(Date.UTC(year,month-1+offset,15)).toISOString().slice(0,10),releaseDate=date(1),editedDate=date(2),publicEta=`${releaseDate.slice(0,4)}-Q${Math.ceil(Number(releaseDate.slice(5,7))/3)}`
  const now=clock.toISOString(),ids=['01J00000000000000000000001','01J00000000000000000000002','01J00000000000000000000003'],titles=['Reporting data model','Scheduled finance reports','Finance launch']
@@ -32,4 +33,5 @@ await moderationJourney('release-planning',async({runtime,origin,operator,json,p
  await owner.reload({waitUntil:'networkidle'});await panel.getByText(`Planned for ${editedDate}`,{exact:true}).waitFor();await capture(owner,'saved-release-plan',panel)
  const publicText=JSON.stringify(await json('/api/public/roadmap'));assert.equal(publicText.includes('Autumn finance launch'),false);assert.equal(publicText.includes('at risk'),false)
  assert.equal((await fetch(origin+'/api/operator/release-planning')).status,401)
+ await verifySavedRoadmap({runtime,origin,operator,json,send,pageFor,capture})
 })

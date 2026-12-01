@@ -35,6 +35,8 @@ it('exports the hosted Base archive and matching journal, restores the same orig
   env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('remote-board','remote-board','Remote records','public',0,?,?)").bind(stamp, stamp),
   env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES('remote-request','remote-request','remote-board','Hosted marker','Private original','awaiting_review','open',?,?)").bind(stamp, stamp),
   env.DB.prepare("INSERT INTO attachments(id,request_id,storage_key,original_filename,content_type,byte_size,public_state,created_at,updated_at) VALUES('remote-file','remote-request','remote-original','Original.bin','application/octet-stream',4,'operator_only',?,?)").bind(stamp, stamp),
+  env.DB.prepare("INSERT INTO roadmap_items(id,slug,title,summary,status,created_at,updated_at) VALUES('remote-item','remote-item','Export delivery','Private plan','planned',?,?)").bind(stamp, stamp),
+  env.DB.prepare("INSERT INTO penny_roadmap_themes(roadmap_item_id,name) VALUES('remote-item','Finance delivery')"),
  ])
  await env.FILES.put('remote-original', new Uint8Array([5, 4, 3, 2]), { httpMetadata: { contentType: 'application/octet-stream' }, customMetadata: { purpose: 'original' } })
  const learning = '/api/operator/learning/investigations'
@@ -51,6 +53,16 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  })
  const originalLearning = await learningRows()
  const expected = await env.DB.prepare("SELECT * FROM requests WHERE id='remote-request'").first()
+ const definition = {
+  layout: 'quarter', product: 'finance', component: 'reporting', owner: 'roadmap-owner', theme: 'Finance delivery', linkedTag: 'billing',
+  segment: 'enterprise', q: 'Cost of exporting', tag: 'exports', sort: 'age', status: 'planned',
+  item: 'a-roadmap-item', active: true,
+ }
+ const viewName = 'Saved finance timeline'
+ const viewResponse = await call('/api/operator/roadmap/views', { name: viewName, definition }, cookie)
+ expect(viewResponse.status).toBe(201)
+ const { id: viewId } = await viewResponse.json() as { id: string }
+ const savedViewRow = await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(viewId).first()
  const id = await create(cookie)
  await expect(env.DB.prepare("UPDATE requests SET title='racing write' WHERE id='remote-request'").run()).rejects.toThrow('data maintenance')
  await complete(id, cookie)
@@ -69,6 +81,9 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  // The archive uses the same service and product policy as ordinary local import.
  await reset(); await applyD1Migrations(env.DB, inject('migrations'))
  const destinationOwner = await owner(), service = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy: policy(journal) })
+ expect((await call('/api/operator/roadmap/views', undefined, destinationOwner)).status).toBe(200)
+ expect((await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)).status).toBe(404)
+ expect(await env.DB.prepare('SELECT count(*) n FROM operators').first('n')).toBe(0)
  let imported: string | undefined, closing: Closing | undefined
  for await (const record of readArchive(blob.stream())) {
   if (record.kind === 'manifest') imported = await service.imports.create(record)
@@ -81,6 +96,11 @@ it('exports the hosted Base archive and matching journal, restores the same orig
  const original = await env.FILES.get('remote-original')
  expect(new Uint8Array(await original!.arrayBuffer())).toEqual(new Uint8Array([5, 4, 3, 2])); expect(original!.customMetadata).toEqual({ purpose: 'original' })
  expect((await call('/api/operator/data/overview', undefined, destinationOwner)).status).toBe(200)
+ const restoredView = await call(`/api/operator/roadmap?view=${viewId}`, undefined, destinationOwner)
+ expect(restoredView.status).toBe(200)
+ expect(await restoredView.json()).toMatchObject({ saved: { id: viewId, name: viewName }, definition, items: [] })
+ expect(await env.DB.prepare('SELECT * FROM penny_roadmap_views WHERE id=?').bind(viewId).first()).toEqual(savedViewRow)
+ expect(await env.DB.prepare("SELECT * FROM penny_roadmap_themes WHERE roadmap_item_id='remote-item'").first()).toEqual({roadmap_item_id:'remote-item',name:'Finance delivery'})
  const restoredLearning = await learningRows()
  expect(restoredLearning.sources).toEqual(originalLearning.sources.map(row => ({ ...row, state: 'held', version: Number(row.version) + 1 })))
  expect(restoredLearning.grants).toEqual(originalLearning.grants.map(row => row.state === 'revoked' ? row : { ...row, state: 'held', version: Number(row.version) + 1, last_reason: 'restored_grant_review_required' }))
