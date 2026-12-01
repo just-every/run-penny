@@ -48,11 +48,12 @@ it('[SEG-006] saved native owner rules follow exact current account membership a
  const priorRows = async () => (await env.DB.batch(previous.map(table => env.DB.prepare(`SELECT ${table.columns.join(',')} FROM "${table.name}" ORDER BY rowid`)))).map(result => result.results)
  const ledger = async () => (await env.DB.prepare('SELECT * FROM d1_migrations ORDER BY id').all()).results
  const ledgerBefore = await ledger()
+ const appliedBefore = new Set(ledgerBefore.map(row => row.name))
  const before = await priorRows()
  await applyD1Migrations(env.DB, inject('migrations')); expect(await priorRows()).toEqual(before)
  const upgradedLedger = await ledger()
  expect(upgradedLedger.slice(0, ledgerBefore.length)).toEqual(ledgerBefore)
- expect(upgradedLedger.slice(ledgerBefore.length).map(row => row.name)).toEqual(inject('migrations').filter(m => m.name >= '0110').map(m => m.name))
+ expect(upgradedLedger.slice(ledgerBefore.length).map(row => row.name)).toEqual(inject('migrations').filter(m => !appliedBefore.has(m.name)).map(m => m.name))
  await applyD1Migrations(env.DB, inject('migrations')); expect(await priorRows()).toEqual(before)
  expect(await ledger()).toEqual(upgradedLedger)
 

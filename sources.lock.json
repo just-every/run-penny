@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "23c6614ab2f7e0816f594740797c77321ff48cf0e416ee482e473c9b3898390a",
+      "sha256": "8427c718bd9a5b66fccbc584207a9a18dbf22e88035c144193f2b0c60163a462",
       "executable": false
     },
     "CLAUDE.md": {
@@ -8466,7 +8466,7 @@
       "executable": false
     },
     "tests/base/board-categories.test.ts": {
-      "sha256": "a26b2cc5c52ff16f6e181dc62c0c082bdd78630ef8d2011fbdead0200aee0e92",
+      "sha256": "3ea3b0d0634d9bf26f4c32444458ee179d053aa2404f15c786b63d6ab9c4fd5c",
       "executable": false
     },
     "tests/base/board.test.ts": {
@@ -8494,7 +8494,7 @@
       "executable": false
     },
     "tests/base/decision-loop-fixture.ts": {
-      "sha256": "965f0f3ad6c961bbe992820a8335f95f14398ee22cdd0de4db1aa32ecdf74697",
+      "sha256": "ddc355dee181bd4a4f656d0ca919576e72b3274477b5a740b00e7e231ee0b5f7",
       "executable": false
     },
     "tests/base/decision-loop-roadmap.test.ts": {
@@ -8850,7 +8850,7 @@
       "executable": false
     },
     "tests/base/segments.test.ts": {
-      "sha256": "dd10a921878cf7a11e3a4f15aa0942854714b6016e93af8de6b896c14f56c300",
+      "sha256": "e5470dbf4d350ee9f71b4512691c8ef94dd8866c7cafd9fc73dbb6153e0a5304",
       "executable": false
     },
     "tests/base/subscription-fixture.ts": {
@@ -8866,7 +8866,7 @@
       "executable": false
     },
     "tests/base/upgrade.test.ts": {
-      "sha256": "e5db96bb788cb82eb430545a328191f503dd14cac7a2dbd2622fba3573995f87",
+      "sha256": "b0ae733d1f429558cfba651238e662a0da815f475d4d08e5ee20a75ad019d312",
       "executable": false
     },
     "tests/base/uservoice-fixture.ts": {

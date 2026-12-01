@@ -1,6 +1,6 @@
 import { applyD1Migrations,reset } from 'cloudflare:test'
 import { afterAll,beforeAll,expect,inject,it,vi } from 'vitest'
-import { env,seedLoop,request,json,publicRequest } from './decision-loop-fixture'
+import { env,seedLoop,seedLoopRows,request,json,publicRequest } from './decision-loop-fixture'
 import { mockMail,owner,requester } from './support'
 import {explicitConsentBoard} from './explicit-consent-board'
 import { parseCsv } from './csv-vote-reconciliation'
@@ -8,9 +8,10 @@ let previous:{id:string;slug:string}
 beforeAll(async()=>{
  const migrations=inject('migrations') as {name:string}[]
  await applyD1Migrations(env.DB,migrations.slice(0,migrations.findIndex(m=>m.name.startsWith('0066_'))) as never)
- await seedLoop();previous=await publicRequest();mockMail()
+ await seedLoopRows();previous=await publicRequest()
  await applyD1Migrations(env.DB,migrations as never)
  await applyD1Migrations(env.DB,migrations as never)
+ await seedLoop();mockMail()
 })
 afterAll(()=>vi.restoreAllMocks())
 it('[REQ-012][REQ-034][REQ-040] upgrades populated boards and supports category browsing, ranking, canonical merges and board participation and privacy through routes',async()=>{
