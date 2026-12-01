@@ -1,0 +1,73 @@
+import { applyD1Migrations, reset } from 'cloudflare:test'
+import { afterEach, expect, inject, it, vi } from 'vitest'
+import type { Archive, ErasureJournal } from '@/core/features/data/archive'
+import type { ScorecardRanking } from '@/core/features/prioritisation/scorecard-ranking'
+import { graph } from './notification-regression-fixture'
+import { call, env, owner } from './support'
+
+const path = '/api/operator/prioritisation/scorecards'
+const definition = { name: 'Request priorities', entity: 'requests', criteria: [{ name: 'Impact', scale: 5, weight: 2 }] }
+
+afterEach(() => vi.restoreAllMocks())
+
+it('[PRIO-004] validates scores and revisions through native routes and restores their original criteria and attribution', async () => {
+ await reset()
+ await applyD1Migrations(env.DB, inject('migrations'))
+ const fixture = await graph(2)
+ const json = async <T>(url: string, body?: unknown, method?: string, status = 200, operator = fixture.operator): Promise<T> => {
+  const response = await call(url, body, operator, method)
+  expect(response.status, await response.clone().text()).toBe(status)
+  return response.json() as Promise<T>
+ }
+
+ expect((await call(path, definition)).status).toBe(401)
+ expect((await call(path, definition, { ...fixture.operator, Origin: 'https://elsewhere.test' })).status).toBe(403)
+ for (const criteria of [[], [{ name: 'Impact', scale: 7, weight: 1 }], [{ name: 'Impact', scale: 5, weight: 0 }]]) {
+  expect((await call(path, { ...definition, criteria }, fixture.operator)).status).toBe(400)
+ }
+ const { id } = await json<{ id: string }>(path, definition, 'POST', 201)
+ const rankingPath = `${path}/${id}`
+ const original = await json<ScorecardRanking>(rankingPath)
+ expect(original.rows.every(row => row.weighted === null)).toBe(true)
+ const [request, other] = fixture.requests
+ const ratingPath = `${rankingPath}/ideas/${request.id}`
+ const input = { versionId: original.current.id, ratings: [3] }
+ expect((await call(ratingPath, { ...input, ratings: [6] }, fixture.operator, 'PUT')).status).toBe(422)
+ expect((await call(ratingPath, { ...input, ratings: [3, 3] }, fixture.operator, 'PUT')).status).toBe(422)
+ expect((await call(ratingPath, { ...input, operatorId: 'forged' }, fixture.operator, 'PUT')).status).toBe(400)
+ expect((await call(`${rankingPath}/ideas/${original.current.id}`, input, fixture.operator, 'PUT')).status).toBe(404)
+ expect(await json(rankingPath)).toEqual(original)
+
+ await json(ratingPath, input, 'PUT')
+ await json(ratingPath, { ...input, ratings: [4] }, 'PUT')
+ const ranked = await json<ScorecardRanking>(rankingPath)
+ expect(ranked.rows.map(({ id, weighted }) => [id, weighted])).toEqual([[request.id, 80], [other.id, null]])
+ expect(ranked.rows[0].ballots).toEqual([expect.objectContaining({ yours: true, ratings: [4] })])
+
+ const revision = { name: definition.name, versionId: input.versionId, criteria: [{ name: 'Urgency', scale: 10, weight: 1 }] }
+ const revisions = await Promise.all([
+  call(rankingPath, revision, fixture.operator, 'PUT'),
+  call(rankingPath, revision, fixture.operator, 'PUT'),
+ ])
+ expect(revisions.map(response => response.status).sort()).toEqual([200, 409])
+ expect((await call(ratingPath, input, fixture.operator, 'PUT')).status).toBe(409)
+ const changes = await env.DB.prepare("SELECT action,count(*) AS total FROM audit_entries WHERE entity_type='scorecard' AND entity_id=? GROUP BY action ORDER BY action").bind(id).all()
+ expect(changes.results).toEqual([{ action: 'scorecard.created', total: 1 }, { action: 'scorecard.revised', total: 1 }, { action: 'scorecard.scored', total: 2 }])
+ const revised = await json<ScorecardRanking>(rankingPath)
+ expect(revised.history).toEqual([original.current])
+ expect(revised.current.criteria).toEqual(revision.criteria)
+ expect(revised.rows.find(row => row.id === request.id)).toMatchObject({ weighted: null, ballots: ranked.rows[0].ballots })
+
+ const source = await json<{ archive: Archive; journal: ErasureJournal }>('/api/operator/data/export')
+ expect(source.archive.tables.penny_scorecard_scores).toHaveLength(1)
+ await reset()
+ await applyD1Migrations(env.DB, inject('migrations'))
+ const destination = await owner()
+ await json('/api/operator/data/import', source, 'POST', 200, destination)
+ const restored = await json<ScorecardRanking>(rankingPath, undefined, 'GET', 200, destination)
+ expect(restored.history).toEqual(revised.history)
+ expect(restored.current).toEqual(revised.current)
+ expect(restored.rows.find(row => row.id === request.id)?.ballots).toEqual([
+  expect.objectContaining({ scorer: ranked.rows[0].ballots[0].scorer, ratings: [4], weighted: 80, versionId: original.current.id }),
+ ])
+})

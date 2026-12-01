@@ -1,5 +1,4 @@
 import { MutationError } from '@/core/app/operator-mutations'
-import { listSegmentStatement, type StoredSegment, decodeSegment } from '../segments/repository'
 import { requestAccountDemandSql } from './rows'
 import { weightedScore, type ScorecardEntity } from './scorecard-model'
 import { decodeRatings, decodeVersion } from './scorecard-repository'
@@ -29,12 +28,11 @@ export async function readScorecard(db: D1Database, id: string, segmentId: strin
   db.prepare(`SELECT s.id,coalesce(s.request_id,s.feature_id) AS idea_id,s.version_id,s.operator_id,o.display_name AS scorer,s.ratings_json
    FROM penny_scorecard_scores s JOIN penny_scorecard_versions v ON v.id=s.version_id JOIN operators o ON o.id=s.operator_id
    WHERE v.scorecard_id=? ORDER BY o.display_name,s.operator_id`).bind(id),
-  listSegmentStatement(db),
+  db.prepare('SELECT id FROM penny_segments WHERE id=?').bind(segmentId),
  ])
  const card = cards.results[0] as { entity: ScorecardEntity } | undefined
  if (!card) throw new MutationError(404, 'Scorecard not found.')
- const availableSegments = (segments.results as unknown as StoredSegment[]).map(decodeSegment)
- if (segmentId && !availableSegments.some(segment => segment.id === segmentId)) throw new MutationError(404, 'Segment not found.')
+ if (segmentId && !segments.results.length) throw new MutationError(404, 'Segment not found.')
 
  const history = (versions.results as unknown as Parameters<typeof decodeVersion>[0][]).map(decodeVersion)
  const current = history[0]
@@ -57,5 +55,5 @@ export async function readScorecard(db: D1Database, id: string, segmentId: strin
  })
  // The native title and ID order breaks ties, including rows with no scores.
  rows.sort((a, b) => (b.weighted ?? -1) - (a.weighted ?? -1))
- return { id, entity: card.entity, current, history: history.slice(1), segments: availableSegments.map(({id, name}) => ({id, name})), rows }
+ return { id, entity: card.entity, current, history: history.slice(1), rows }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Field, LoopForm, controlClass, useLoopOptions } from '@/core/app/ui/loop-form'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
@@ -32,20 +32,21 @@ export function ScorecardSection({ selected }: { selected: string | null }) {
 }
 
 function SelectedScorecard({ id, onRevised }: { id: string; onRevised: () => void }) {
+ const segmentLabel = useId()
  const [segment, setSegment] = useState('')
  const [limit, setLimit] = useState(25)
  const [ranking, reload] = useOperatorResource<ScorecardRanking>(`${scorecardPath}/${id}${segment ? `?segment=${segment}` : ''}`)
  const data = ranking.kind === 'ready' ? ranking.data : null
  // Keep a usable segment control while the filtered ranking loads or if a segment was removed.
- const [segments, reloadSegments] = useOperatorResource<ScorecardRanking['segments']>('/api/operator/segments')
+ const [segments, reloadSegments] = useOperatorResource<{ id: string; name: string }[]>('/api/operator/segments')
  return <section className={`${paperCardClass} min-w-0 p-5`} aria-label="Scorecard ranking">
   {data && <><h2 className="break-words text-2xl font-bold">{data.current.name}</h2>
    <p className="mt-2 text-sm text-penny-muted">Revision {data.current.revision} · {data.entity === 'requests' ? 'Requests' : 'Features'}</p>
    <ScorecardEditor key={data.current.id} card={data} onSaved={() => { reload(); onRevised() }} />
   </>}
   <div className="mt-4">
-   {segments.kind === 'ready' ? <label className={`${fieldLabelClass} max-w-sm`}>Segment
-    <select className={controlClass} value={segment} onChange={event => { setSegment(event.target.value); setLimit(25) }}>
+   {segments.kind === 'ready' ? <label className={`${fieldLabelClass} max-w-sm`}><span id={segmentLabel}>Segment</span>
+    <select aria-labelledby={segmentLabel} className={controlClass} value={segment} onChange={event => { setSegment(event.target.value); setLimit(25) }}>
      <option value="">All segments</option>
      {segments.data.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select>

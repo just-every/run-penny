@@ -662,6 +662,12 @@
       "name": "0113_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_prioritisation_scorecards.sql",
+      "sha256": "8c9ca93326caaa6f064609c327a5cd15879869e72520af435c9aaedbb623a575",
+      "sql": "CREATE TABLE penny_scorecards (\n id TEXT PRIMARY KEY NOT NULL,\n entity TEXT NOT NULL CHECK(entity IN ('requests','features'))\n);\n\nCREATE TABLE penny_scorecard_versions (\n id TEXT PRIMARY KEY NOT NULL,\n scorecard_id TEXT NOT NULL REFERENCES penny_scorecards(id),\n revision INTEGER NOT NULL CHECK(revision >= 1),\n name TEXT NOT NULL CHECK(length(trim(name)) > 0),\n criteria_json TEXT NOT NULL CHECK(json_valid(criteria_json)),\n created_at TEXT NOT NULL,\n UNIQUE(scorecard_id, revision)\n);\n\nCREATE TABLE penny_scorecard_scores (\n id TEXT PRIMARY KEY NOT NULL,\n version_id TEXT NOT NULL REFERENCES penny_scorecard_versions(id),\n request_id TEXT REFERENCES requests(id),\n feature_id TEXT REFERENCES penny_features(id),\n operator_id TEXT NOT NULL REFERENCES operators(id),\n ratings_json TEXT NOT NULL CHECK(json_valid(ratings_json)),\n updated_at TEXT NOT NULL,\n CHECK((request_id IS NULL) != (feature_id IS NULL))\n);\nCREATE UNIQUE INDEX penny_scorecard_request_scores ON penny_scorecard_scores(version_id, request_id, operator_id) WHERE request_id IS NOT NULL;\nCREATE UNIQUE INDEX penny_scorecard_feature_scores ON penny_scorecard_scores(version_id, feature_id, operator_id) WHERE feature_id IS NOT NULL;\nCREATE INDEX penny_scorecard_scores_request ON penny_scorecard_scores(request_id);\nCREATE INDEX penny_scorecard_scores_feature ON penny_scorecard_scores(feature_id);\n"
     }
   ],
   "compatibilityDate": "2026-08-31",
