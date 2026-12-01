@@ -437,17 +437,20 @@ provider and release holds remain unchanged.
 
 ## Board questions and polls
 
-Apply additive migration `0114_submission_forms_and_polls.sql` through
-`rer setup` before starting this source. In **Feedback settings → Boards**,
+Apply migrations `0114_submission_forms_and_polls.sql` and
+`0115_pending_poll_responses.sql` through `rer setup` before starting this
+source. In **Feedback settings → Boards**,
 expand **Submission form** to add questions. Conditions match an earlier choice
 or rating. Text, single-choice, multiple-choice, numeric and rating answers are
 captured as private request evidence. Updating a form keeps the questions as
-they appeared when each response was sent.
+they appeared when each response was sent. A fresh owner redaction preview
+includes stored free-text answers.
 
 Open or close a short single-choice poll in **Moderation → Submission answers
 and polls** or on an operator release page under **Release polls**. An open poll
 appears on its published request or release. Verified requesters can submit or
-replace their one response to that poll. Saved-segment reports use current
-account membership. Settings and answers are included in the product archive.
-Keep the additive schema in place during a source rollback. No provider or
-account reconfiguration is needed.
+replace their one response to that poll. A signed-out visitor's response is held
+until their email is verified and the poll must still be open. Saved-segment
+reports use current account membership. Settings and answers are included in the
+product archive. Keep the expanded schema in place during a source rollback.
+Let held poll responses complete before rolling back the application source.

@@ -4,10 +4,9 @@ import type { OperatorMutationEnvironment } from '@/core/app/operator-mutations'
 import { parseInput } from '../auth/native-routes'
 import { NativeError } from '../auth/native-tokens'
 import { ownerMutation } from '../auth/owner-mutation'
-import { requireRequesterIdentity } from '../auth/requester'
 import { dataOperationInProgress } from '../data/operation-in-progress'
 import { integrationOperator } from '../integrations/destinations'
-import { limitPublicWrite } from '../requests/mutation-boundaries'
+import { identityOrHold } from '../requests/public-routes'
 import { listSegments } from '../segments/repository'
 import { recordId } from '../submission-forms/questions'
 import { readSubmissionAnswers } from '../submission-forms/repository'
@@ -35,10 +34,10 @@ export function registerPollRoutes(app: Hono<OperatorMutationEnvironment>) {
    const runtime = c.get('runtime'), input = await parseInput(c.req.raw, pollAnswer)
    const maintenance = await dataOperationInProgress(runtime.database.binding)
    if (maintenance) throw maintenance
-   await limitPublicWrite(runtime, c.req.raw)
-   const identity = await requireRequesterIdentity(runtime, c.req.raw)
-   await limitPublicWrite(runtime, c.req.raw, identity.requesterId)
-   await submitPollAnswer(runtime.database, identity, kind, readSlug(c.req.param('slug')), input)
+   const slug = readSlug(c.req.param('slug'))
+   const identity = await identityOrHold(c, { type: 'poll', kind, slug, answer: input })
+   if (identity instanceof Response) return identity
+   await submitPollAnswer(runtime.database, identity, kind, slug, input)
    return c.body(null, 204)
   })
   app.get(operatorPath, async c => {

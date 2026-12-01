@@ -8,9 +8,8 @@ import { publicRequestPredicate } from '../requests/publication-predicate'
 import { RequestLifecycleError, type RequesterReference } from '../requests/lifecycle-types'
 import { requesterWrite } from '../requests/write-admission'
 import { requesterInSegment } from '../segments/repository'
-import type { PollInput } from './input'
+import type { PollAnswer, PollInput, PollTarget } from './input'
 
-type PollTarget = 'requests' | 'releases'
 const targets = {
  requests: {
   key: 'request_id',
@@ -84,22 +83,31 @@ export async function closePoll(db: D1Database, kind: PollTarget, slug: string, 
 }
 
 export async function submitPollAnswer(database: DatabaseConnection, identity: RequesterReference, kind: PollTarget,
- slug: string, { pollId, choice }: { pollId: string; choice: number }) {
- const db = database.binding, poll = await readPublicPoll(db, kind, slug)
- if (!poll || poll.id !== pollId) throw new NativeError('poll_closed', 409)
- if (choice >= poll.choices.length) throw new NativeError('validation_failed', 400)
+ slug: string, answer: PollAnswer) {
+ const db = database.binding
+ await checkOpenPoll(db, kind, slug, answer)
  try {
   await requesterWrite(database, identity, [
    db.prepare(`INSERT INTO penny_poll_answers(poll_id,requester_id,choice,updated_at) VALUES(?,?,?,?)
     ON CONFLICT(poll_id,requester_id) DO UPDATE SET choice=excluded.choice,updated_at=excluded.updated_at
-    WHERE choice<>excluded.choice`).bind(poll.id, identity.requesterId, choice, new Date().toISOString()),
-  ], {
-   sql: `EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
-    AND EXISTS(SELECT 1 FROM penny_polls WHERE id=? AND closed_at IS NULL AND ${targets[kind].key}=(${publicTarget(kind)}))`,
-   values: [poll.id, slug],
-  })
+    WHERE choice<>excluded.choice`).bind(answer.pollId, identity.requesterId, answer.choice, new Date().toISOString()),
+  ], pollAnswerAdmission(kind, slug, answer.pollId))
  } catch (error) {
   if (error instanceof RequestLifecycleError) throw await dataOperationInProgress(db) ?? error
   throw error
+ }
+}
+
+export async function checkOpenPoll(db: D1Database, kind: PollTarget, slug: string, { pollId, choice }: PollAnswer) {
+ const poll = await readPublicPoll(db, kind, slug)
+ if (!poll || poll.id !== pollId) throw new NativeError('poll_closed', 409)
+ if (choice >= poll.choices.length) throw new NativeError('validation_failed', 400)
+}
+
+export function pollAnswerAdmission(kind: PollTarget, slug: string, pollId: string) {
+ return {
+  sql: `EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
+    AND EXISTS(SELECT 1 FROM penny_polls WHERE id=? AND closed_at IS NULL AND ${targets[kind].key}=(${publicTarget(kind)}))`,
+  values: [pollId, slug],
  }
 }

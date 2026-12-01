@@ -4,6 +4,7 @@ import { createUlid } from '@/core/shared/ulid'
 import { opaqueToken } from '@/core/features/auth/native-tokens'
 import type { FormDefinition, Question } from '@/core/features/submission-forms/questions'
 import type { Archive, ErasureJournal } from '@/core/features/data/archive'
+import { advanceRedactionWork } from '@/core/features/redaction/background'
 import { call, env, messages, owner, requester } from './support'
 import { graph } from './notification-regression-fixture'
 import { releaseGraph } from './release-fixture'
@@ -203,8 +204,68 @@ it('[CAP-018 DATA-001 DATA-003] poll and form rows round trip, poll answers resp
  expect(await json(pollPath, undefined, destination)).toEqual(report)
  expect(await json(submissionPath, undefined, destination)).toEqual(answerReport)
  expect(await json(settings, undefined, destination)).toMatchObject({ revision: form.revision, questions: [q] })
+ expect((await call(pollPath, undefined, g.operator)).status).toBe(401)
+ expect((await answer(other, 0)).status).toBe(401)
 
  const root = { table: 'requesters', id: otherId }
  const preview = await json<{ planHash: string; counts: Record<string, number> }>('/api/operator/data/erasure/preview', root, destination)
  expect(preview.counts).toMatchObject({ penny_submission_answers: 1, penny_poll_answers: 1 })
+ expect(await json('/api/operator/data/erasure', { ...root, planHash: preview.planHash }, destination)).toMatchObject({ status: 'complete' })
+ const erased = await json<{ archive: Archive }>('/api/operator/data/export', undefined, destination)
+ expect(erased.archive.tables.penny_submission_answers).toEqual([])
+ expect(erased.archive.tables.penny_poll_answers).toEqual([])
+ expect(erased.archive.tables.penny_board_submission_forms).toEqual(exported.archive.tables.penny_board_submission_forms)
+})
+
+it('[CAP-018 REQ-023] held poll responses count only after verification and cannot outlive an open poll', async () => {
+ const g = await releaseGraph(1)
+ await json(`/api/operator/releases/${g.draft.slug}/publish`, {}, g.operator)
+ for (const [kind, slug] of [['requests', g.requests[0].slug], ['releases', g.draft.slug]] as const) {
+  const operatorPath = `/api/operator/${kind}/${slug}/polls`, publicPath = `/api/public/${kind}/${slug}/poll`
+  const poll = await json<{ id: string }>(operatorPath, { prompt: 'Use this workflow?', choices: ['Yes', 'Later'] }, g.operator, 'POST', 201)
+  const pending = opaqueToken(), headers = { 'X-Penny-Pending-Token': pending }
+  await json(publicPath, { pollId: poll.id, choice: 4 }, headers, 'POST', 400)
+  expect(await json(publicPath, { pollId: poll.id, choice: 1 }, headers, 'POST', 202)).toMatchObject({ actionHeld: true })
+  expect(await json(operatorPath, undefined, g.operator)).toMatchObject({ polls: [{ totals: [0, 0] }] })
+  const email = `held-${kind}@example.test`
+  await json('/api/public/identity/email', { email, displayName: 'New respondent', pendingToken: pending }, {}, 'POST', 202)
+  const link = new URL(messages.findLast(row => row.to === email)!.url)
+  if (kind === 'releases') expect((await call(`${operatorPath}/${poll.id}/close`, {}, g.operator)).status).toBe(204)
+  const verification = await json('/api/public/identity/email/verify', { token: new URLSearchParams(link.hash.slice(1)).get('token') })
+  expect(verification).toMatchObject({ rejectedPendingActions: kind === 'requests' ? 0 : 1 })
+  expect(await json(operatorPath, undefined, g.operator)).toMatchObject({ polls: [{ totals: kind === 'requests' ? [0, 1] : [0, 0] }] })
+ }
+})
+
+it('[CAP-018 AI-008] owner-confirmed redaction rewrites private text answers and preserves their questions and options', async () => {
+ const g = await graph()
+ const accountRef = 'ACCOUNT-1234'
+ const text = question('What happened with ACCOUNT-1234?', 'text')
+ const options = question('Which work item?', 'single', [accountRef, 'Other'])
+ const form = await json<FormDefinition>(settings, { revision: null, questions: [text, options] }, g.operator, 'PUT')
+ const saved = await json<{ slug: string }>('/api/public/requests', {
+  title: 'A report about exports', description: 'Export trouble', boardSlug: 'regression',
+  idempotencyKey: crypto.randomUUID(), formRevision: form.revision, answers: { [text.id]: `Export from ${accountRef}`, [options.id]: accountRef },
+ }, g.person, 'POST', 201)
+ const reportPath = `/api/operator/requests/${saved.slug}/polls`
+ const report = () => json(reportPath, undefined, g.operator)
+ expect(await report()).toMatchObject({ submissions: [{ answers: [{ value: `Export from ${accountRef}` }, { value: accountRef }] }] })
+ const settingsPath = '/api/operator/settings/redaction'
+ await json(settingsPath, { enabled: true, kinds: [], patterns: ['ACCOUNT-[0-9]{4}'] }, g.operator, 'PUT')
+ type Redaction = { id: string; state: string; planHash: string; changed: number; places: { table: string; changes: number }[] }
+ async function finish(run: Redaction, state: string) {
+  for (let attempt = 0; run.state !== state && run.state !== 'failed' && attempt < 30; attempt++) {
+   await advanceRedactionWork(env)
+   run = await json<Redaction>(`${settingsPath}/runs/${run.id}`, undefined, g.operator)
+  }
+  expect(run.state).toBe(state)
+  return run
+ }
+ const preview = await finish(await json<Redaction>(`${settingsPath}/preview`, {}, g.operator, 'POST', 202), 'ready')
+ expect(preview.places.find(place => place.table === 'penny_submission_answers')).toMatchObject({ changes: 1 })
+ const run = await json<Redaction>(`${settingsPath}/reapply`, { planHash: preview.planHash, confirmIrreversible: true }, g.operator, 'POST', 202)
+ expect((await finish(run, 'complete')).changed).toBe(1)
+ expect(await report()).toMatchObject({ submissions: [{ answers: [
+  { question: text, value: 'Export from [REDACTED:custom]' }, { question: options, value: accountRef },
+ ] }] })
 })

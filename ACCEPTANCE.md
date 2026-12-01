@@ -1910,7 +1910,7 @@ Core · target · **partial**
 2. Poll answers aggregate per request and by segment and stay operator-only.
 
 **Evidence.** `tests/base/submission-forms-polls.test.ts`; `tests/browser/submission-forms-polls.mjs`
-**Gap.** Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. The request and release poll routes accept verified responses and operators can filter private results by saved segment. The separate script-tag widget specified by WIDGET-001 remains open.
+**Gap.** Owners configure typed, required and conditional questions per board. The standalone portal and allow-listed portal frame use the same renderer and validation at both widths. Request and release polls hold signed-out responses for verification, with private totals filterable by current saved segment. The product archive restores the form settings, answer snapshots and poll responses. The separate script-tag widget specified by WIDGET-001 remains open.
 
 #### CAP-019 — Freshdesk
 

@@ -119,19 +119,29 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  const formPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
  const formPreviousSnapshot=async()=> (await env.DB.batch(formPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
  const formPreviousRows=await formPreviousSnapshot()
- const ledger = async () => (await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results
+ await applyD1Migrations(env.DB,migrations.filter(migration=>migration.name<'0115'))
+ expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
+ expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ await applyD1Migrations(env.DB,migrations.filter(migration=>migration.name<'0115'))
+ expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ const board = await env.DB.prepare('SELECT id FROM boards ORDER BY id LIMIT 1').first<string>('id')
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO penny_board_submission_forms(board_id,revision,questions_json,updated_at) VALUES(?,'previous-form','[]',?)").bind(board,stamp),
+  env.DB.prepare("INSERT INTO requester_pending_actions(id,pending_token_hash,action_type,payload_json,expires_at,claimed_at,created_at,updated_at) VALUES('previous-action','previous-session','vote',?,?,NULL,?,?)")
+   .bind(JSON.stringify({type:'vote',slug:'sample-request',emailUpdates:false}), '2099-01-01', stamp, stamp),
+ ])
+ const heldPreviousTables=(await env.DB.prepare(tableQuery).all<{name:string}>()).results
+ const heldPreviousSnapshot=async()=> (await env.DB.batch(heldPreviousTables.map(table=>env.DB.prepare(`SELECT * FROM ${quote(table.name)} ORDER BY rowid`)))).map(result=>result.results)
+ const heldPreviousRows=await heldPreviousSnapshot()
+ const ledger = async () => (await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id').all<{name:string}>()).results
  const previousLedger = await ledger()
  await applyD1Migrations(env.DB,migrations)
- expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ expect(await heldPreviousSnapshot()).toEqual(heldPreviousRows)
  const upgradedLedger = await ledger()
- expect(upgradedLedger.slice(0,-1)).toEqual(previousLedger)
- expect(upgradedLedger).toHaveLength(previousLedger.length+1)
- expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
- expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
+ expect(upgradedLedger).toEqual([...previousLedger,...migrations.filter(migration=>migration.name>='0115').map(({name})=>({name}))])
  await applyD1Migrations(env.DB,migrations)
- expect(await formPreviousSnapshot()).toEqual(formPreviousRows)
+ expect(await heldPreviousSnapshot()).toEqual(heldPreviousRows)
  expect(await ledger()).toEqual(upgradedLedger)
- expect(await surveyPreviousSnapshot()).toEqual(surveyPreviousRows)
- expect(await suggestionSnapshot()).toEqual(suggestionPreviousRows)
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })
