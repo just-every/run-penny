@@ -5054,7 +5054,7 @@
       "executable": false
     },
     "src/core/features/agent-door/business.ts": {
-      "sha256": "81ea3456e9eb6c6fb0290495fc0db8d2a8d0296b3229c430473c21004b92626d",
+      "sha256": "f017b41e6639d9caf8cf59d5e3d61506a3e2df49e5b2a9356324bf79863e0e57",
       "executable": false
     },
     "src/core/features/agent-door/context.ts": {
@@ -7690,7 +7690,7 @@
       "executable": false
     },
     "src/core/features/settings/company-name.ts": {
-      "sha256": "528716511020d772d346e9a72e75d1fe3bbcf64c073d42e230beebbf460fa1df",
+      "sha256": "379ffa00d9d4fba43ef6d94da084006edd38b231e6ea1445cad45ad1fa55feca",
       "executable": false
     },
     "src/core/features/settings/custom-field-compatibility.ts": {
