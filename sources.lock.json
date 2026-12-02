@@ -9454,7 +9454,7 @@
       "executable": false
     },
     "tests/helpers/local-process-scope.mjs": {
-      "sha256": "cbaf7745bb7aa1fae2426ee4048b5a502f43bb0d55a45ff0bd3bed2eadf5bd5d",
+      "sha256": "d1d1b48d415343ac1495f2d04ec69c87e84745c9c73d5e9115dad7cfe3b020d7",
       "executable": false
     },
     "tests/helpers/local-process-table.mjs": {
