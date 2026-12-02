@@ -9422,7 +9422,7 @@
       "executable": false
     },
     "tests/helpers/local-process-scope.mjs": {
-      "sha256": "cbaf7745bb7aa1fae2426ee4048b5a502f43bb0d55a45ff0bd3bed2eadf5bd5d",
+      "sha256": "527f35c4b24106bb7dd414d352bcbbe62ee665b8e2ad7a300faf1dfba34267e9",
       "executable": false
     },
     "tests/helpers/local-process-table.mjs": {
