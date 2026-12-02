@@ -5,13 +5,19 @@ import type { PennyRuntime } from '@/core/app/runtime'
 /** Shared Base owns all provider serialization, validation and transport. */
 export function providerMail(runtime: PennyRuntime): PennyMailSender | undefined {
   const { mailFrom, mailProvider, mailApiKey, mailRelayUrl } = runtime.configuration
-  if (mailFrom && suppressesMail(runtime)) {
+  if (!mailFrom) return undefined
+  if (suppressesMail(runtime)) {
     return createMailSender({provider:'development',mode:'development'})
   }
-  if (mailFrom && mailProvider === 'rer' && mailApiKey && mailRelayUrl) {
+  if (mailProvider === 'cloudflare') {
+    const { EMAIL } = runtime.bindings
+    if (typeof EMAIL?.send !== 'function') return undefined
+    return createMailSender({provider:'cloudflare',mode:'production'},{EMAIL})
+  }
+  if (mailProvider === 'rer' && mailApiKey && mailRelayUrl) {
     return createMailSender({provider:'rer',mode:'production',apiKey:mailApiKey,relayUrl:mailRelayUrl})
   }
-  if (!mailFrom || (mailProvider !== 'sendgrid' && mailProvider !== 'resend') || !mailApiKey) return undefined
+  if ((mailProvider !== 'sendgrid' && mailProvider !== 'resend') || !mailApiKey) return undefined
   return createMailSender({ provider: mailProvider, mode: 'production', apiKey: mailApiKey })
 }
 export function authMail(runtime:PennyRuntime):PennyMailSender|undefined {
@@ -21,7 +27,10 @@ export function authMail(runtime:PennyRuntime):PennyMailSender|undefined {
 /** Why no message can be sent: mail was turned off on purpose (MAIL_PROVIDER=none) or never configured. */
 export function mailMissingReason(runtime: PennyRuntime): 'mail_off' | 'mail_configuration_missing' { return runtime.configuration.mailOff ? 'mail_off' : 'mail_configuration_missing' }
 export function mailReady(runtime: PennyRuntime): boolean { return authMail(runtime) !== undefined }
-export function mailTransport(runtime: PennyRuntime): string { return mailReady(runtime) ? runtime.configuration.mailProvider! : 'unavailable' }
+export function mailTransport(runtime: PennyRuntime): string {
+  if (!mailReady(runtime)) return 'unavailable'
+  return suppressesMail(runtime) ? 'development' : runtime.configuration.mailProvider!
+}
 
 /** Mail never leaves a local development session or throwaway demo. */
 function suppressesMail(runtime: PennyRuntime): boolean {

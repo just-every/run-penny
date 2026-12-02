@@ -67,10 +67,10 @@ export function loadRuntimeConfiguration(
     if (missing.length) throw new ConfigurationError(`Missing required environment values: ${missing.join(', ')}.`)
     if (env.AUTH_SECRET!.length < 32) throw new ConfigurationError('AUTH_SECRET must contain at least 32 characters.')
     if (!(demo && env.MAIL_PROVIDER === 'development') && ((env.MAIL_PROVIDER&&env.MAIL_PROVIDER!=='later'&&env.MAIL_PROVIDER!=='none') || env.MAIL_FROM)) {
-    if (!env.MAIL_FROM?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_FROM.')
-    if (env.MAIL_PROVIDER !== 'sendgrid' && env.MAIL_PROVIDER !== 'resend' && env.MAIL_PROVIDER !== 'rer') throw new ConfigurationError('MAIL_PROVIDER must be rer, sendgrid or resend.')
-    if (!env.MAIL_API_KEY?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_API_KEY.')
-    if (env.MAIL_PROVIDER === 'rer' && !env.MAIL_RELAY_URL?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_RELAY_URL.')
+      if (!env.MAIL_FROM?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_FROM.')
+      if (env.MAIL_PROVIDER !== 'sendgrid' && env.MAIL_PROVIDER !== 'resend' && env.MAIL_PROVIDER !== 'rer' && env.MAIL_PROVIDER !== 'cloudflare') throw new ConfigurationError('MAIL_PROVIDER must be cloudflare, rer, sendgrid or resend.')
+      if (env.MAIL_PROVIDER !== 'cloudflare' && !env.MAIL_API_KEY?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_API_KEY.')
+      if (env.MAIL_PROVIDER === 'rer' && !env.MAIL_RELAY_URL?.trim()) throw new ConfigurationError('Missing required environment value: MAIL_RELAY_URL.')
     }
     if (new URL(env.APP_ORIGIN!).protocol !== 'https:') throw new ConfigurationError('APP_ORIGIN must use HTTPS.')
   }

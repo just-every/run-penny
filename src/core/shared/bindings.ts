@@ -1,3 +1,5 @@
+import type { CloudflareEmailBinding } from '@/base-mail'
+
 export interface AppBindings {
   PENNY_SURVEYS?: string
   PENNY_SURVEY_EGRESS?: import('../features/surveys/transport').SurveyEgress
@@ -16,6 +18,7 @@ export interface AppBindings {
   OPERATOR_EMAIL?: string
   SETUP_TOKEN?: string
   MAIL_PROVIDER?: string
+  EMAIL?: CloudflareEmailBinding
   MAIL_API_KEY?: string
   MAIL_RELAY_URL?: string
   SENDGRID_EVENT_PUBLIC_KEY?: string
