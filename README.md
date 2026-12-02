@@ -49,7 +49,7 @@ was lost and how to recover it. Wider release obligations are in
 [ACCEPTANCE.md](ACCEPTANCE.md), and local checks do not establish hosted mail
 delivery.
 
-Setting Penny up for a Business? Follow [the hosted setup path](AGENTS.md#set-up-a-hosted-copy).
+Deploying Penny for your company? Follow [the hosted setup guide](AGENTS.md#set-up-a-hosted-copy).
 
 ## Run it on your computer
 

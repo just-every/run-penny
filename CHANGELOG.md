@@ -157,8 +157,9 @@
 
 ## 0.2.3 — 2026-12-02
 
+- Pin rer 0.2.176 for install, build, deployment and local commands.
 - The hosted setup guide sends agents from install to deployment and live checks. Company migrations that seed feedback boards run during deploy.
-- Turn mail on after an install with mail off. A deploy of an installation saved with `MAIL_PROVIDER=none` (or `later`) now accepts a sending provider as a settings change instead of refusing it as `saved-owner-configuration-conflict`: Run Edit Run's relay (`MAIL_PROVIDER=rer` with the `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY` that `rer business call mail.sender` gives) or the owner's own SendGrid or Resend (`MAIL_PROVIDER`, `MAIL_FROM`, `MAIL_API_KEY`), put in the deploy's environment or `--env-file` and deployed with `rer deploy`. The owner, timezone and any other saved setting must still match, and a switch between two sending providers is still refused. The switch is saved before the upload and is one way: correcting a mistyped sender or key afterwards, or going back to mail off, still needs a deliberate edit of the saved private settings in `.rer/deploy`. No migration.
+- Turn mail on after an install with mail off. For a hosted installation saved with `MAIL_PROVIDER=none` or `later`, pass the provider settings in the environment or `--env-file` and run `rer deploy`. Run Edit Run's relay uses `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and `MAIL_API_KEY`. SendGrid and Resend use `MAIL_PROVIDER`, `MAIL_FROM` and `MAIL_API_KEY`. Preserve the owner, timezone and other saved settings. Penny saves the switch before upload. Correcting the saved sender or key, changing providers or returning to mail off requires editing the private settings in `.rer/deploy`.
 
 ## 0.2.2 — 2026-11-25
 

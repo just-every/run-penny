@@ -2,7 +2,7 @@
 
 ## Set up a hosted copy
 
-For a Business setup from a catalogue release, start with `rer install`.
+For a hosted installation from a release, start with `rer install`.
 Apply the company's declared setup answers, branding and deployment settings. A company
 migration that seeds its initial feedback boards is part of this setup and
 runs during deploy. Follow the [hosting instructions](README.md#set-up-your-hosting-account)
