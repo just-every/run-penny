@@ -20,10 +20,26 @@ export async function* jobPlans(id:string,db:KitDatabase,stream:boolean,after=-1
   }
  }
 }
+async function receiptRevision(id:string,db:KitDatabase){
+ const {results}=await db.prepare('SELECT c.job_id,c.revision FROM ik_d1_custody_states c WHERE job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=? UNION SELECT ?) ORDER BY job_id').bind(id,id).all<{job_id:string;revision:number}>()
+ return results
+}
 export async function jobReceipt(id:string,context:D1ImportContext,stream:boolean){
- await authorize(context,'read')
  const db=context.storage.database
- const snapshot=(await db.prepare('SELECT c.job_id,c.revision FROM ik_d1_custody_states c WHERE job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=? UNION SELECT ?) ORDER BY job_id').bind(id,id).all<{job_id:string;revision:number}>()).results
+ for(let attempt=0;;attempt++){
+  await authorize(context,'read')
+  const snapshot=await receiptRevision(id,db)
+  try{return await readReceipt(id,context,stream,snapshot)}
+  catch(error){
+   // Retry only a read that overlapped an actual custody change. Every
+   // attempt checks current authority and fences its own complete snapshot.
+   if(attempt>=2||!(error instanceof Error)||error.message!=='IMPORT_ATOMIC_GUARD')throw error
+   if(JSON.stringify(await receiptRevision(id,db))===JSON.stringify(snapshot))throw error
+  }
+ }
+}
+async function readReceipt(id:string,context:D1ImportContext,stream:boolean,snapshot:Awaited<ReturnType<typeof receiptRevision>>){
+ const db=context.storage.database
  const parent=await db.prepare(stream?'SELECT state FROM ik_d1_streams WHERE id=?':'SELECT state FROM ik_jobs WHERE id=?').bind(id).first<{state:string}>();if(!parent)throw new Error('IMPORT_JOB_NOT_FOUND')
  const children=await db.prepare('SELECT state FROM ik_jobs WHERE id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=? UNION SELECT ?)').bind(id,id).all<{state:string}>()
  const scan=await db.prepare('SELECT ordinal FROM feedback_import_reversal_scans WHERE job_id=?').bind(id).first()

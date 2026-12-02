@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Saved Canny feedback imports now reconcile overlapping pages, including rows reused from an earlier import and retained-only rows. Receipts count each source cell, preserve exact decimal totals and identify fields whose originals privacy settings withheld. A classic CSV can carry a title-only post with empty attribution. Inconsistent board references on votes or comments refuse the import before writing. Existing sealed import summaries remain readable.
+- Saved Canny feedback imports now reconcile overlapping pages, including rows reused from an earlier import and retained-only rows. Receipts count each source cell, preserve exact decimal totals and identify fields whose originals privacy settings withheld. A classic CSV can carry a title-only post with empty attribution. Inconsistent board references on votes or comments refuse the import before writing. Existing sealed import summaries remain readable. A receipt read retries when an import batch changes its snapshot during the read.
 
 - Saved Canny API move-in accepts the port-scoped local owner session, preserves posts with a deleted author or empty description, and links board categories and subcategories. Streamed imports count overlapping duplicate rows in the receipt. A merge summary without its complete earlier post, and retained-only changelog, company or status-history rows, report an individual source ID and reason. The local browser journey reconciles a synthetic paginated export, approval of five public examples, zero import messages and an unchanged replay. No migration or replacement-status change.
 

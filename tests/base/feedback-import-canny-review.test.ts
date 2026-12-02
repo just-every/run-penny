@@ -133,3 +133,26 @@ it('names the fields on skipped records and reports when privacy settings withho
  expect(saved.skippedRows).toEqual(receipt.skippedRows)
  expect(saved.omissions).toEqual(receipt.omissions)
 })
+
+it('reads one consistent receipt when a native import reversal commits during the read',async()=>{
+ const {observeD1}=await import('./review-race-storage')
+ const {createPennyApi}=await import('@/core/app/api')
+ const {origin}=await import('./support')
+ const {complete}=await import('./feedback-import-fixture')
+ const operator=await owner(),job=await apply(classic([csvRow('a','1')]),operator)
+ const path=importPath+'/jobs/'+job.id
+ let reversed=false
+ const db=observeD1(env.DB,{after:async statements=>{
+  if(reversed||!statements.some(sql=>sql.includes('SELECT c.job_id,c.revision')))return
+  reversed=true
+  const undo=await call(path+'/undo',{},operator)
+  expect(undo.status).toBe(200)
+  await complete(await undo.json() as typeof job,operator)
+ }})
+ const result=await createPennyApi().fetch(new Request(origin+path+'/receipt',{headers:operator}),{...env,DB:db})
+ expect(reversed).toBe(true)
+ expect(result.status,await result.clone().text()).toBe(200)
+ const receipt=await result.json() as FeedbackReceipt
+ expect(receipt.phase).toBe('undone')
+ expect(receipt.destinations.find(row=>row.table==='requests')).toMatchObject({created:1,removed:1,retained:0})
+})

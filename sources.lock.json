@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "64b68bf10908b51c043a6b9aa2e83b5b8af2e9d4b3b552c0a0d0ebed6a784f2e",
+      "sha256": "503e0d695f1e9477a9be22d884cf3e8f77d1c8776579ba0a502b7968dd6297e0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -6210,7 +6210,7 @@
       "executable": false
     },
     "src/core/features/imports/receipt-read.ts": {
-      "sha256": "42fb1644ec92af19872ec82d5d633ca3a7bab96ed055246f8748e74b85561543",
+      "sha256": "e0ffa07707ac42226a84a598f1e7ad50166d81dc7749d629a6ac4690602b8b4c",
       "executable": false
     },
     "src/core/features/imports/receipt.ts": {
@@ -8506,7 +8506,7 @@
       "executable": false
     },
     "tests/base/feedback-import-canny-review.test.ts": {
-      "sha256": "88f0707646501a3b9ebbf1eeaa111a2c09c814fb0c99f18ee6cb820b24199046",
+      "sha256": "96cc8413324baafbbc65b41098e4a13ff3a498053c826c8ecf8fa788cb782ba1",
       "executable": false
     },
     "tests/base/feedback-import-custody.test.ts": {
@@ -8950,7 +8950,7 @@
       "executable": false
     },
     "tests/browser/feedback-import.mjs": {
-      "sha256": "a7c7bbaaa4e89f6d86b30ee078e7878f61ae5af976febd72e6c4cb4576248293",
+      "sha256": "c99292e31edbc6d2bc3a1cff47c18e82c86ef5a1358d686d952859bccea4ba23",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {

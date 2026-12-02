@@ -135,13 +135,17 @@ async function importedRequest(runtime, jobId, title = null) {
   } finally { database.close() }
 }
 
-function classifyExpectedHttpConsole(errors, start, status, operation) {
-  const observed = errors.splice(start)
-  const pattern = /failed to load resource/i
-  const expected = observed.filter(message => pattern.test(message) && new RegExp(`\\b${status}\\b`).test(message))
-  assert.ok(expected.length <= 1, `${operation}: at most one browser console error for the expected HTTP ${status}`)
-  assert.deepEqual(observed.filter(message => !expected.includes(message)), [], `${operation}: no other console errors are expected`)
-  return expected
+// Chromium can deliver a failed-resource console event after the response and
+// the next render. Match by route and status, and account for every response.
+function checkRefusals(trackers, width) {
+  const expected = expectedBoundaryFailures.filter(item => item.width === width && [409,422].includes(item.status))
+  const key = item => JSON.stringify([item.method,item.operation,item.status])
+  assert.deepEqual(trackers.refusals.map(key).sort(), expected.map(key).sort(), 'only the exercised routes refused a request')
+  for (const message of trackers.refusalMessages) {
+    const response = expected.find(item => item.operation === message.operation && item.status === message.status && !item.consoleErrors.length)
+    assert.ok(response, 'unexpected failed resource for ' + message.operation + ' (' + message.status + ')')
+    response.consoleErrors.push(message.text)
+  }
 }
 
 async function checkAxe(page, label) {
@@ -153,7 +157,14 @@ async function checkAxe(page, label) {
 function trackPage(page, origin) {
   const errors = [], external = [], failed = [], cancelled = [], authResponses = [], responded = new WeakSet()
   page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  const refusals = [], refusalMessages = []
+  page.on('console', message => {
+    if (message.type() !== 'error') return
+    const text = message.text(), status = /failed to load resource:.*\b(409|422)\b/i.exec(text)
+    const url = URL.canParse(message.location().url) ? new URL(message.location().url) : null
+    if (status && url?.origin === origin) refusalMessages.push({ operation: url.pathname, status: Number(status[1]), text })
+    else errors.push(text)
+  })
   page.on('request', request => {
     const url = new URL(request.url())
     if (url.origin !== origin) external.push(url.origin)
@@ -168,11 +179,12 @@ function trackPage(page, origin) {
     else failed.push(row)
   })
   page.on('response', response => {
+    if ([409,422].includes(response.status())) refusals.push({ method: response.request().method(), operation: new URL(response.url()).pathname, status: response.status() })
     responded.add(response.request())
     const url = new URL(response.url())
     if (response.status() === 401 && response.request().method() === 'GET' && /^\/api\/operator\/feedback-import\/jobs\/[^/]+\/receipt$/.test(url.pathname)) authResponses.push(url.pathname)
   })
-  return { errors, external, failed, cancelled, authResponses }
+  return { errors, external, failed, cancelled, authResponses, refusals, refusalMessages }
 }
 
 async function capture(page, family, label, viewport) {
@@ -349,7 +361,6 @@ async function runJourney(runtime, viewport) {
       assert.equal((await importedRequest(runtime, saved.job.id)).boardSlug, conflictBoardSlug, `${family}: imported request reflects the native edit`)
 
       const beforeConflictUndo = await counts(runtime, [...businessTables, ...effectTables])
-      const consoleStart = trackers.errors.length
       const undoResponse = page.waitForResponse(response => response.url().endsWith('/undo') && response.request().method() === 'POST')
       const jobPath = `/api/operator/feedback-import/jobs/${encodeURIComponent(saved.job.id)}`
       const refreshedJobResponse = page.waitForResponse(response => response.url() === runtime.origin + jobPath && response.request().method() === 'GET' && response.status() === 200)
@@ -364,8 +375,7 @@ async function runJourney(runtime, viewport) {
       const undoAlert = panel().getByRole('alert').filter({ hasText: 'later native work conflicts' })
       await undoAlert.waitFor()
       assert.match(await undoAlert.innerText(), /later native work conflicts/, `${family}: the native-conflict error remains visible after refresh`)
-      const conflictConsoleErrors = classifyExpectedHttpConsole(trackers.errors, consoleStart, 409, `POST /api/operator/feedback-import/jobs/${saved.job.id}/undo`)
-      expectedBoundaryFailures.push({ family, width: viewport.width, operation: `/api/operator/feedback-import/jobs/${saved.job.id}/undo`, method: 'POST', status: 409, consoleErrors: conflictConsoleErrors })
+      expectedBoundaryFailures.push({ family, width: viewport.width, operation: `/api/operator/feedback-import/jobs/${saved.job.id}/undo`, method: 'POST', status: 409, consoleErrors: [] })
 
       const afterConflictUndo = await counts(runtime, [...businessTables, ...effectTables])
       assert.deepEqual(afterConflictUndo, beforeConflictUndo, `${family}: conflicting undo deletes no business or effect rows`)
@@ -393,15 +403,13 @@ async function runJourney(runtime, viewport) {
       assert.equal(reopenedJobResponse.status(), 200)
       assert.equal((await reopenedJobResponse.json()).state, 'preflighting', `${family}: the same saved job retains reversal intent after reopening`)
 
-      const resumeConsoleStart = trackers.errors.length
       const resumeResponse = page.waitForResponse(response => response.url().endsWith('/resume') && response.request().method() === 'POST')
       await panel().getByRole('button', { name: 'Resume saved import', exact: true }).click()
       assert.equal((await resumeResponse).status(), 409, `${family}: resuming the retained undo intent rechecks native work and refuses again`)
       await waitIdle()
       const resumeAlert = panel().getByRole('alert').filter({ hasText: 'later native work conflicts' })
       await resumeAlert.waitFor()
-      const resumeConsoleErrors = classifyExpectedHttpConsole(trackers.errors, resumeConsoleStart, 409, `POST /api/operator/feedback-import/jobs/${saved.job.id}/resume`)
-      expectedBoundaryFailures.push({ family, width: viewport.width, operation: `/api/operator/feedback-import/jobs/${saved.job.id}/resume`, method: 'POST', status: 409, consoleErrors: resumeConsoleErrors })
+      expectedBoundaryFailures.push({ family, width: viewport.width, operation: `/api/operator/feedback-import/jobs/${saved.job.id}/resume`, method: 'POST', status: 409, consoleErrors: [] })
       assert.deepEqual(await counts(runtime, [...businessTables, ...effectTables]), beforeConflictUndo, `${family}: resumed conflicting undo still changes no business or effect rows`)
 
       const receiptPath = `/api/operator/feedback-import/jobs/${encodeURIComponent(saved.job.id)}/receipt`
@@ -434,20 +442,17 @@ async function runJourney(runtime, viewport) {
       } else if (family === 'uservoice') {
         const workbook = structuredClone(source)
         workbook.files[1] = { ...workbook.files[1], name: 'voters.xlsx', base64: Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('xl/workbook.xml')]).toString('base64') }
-        const refusalConsoleStart = trackers.errors.length
         const refusalResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/operator/feedback-import/preview' && response.request().method() === 'POST')
         await upload(workbook)
         assert.equal((await refusalResponse).status(), 422, `${family}: a spreadsheet workbook is refused by preview`)
         const alert = panel().getByRole('alert')
         await alert.waitFor()
         assert.match(await alert.innerText(), /CSV UTF-8 \(Comma delimited\)/)
-        const refusalConsoleErrors = classifyExpectedHttpConsole(trackers.errors, refusalConsoleStart, 422, 'POST /api/operator/feedback-import/preview')
-        expectedBoundaryFailures.push({ family, width: viewport.width, operation: '/api/operator/feedback-import/preview', method: 'POST', status: 422, consoleErrors: refusalConsoleErrors })
+        expectedBoundaryFailures.push({ family, width: viewport.width, operation: '/api/operator/feedback-import/preview', method: 'POST', status: 422, consoleErrors: [] })
         await capture(page, family, 'workbook-refusal', viewport)
       } else {
         const unmapped = structuredClone(source)
         delete unmapped.files[0].ideas
-        const refusalConsoleStart = trackers.errors.length
         const refusalResponse = page.waitForResponse(response => {
           const url = new URL(response.url())
           return url.origin === runtime.origin && url.pathname === '/api/operator/feedback-import/preview' && response.request().method() === 'POST'
@@ -458,8 +463,7 @@ async function runJourney(runtime, viewport) {
         const alert = panel().getByRole('alert')
         await alert.waitFor()
         assert.match(await alert.innerText(), /explicit key, title, details, status and created heading mappings/i)
-        const refusalConsoleErrors = classifyExpectedHttpConsole(trackers.errors, refusalConsoleStart, 422, 'POST /api/operator/feedback-import/preview')
-        expectedBoundaryFailures.push({ family, width: viewport.width, operation: '/api/operator/feedback-import/preview', method: 'POST', status: 422, consoleErrors: refusalConsoleErrors })
+        expectedBoundaryFailures.push({ family, width: viewport.width, operation: '/api/operator/feedback-import/preview', method: 'POST', status: 422, consoleErrors: [] })
         await capture(page, family, 'heading-refusal', viewport)
       }
 
@@ -593,6 +597,7 @@ async function runJourney(runtime, viewport) {
 
     const unexpectedFailed = trackers.failed.filter(row => !row.error.includes('ERR_INTERNET_DISCONNECTED'))
     clientCancellations.push({ width: viewport.width, count: trackers.cancelled.length, requests: trackers.cancelled.map(row => `${row.method} ${new URL(row.url).pathname}`) })
+    checkRefusals(trackers, viewport.width)
     assert.deepEqual(trackers.errors, [], `viewport ${viewport.width}: unexpected browser errors`)
     assert.deepEqual(trackers.external, [], `viewport ${viewport.width}: requests stayed same-origin`)
     assert.deepEqual(unexpectedFailed, [], `viewport ${viewport.width}: unexpected failed requests`)
