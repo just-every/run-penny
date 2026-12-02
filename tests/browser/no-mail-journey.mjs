@@ -35,14 +35,23 @@ try {
    await audit(page,'G.3-no-mail-verification',{axeZero:true})
    await page.evaluate(value=>localStorage.setItem('penny_requester_session',value),token)
    await page.reload({waitUntil:'networkidle'})
-   await page.getByText('Verified as Verified requester. Submission grants no email update permission.',{exact:true}).waitFor()
+   await page.getByText('Verified as Verified requester.',{exact:false}).waitFor()
+   const optIn=page.getByRole('checkbox',{name:'Email me updates',exact:true})
+   assert.equal(await optIn.isChecked(),false,'[REQ-003] submitting starts without email opt-in')
    const submit=page.getByRole('button',{name:'Send for review',exact:true})
    assert.equal(await submit.isEnabled(),true,'[G.3 REQ-003] verified session retains submission')
-   await page.getByLabel('Title',{exact:true}).fill(`No mail feedback ${viewport.width}`)
+   const title=`No mail feedback ${viewport.width}`
+   await page.getByLabel('Title',{exact:true}).fill(title)
    await page.getByLabel('Problem description',{exact:true}).fill('Email transport is not needed to record this verified feedback.')
    await page.locator('select[name=board]').selectOption('feedback')
    await audit(page,'G.3-no-mail-verified-form',{axeZero:true})
    await submit.click();await page.getByRole('heading',{name:'Feedback is awaiting review',exact:true}).waitFor()
+   const submission=await runtime.db.prepare(`
+     SELECT EXISTS(SELECT 1 FROM request_votes v WHERE v.request_id=r.id AND v.requester_id=r.author_requester_id) AS voted,
+            EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=r.id AND p.requester_id=r.author_requester_id) AS permitted
+     FROM requests r WHERE r.title=? AND r.author_requester_id='no-mail-person'
+   `).bind(title).first()
+   assert.deepEqual(submission,{voted:1,permitted:0},'[REQ-003] submission records a vote without granting email permission')
    await audit(page,'G.3-no-mail-submitted',{axeZero:true})
    for(const path of ['/__dev/outbox','/__dev/outbox?message=anything'])assert.equal((await context.request.get(runtime.origin+path)).status(),404)
    await finish('G.3-no-mail',{clauses:['BASE-SECRET-002','REQ-003','REQ-023'],mode:'Emitted production Worker with no provider; actual D1 verified-session test fixture'})
