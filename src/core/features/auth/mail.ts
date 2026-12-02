@@ -1,4 +1,5 @@
 import {mailIdentity,identityHeaders} from '../settings/mail-identity'
+import { linkedCompanyName } from '../settings/company-name'
 import { createMailSender, type NotificationMessage, type PennyMailSender } from '../../../base-mail'
 import type { PennyRuntime } from '@/core/app/runtime'
 
@@ -16,7 +17,11 @@ export function providerMail(runtime: PennyRuntime): PennyMailSender | undefined
 }
 export function authMail(runtime:PennyRuntime):PennyMailSender|undefined {
  const sender=providerMail(runtime)
- return sender?{send:async message=>sender.send({...message,...identityHeaders(await mailIdentity(runtime),message.from)})}:undefined
+ return sender?{send:async message=>{
+  const identity=await mailIdentity(runtime)
+  const name=identity?.companyName??await linkedCompanyName(runtime)
+  return sender.send({...message,...identityHeaders(identity,message.from,name)})
+ }}:undefined
 }
 /** Why no message can be sent: mail was turned off on purpose (MAIL_PROVIDER=none) or never configured. */
 export function mailMissingReason(runtime: PennyRuntime): 'mail_off' | 'mail_configuration_missing' { return runtime.configuration.mailOff ? 'mail_off' : 'mail_configuration_missing' }

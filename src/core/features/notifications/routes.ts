@@ -25,9 +25,8 @@ export function registerNotificationRoutes(app:Hono<Environment>){
   return preferencePage(`Stop ${scope}`,`<p>Your follows, votes and portal access stay available.</p><form method="post" action="${endpoint}?token=${token}"><button>Unsubscribe</button></form>`,200,await companyName(c.get('runtime')))
  })
  app.post(endpoint,async c=>{
-  const runtime = c.get('runtime'), name = await companyName(runtime)
-  const scope=await applyUnsubscribe(runtime,c.req.query('token')??'')
-  return preferencePage('Unsubscribed',`<p>${scope==='all'?'All requester email is muted.':'Email updates for this request are muted.'} Your follows, votes and portal access are unchanged.</p><a href="/portal/feedback/activity">Manage your preferences</a>`,200,name)
+  const scope=await applyUnsubscribe(c.get('runtime'),c.req.query('token')??'')
+  return preferencePage('Unsubscribed',`<p>${scope==='all'?'All requester email is muted.':'Email updates for this request are muted.'} Your follows, votes and portal access are unchanged.</p><a href="/portal/feedback/activity">Manage your preferences</a>`)
  })
  app.get('/api/public/requester/notifications',async c=>{
   const runtime=c.get('runtime'),identity=await requireRequesterIdentity(runtime,c.req.raw)

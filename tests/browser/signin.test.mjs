@@ -11,6 +11,16 @@ import { viewports } from './acceptance-audit.mjs'
 
 process.env.PENNY_BROWSER_EXECUTABLE ??= chromium.executablePath()
 
+async function configureBusiness(runtime, email) {
+  const trust = testTrust({ audience: runtime.origin, email })
+  await runtime.configure({
+    RER_OWNER_CLAIM_ISSUER: trust.issuer,
+    RER_OWNER_CLAIM_INSTALLATION_ID: trust.subject,
+    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(fixtureKeys),
+  })
+  return trust
+}
+
 test('the declared owner sign-in opens with an editable email and reaches the workspace', { timeout: 240_000 }, async () => {
   const spec = JSON.parse(await readFile('management/integration/deployment-spec.json', 'utf8'))
   const email = 'aisha@harbourphysio.example'
@@ -101,6 +111,14 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
         await page.getByRole('link', { name: 'Roadmap', exact: true }).click()
         await page.waitForURL('**/portal/roadmap')
         await assertBrand()
+        const docs = await page.goto(runtime.origin + '/docs', { waitUntil: 'networkidle' })
+        assert.equal(docs.status(), 200)
+        assert.equal(await page.title(), 'Penny docs')
+        assert.ok(!(await docs.text()).includes(company.replace('&', '&amp;')))
+        await page.getByRole('link', { name: 'Penny', exact: true }).first().click()
+        await page.waitForURL(runtime.origin + '/')
+        await page.getByRole('link', { name: `${company} feedback portal`, exact: true }).waitFor()
+        await assertBrand()
         for (const query of ['', '?login_hint=incomplete']) {
           await page.goto(runtime.origin + spec.surfaces.app.signIn.path + query, { waitUntil: 'networkidle' })
           assert.equal(await input.inputValue(), '', 'absent and incomplete hints leave email empty')
@@ -113,14 +131,9 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
         assert.deepEqual(errors, [])
       } finally { await context.close() }
     }
-    const renamed = 'Harbour & Finch Research, Design and Conservation Cooperative of the Northern Coast'
+    const renamed = 'Harbour & Finch "Research, Design and Conservation Cooperative of the Northern Coast"'
     const invitee = 'staff@harbourfinch.example'
-    const trust = testTrust({ audience: runtime.origin, email })
-    await runtime.configure({
-      RER_OWNER_CLAIM_ISSUER: trust.issuer,
-      RER_OWNER_CLAIM_INSTALLATION_ID: trust.subject,
-      RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(fixtureKeys),
-    })
+    const trust = await configureBusiness(runtime, email)
     const settings = await signSettings(testDocument({
       iss: trust.issuer, aud: trust.audience, sub: trust.subject, email, values: { display_name: renamed },
       team: [{ email: invitee, name: 'Morgan Finch', role: 'member', invite: 1 }],
@@ -132,9 +145,10 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
     const invitation = runtime.outbox.at(-1)
     assert.equal(invitation.email, invitee)
     assert.equal(invitation.subject, `You're invited to ${renamed}`)
+    assert.deepEqual(invitation.from, { email: 'penny@example.test' })
     const confirmation = await fetch(invitation.url)
     assert.equal(confirmation.status, 200)
-    const escaped = renamed.replace('&', '&amp;')
+    const escaped = renamed.replace('&', '&amp;').replaceAll('"', '&quot;')
     assert.ok((await confirmation.text()).includes(`Accept your invitation to ${escaped}`))
     const updated = await fetch(runtime.origin + '/portal/updates')
     assert.equal(updated.status, 200)
@@ -146,4 +160,46 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
     assert.equal(unknown.status, 404)
     assert.ok((await unknown.text()).includes(`<title>${escaped}</title>`))
   } finally { await browser?.close(); await runtime.close() }
+})
+
+test('a Business invitation uses the linked sender name before local setup', { timeout: 60_000 }, async () => {
+  const email = 'owner@cedarworks.example'
+  const invitee = 'staff@cedarworks.example'
+  const companyName = 'Cedar Works Cooperative'
+  const fromAddress = 'feedback@cedarworks.example'
+  const setupToken = crypto.randomUUID()
+  const runtime = await startBrowserRuntime({ bindings: { OPERATOR_EMAIL: email, MAIL_FROM: fromAddress, SETUP_TOKEN: setupToken } })
+  try {
+    const bootstrap = await fetch(runtime.origin + '/auth/bootstrap', {
+      method: 'POST', redirect: 'manual', headers: { Origin: runtime.origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: setupToken, displayName: 'Cedar owner' }),
+    })
+    assert.equal(bootstrap.status, 303)
+    const trust = await configureBusiness(runtime, email)
+    const settings = await signSettings(testDocument({
+      iss: trust.issuer, aud: trust.audience, sub: trust.subject, email,
+      values: { display_name: companyName },
+      team: [{ email: invitee, name: 'Taylor Cedar', role: 'member', invite: 1 }],
+    }))
+    const response = await fetch(runtime.origin + '/api/rer/business-settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(await runtime.db.prepare('SELECT company_name FROM penny_mail_identity').first(), null)
+    const invitation = runtime.outbox.at(-1)
+    assert.equal(invitation.email, invitee)
+    assert.equal(invitation.subject, `You're invited to ${companyName}`)
+    assert.deepEqual(invitation.from, { email: fromAddress, name: companyName })
+  } finally { await runtime.close() }
+})
+
+test('software documentation opens when the installation branding is unavailable', { timeout: 60_000 }, async () => {
+  const runtime = await startBrowserRuntime({ bindings: { RER_OWNER_CLAIM_ISSUER: 'https://business.example' } })
+  try {
+    for (const path of ['/docs', '/docs/install']) {
+      const response = await fetch(runtime.origin + path)
+      assert.equal(response.status, 200, path)
+      assert.match(await response.text(), /<title>[^<]*Penny docs<\/title>/)
+    }
+  } finally { await runtime.close() }
 })

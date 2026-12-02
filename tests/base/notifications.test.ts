@@ -201,6 +201,15 @@ it('[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tamp
  await env.DB.prepare("UPDATE requester_addresses SET email='changed@example.test' WHERE id=?").bind(g.addressId).run()
  expect((await post(all)).status).toBe(400)
 })
+
+it('[NOTIFY-002] a signed one-click unsubscribe takes effect when Business branding is unavailable',async()=>{
+ const g=await setup();await g.follow()
+ const url=await unsubscribeUrl(runtime(),g,g.requestId)
+ const api=createPennyApi({runtimeConfiguration:source})
+ const response=await api.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'}),{...env,RER_OWNER_CLAIM_ISSUER:'https://business.example'})
+ expect(response.status).toBe(200)
+ expect(await env.DB.prepare('SELECT requester_id FROM request_notification_mutes WHERE request_id=?').bind(g.requestId).first('requester_id')).toBe(g.requesterId)
+})
 it('[NOTIFY-002] Base providers send through public identity and Queue paths with durable relay failures',async()=>{
  const config=(provider:string,values:Partial<AppBindings>)=>loadRuntimeConfiguration(source,{...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:provider,MAIL_API_KEY:undefined,...values})
  expect(config('resend',{MAIL_API_KEY:'selected'}).mailApiKey).toBe('selected')

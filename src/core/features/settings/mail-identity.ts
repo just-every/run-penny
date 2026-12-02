@@ -12,10 +12,12 @@ export async function mailIdentity(runtime:PennyRuntime):Promise<MailIdentity|nu
  if (!record) return null
  return { ...record, companyName: await companyName(runtime, record.companyName) }
 }
-export function identityHeaders(identity:MailIdentity|null,from:string){
- const name=identity?.senderName||identity?.companyName,address=identity?.fromAddress??from
+export function identityHeaders(identity:MailIdentity|null,from:string,company=identity?.companyName){
+ const name=identity?.senderName||company,address=identity?.fromAddress??from
  const mailbox=address.match(/<([^<>]+)>$/u)?.[1]??address
- return {from:name?`${name} <${mailbox}>`:address,...(identity?.replyTo?{replyTo:identity.replyTo}:{})}
+ // Business names can contain punctuation that Base Mail cannot represent in a
+ // mailbox display name. Keep the configured sender in that case.
+ return {from:name&&safeName(name)?`${name} <${mailbox}>`:address,...(identity?.replyTo?{replyTo:identity.replyTo}:{})}
 }
 export async function requesterMailFooter(runtime:PennyRuntime,requesterId:string,addressId:string,requestId?:string,requestSlugs:readonly string[]=[]){
  const identity=await mailIdentity(runtime)
