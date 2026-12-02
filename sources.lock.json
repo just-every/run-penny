@@ -8818,7 +8818,7 @@
       "executable": false
     },
     "tests/base/rich-changelog.test.ts": {
-      "sha256": "2fdbc994098442d549012ca34bda95b10df7a2cebf3c1595c77c3c0330f3ac5e",
+      "sha256": "4ff21315a960113d9f2925db388259ac042c718947157a3dec9727a87441f74e",
       "executable": false
     },
     "tests/base/roadmap-public-eta.test.ts": {
