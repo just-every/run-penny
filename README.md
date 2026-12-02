@@ -132,7 +132,8 @@ browser; it trades the key for a local cookie and lands on `/setup`, the owner's
 first-run setup: enter your company and postal address, choose the workspace timezone and requester quiet hours, then press **Finish setup** to open the app.
 Until you do, every `/app` page sends the owner back to `/setup`; afterwards
 `/setup` opens the app. Keep `RER_OPEN` to yourself: anyone holding the key can
-sign in to this local copy. To act as a dev teammate (`teammate@dev.localhost`,
+sign in to this local copy. With `rer dev --as owner`, the printed link instead
+signs in only the selected owner and expires after 15 minutes. To act as a dev teammate (`teammate@dev.localhost`,
 a real operator that exists only in local data) or signed out, stop dev and start
 it again with `rer dev --as teammate` or `rer dev --as signed-out`. The nav and title read **Penny Dev**. Sign-in is one click;
 mail is silently suppressed and no provider is needed. Without the key, dev
