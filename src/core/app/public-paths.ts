@@ -42,7 +42,8 @@ export function isLocalViteModulePath(pathname: string): boolean {
   // The Data page derives the erasure journal from a hosted export in the browser.
   const archiveJournalModule = pathname === '/scripts/portability/archive-journal.mjs'
 
-  return (editorBrowserModule || browserSerializationModule || startClientModule || startClientEntry || docsModule || archiveJournalModule || pathname === '/@id/virtual:tanstack-start-dev-client-entry'
+  return (editorBrowserModule || browserSerializationModule || startClientModule || startClientEntry || docsModule || archiveJournalModule || pathname === '/@id/__x00__penny:public-branding'
+    || pathname === '/@id/virtual:tanstack-start-dev-client-entry'
     || pathname === '/@tanstack-start/styles.css'
     || pathname === '/@vite/client'
     || pathname.startsWith('/@vite/')

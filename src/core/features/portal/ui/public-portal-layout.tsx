@@ -28,16 +28,17 @@ function PortalNavLink({ to, exact = false, children }: { readonly to: '/' | '/p
 }
 
 export function PublicPortalLayout({ content, children }: { readonly content: PublicPortalContent; readonly children: ReactNode }) {
-  const [resource]=usePublicResource<{description:string;accent:string;showLogo:boolean}>('/api/public/branding')
+  const [resource]=usePublicResource<{companyName:string|null;description:string;accent:string;showLogo:boolean}>('/api/public/branding')
   const appearance=resource.kind==='ready'?resource.data:{description:content.portalDescription,accent:branding.accent,showLogo:branding.logo==='penny-mark'}
+  const ownerName = (resource.kind === 'ready' && resource.data.companyName) || content.ownerName
   return (
     <BrandRoot className="public-portal flex min-h-svh flex-col" style={{'--penny-brand-accent':appearance.accent} as CSSProperties}>
       <a href="#public-content" className="sr-only z-50 rounded-full bg-penny-ink px-4 py-3 text-sm font-semibold text-penny-paper focus:not-sr-only focus:absolute focus:left-4 focus:top-4">Skip to content</a>
       <HydrationUnit><header>
         <div className="mx-auto flex min-h-18 max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 pt-3 sm:px-6 lg:px-8">
-          <Link to="/" className="inline-flex min-w-0 min-h-11 items-center gap-2.5 text-lg font-semibold tracking-[-0.025em] text-penny-ink" aria-label={`${content.ownerName} feedback portal`}>
+          <Link to="/" className="inline-flex min-w-0 min-h-11 items-center gap-2.5 text-lg font-semibold tracking-[-0.025em] text-penny-ink" aria-label={`${ownerName} feedback portal`}>
             {appearance.showLogo ? <CoinMark className="shrink-0 [--coin-slot:2rem]" /> : null}
-            <span data-rer-name className="break-words">{content.ownerName}</span>
+            <span data-rer-name className="break-words">{ownerName}</span>
           </Link>
           <nav className="flex min-h-11 max-w-full flex-wrap items-center gap-x-3 gap-y-0 text-sm font-medium sm:gap-x-6 sm:text-[15px]" aria-label="Public portal">
             <PortalNavLink to="/" exact>Feedback</PortalNavLink>

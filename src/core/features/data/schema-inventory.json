@@ -3697,5 +3697,12 @@
       "created_at",
       "updated_at"
     ]
+  },
+  "rer_first_run": {
+    "classification": "installation",
+    "columns": [
+      "hash",
+      "applied_at"
+    ]
   }
 }

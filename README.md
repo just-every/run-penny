@@ -92,6 +92,36 @@ If setup or start is interrupted, repeat the same command from this folder.
 If the command reports a problem obtaining the pinned Node runtime, follow its
 printed recovery command first; that runtime is maintained by rer.
 
+An agent can set up a new Penny installation with company details. Save a private
+(mode 0600) answers file inside the checkout and run
+`rer setup --answers company.json`. A minimal file with the details needed to
+open the owner workspace looks like this.
+
+```json
+{
+  "OPERATOR_EMAIL": "owner@example.com",
+  "company": {
+    "name": "Example Company",
+    "timeZone": "America/Denver",
+    "address": "100 Example Street, Denver, CO 80202",
+    "about": "Tools for coordinating field work.",
+    "offers": [{ "name": "Field Planner" }]
+  }
+}
+```
+
+The signed-out home at `/` is the company's feedback board. Submit feedback
+uses Penny's existing requester verification and moderation. The `about` text
+is public. Offer names appear in **Features** for staff. Penny starts with no
+customer posts, roadmap commitments or releases. When name and postal address
+are supplied, the claimed owner lands in the workspace. With either missing,
+the owner finishes the existing form. Requester quiet hours start at 20:00–08:00
+in the workspace timezone. The CLI writes the supplied company values to tracked
+configuration files, so use only details approved for that checkout. Local
+development suppresses mail. Hosted requester verification needs an existing
+mail or host identity configuration.
+
+
 `rer dev` serves Penny on the first free port from 8787 and prints `RER_READY`,
 `RER_SIGNED_IN` with the owner's email, and `RER_OPEN`, a link with this
 checkout's private dev key in its `#` fragment. In a terminal it stays in the

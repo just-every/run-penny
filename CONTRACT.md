@@ -297,15 +297,16 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### OPS-005 — First-run setup
 
-**Requirement.** The signed-in owner whose setup is unfinished completes it at `/setup`, and every `/app` document and client-side app navigation sends that owner there first.
+**Requirement.** The signed-in owner whose setup is unfinished completes it at `/setup`, and every `/app` document and client-side app navigation sends that owner there first. With explicit company answers, a claimed new installation records the supplied company name and postal address and the selected workspace timezone with the default requester quiet hours. It opens the owner workspace without a second form when those details are valid. The company setup opens an unpopulated public feedback board for moderated submissions and takes supplied public wording and private product names into their native records. It preserves existing settings and records and audits the initialization.
 
 **Acceptance.**
 1. Finishing setup opens the app, and later visits to `/setup` go to the app.
 2. A signed-out visitor to `/setup` is sent to sign-in and back, and a signed-in operator who is not the owner is never sent there.
 3. Setup completion is installation state recorded once by the owner under the same-origin and authority checks of the business transaction; it is not portable domain data and does not transfer in an archive.
 4. An installation that already has an active owner is treated as finished.
-5. After `rer setup`, local `rer dev` opens automatically signed in as the owner and returns them to `/setup` until it is finished; local development has no outbox and silently suppresses mail.
-6. Setup cannot finish until the owner has chosen the workspace timezone and seen the requester quiet hours (OPS-008) and entered the company name (INT-007) and the business postal address (NOTIFY-014).
+5. After `rer setup`, local `rer dev` opens automatically signed in as the owner and returns them to `/setup` if setup is unfinished. Local development has no outbox and silently suppresses mail.
+6. Interactive setup cannot finish until the owner has chosen the workspace timezone and seen the requester quiet hours (OPS-008) and entered the company name (INT-007) and the business postal address (NOTIFY-014).
+7. With explicit company answers, a signed-out visitor sees the company portal and a submission board. The owner opens the workspace directly and sees any supplied products privately. A repeat and a change to the company answers preserve the owner's edits and the initialization audit.
 
 #### OPS-004 — Global search
 
