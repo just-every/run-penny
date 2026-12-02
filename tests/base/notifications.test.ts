@@ -182,7 +182,9 @@ it('[NOTIFY-005 REL-006] bounded exponential known failures, ambiguous outcomes 
 it('[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tampering and retains votes, follows and access',async()=>{
  const g=await setup();await g.follow();await call(`/api/public/requests/${g.slug}/vote`,{},g.person)
  const link=await unsubscribeUrl(runtime(),g,g.requestId),all=await unsubscribeUrl(runtime(),g,'all')
- expect((await call(new URL(link).pathname+new URL(link).search)).status).toBe(200)
+ const preferences=await call(new URL(link).pathname+new URL(link).search)
+ expect(preferences.status).toBe(200)
+ expect(await preferences.text()).toContain('<title>Stop updates for this request · Test business</title>')
  expect(await env.DB.prepare('SELECT * FROM request_notification_mutes').first()).toBeNull()
  const post=async(url:string)=>exports.default.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'}))
  expect((await post(link)).status).toBe(200);expect((await post(link)).status).toBe(200)

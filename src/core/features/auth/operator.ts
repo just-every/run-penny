@@ -1,6 +1,5 @@
-/// <reference path="./operator-branding.d.ts" />
-import { AuthError, createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
-import { configureBranding } from '../../../../base/modules/operator-auth/branding.mjs'
+import { createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
+import { operatorMailName, brandedOperatorMail } from './operator-mail'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
@@ -32,23 +31,10 @@ export function authConfig(runtime: PennyRuntime, productName: string = branding
     local,
   }
 }
-export async function operatorMailConfig(runtime: PennyRuntime): Promise<AuthConfig> {
-  const config = authConfig(runtime, await companyName(runtime))
-  try {
-    configureBranding(config.branding)
-    return config
-  } catch (error) {
-    if (!(error instanceof AuthError) || error.code !== 'invalid_configuration') throw error
-    // Penny accepts names beyond Base's config limits. Its sender identity still
-    // carries the full name, as do the confirmation document and workspace.
-    return authConfig(runtime, 'your workspace')
-  }
-}
-
-export function operatorAuth(runtime: PennyRuntime, config = authConfig(runtime)): OperatorAuth {
+export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
   const c = runtime.configuration
-  return createOperatorAuth({ db: runtime.database.binding, config,
-  mailSender: auditedIdentityMail(runtime,'operator_magic_link'), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
+  return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime, operatorMailName),
+  mailSender: brandedOperatorMail(runtime, auditedIdentityMail(runtime,'operator_magic_link')), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
   // Penny operators are equals. Base still preserves the last active owner.
   rolePolicy: () => true })
 }
@@ -87,9 +73,9 @@ export function registerOperatorAuthRoutes(app: Hono<Environment>): void {
     if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin'].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
     // Base's themed auth documents link only rer-theme.css; Penny's mark sizing lives in fonts.css, as on /setup.
     const runtime = c.get('runtime')
-    const auth = operatorAuth(runtime, c.req.path === '/auth/magic-link' && c.req.method === 'POST' ? await operatorMailConfig(runtime) : undefined)
+    const auth = operatorAuth(runtime)
     // Base's document templates escape presentation text independently of auth config.
-    const presentsBrand = ['GET', 'HEAD'].includes(c.req.method) && ['/auth/confirm', '/auth/owner-signin', '/auth/settings/identity'].includes(c.req.path)
+    const presentsBrand = c.req.path === '/auth/settings/identity' || (['GET', 'HEAD'].includes(c.req.method) && ['/auth/confirm', '/auth/owner-signin'].includes(c.req.path))
     const response = await createAuthHandler(presentsBrand
       ? { ...auth, presentation: { ...auth.presentation, productName: await companyName(runtime) } }
       : auth)(c.req.raw)
@@ -100,6 +86,5 @@ export function registerOperatorAuthRoutes(app: Hono<Environment>): void {
 }
 async function forward(request: Request, path: string, runtime: PennyRuntime): Promise<Response> {
   const url = new URL(request.url); url.pathname = path
-  const config = path === '/auth/magic-link' ? await operatorMailConfig(runtime) : undefined
-  return (await createAuthHandler(operatorAuth(runtime, config))(new Request(url, request)))!
+  return (await createAuthHandler(operatorAuth(runtime))(new Request(url, request)))!
 }

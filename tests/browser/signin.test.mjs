@@ -113,7 +113,8 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
         assert.deepEqual(errors, [])
       } finally { await context.close() }
     }
-    const renamed = 'Harbour & Finch Research'
+    const renamed = 'Harbour & Finch Research, Design and Conservation Cooperative of the Northern Coast'
+    const invitee = 'staff@harbourfinch.example'
     const trust = testTrust({ audience: runtime.origin, email })
     await runtime.configure({
       RER_OWNER_CLAIM_ISSUER: trust.issuer,
@@ -122,19 +123,27 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
     })
     const settings = await signSettings(testDocument({
       iss: trust.issuer, aud: trust.audience, sub: trust.subject, email, values: { display_name: renamed },
+      team: [{ email: invitee, name: 'Morgan Finch', role: 'member', invite: 1 }],
     }))
     const paired = await fetch(runtime.origin + '/api/rer/business-settings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }),
     })
     assert.equal(paired.status, 200)
+    const invitation = runtime.outbox.at(-1)
+    assert.equal(invitation.email, invitee)
+    assert.equal(invitation.subject, `You're invited to ${renamed}`)
+    const confirmation = await fetch(invitation.url)
+    assert.equal(confirmation.status, 200)
+    const escaped = renamed.replace('&', '&amp;')
+    assert.ok((await confirmation.text()).includes(`Accept your invitation to ${escaped}`))
     const updated = await fetch(runtime.origin + '/portal/updates')
     assert.equal(updated.status, 200)
     const updatedHtml = await updated.text()
-    assert.ok(updatedHtml.includes('<title>Harbour &amp; Finch Research</title>'))
-    assert.ok(updatedHtml.includes('aria-label="Harbour &amp; Finch Research feedback portal"'))
-    assert.ok(!updatedHtml.includes(company) && !updatedHtml.includes(email) && !updatedHtml.includes(postalAddress))
+    assert.ok(updatedHtml.includes(`<title>${escaped}</title>`))
+    assert.ok(updatedHtml.includes(`aria-label="${escaped} feedback portal"`))
+    assert.ok(!updatedHtml.includes(invitee) && !updatedHtml.includes(company) && !updatedHtml.includes(email) && !updatedHtml.includes(postalAddress))
     const unknown = await fetch(runtime.origin + '/this-page-does-not-exist')
     assert.equal(unknown.status, 404)
-    assert.ok((await unknown.text()).includes('<title>Harbour &amp; Finch Research</title>'))
+    assert.ok((await unknown.text()).includes(`<title>${escaped}</title>`))
   } finally { await browser?.close(); await runtime.close() }
 })

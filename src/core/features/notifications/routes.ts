@@ -1,3 +1,4 @@
+import { companyName } from '../settings/company-name'
 import { loopMutation } from '@/core/app/loop-mutation'
 import { decisionDatabase } from '../decisions/authority'
 import { reviewNotifications } from './decision-reviews'
@@ -21,11 +22,12 @@ export function registerNotificationRoutes(app:Hono<Environment>){
   const token=c.req.query('token')??'',claims=await readUnsubscribe(c.get('runtime'),token)
   const scope=claims.scope==='all'?'all requester email':'updates for this request'
   // GET is scanner-safe. Validated tokens contain only URL-safe characters.
-  return preferencePage(`Stop ${scope}`,`<p>Your follows, votes and portal access stay available.</p><form method="post" action="${endpoint}?token=${token}"><button>Unsubscribe</button></form>`)
+  return preferencePage(`Stop ${scope}`,`<p>Your follows, votes and portal access stay available.</p><form method="post" action="${endpoint}?token=${token}"><button>Unsubscribe</button></form>`,200,await companyName(c.get('runtime')))
  })
  app.post(endpoint,async c=>{
-  const scope=await applyUnsubscribe(c.get('runtime'),c.req.query('token')??'')
-  return preferencePage('Unsubscribed',`<p>${scope==='all'?'All requester email is muted.':'Email updates for this request are muted.'} Your follows, votes and portal access are unchanged.</p><a href="/portal/feedback/activity">Manage your preferences</a>`)
+  const runtime = c.get('runtime'), name = await companyName(runtime)
+  const scope=await applyUnsubscribe(runtime,c.req.query('token')??'')
+  return preferencePage('Unsubscribed',`<p>${scope==='all'?'All requester email is muted.':'Email updates for this request are muted.'} Your follows, votes and portal access are unchanged.</p><a href="/portal/feedback/activity">Manage your preferences</a>`,200,name)
  })
  app.get('/api/public/requester/notifications',async c=>{
   const runtime=c.get('runtime'),identity=await requireRequesterIdentity(runtime,c.req.raw)
