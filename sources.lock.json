@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b2882f8a441dd65baf44ef321d330aaac71b030f2ec85deaf37112b60d0973b4",
+      "sha256": "52cd082cbd0fe7e5f460a63c8e9b56078450731e7167ae45a34bc5a643baa14d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -5370,7 +5370,7 @@
       "executable": false
     },
     "src/core/features/browser-capture/ui/client.ts": {
-      "sha256": "e744104de5fb6323cc0bd1c893d409aec2d6780f13b2cec9b57d2c10dbd0137f",
+      "sha256": "17ac2a083cdedb8c80c4eb6bf48ca905795fefa08a89e6d031e64843db2a8b55",
       "executable": false
     },
     "src/core/features/browser-capture/work.ts": {
@@ -6018,7 +6018,7 @@
       "executable": false
     },
     "src/core/features/helpscout/panel.html": {
-      "sha256": "1c2a411dfe3f7c6397f7f8298d1bf9dc12a16acaf93b3e6b4b7c9f8a53b87fde",
+      "sha256": "ca9b56aa7bf05fda5101b06602a22a1c48b927c23dc30e5a6ff431aa2f242380",
       "executable": false
     },
     "src/core/features/helpscout/panel.js": {
@@ -6030,7 +6030,7 @@
       "executable": false
     },
     "src/core/features/helpscout/routes.ts": {
-      "sha256": "149541a60837a544246aa2fd7798f117b3500579d6026eaab061a59512a4f6a5",
+      "sha256": "3c4469499fae007c38448c033cb70fa50c7a766539ce3890c234bc38e5155ef7",
       "executable": false
     },
     "src/core/features/helpscout/settings-ui.tsx": {
@@ -8970,7 +8970,7 @@
       "executable": false
     },
     "tests/browser/helpscout-capture.mjs": {
-      "sha256": "d42f704c570786833823ab4e03ede0293e5fe608c1c34c8578c8a5d1e59b0d46",
+      "sha256": "0da4bfb1ae91df9160449cb2264cbacb1c968f4414e110f15e5fadfac3a690f4",
       "executable": false
     },
     "tests/browser/host-identity.mjs": {
