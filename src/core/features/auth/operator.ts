@@ -1,4 +1,6 @@
-import { createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
+/// <reference path="./operator-branding.d.ts" />
+import { AuthError, createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
+import { configureBranding } from '../../../../base/modules/operator-auth/branding.mjs'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
@@ -10,11 +12,12 @@ import branding from '@/branding.json'
 import { operatorDocumentReads } from '@/core/app/request-context.server'
 import { fontDocumentResponse } from '@/base/font-response'
 import { pennyDocumentFonts } from '@/core/ui/brand/font-head'
+import { companyName } from '../settings/company-name'
 
 export interface AuthenticatedOperator { readonly id: string; readonly email: string; readonly displayName: string }
 type Environment = { Bindings: AppBindings; Variables: { runtime: PennyRuntime } }
 /** Penny's operator-auth configuration; local dev identity reads the same one. */
-export function authConfig(runtime: PennyRuntime): AuthConfig {
+export function authConfig(runtime: PennyRuntime, productName: string = branding.name): AuthConfig {
   const c = runtime.configuration
   if (!c.appOrigin || !c.authSecret || !c.ownerEmail) throw new NativeError('operator_auth_unconfigured', 503)
   const local = ['local','test'].includes(c.environment) && new URL(c.appOrigin).protocol === 'http:'
@@ -22,16 +25,29 @@ export function authConfig(runtime: PennyRuntime): AuthConfig {
     origin: c.appOrigin, OWNER_EMAIL: c.ownerEmail, SESSION_SECRET: c.authSecret,
     INSTALLATION_KEY: runtime.bindings.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: runtime.bindings.INSTALLATION_KEY_PREVIOUS,
     SETUP_TOKEN: c.setupToken, MAIL_FROM: authMail(runtime) ? c.mailFrom : undefined,
-    branding: { productName: branding.name, accentColor: branding.accent, signInPath: '/signin', theme: '/rer-theme.css' },
+    branding: { productName, accentColor: branding.accent, signInPath: '/signin', theme: '/rer-theme.css' },
     limitWindowSeconds: 3600, emailLimit: 5, ipLimit: 10, dependencies: true,
     // Persisted native membership is authoritative. Configuration never grants
     // or restores membership, and invitations may name a new email address.
     local,
   }
 }
-export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
+export async function operatorMailConfig(runtime: PennyRuntime): Promise<AuthConfig> {
+  const config = authConfig(runtime, await companyName(runtime))
+  try {
+    configureBranding(config.branding)
+    return config
+  } catch (error) {
+    if (!(error instanceof AuthError) || error.code !== 'invalid_configuration') throw error
+    // Penny accepts names beyond Base's config limits. Its sender identity still
+    // carries the full name, as do the confirmation document and workspace.
+    return authConfig(runtime, 'your workspace')
+  }
+}
+
+export function operatorAuth(runtime: PennyRuntime, config = authConfig(runtime)): OperatorAuth {
   const c = runtime.configuration
-  return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime),
+  return createOperatorAuth({ db: runtime.database.binding, config,
   mailSender: auditedIdentityMail(runtime,'operator_magic_link'), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
   // Penny operators are equals. Base still preserves the last active owner.
   rolePolicy: () => true })
@@ -70,12 +86,20 @@ export function registerOperatorAuthRoutes(app: Hono<Environment>): void {
     // The provider routes answer only once the owner has linked an Auth install and enabled it.
     if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin'].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
     // Base's themed auth documents link only rer-theme.css; Penny's mark sizing lives in fonts.css, as on /setup.
-    return pennyDocumentFonts((await fontDocumentResponse(await createAuthHandler(operatorAuth(c.get('runtime')))(c.req.raw)))!)
+    const runtime = c.get('runtime')
+    const auth = operatorAuth(runtime, c.req.path === '/auth/magic-link' && c.req.method === 'POST' ? await operatorMailConfig(runtime) : undefined)
+    // Base's document templates escape presentation text independently of auth config.
+    const presentsBrand = ['GET', 'HEAD'].includes(c.req.method) && ['/auth/confirm', '/auth/owner-signin', '/auth/settings/identity'].includes(c.req.path)
+    const response = await createAuthHandler(presentsBrand
+      ? { ...auth, presentation: { ...auth.presentation, productName: await companyName(runtime) } }
+      : auth)(c.req.raw)
+    return pennyDocumentFonts((await fontDocumentResponse(response))!)
   })
   app.post('/api/auth/magic-link', async c => forward(c.req.raw, '/auth/magic-link', c.get('runtime')))
   app.post('/api/auth/sign-out', async c => forward(c.req.raw, '/auth/signout', c.get('runtime')))
 }
 async function forward(request: Request, path: string, runtime: PennyRuntime): Promise<Response> {
   const url = new URL(request.url); url.pathname = path
-  return (await createAuthHandler(operatorAuth(runtime))(new Request(url, request)))!
+  const config = path === '/auth/magic-link' ? await operatorMailConfig(runtime) : undefined
+  return (await createAuthHandler(operatorAuth(runtime, config))(new Request(url, request)))!
 }

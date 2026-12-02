@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { requesterHeaders } from '@/core/features/auth/client-mutations'
 import { buttonClass, fieldClass, accentLinkClass, dataLabelClass, disclosureSummaryClass, fieldLabelClass, secondaryButtonClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 import { PageTitle } from '@/core/ui/app/PageTitle'
-import { PublicPortalLayout, type PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
+import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicCard } from '@/core/features/portal/ui/public-primitives'
 import { requesterMutation } from './requester-client'
 import { ReleaseSubscription } from '@/core/features/releases/ui/release-subscription'
@@ -14,7 +14,7 @@ interface OwnComment {id:string;slug:string;body:string;moderationState:string;r
 interface OwnEdit {id:string;slug:string;title?:string;description?:string;body?:string;moderationState:string;rejectionReason:string|null}
 interface Activity {edits:OwnEdit[];commentEdits:OwnEdit[];requests:OwnRequest[];votes:{slug:string;title:string|null;available:number}[];follows:{slug:string;title:string|null;mutedAt:string|null;available:number}[];comments:OwnComment[]}
 const h2Class = 'text-xl font-bold tracking-[-0.02em] text-penny-ink'
-export function RequesterActivityPage({content}:{content:PublicPortalContent}) {
+export function RequesterActivityPage() {
   const [activity,setActivity]=useState<Activity|null>(null),[message,setMessage]=useState('Verify your email to see your feedback.'),[revision,refresh]=useState(0),[emailMuted,setEmailMuted]=useState<boolean|null>(null)
   useEffect(()=>{const headers=requesterHeaders();if(!Object.keys(headers).length){setActivity(null);return}
     void fetch('/api/public/requester/notifications',{headers}).then(async r=>{if(!r.ok)throw new Error('Email preferences unavailable.');setEmailMuted((await r.json() as {muted:boolean}).muted)}).catch(e=>setMessage(String(e.message)))
@@ -22,7 +22,7 @@ export function RequesterActivityPage({content}:{content:PublicPortalContent}) {
   },[revision])
   useEffect(()=>{const changed=()=>refresh(v=>v+1);window.addEventListener('penny-requester-changed',changed);return ()=>window.removeEventListener('penny-requester-changed',changed)},[])
   async function act(path:string,method:string,body?:unknown){try{await requesterMutation(path,method,body);setMessage(path.endsWith('/withdraw')?'Request withdrawn. It is no longer public and its votes no longer count.':'Saved. Edits are reviewed before becoming public.');refresh(v=>v+1)}catch(e){setMessage(e instanceof Error?e.message:'Action failed.')}}
-  return <PublicPortalLayout content={content}><HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="activity-heading"><PageTitle id="activity-heading" eyebrow="Feedback">Your feedback</PageTitle><p role="status" className="my-4 text-sm text-penny-ink">{message}</p>{!activity?<Link to="/portal/feedback/new" className={`${accentLinkClass} inline-flex min-h-11 items-center`}>Verify your email</Link>:<>
+  return <PublicPortalLayout><HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="activity-heading"><PageTitle id="activity-heading" eyebrow="Feedback">Your feedback</PageTitle><p role="status" className="my-4 text-sm text-penny-ink">{message}</p>{!activity?<Link to="/portal/feedback/new" className={`${accentLinkClass} inline-flex min-h-11 items-center`}>Verify your email</Link>:<>
     <PublicCard className="my-4 p-5"><h2 className={h2Class}>Email preferences</h2><p className="my-3 text-sm leading-6 text-penny-muted">Public replies and status updates for followed requests are gathered for one minute. Email is held overnight in the workspace’s timezone.</p>{emailMuted===null?<p className="text-sm text-penny-muted">Loading email preferences…</p>:<><p className="my-3 text-penny-ink">{emailMuted?'All requester email is muted.':'Updates for unmuted followed requests are enabled.'}</p><button className={secondaryButtonClass} onClick={()=>void act('/api/public/requester/notifications','PATCH',{muted:!emailMuted})}>{emailMuted?'Enable requester email':'Mute all requester email'}</button></>}</PublicCard>
     <ReleaseSubscription key={revision}/>
     <WeeklySummary key={revision}/>

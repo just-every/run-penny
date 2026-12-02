@@ -7,7 +7,6 @@ import { WeeklySummary } from '@/core/features/notifications/ui/weekly-summary'
 import { ReleaseOutcomeForm } from './release-outcome-form'
 import { Link } from '@tanstack/react-router'
 import type { CurrentPublicRelease as PublicRelease } from '../public-read-repository'
-import type { PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { formatPublicDate } from '@/core/features/portal/ui/public-format'
 import { PortalIcon, PublicCard, PublicEmpty, ReleaseType, ResourceFailure, ResourceLoading } from '@/core/features/portal/ui/public-primitives'
@@ -16,13 +15,13 @@ import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { ledeClass, secondaryButtonClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 
-export function PublicUpdatesPage({ content }: { readonly content: PublicPortalContent }) {
+export function PublicUpdatesPage() {
   const [label,setLabel]=useState(''),[product,setProduct]=useState('')
   const [releases, retry] = usePublicResource<readonly PublicRelease[]>('/api/public/releases')
   const matches=(release:PublicRelease)=>(!label||release.releaseType===label||release.labels.some(item=>item.id===label))&&(!product||release.products.some(item=>item.id===product))
 
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="updates-heading">
         <header className="min-w-0"><PageTitle id="updates-heading" eyebrow="Updates">Product updates</PageTitle><p className={ledeClass}>Published updates describe shipped customer-facing changes.</p></header>
         <ReleaseSubscription/><WeeklySummary/>{releases.kind==='ready'?<ChangelogFilters releases={releases.data} label={label} product={product} onLabel={setLabel} onProduct={setProduct}/>:null}<div className="mt-8 space-y-4">
@@ -37,11 +36,11 @@ export function PublicUpdatesPage({ content }: { readonly content: PublicPortalC
   )
 }
 
-export function PublicReleaseDetailPage({ content, releaseSlug }: { readonly content: PublicPortalContent; readonly releaseSlug: string }) {
+export function PublicReleaseDetailPage({ releaseSlug }: { readonly releaseSlug: string }) {
   const [release, retry] = usePublicResource<PublicRelease>(`/api/public/releases/${encodeURIComponent(releaseSlug)}`)
 
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="release-detail-heading">
         <PortalBackLink to="/portal/updates">All updates</PortalBackLink>
         <PageTitle id="release-detail-heading" className="mt-3">Product update</PageTitle>

@@ -1,7 +1,7 @@
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { Session, MailSender } from '../../../../base/modules/operator-auth/index.mjs'
 import { createOperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
-import { authConfig, authenticateOperator, operatorAuth } from './operator'
+import { authenticateOperator, operatorAuth, operatorMailConfig } from './operator'
 import { authMail } from './mail'
 import { NativeError } from './native-tokens'
 import { sessionGuard } from '../integrations/keys'
@@ -53,7 +53,7 @@ export async function inviteOperator(runtime:PennyRuntime, request:Request, inpu
     if(token) await audit(db,token.actor,'operator.invitation_delivery',token.target,{deliveryId:message.deliveryId,outcome:result.status}).run()
     return result
   }}
-  const auth=createOperatorAuth({db:guarded,config:authConfig(runtime),mailSender,
+  const auth=createOperatorAuth({db:guarded,config:await operatorMailConfig(runtime),mailSender,
     clientIp:r=>r.headers.get('CF-Connecting-IP')??(['local','test'].includes(runtime.configuration.environment)?'local':''),rolePolicy:()=>true})
   // Presentation has Base's shorter name limit; never truncate the address
   // used for identity and delivery to satisfy that independent constraint.

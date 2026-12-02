@@ -1570,8 +1570,8 @@ Core · published · **partial** · From INT-007
 4. A status email to a follower carries "Acme" and the logo from the installation's origin.
 5. Without a logo the header shows the name alone and the tab shows a neutral default icon, never a customer's.
 
-**Evidence.** `src/core/features/settings/branding.ts`; `tests/browser/integration-states.mjs`
-**Gap.** The company name is collected at setup and used by sender identity (OPS-005, NOTIFY-013); applying it throughout the portal in place of `publicLandingConfig.ownerName`, the website link, the logo on the widget, the changelog, the sign-in page and email, and the neutral default icon remain unproved.
+**Evidence.** `src/core/features/settings/company-name.ts`; `tests/browser/signin.test.mjs`; `tests/browser/integration-states.mjs`
+**Gap.** The setup company name is asserted on the signed-out and signed-in board, roadmap, sign-in and operator workspace. A signed Base display name supersedes the setup name on the next public load. The company website link, widget and feed branding, custom logos and the neutral default icon remain unproved.
 
 #### INT-009 — Branding permissions and portability
 

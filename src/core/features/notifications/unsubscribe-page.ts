@@ -10,7 +10,7 @@ const style=`@font-face{font-family:'Inter Tight';font-style:normal;font-weight:
 
 /** All content is fixed copy; the only interpolated token has passed validation. */
 export function preferencePage(title:string,content:string,status=200):Response {
- return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Penny</title><style>${style}</style></head><body><main><h1>${title}</h1>${content}</main></body></html>`,{status,headers:{
+ return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${style}</style></head><body><main><h1>${title}</h1>${content}</main></body></html>`,{status,headers:{
   'Content-Type':'text/html; charset=UTF-8',
   'Cache-Control':'no-store',
   'Referrer-Policy':'no-referrer',

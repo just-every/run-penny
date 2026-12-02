@@ -35,7 +35,7 @@ export function registerMailIdentityRoutes(app:Hono<OperatorMutationEnvironment>
   const id=createUlid(),hash=await digest(JSON.stringify({input,provider,key:runtime.configuration.mailApiKey})),now=Date.now()
   await db.prepare('INSERT INTO penny_mail_identity_tests(id,operator_id,operator_version,input_hash,provider,outcome,tested_at) VALUES(?,?,?,?,?,\'unknown\',?)').bind(id,session.operatorId,session.operator.version,hash,provider!,now).run()
   let result:{status:string;code?:string}={status:'uncertain'}
-  try{result=await sender.send({deliveryId:id,...identityHeaders(input,input.fromAddress),to:[session.operator.email],subject:'Confirm your Penny sender identity',text:`This is a sender identity test for ${input.companyName}.\n\nConfirm receipt in settings before saving.\n\n${input.postalAddress}`,headers:{'Auto-Submitted':'auto-generated'}})}catch{result={status:'uncertain'}}
+  try{result=await sender.send({deliveryId:id,...identityHeaders(input,input.fromAddress),to:[session.operator.email],subject:`Confirm sender identity for ${input.companyName}`,text:`This is a sender identity test for ${input.companyName}.\n\nConfirm receipt in settings before saving.\n\n${input.postalAddress}`,headers:{'Auto-Submitted':'auto-generated'}})}catch{result={status:'uncertain'}}
   await db.batch([db.prepare('UPDATE penny_mail_identity_tests SET outcome=? WHERE id=?').bind(result.status,id),audit(db,actor.id,'mail.sender_tested',new Date().toISOString())])
   return c.json({testId:id,provider,result:result.status,accepted:result.status==='accepted',message:result.status==='accepted'?'Provider accepted the test. Confirm you received it before saving.':'Provider did not accept the sender. Settings have not been saved.'})
  })

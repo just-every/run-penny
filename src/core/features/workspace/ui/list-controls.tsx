@@ -23,7 +23,7 @@ export function ListControls({page,entity,hideForm=false,prefix=''}:{prefix?:str
  {prefix?[...params].filter(([key])=>!key.startsWith(prefix)).map(([key,val])=><input key={key} type="hidden" name={key} value={val}/>):null}
  {!prefix && params.get('directory')?<input type="hidden" name="directory" value={params.get('directory')??''}/>:null}
  {!prefix?['unreviewed','attention','active'].map(key=>params.get(key)?<input key={key} type="hidden" name={key} value="true"/>:null):null}
- {input('q',entity==='search'?'Search Penny':entity==='updates'?'Search status updates':'Search')}{input('tag',entity==='updates'?'Status update tag':'Tag')}
+ {input('q',entity==='updates'?'Search status updates':'Search')}{input('tag',entity==='updates'?'Status update tag':'Tag')}
  {entity!=='search'?<label className={fieldLabelClass}>{entity==='updates'?'Sort status updates':'Sort'}<select name={keyName('sort')} defaultValue={value('sort')??(['accounts','requesters'].includes(entity)?'name':'recent')} className={fieldClass}><option value="recent">Recent activity</option><option value="age">Oldest first</option><option value="name">Name</option>{request?<option value="votes">Vote total</option>:null}{entity==='evidence'?<option value="observed">Observed time</option>:null}</select></label>:null}
  {request?<>{options('moderation','Moderation',['awaiting_review','approved','rejected'])}{input('board','Board')}{options('status','Status',['unpublished','open','under_review','planned','in_progress','shipped','declined','withdrawn'])}{input('decision','Decision')}{input('account','Account')}</>:null}
  {entity==='evidence'?<>{options('status','Review state',['unreviewed','reviewed'])}{input('account','Account')}</>:null}

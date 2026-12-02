@@ -2,6 +2,7 @@ import {workspaceClock} from '../settings/workspace-clock'
 import {completeProductSetup} from './setup-completion'
 import {setupForm} from './setup-form'
 import {mailIdentity} from '../settings/mail-identity'
+import {companyName} from '../settings/company-name'
 import { firstRunResponse, needsFirstRun } from '@/base/setup'
 import { createPennyRuntime, type PennyRuntime } from '@/core/app/runtime'
 import type { RuntimeConfigurationSource } from '@/core/platform/configuration'
@@ -35,7 +36,10 @@ export function firstRunDocument(request: Request, bindings: AppBindings, config
     if (reads && (!response || response.status === 303 && response.headers.get('location') === '/setup')) {
       reads.firstRun = Promise.resolve(response !== null)
     }
-    if(response&&path==='/setup'&&request.method==='GET'&&response.status===200)response=await setupForm(response,await mailIdentity(runtime),await workspaceClock(runtime),Boolean(runtime.bindings.WORKSPACE_TIMEZONE))
+    if(response&&path==='/setup'&&request.method==='GET'&&response.status===200){
+      const identity = await mailIdentity(runtime)
+      response = await setupForm(response, identity, identity?.companyName ?? await companyName(runtime), await workspaceClock(runtime), Boolean(runtime.bindings.WORKSPACE_TIMEZONE))
+    }
     return response ? pennyDocumentFonts(response) : null
   })
 }

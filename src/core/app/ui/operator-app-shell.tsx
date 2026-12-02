@@ -5,7 +5,7 @@ import { ReviewNotifications } from '@/core/features/notifications/ui/review-not
 import { useRef } from 'react'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { Link, Outlet, useLocation } from '@tanstack/react-router'
-import { publicLandingConfig } from '@/core/app/extension-config'
+import { useCompanyName } from './use-company-name'
 import { BrandRoot } from '@/core/ui/app/BrandRoot'
 import { Wordmark } from '@/core/ui/app/Wordmark'
 import { postJson } from '@/core/features/auth/client-mutations'
@@ -67,7 +67,8 @@ function SignOutButton({ className, icon = false }: { readonly className: string
 }
 
 function Brand({ small = false }: { readonly small?: boolean }) {
-  return <Link to="/app/overview" className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-penny-accent"><Wordmark name={publicLandingConfig.ownerName} small={small} /></Link>
+  const companyName = useCompanyName()
+  return <Link to="/app/overview" className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-penny-accent"><Wordmark name={companyName} small={small} /></Link>
 }
 
 export function OperatorAppShell() {

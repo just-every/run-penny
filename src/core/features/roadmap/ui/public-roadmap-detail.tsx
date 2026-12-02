@@ -4,16 +4,16 @@ import { Link, useParams } from '@tanstack/react-router'
 import type { PublicRoadmapItem } from '@/core/shared/api/public'
 import { PortalBackLink } from '@/core/features/portal/ui/portal-back-link'
 import { PageTitle } from '@/core/ui/app/PageTitle'
-import { PublicPortalLayout, type PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
+import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicCard, PublicStatus, ResourceFailure, ResourceLoading } from '@/core/features/portal/ui/public-primitives'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { dataLabelClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 
-export function PublicRoadmapDetail({ content }: { content: PublicPortalContent }) {
+export function PublicRoadmapDetail() {
   const { roadmapSlug } = useParams({ from: '/portal/roadmap/$roadmapSlug' })
   const [resource, retry] = usePublicResource<PublicRoadmapItem>(`/api/public/roadmap/${encodeURIComponent(roadmapSlug)}`)
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <div className="mx-auto max-w-3xl">
         <PortalBackLink to="/portal/roadmap">All roadmap items</PortalBackLink>
         {resource.kind === 'loading' ? <div className="mt-5"><ResourceLoading label="Loading roadmap item…" /></div> : resource.kind === 'ready' ? (

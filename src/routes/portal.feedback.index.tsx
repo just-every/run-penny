@@ -2,7 +2,6 @@ import {useEditorLeafReady} from '@/core/features/editor/client'
 import {useLocation} from '@tanstack/react-router'
 import { loadPublicResources } from '@/core/app/loaders'
 import { createFileRoute } from '@tanstack/react-router'
-import { publicLandingConfig } from '@/core/app/extension-config'
 import { PublicFeedbackHomePage } from '@/core/features/requests/ui/public-feedback-pages'
 
 /** REQ-001 (HOME-001 was superseded by HOME-002 on 9 October 2026). The public feedback board's canonical address. */
@@ -16,5 +15,5 @@ export const Route = createFileRoute('/portal/feedback/')({
   }),
   loaderDeps: ({ search }) => search,
   loader: ({ location }) => loadPublicResources({ data: location.href }),
-  component: function PublicLeaf() { useEditorLeafReady(useLocation({select:location=>location.pathname})); return <PublicFeedbackHomePage content={publicLandingConfig} /> },
+  component: function PublicLeaf() { useEditorLeafReady(useLocation({select:location=>location.pathname})); return <PublicFeedbackHomePage /> },
 })

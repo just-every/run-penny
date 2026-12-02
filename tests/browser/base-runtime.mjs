@@ -21,7 +21,7 @@ export async function startBrowserRuntime({bindings={},https=false,port,networkW
   outboundService:mailService??(async request=>{
    if(request.url!=='https://api.sendgrid.com/v3/mail/send'||request.method!=='POST'||request.headers.get('Authorization')!=='Bearer synthetic-browser-provider-key')throw new Error('Unexpected provider request')
    const body=await request.json(),text=body.content.find(c=>c.type==='text/plain').value
-   outbox.push({email:body.personalizations[0].to[0].email,url:text.match(/https?:\/\/[^\s]+/)[0]})
+   outbox.push({email:body.personalizations[0].to[0].email,subject:body.subject,url:text.match(/https?:\/\/[^\s]+/)[0]})
    return new Response(null,{status:202,headers:{'x-message-id':'synthetic-browser-message'}})
   }),
  }

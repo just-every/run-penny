@@ -1,10 +1,10 @@
+import { useCompanyName } from '@/core/app/ui/use-company-name'
 import { useEffect } from 'react'
 import { HydrationUnit } from '@/base/hydration/unit'
 import { RequesterActions } from './requester-actions'
 import { buttonClass, fieldClass, dataLabelClass, fieldLabelClass, ledeClass, primaryButtonClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 import { Link, useLocation } from '@tanstack/react-router'
 import type { PublicBoard, PublicRequestCard, PublicRequestDetail } from '@/core/shared/api/public'
-import type { PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { formatPublicDate } from '@/core/features/portal/ui/public-format'
 import { PortalIcon, PublicCard, PublicEmpty, PublicStatus, ResourceFailure, ResourceLoading } from '@/core/features/portal/ui/public-primitives'
@@ -37,7 +37,8 @@ function requestsPath({ q, status, board, category, sort }: { readonly q?: strin
   return `/api/public/requests${query ? `?${query}` : ''}`
 }
 
-export function PublicFeedbackHomePage({ content }: { readonly content: PublicPortalContent }) {
+export function PublicFeedbackHomePage() {
+  const companyName = useCompanyName()
   const query = useFeedbackQuery()
   const [requests, retryRequests] = usePublicResource<readonly PublicRequestCard[]>(requestsPath(query))
   const [boards, retryBoards] = usePublicResource<readonly PublicBoard[]>('/api/public/boards')
@@ -46,11 +47,11 @@ export function PublicFeedbackHomePage({ content }: { readonly content: PublicPo
   useEffect(()=>{const timer=window.setInterval(()=>{retryBoards();retryRequests()},4000);return()=>window.clearInterval(timer)},[retryBoards,retryRequests])
 
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <HydrationUnit><section className="min-w-0" aria-labelledby="feedback-heading">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">What should we improve?</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {content.ownerName}.</p></header>
+            <header className="min-w-0"><PageTitle id="feedback-heading" eyebrow="Feedback">What should we improve?</PageTitle><p className={ledeClass}>Browse feedback that has been reviewed and published by {companyName}.</p></header>
             {boards.kind==='ready'&&(query.board?selectedBoard?.postingPolicy==='requesters':boards.data.some(b=>b.postingPolicy==='requesters'))?<Link to="/portal/feedback/new" className={primaryButtonClass}><PortalIcon name="plus" />Submit feedback</Link>:null}
           </div>
           <form action="/" className="mt-8 flex flex-wrap items-end gap-3">
@@ -91,12 +92,12 @@ export function PublicFeedbackHomePage({ content }: { readonly content: PublicPo
   )
 }
 
-export function PublicFeedbackDetailPage({ content, requestSlug }: { readonly content: PublicPortalContent; readonly requestSlug: string }) {
+export function PublicFeedbackDetailPage({ requestSlug }: { readonly requestSlug: string }) {
   const [request, retry] = usePublicResource<PublicRequestDetail>(`/api/public/requests/${encodeURIComponent(requestSlug)}`)
   useEffect(()=>{if(request.kind==='error'&&(request.status===404||request.status===410))return;const timer=window.setInterval(retry,4000);return()=>window.clearInterval(timer)},[request,retry])
 
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <HydrationUnit><section className="mx-auto max-w-3xl" aria-labelledby="feedback-detail-heading">
         <PortalBackLink to="/">All feedback</PortalBackLink>
         <PageTitle id="feedback-detail-heading" className="mt-3">Feedback detail</PageTitle>
