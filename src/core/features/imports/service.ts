@@ -73,7 +73,7 @@ export async function applyFeedback(runtime:PennyRuntime,principal:ImportPrincip
  if(prepared.stream){
   const job=await createD1ImportStream(prepared.stream,context)
   await admitApply(job,context)
-  await retainBundle(job.id,fingerprint,prepared.receipt,prepared.artifacts,context)
+  await retainBundle(job.id,fingerprint,prepared.receipt,prepared.artifacts,context,prepared.stream.pages)
   return readD1ImportStream(job.id,sealedContext({...context,reviewedFingerprint:undefined},job.id))
  }
  const job=await createD1ImportJob(prepared.ordinary!,context)

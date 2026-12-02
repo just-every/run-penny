@@ -136,6 +136,15 @@ are retained and reported as omissions.
 Aggregate counts cannot manufacture individual votes or comments. Quoted commas,
 quoted newlines, CRLF, UTF-8 byte-order mark and Unicode are preserved.
 
+An unchanged source row can move between saved pages on a later import. Penny
+keeps its first evidence location and reports the row as reused. A changed row
+with the same ID still requires review and blocks automatic application.
+Receipts count aggregate cells on every supplied row, including repeated rows.
+Decimal totals use the units supplied in the file and appear as a JSON string
+when writing a JSON number would lose digits. A blank classic CSV description
+or author cell stays empty on the held request. An explicit board on a vote or
+comment must agree with its post.
+
 ### Ideas CSV
 
 The manifest selects `kind: "posts", version: "ideas-csv"` and one explicit

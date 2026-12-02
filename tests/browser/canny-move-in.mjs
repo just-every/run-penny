@@ -77,11 +77,24 @@ await moderationJourney('canny-move-in', async ({origin,runtime,operator,json,se
   }
   assert.equal(report.length,Object.keys(destinationTables).length)
   const duplicate = (await load('votes-03.json')).items[0]
-  assert.deepEqual(receipt.skippedRows.find(row=>row.kind==='votes'),{
-   kind:'votes',sourceId:duplicate.id,artifact:'votes-03.json',reason:'Identical duplicate source row; one native entry retained.',
-  })
-  assert.match(receipt.skippedRows.find(row=>row.kind==='merges').reason,/complete source post/)
-  assert.equal(receipt.skippedRows.length,22)
+  const expectedSkips = [['votes',duplicate.id,'votes-03.json']]
+  for(const post of (await load('posts.json')).posts)for(const merge of post.mergeHistory??[]){
+   expectedSkips.push(['merges','canny-merge:'+merge.post.id,'posts.json'])
+  }
+  for(const file of source.files.filter(file=>['companies','entries','statusChanges'].includes(file.kind))){
+   for(const row of (await load(file.path))[collection(file.kind)])expectedSkips.push([file.kind,row.id,file.name])
+  }
+  assert.deepEqual(receipt.skippedRows.map(row=>[row.kind,row.sourceId,row.artifact]).sort(),expectedSkips.sort())
+  assert.ok(receipt.skippedRows.every(row=>row.reason?.trim()))
+  assert.deepEqual(savedPreview.receipt.skippedRows,receipt.skippedRows)
+  const originalsFile=join(work,'originals.json')
+  await cli('originals',...jobArgs,'--out',originalsFile)
+  const originals=new Map(JSON.parse(await readFile(originalsFile,'utf8')).map(file=>[file.name,file.original]))
+  for(const file of source.files){
+   const original=originals.get(file.name)
+   assert.equal(original?.status,'retained',file.name)
+   assert.equal(Buffer.compare(Buffer.from(original.base64,'base64'),await readFile(new URL(file.path,fixture))),0,file.name)
+  }
   assert.equal(final.request_votes-before.request_votes,240)
   assert.equal(final.evidence_items-before.evidence_items,60)
   assert.equal(receipt.omissions.some(item=>item.kind==='posts'&&item.field==='imageURLs'),true)

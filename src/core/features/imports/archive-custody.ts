@@ -57,7 +57,16 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
    if(rows.length!==1||!Number.isSafeInteger(rows[0].revision)||Number(rows[0].revision)<0||(name==='ik_d1_custody_revisions'&&rows[0].seal!==null&&!(creationSeal!==undefined&&rows[0].seal===creationSeal)&&!(plan.erasure&&plan.entries.some(entry=>entry.erased)&&typeof rows[0].seal==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(rows[0].seal))))refuse()
   }
  }
- for(const [id,plans]of streamPlans){const bundle=data.feedback_import_bundles.find(row=>row.id===id)!;if(bundle.originals_state==='withdrawn'){if(!plans.some(({plan})=>plan.entries.some(entry=>entry.erased)))refuse()}else equal(bundle.receipt_json,canonicalJson(receiptSummary(feedbackReceipt(plans.sort((a,b)=>a.ordinal-b.ordinal).map(row=>row.plan)))))}
+ for(const [id,plans]of streamPlans){
+  const bundle=data.feedback_import_bundles.find(row=>row.id===id)!
+  if(bundle.originals_state==='withdrawn'){
+   if(!plans.some(({plan})=>plan.entries.some(entry=>entry.erased)))refuse()
+  }else{
+   const pages=plans.sort((a,b)=>a.ordinal-b.ordinal).map(row=>row.plan)
+   const summary=canonicalJson(receiptSummary(feedbackReceipt(pages)))
+   if(bundle.receipt_json!==summary)equal(bundle.receipt_json,canonicalJson(receiptSummary(feedbackReceipt(pages,'preview',undefined,true))))
+  }
+ }
  equal(sorted(data.ik_d1_creation_plans??[]),sorted(expectedCopies))
  equal(sorted(data.ik_d1_plan_chunks??[]),sorted(expectedPlans))
  equal(sorted(data.ik_originals??[]),sorted(expectedOriginals))

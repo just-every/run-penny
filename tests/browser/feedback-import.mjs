@@ -7,7 +7,7 @@ import { browserOptions } from './browser-options.mjs'
 import { startBrowserRuntime } from './base-runtime.mjs'
 import { freshLocalRuntime } from './fresh-local-runtime.mjs'
 import { localDatabaseFile } from './local-database.mjs'
-import { signIn } from './local-signin.mjs'
+import { finishFirstRun, signIn } from './local-signin.mjs'
 
 const output = resolve(process.env.PENNY_EVIDENCE ?? '../evidence/feedback-import-browser')
 assert.ok(!output.startsWith(resolve('.') + '/'), 'feedback import evidence stays outside the checkout')
@@ -96,6 +96,14 @@ async function fixture(namespace, family) {
     base64: (await readFile(new URL('../fixtures/imports/export/' + kind + '.json', import.meta.url))).toString('base64'),
   })
   return { namespace, statuses: { open: 'open', planned: 'planned' }, files }
+}
+
+async function checkRequestCounts(receipt, phase) {
+  const table = receipt.getByRole('table', { name: 'Records Penny creates' })
+  const row = table.getByRole('row').filter({ has: table.page().getByRole('rowheader', { name: 'Feedback requests', exact: true }) })
+  const [planned, created] = (await row.getByRole('cell').allTextContents()).map(Number)
+  assert.ok(planned > 0, 'receipt shows the imported requests')
+  assert.equal(created, phase === 'preview' ? 0 : planned)
 }
 
 async function counts(runtime, tables) {
@@ -189,6 +197,7 @@ async function authenticate(runtime, context, page) {
     await context.addCookies([{ name: pair.slice(0, separator), value: pair.slice(separator + 1), url: runtime.origin, httpOnly: true, sameSite: 'Lax' }])
   }
   await page.goto(runtime.origin + '/app/data', { waitUntil: 'networkidle' })
+  if (await finishFirstRun(page, checkAxe)) await page.goto(runtime.origin + '/app/data', { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Workspace data', exact: true }).waitFor()
 }
 
@@ -261,10 +270,10 @@ async function runJourney(runtime, viewport) {
       const receiptElement = panel().locator('section[aria-label="Move-in receipt"]')
       const receiptText = await receiptElement.innerText()
       assert.match(receiptText, /Imported\. These records are in Penny\./)
-      assert.match(receiptText, /Mail outbox rows\s+0/)
-      assert.match(receiptText, /Notification rows\s+0/)
+      assert.match(receiptText, /Emails queued\s+0/)
+      assert.match(receiptText, /Notifications created\s+0/)
       assert.ok(await receiptElement.getByRole('heading', { name: 'What Penny creates', exact: true }).count())
-      if (viewport.width >= 640) assert.ok(await receiptElement.getByRole('table', { name: 'Destination row counts by table' }).count())
+      if (viewport.width >= 640) await checkRequestCounts(receiptElement, 'applied')
       await capture(page, family, captureLabel('applied-receipt'), viewport)
 
       const responseReceipt = await page.request.get(`${runtime.origin}/api/operator/feedback-import/jobs/${encodeURIComponent(job.id)}/receipt`)
@@ -364,8 +373,8 @@ async function runJourney(runtime, viewport) {
       const jobsDetails = panel().locator('details:has(> summary:text-is("Your saved imports"))')
       if (await jobsDetails.getAttribute('open') === null) await jobsSummary.click()
       const savedJobEntry = panel().getByRole('button').filter({ hasText: saved.job.id })
-      await savedJobEntry.filter({ hasText: 'preflighting' }).waitFor({ state: 'visible' })
-      await panel().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
+      await savedJobEntry.filter({ hasText: 'Checking before undo' }).waitFor({ state: 'visible' })
+      await panel().getByText(/^Checking before undo · \d+ of \d+ source records$/).waitFor({ state: 'visible' })
       await panel().getByRole('button', { name: 'Resume saved import', exact: true }).waitFor({ state: 'visible' })
       await waitForReceipt()
       const preflightReceipt = panel().locator('section[aria-label="Move-in receipt"]')
@@ -373,12 +382,12 @@ async function runJourney(runtime, viewport) {
       const refreshedJob = await refreshedJobResponse
       assert.equal((await refreshedJob.json()).state, 'preflighting', `${family}: selected job refresh uses its public read route`)
       await refreshedJobsResponse
-      assert.match(await savedJobEntry.innerText(), /^preflighting · /, `${family}: saved import list refresh exposes the reversal state`)
+      assert.match(await savedJobEntry.innerText(), /^Checking before undo · /, `${family}: saved import list refresh exposes the reversal state`)
 
       await page.reload({ waitUntil: 'networkidle' })
       await page.getByRole('heading', { name: 'Workspace data', exact: true }).waitFor()
       await pickSavedJob(saved.job.id)
-      await panel().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
+      await panel().getByText(/^Checking before undo · \d+ of \d+ source records$/).waitFor({ state: 'visible' })
       await panel().getByRole('button', { name: 'Resume saved import', exact: true }).waitFor({ state: 'visible' })
       const reopenedJobResponse = await page.request.get(runtime.origin + jobPath)
       assert.equal(reopenedJobResponse.status(), 200)
@@ -460,7 +469,7 @@ async function runJourney(runtime, viewport) {
       const previewReceipt = panel().locator('section[aria-label="Preview receipt"]')
       await previewReceipt.waitFor()
       assert.ok(await previewReceipt.getByRole('heading', { name: 'What Penny creates', exact: true }).count())
-      if (viewport.width >= 640) assert.ok(await previewReceipt.getByRole('table', { name: 'Destination row counts by table' }).count())
+      if (viewport.width >= 640) await checkRequestCounts(previewReceipt, 'preview')
       assert.ok(await panel().getByRole('heading', { name: 'Aggregate only', exact: true }).count(), `${family}: preview presents aggregate-only values`)
       if (family === 'ideas') {
         const aggregateText = await previewReceipt.innerText()
@@ -539,11 +548,18 @@ async function runJourney(runtime, viewport) {
     await familyJourney('ideas')
     await familyJourney('uservoice')
 
+    // A reversal awaiting operator action can still poll its job. Open a
+    // finished job so offline and revoked-session checks isolate the receipt.
+    const savedImports = panel().locator('details:has(> summary:text-is("Your saved imports"))')
+    if (await savedImports.getAttribute('open') === null) await savedImports.locator('summary').click()
+    const undoneJob = savedImports.getByRole('button', { name: /^Undone · / }).first()
+    await undoneJob.click()
     const receiptPanel = panel().locator('section[aria-label="Move-in receipt"]')
+    await receiptPanel.getByText('Undone. The imported records are removed.', { exact: true }).waitFor()
     const refresh = panel().getByRole('button', { name: 'Refresh receipt', exact: true })
     const consoleErrorsBeforeOffline = trackers.errors.length
     const failuresBeforeOffline = trackers.failed.length
-    context.setOffline(true)
+    await context.setOffline(true)
     await refresh.click()
     await panel().getByRole('alert').filter({ hasText: 'Move-in receipt could not be loaded' }).waitFor()
     await capture(page, 'uservoice', 'transport-error', viewport)
@@ -551,9 +567,9 @@ async function runJourney(runtime, viewport) {
     assert.ok(offlineConsoleErrors.every(message => message.includes('ERR_INTERNET_DISCONNECTED') || message === 'Failed to fetch'), `viewport ${viewport.width}: only the intentional offline receipt request may log an error`)
     const offlineFailures = trackers.failed.splice(failuresBeforeOffline)
     assert.ok(offlineFailures.length > 0, `viewport ${viewport.width}: offline receipt request failed at the browser network boundary`)
-    assert.ok(offlineFailures.every(row => row.error.includes('ERR_INTERNET_DISCONNECTED') && new URL(row.url).pathname.endsWith('/receipt')), `viewport ${viewport.width}: only the receipt request failed while offline`)
+    assert.ok(offlineFailures.every(row => row.error.includes('ERR_INTERNET_DISCONNECTED') && new URL(row.url).pathname.endsWith('/receipt')), `viewport ${viewport.width}: only the receipt request failed while offline (${offlineFailures.map(row => new URL(row.url).pathname + " " + row.error).join(", ")})`)
     expectedBoundaryFailures.push(...offlineFailures.map(row => ({ width: viewport.width, url: new URL(row.url).pathname, error: row.error, consoleErrors: offlineConsoleErrors })))
-    context.setOffline(false)
+    await context.setOffline(false)
     await panel().getByRole('button', { name: 'Try again', exact: true }).click()
     await receiptPanel.waitFor({ state: 'visible' })
 

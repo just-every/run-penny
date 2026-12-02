@@ -23,19 +23,30 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  if(roadmap){assertPrivateRoadmapSnapshot(String((roadmap.payload as {before:string}).before),policy);source.records.push(roadmap)}
  const nativeMapping=feedbackMapping(source,actor)
  if(source.records.length>importBounds.records)throw new NativeError(`Saved history including derived contributors has ${source.records.length} records; the limit is ${importBounds.records}. No history was applied.`,413)
- const claims=new Map<string,{identity:string;source_hash:string;mapping_version:string;effects_hash:string}>()
+ type Claim={identity:string;source_hash:string;mapping_version:string;effects_hash:string;artifact:string|null;artifact_hash:string|null}
+ const claims=new Map<string,Claim>()
  for(let start=0;start<source.records.length;start+=500){
   const ids=source.records.slice(start,start+500).map(row=>sourceIdentity(context.destination,context.namespace,row.kind,row.sourceId))
-  const {results}=await context.storage.database.prepare('SELECT identity,source_hash,mapping_version,effects_hash FROM ik_sources WHERE identity IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{identity:string;source_hash:string;mapping_version:string;effects_hash:string}>()
+  const {results}=await context.storage.database.prepare(`SELECT s.identity,s.source_hash,s.mapping_version,s.effects_hash,
+    json_extract(p.record_json,'$.location.artifact') artifact,json_extract(p.record_json,'$.artifactHash') artifact_hash
+   FROM ik_sources s LEFT JOIN ik_provenance p ON p.job_id=s.job_id AND p.source_identity=s.identity AND p.destination=? AND p.reversed=0
+   WHERE s.identity IN (SELECT value FROM json_each(?))`).bind(context.destination,JSON.stringify(ids)).all<Claim>()
   for(const row of results)claims.set(row.identity,row)
  }
  const mapping={version:nativeMapping.version,map:(record:typeof source.records[number])=>{
   if(record.kind===duplicateKind)return {effects:[],unmapped:[{reason:duplicateReason}]}
   const mapped=nativeMapping.map(record),prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId))
-  if(!prior||prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
-  // A job applied before the namespace joined the evidence label keeps the wording it was applied with.
-  const earlier=withoutLabelNamespace(mapped.effects,context.namespace)
-  if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(earlier)))return {...mapped,effects:earlier}
+  if(!prior)return mapped
+  if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version){
+   if(prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
+   // Repagination changes the containing file. Reuse only if the whole effect
+   // still matches the original decision with its original evidence location.
+   const original=prior.artifact&&prior.artifact_hash
+    ?nativeMapping.map({...record,artifactHash:prior.artifact_hash,location:{...record.location,artifact:prior.artifact}}):mapped
+   if(prior.effects_hash===sha256(canonicalJson(original.effects)))return original
+   const earlier=withoutLabelNamespace(original.effects,context.namespace)
+   if(prior.effects_hash===sha256(canonicalJson(earlier)))return {...original,effects:earlier}
+  }
   return {effects:[],rejection:'Previously imported source identity changed. Automatic updates are refused.'}
  }}
  let ordinary:ImportPlan|undefined,stream:ImportStreamPlan|undefined,legacyFingerprint:string|undefined

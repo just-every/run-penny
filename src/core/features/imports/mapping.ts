@@ -52,9 +52,11 @@ export function feedbackMapping(source: FeedbackSource, actor: string): ImportMa
    if(!mapped)throw new Error('Status has no reviewed mapping')
    const cannyApi=!p._format
    const title=sourceText(idea?idea.title:p.title??p['Post Title'],'post title',500)
-   const body=cannyApi&&p.details===''?'':sourceText(idea?idea.details:p.details??p['Post Detail'],'post detail')
+   const details=idea?idea.details:csv?p['Post Detail']:p.details
+   const body=details===''?'':sourceText(details,'post detail')
    const evidence=id('evidence',key), author=idea?(idea.author?id('users',uv?reference(idea.author):'csv-author:'+key):null):p.author?id('users',reference(p.author)):(csv&&p['Post Author'])?id('users','csv-author:'+key):null, canonical=id('posts',graph.root(key))
-   if(!author&&!idea&&!(cannyApi&&p.author===null))throw new Error('Missing historical author; no identity is inferred')
+   const unknownAuthor=cannyApi&&p.author===null||csv&&p['Post Author']===''
+   if(!author&&!idea&&!unknownAuthor)throw new Error('Missing historical author; no identity is inferred')
    const category=cannyApi&&p.category!=null&&graph.categories.has(reference(p.category))?id('categories',reference(p.category)):null
    const sourceStatus=sourceText(idea?idea.status:p.status??p['Post Status'],'source status',100),internal=source.options.internalStatuses?.[sourceStatus]
    rows.push(nativeRow('requests',{...(internal?{internal_status_id:id('statuses',sourceStatus)}:{}),id:target,slug:'feedback-'+target.toLowerCase(),board_id:id('boards',graph.boardId(record)),author_requester_id:author,category_id:category,title,description:body,moderation_state:'awaiting_review',public_state:mapped,merged_into_request_id:graph.parents.has(key)?id('posts',graph.parents.get(key)!):null,merged_at:graph.parents.has(key)?sourceTime(asObject([...graph.merges.values()].find(r=>reference(asObject(r.payload).sourcePostId)===key)!.payload).created):null,...time}),
@@ -91,7 +93,7 @@ export function feedbackMapping(source: FeedbackSource, actor: string): ImportMa
    for(const r of graph.comments.values())if(reference(asObject(r.payload).post)===from)rows.push(nativeRow('request_merge_comment_transfers',{merge_id:target,comment_id:id('comments',r.sourceId),created_at:created}))
    used=['id','sourcePostId','targetPostId','created']
   } else return {effects:[],rejection:'Unsupported saved object kind'}
-   return {effects:[effect(record,rows)],unmapped:[...omissionFields(record,used),...(uv?uv.omissions as {field:string;reason:string}[]:[]),...(record.kind==='posts'&&(idea&&!idea.author||!p._format&&p.author===null)?[{field:'requester attribution',reason:'No historical requester was supplied. Request and evidence attribution remain empty; no identity is invented.'}]:[])]}
+   return {effects:[effect(record,rows)],unmapped:[...omissionFields(record,used),...(uv?uv.omissions as {field:string;reason:string}[]:[]),...(record.kind==='posts'&&(idea&&!idea.author||!p._format&&p.author===null||p._format==='classic-csv'&&p['Post Author']==='')?[{field:'requester attribution',reason:'No historical requester was supplied. Request and evidence attribution remain empty; no identity is invented.'}]:[])]}
  }
  return {version:feedbackMappingVersion,map:record=>{try{return map(record)}catch(error){return {effects:[],rejection:error instanceof Error?error.message:'Invalid source row'}}}}
 }

@@ -71,7 +71,9 @@ export function feedbackGraph(source: FeedbackSource) {
  }
  for(const record of records.filter(r=>['votes','comments'].includes(r.kind))) {
   const p=asObject(record.payload)
-  if(!posts.has(reference(p.post)))missing(record,'post',reference(p.post))
+  const postId=reference(p.post),post=posts.get(postId)
+  if(!post)missing(record,'post',postId)
+  if(post&&p.board!=null&&reference(p.board)!==boardId(post))missing(record,'board',reference(p.board))
   const author=record.kind==='votes'?'voter':'author';if(!users.has(reference(p[author])))missing(record,author,reference(p[author]))
   if(record.kind==='comments'&&p.parentID&&!comments.has(reference(p.parentID)))missing(record,'parentID',reference(p.parentID))
  }

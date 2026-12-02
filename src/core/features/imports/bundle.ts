@@ -3,18 +3,20 @@ import { Buffer } from 'node:buffer'
 import type { D1ImportContext, ImportPlan, SourceArtifact } from '../../../../base/modules/import-kit/src/d1/index'
 import { canonicalJson,sha256 } from '../../../../base/modules/import-kit/src/d1/index'
 import { atomic } from '../../../../base/modules/import-kit/src/d1/database'
-import { receiptSummary, type FeedbackReceipt } from './receipt'
+import { feedbackReceipt, receiptSummary, type FeedbackReceipt } from './receipt'
 import {redactedArtifacts} from './redaction-policy'
 
 export interface BundleRow {id:string;fingerprint:string;receipt_json:string;originals_json:string;sealed:number;originals_state?:'retained'|'withdrawn'}
 const chunkSize=48*1024
-export async function retainBundle(id:string,fingerprint:string,receipt:FeedbackReceipt,artifacts:SourceArtifact[],context:D1ImportContext):Promise<void>{
+export async function retainBundle(id:string,fingerprint:string,receipt:FeedbackReceipt,artifacts:SourceArtifact[],context:D1ImportContext,pages:string[]):Promise<void>{
  const metadata=artifacts.map(({original,...artifact})=>({...artifact,chunks:original?.status==='available'?Math.ceil(original.base64.length/chunkSize):0,original:original?.status==='available'?{status:'retained'}:original}))
  const summary=canonicalJson(receiptSummary(receipt))
  const header={sql:'INSERT OR IGNORE INTO feedback_import_bundles(id,fingerprint,receipt_json,originals_json) VALUES(?,?,?,?)',params:[id,fingerprint,summary,canonicalJson(metadata)]}
  await atomic(context,'create',[header])
  const row=await context.storage.database.prepare('SELECT * FROM feedback_import_bundles WHERE id=?').bind(id).first<BundleRow>()
- if(!row||row.fingerprint!==fingerprint||row.receipt_json!==summary||row.originals_json!==canonicalJson(metadata))throw new Error('FEEDBACK_BUNDLE_CHANGED')
+ if(!row||row.fingerprint!==fingerprint||row.originals_json!==canonicalJson(metadata))throw new Error('FEEDBACK_BUNDLE_CHANGED')
+ // Older sealed stream summaries used binary sums and excluded duplicate cells.
+ if(row.receipt_json!==summary&&row.receipt_json!==canonicalJson(receiptSummary(feedbackReceipt(planIterable(pages),'preview',undefined,true))))throw new Error('FEEDBACK_BUNDLE_CHANGED')
  if(row.sealed){await bundleOriginals(id,context);return}
  let statements:{sql:string;params:unknown[]}[]=[]
  for(const [artifact,value] of artifacts.entries())if(value.original?.status==='available')for(let offset=0;offset<value.original.base64.length;offset+=chunkSize){
