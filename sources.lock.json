@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "82f7787e5ccb57cbeffd15b13343edf2da8084bd7f53dff6e755add7816dd2a8",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9054,7 +9054,7 @@
       "executable": false
     },
     "tests/browser/no-mail-journey.mjs": {
-      "sha256": "c54c8ff990460fa2ab72230c000ea52a5c4057a4020066ae704280262bd692e3",
+      "sha256": "7faf6233d9aa9859c1fc9872e582e7d417557264733a3b9a9b6d2e66874cd9ef",
       "executable": false
     },
     "tests/browser/operator-completeness-auth.mjs": {
@@ -9518,7 +9518,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "d8db2050dc706da26dfbc5f2e72f190d4721efb76d60d9b66e78f5bf97d13b11",
+      "sha256": "bdc7e51a8072e21dc391ac28077b53979919bed861fffe570b81a81707d272bd",
       "executable": false
     },
     "visual/01-landing.jpg": {

@@ -35,8 +35,9 @@ try {
    await audit(page,'G.3-no-mail-verification',{axeZero:true})
    await page.evaluate(value=>localStorage.setItem('penny_requester_session',value),token)
    await page.reload({waitUntil:'networkidle'})
-   await page.getByText('Verified as Verified requester.',{exact:false}).waitFor()
+   await page.getByText('Verified requester',{exact:true}).waitFor()
    const optIn=page.getByRole('checkbox',{name:'Email me updates',exact:true})
+   await optIn.waitFor()
    assert.equal(await optIn.isChecked(),false,'[REQ-003] submitting starts without email opt-in')
    const submit=page.getByRole('button',{name:'Send for review',exact:true})
    assert.equal(await submit.isEnabled(),true,'[G.3 REQ-003] verified session retains submission')
@@ -46,12 +47,14 @@ try {
    await page.locator('select[name=board]').selectOption('feedback')
    await audit(page,'G.3-no-mail-verified-form',{axeZero:true})
    await submit.click();await page.getByRole('heading',{name:'Feedback is awaiting review',exact:true}).waitFor()
-   const submission=await runtime.db.prepare(`
-     SELECT EXISTS(SELECT 1 FROM request_votes v WHERE v.request_id=r.id AND v.requester_id=r.author_requester_id) AS voted,
-            EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=r.id AND p.requester_id=r.author_requester_id) AS permitted
-     FROM requests r WHERE r.title=? AND r.author_requester_id='no-mail-person'
-   `).bind(title).first()
-   assert.deepEqual(submission,{voted:1,permitted:0},'[REQ-003] submission records a vote without granting email permission')
+   const {results:submissions}=await runtime.db.prepare(`
+     SELECT r.author_requester_id AS author, v.requester_id AS voter
+     FROM requests r LEFT JOIN request_votes v ON v.request_id=r.id
+     WHERE r.title=?
+   `).bind(title).all()
+   assert.deepEqual(submissions,[{author:'no-mail-person',voter:'no-mail-person'}],'[REQ-003] one request and one vote belong to the verified requester')
+   const permissions=await runtime.db.prepare('SELECT COUNT(*) AS total FROM requester_update_permissions').first('total')
+   assert.equal(permissions,0,'[NOTIFY-011] submission without opt-in grants no email permission')
    await audit(page,'G.3-no-mail-submitted',{axeZero:true})
    for(const path of ['/__dev/outbox','/__dev/outbox?message=anything'])assert.equal((await context.request.get(runtime.origin+path)).status(),404)
    await finish('G.3-no-mail',{clauses:['BASE-SECRET-002','REQ-003','REQ-023'],mode:'Emitted production Worker with no provider; actual D1 verified-session test fixture'})
