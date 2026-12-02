@@ -686,7 +686,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "b0c105733be385e5e69149d18c1ef1eba696eeb30a97d8062f5d9beaedadcdca",
+      "sha256": "055898401013e1cd6155e86dd9e2c9092dab0e7de4ea3d227a4f4d91afe65dfa",
       "executable": false
     },
     "base/foundation/runtime/icon-head.ts": {
@@ -886,7 +886,7 @@
       "executable": false
     },
     "base/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "5f3c0332be916f966d86975c954c607673ba0d9825b5759102dccedf0cdefd86",
       "executable": false
     },
     "base/modules/agent-door/erasure.ts": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "da45c87f061c511f7a94e35889468f01df63cfc62314fe875b6b8b9591a70405",
+      "sha256": "955d0b18862f54386a10a949d179702aa9f8a04326ac692608ba6acffa75942d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -9070,7 +9070,7 @@
       "executable": false
     },
     "tests/browser/no-mail-journey.mjs": {
-      "sha256": "0fad0b36f1e7217d87d63362a9a81761571b8a859157fbe6791e4ff74e164f75",
+      "sha256": "837a32595f5aecb19603ed1255147d365fb7498562fa1174b1d564b43755613a",
       "executable": false
     },
     "tests/browser/operator-completeness-auth.mjs": {

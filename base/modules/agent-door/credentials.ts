@@ -72,7 +72,7 @@ export async function authenticate(
     const authorization = request.headers.get('authorization')
     const bearer = authorization?.match(/^Bearer[ \t]+([^\s]+)/i)?.[1]
     if (bearer && isBusinessCredential(bearer)) {
-      if (!options.trust || !/^Bearer[ \t]+[^\s]+$/i.test(authorization!)) return null
+      if (!options.trust || business === null || !/^Bearer[ \t]+[^\s]+$/i.test(authorization!)) return null
       // A stopped Business admits no token, whoever its subject is.
       if (!await businessRunning(options.people)) return null
       const claims = await verifyJws(bearer, 'at+jwt', options.trust.publicKeys)
@@ -83,7 +83,7 @@ export async function authenticate(
         !record(claims.act) || !nonempty(claims.act.sub) || !nonempty(claims.act.name) ||
         (claims.act.specialist !== undefined && claims.act.specialist !== null && !nonempty(claims.act.specialist)) ||
         !nonempty(claims.client_id) || !nonempty(claims.business) || !nonempty(claims.jti) ||
-        (business !== null && claims.business !== business) || typeof claims.scope !== 'string' ||
+        claims.business !== business || typeof claims.scope !== 'string' ||
         (claims.scope !== '' && !/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/.test(claims.scope)) ||
         !Number.isFinite(now) || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
