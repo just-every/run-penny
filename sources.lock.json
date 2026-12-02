@@ -9058,7 +9058,7 @@
       "executable": false
     },
     "tests/browser/no-mail-journey.mjs": {
-      "sha256": "0fad0b36f1e7217d87d63362a9a81761571b8a859157fbe6791e4ff74e164f75",
+      "sha256": "51fc7b5825ec646d01fa34029f2421c6dc48fa5b5b74decb4471d7bea5e40c51",
       "executable": false
     },
     "tests/browser/operator-completeness-auth.mjs": {
