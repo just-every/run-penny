@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Send requester verification links through Cloudflare’s keyless `EMAIL` Worker binding on a company’s own domain. Deploy the binding with rer 0.2.184 or later.
+
 - Keep software docs and one-click unsubscribe independent of the company branding lookup. Business invitations use the linked sender name before first-run setup. Names with punctuation that cannot appear in a mail sender still appear in the invitation and sign-in copy, with the configured sender address preserved.
 
 - Show the company name saved during setup in the public portal, the operator workspace, sign-in, email preference pages, the Help Scout sidebar and browser titles. Sign-in email and staff invitations use the full company name, including invitations delivered with a Business rename. For a linked installation, Base’s current display name takes precedence. Existing settings and archives need no migration or reconfiguration.

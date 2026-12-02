@@ -1,6 +1,7 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { beforeEach, afterEach, expect, inject, it, vi } from 'vitest'
+import type { CloudflareEmailMessage } from '@/base-mail'
 import { createPennyApi } from '@/core/app/api'
 import { base64urlEncode, sign } from '@/core/features/auth/tokens'
 import { opaqueToken } from '@/core/features/auth/native-tokens'
@@ -30,13 +31,23 @@ it('[G.3 REQ-002 REQ-003 REQ-031 DATA-002] valid host identities may submit with
  const published=await app.fetch(new Request(origin+'/api/public/requests'),noMail())
  const text=await published.text();for(const privateValue of ['host-verified@example.test','private-account','Private host account','revenueCents','123456'])expect(text).not.toContain(privateValue)
 })
-it('[G.3 REQ-023 REQ-003] delivered verification consumes once and replays its held submission after outbound mail is removed',async()=>{
- let delivered=''
- const provider=vi.spyOn(globalThis,'fetch').mockImplementation(async(url,options)=>{expect(String(url)).toBe('https://api.sendgrid.com/v3/mail/send');const message=JSON.parse(String(options?.body));delivered=message.content.find((part:{type:string})=>part.type==='text/plain').value;return new Response(null,{status:202})})
+it('[G.3 REQ-023 REQ-003] binding verification consumes once and replays its held submission after outbound mail is removed',async()=>{
+ const provider=vi.fn(async (_message:CloudflareEmailMessage)=>({messageId:'synthetic-binding-message'}))
+ const unbound={...noMail(),MAIL_PROVIDER:'cloudflare',MAIL_FROM:'penny@example.test'}
+ const bound={...unbound,EMAIL:{send:provider}}
+ const capabilities=()=>new Request(origin+'/api/auth/capabilities')
+ expect(await (await app.fetch(capabilities(),unbound)).json()).toMatchObject({transport:'unavailable'})
+ expect(await (await app.fetch(capabilities(),bound)).json()).toMatchObject({transport:'cloudflare'})
+ const verification={email:'pending@example.test',displayName:'Pending customer'}
+ const unavailable=await call('/api/public/identity/email',verification,{},unbound)
+ expect(unavailable.status).toBe(503)
+ expect(await unavailable.json()).toEqual({error:'mail_unavailable'})
  const pending=opaqueToken(),input=payload('Held before provider removal')
- expect((await call('/api/public/requests',input,{'X-Penny-Pending-Token':pending})).status).toBe(202)
- expect((await call('/api/public/identity/email',{email:'pending@example.test',displayName:'Pending customer',pendingToken:pending})).status).toBe(202)
- const token=new URLSearchParams(new URL(delivered.match(/https:\/\/[^\s]+/)![0]).hash.slice(1)).get('token')
+ expect((await call('/api/public/requests',input,{'X-Penny-Pending-Token':pending},bound)).status).toBe(202)
+ expect((await call('/api/public/identity/email',{...verification,pendingToken:pending},{},bound)).status).toBe(202)
+ const [message]=provider.mock.calls[0]
+ expect(message.to).toEqual([verification.email])
+ const token=new URLSearchParams(new URL(message.text!.match(/https:\/\/[^\s]+/)![0]).hash.slice(1)).get('token')
  const verified=await call('/api/public/identity/email/verify',{token},{},noMail())
  expect(verified.status).toBe(200)
  const session=await verified.json() as {token:string}
