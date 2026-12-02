@@ -1,5 +1,16 @@
 # Working on Penny
 
+## Set up a hosted copy
+
+For a Business setup from a catalogue release, start with `rer install`.
+Apply the company's declared setup answers, branding and deployment settings. A company
+migration that seeds its initial feedback boards is part of this setup and
+runs during deploy. Follow the [hosting instructions](README.md#set-up-your-hosting-account)
+to dry-run and deploy with the company's authorized access, then check
+`/health`, the public feedback board and the owner's sign-in on the deployed
+copy. Skip `rer setup`, `rer dev` and `rer preview` for this path. Use local
+proof when changing application code or investigating a problem that needs it.
+
 ## Run it locally
 
 Everything runs through one dispatcher, `rer`, from the checkout
@@ -36,7 +47,6 @@ rer verify
 rer reset --yes
 rer export --output exports/penny.rer
 rer import --input exports/penny.rer --yes
-rer deploy --dry-run
 rer describe
 ```
 
@@ -45,9 +55,7 @@ lists and removes only the local data, owner, generated settings and installer
 state, keeps source, exports and `.rer/deploy` receipts, and refuses while
 anything is running. `export` writes an archive and its erasure journal;
 `import` restores both into an empty installation, which then needs `setup`.
-`deploy` is the owner-account deployment described in OPERATIONS.md; without
-`--dry-run` it changes the Cloudflare account its inputs name. `describe` lists
-every other command, flag and effect. `pnpm run VERB -- FLAGS` is the same
+`describe` lists every other command, flag and effect. `pnpm run VERB -- FLAGS` is the same
 dispatcher (use `pnpm run deploy` and `pnpm run import`: bare `pnpm deploy` and
 `pnpm import` are pnpm's own commands).
 
@@ -62,8 +70,7 @@ must not be represented as shipped merely because related tables exist.
 
 Read CONTRACT.md, BASELINE.md, ACCEPTANCE.md, HANDOVER.md, OPERATIONS.md and the
 package scripts before changing behavior. The public source repository is
-https://github.com/just-every/run-penny. Version 0.2.2 is prepared for a later
-native release; listing pre-flight creates no tag. Keep source
+https://github.com/just-every/run-penny. Keep source
 custody records truthful and preserve all repository history and existing tags.
 
 ## Runtime and trust boundaries

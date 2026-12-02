@@ -39,14 +39,17 @@ with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
 [just-every/run-penny](https://github.com/just-every/run-penny). The latest release
-is 0.2.2, the annotated tag `v0.2.2` ([RELEASE.md](RELEASE.md); upgrading from 0.0.0 is
+is 0.2.3, the annotated tag `v0.2.3` ([RELEASE.md](RELEASE.md); upgrading from 0.0.0 is
 [below](#upgrade-from-000)); `main` carries the newest source, which can be ahead of it.
+0.2.3 documents hosted setup and lets a copy deployed with mail off turn on mail in a later deploy.
 0.2.2 keeps the feedback page readable on RER Managed while an export or backup runs, and adds email capture, requester Google and GitHub sign-in, sensitive-evidence rules, cited AI drafts, weekly requester summaries and request batches, some of them partial. 0.2.1 restores backups into installations whose database RER Platform migrated. 0.2.0 restores backups made by earlier versions, schedules releases and status updates, shows
 loop health on Overview and lets the owner set the AI model, budget and privacy. **If you are on 0.1.1 or earlier, upgrade now: erasing a person there also deleted other
 people's records on their requests (fixed in 0.1.2);** [CHANGELOG.md](CHANGELOG.md) says what
 was lost and how to recover it. Wider release obligations are in
 [ACCEPTANCE.md](ACCEPTANCE.md), and local checks do not establish hosted mail
 delivery.
+
+Setting Penny up for a Business? Follow [the hosted setup path](AGENTS.md#set-up-a-hosted-copy).
 
 ## Run it on your computer
 
@@ -202,12 +205,12 @@ upstream provider key never reaches Penny or its build. See
 **Free and Assisted hosting keep their existing email choices:** SendGrid,
 Resend or set up later. For deployment in your own hosting account, you need a
 Cloudflare account with Workers, D1, R2 and Queues enabled, an explicit
-account ID and an account-scoped API token. Sign-in and requester mail need
-SendGrid or Resend: verify a sender with your provider and have its API key
-ready. `rer deploy` refuses a deployment without sign-in email. (The Assisted
-installer can also start with `MAIL_PROVIDER=later`, for public reading without
-email sign-in or new requester verification.) Provider setup is your
-responsibility, and local tests do not prove inboxes or hosted Cron delivery.
+account ID and an account-scoped API token. For email sign-in and requester
+mail with your own provider, verify a sender with SendGrid or Resend and have
+its API key ready. For a hosted copy with mail off, set `MAIL_PROVIDER=none`
+and use `rer signin` for owner access. The Assisted installer also accepts
+`MAIL_PROVIDER=later` for public reading with email sign-in and requester
+verification disabled.
 
 Set these in your command environment:
 
@@ -216,9 +219,9 @@ Set these in your command environment:
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID. |
 | `CLOUDFLARE_API_TOKEN` | An account-scoped API token (Workers Scripts, D1, R2 Storage and Queues edit). |
 | `OPERATOR_EMAIL` | The owner's email address. |
-| `MAIL_PROVIDER` | `sendgrid` or `resend`. |
-| `MAIL_FROM` | A sender address verified with that provider. |
-| `MAIL_API_KEY` | That provider's API key. |
+| `MAIL_PROVIDER` | `sendgrid`, `resend` or `none`. |
+| `MAIL_FROM` | A verified sender address when enabling mail. |
+| `MAIL_API_KEY` | Your provider's API key when enabling mail. |
 
 `WORKSPACE_TIMEZONE` is optional (see [quiet hours](#mail-quiet-hours-and-suppression)).
 See [operations](OPERATIONS.md) for permissions and private file custody. Then:
@@ -245,8 +248,10 @@ and credential-file path, never values. On a production deploy, `rer` automatica
 claims the first owner using the configured `OPERATOR_EMAIL` through the
 same-origin native bootstrap procedure, then removes the one-time `SETUP_TOKEN`
 from the Worker and records its retirement. An existing owner is kept. You do
-not bootstrap the owner yourself. Sign in at `/signin` with `OPERATOR_EMAIL`; the
-owner's first sign-in ends at `/setup`. If the sign-in email does not arrive,
+not bootstrap the owner yourself. With mail on, sign in at `/signin` with
+`OPERATOR_EMAIL`. With mail off, run `rer signin` from the deploy checkout
+with the same environment and open its private link. The owner's first sign-in
+ends at `/setup`. If the sign-in email does not arrive,
 check the provider's activity log and sender verification, fix `MAIL_FROM` or
 `MAIL_API_KEY`, and run `rer deploy` again.
 

@@ -682,7 +682,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5cfca6df1ffce5772ca0c1c4fbec94eaa47c8bcc8a04d904b259bdacc39ec968",
+      "sha256": "e0a5c3a6bd610760cc4f4be0f6b7b410829b1299c30957e58bdde180da351af1",
       "executable": false
     },
     "base-copies.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2bd4a5c70f9f0496cc3a718ed692cef3810bfd40dbfa7a78664c866925b74e3b",
+      "sha256": "87769c9fc3c06d742e0fe21714525acf6857e79c6dc2cee54d87b92c3f2964ef",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4182,7 +4182,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "63865266bf0484150d584f81ca98bbb575653211a6cec83569ba28ee38d63093",
+      "sha256": "16119fbc5c8dfeecc5fb94db748f754a27195ca9b9cb136b583c97b21a2c972f",
       "executable": false
     },
     "packaging.json": {
@@ -4242,19 +4242,23 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "185dacea2e44c45b4b2e59b3864b417efda609b8aa68c30816bae5a0d701dc8c",
+      "sha256": "9c44375a98940c33b2fa40462ff43442e5e70b9a01e55fa832461c3992c6a304",
       "executable": false
     },
     "release-history/0.2.1.json": {
       "sha256": "c27d4eb5c175b1ce3c173f2be09f91cfcf370775229058b90c32029d2224be13",
       "executable": false
     },
-    "RELEASE.json": {
+    "release-history/0.2.2.json": {
       "sha256": "5108a2a5861064dd763ff4abcc8d5675f868ed7c4921c1ac4747a15e5e2884de",
       "executable": false
     },
+    "RELEASE.json": {
+      "sha256": "718059e3294888a9f5afc0259c7552a6cf4d8ad8a83711eced3033cf79d3b0fe",
+      "executable": false
+    },
     "RELEASE.md": {
-      "sha256": "bd2b3d74fa732ab7d6b16e56115cc2ecc5fd4d178bf6d302c081d5da5df90db0",
+      "sha256": "6f75a87fcca582e94d1d0e34699c80a7db90aac4d6118b4ab205ffb5d3c1e24a",
       "executable": false
     },
     "rer-project.json": {
@@ -4746,7 +4750,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1dd37fd61d935048e275bdf2cfd4a0557ba7efa9a16cdf837a3a7b27e5d77d9e",
+      "sha256": "329a2b51e62eb351e44e7ce32ba1122f56a9489e17c06783ec14ab7958e385fe",
       "executable": false
     },
     "src/base-mail.ts": {
