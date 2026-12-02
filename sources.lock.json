@@ -4878,7 +4878,7 @@
       "executable": false
     },
     "src/core/app/loaders.ts": {
-      "sha256": "5083e5150185265f41905e086f6e380b0212a260a684cc34919069b058a8bf3e",
+      "sha256": "f6e90f0745815b8e596ba983f495a2fe641eefb7f7b845c2d49d9ddbe14473ae",
       "executable": false
     },
     "src/core/app/local-origin.ts": {
@@ -5054,7 +5054,7 @@
       "executable": false
     },
     "src/core/features/agent-door/business.ts": {
-      "sha256": "5662ec46aa74bcb847ff7ca2061d566ee36cb61a74c3b1e373b15386dcab1a00",
+      "sha256": "81ea3456e9eb6c6fb0290495fc0db8d2a8d0296b3229c430473c21004b92626d",
       "executable": false
     },
     "src/core/features/agent-door/context.ts": {
@@ -5883,10 +5883,6 @@
     },
     "src/core/features/docs/virtual-docs.d.ts": {
       "sha256": "45fa04dee03f3f55e6d152595a8fbb5cb9fc64e18f808a664c864e19a78807c7",
-      "executable": false
-    },
-    "src/core/features/editor/admission.ts": {
-      "sha256": "c08a217849cf0b042dffae07666c63f4750fb4197c9ec413b537aff1bae93bc9",
       "executable": false
     },
     "src/core/features/editor/client.tsx": {
@@ -8222,7 +8218,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "0b6360d1f4645081008bde8183bd73336f8b660e2f28a98769257f33fc585d91",
+      "sha256": "8d90b457d4705535e1fc4024960618676af6731e2092aaafc9a8e9a27de1487a",
       "executable": false
     },
     "src/routes/app.ask.tsx": {
@@ -9050,7 +9046,7 @@
       "executable": false
     },
     "tests/browser/local-signin.mjs": {
-      "sha256": "816994170420e792c2875a8cde26f8342e3236927d0f5381584e998071c54ae1",
+      "sha256": "81ad5c2821012ad7732a8ded5255a39bcd9dcdf19daa84492230539d76dde343",
       "executable": false
     },
     "tests/browser/loopjourney-release.mjs": {
@@ -9254,7 +9250,7 @@
       "executable": false
     },
     "tests/browser/route-review.mjs": {
-      "sha256": "c369725fc07442a740a4104dc9e49dff209f3a12ad40d2955cc2aefc2809bf86",
+      "sha256": "1e44deb0dad2a4aabbe3c4e1d720fcb352429dba6c365d5da87ec3d303a04145",
       "executable": false
     },
     "tests/browser/signin.test.mjs": {

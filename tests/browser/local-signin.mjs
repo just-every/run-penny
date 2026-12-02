@@ -1,10 +1,12 @@
 import { readDevKey } from '../../base/modules/operator-auth/dev/sign-in-as.mjs'
 
+export const firstRunCompanyName = 'Example Company'
+
 // A signed-in owner whose first-run setup is unfinished is sent to /setup; finish it there and arrive in the app.
 export async function finishFirstRun(page, audit) {
   if (new URL(page.url()).pathname !== '/setup') return false
   await page.getByRole('heading', { name: 'Finish setup', exact: true }).waitFor()
-  await page.getByLabel('Company name', {exact:true}).fill('Example Company')
+  await page.getByLabel('Company name', {exact:true}).fill(firstRunCompanyName)
   await page.getByLabel('Business postal address', {exact:true}).fill('14 Example Street, Brisbane QLD 4000, Australia')
   await audit(page, 'first-run-setup', { axeZero: true })
   await page.getByRole('checkbox', {name:'I confirm this owner account and business postal address are ready to use.'}).check()

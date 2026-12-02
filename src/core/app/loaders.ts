@@ -3,12 +3,22 @@ import { z } from 'zod'
 
 const documentInput = z.string().max(2048).refine((path) => path.startsWith('/') && !path.startsWith('//'))
 
-export const loadCompanyName = createServerFn({ method: 'GET' }).handler(async () => {
-  const { requestContext } = await import('./request-context.server')
-  const { createPennyRuntime } = await import('./runtime')
-  const { companyName } = await import('@/core/features/settings/company-name')
+export const loadRootData = createServerFn({ method: 'GET' }).handler(async () => {
+  const [{ getRequest }, { requestContext }, { createPennyRuntime }, { companyName }, { editorConfiguration }, { editorOwner }] = await Promise.all([
+    import('@tanstack/react-start/server'),
+    import('./request-context.server'),
+    import('./runtime'),
+    import('@/core/features/settings/company-name'),
+    import('@/core/features/editor/config'),
+    import('@/core/features/editor/owner'),
+  ])
   const { bindings, configuration } = requestContext()
-  return companyName(createPennyRuntime(bindings, configuration))
+  const runtime = createPennyRuntime(bindings, configuration)
+  const editorAdmission = bindings.RER_MANAGEMENT_ORIGIN && bindings.RER_INSTALLATION_ID
+    ? editorOwner(runtime, getRequest()).then(owner => Boolean(owner && editorConfiguration(runtime)))
+    : false
+  const [name, editorAuthorized] = await Promise.all([companyName(runtime), editorAdmission])
+  return { companyName: name, editorAuthorized }
 })
 
 export const loadPublicResources = createServerFn({ method: 'GET' })
