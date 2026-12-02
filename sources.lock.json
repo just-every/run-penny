@@ -670,7 +670,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "add36c07aeb1195899f3b3f0bf5c99930461175074fe42cca353b16ace52ffc5",
+      "sha256": "ce39ae84107579082f4c6937f08f0588819b308d9172a2bfd280c287cac09a5f",
       "executable": false
     },
     "agent-surface.json": {
@@ -3410,7 +3410,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bac50e69a296bdf7a56a81af4d2a8e8f56da6eb483c1833945b5f61d5a927f5a",
+      "sha256": "da45c87f061c511f7a94e35889468f01df63cfc62314fe875b6b8b9591a70405",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3422,7 +3422,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e1c80d56923380ed22f4f58420be01165cb8efee715c81780f6f8a188283d9b1",
+      "sha256": "367249ec9a89a03074a9b7d4d031278d3c702c6fae8e85423c340fbbda5d3bcb",
       "executable": false
     },
     "DEMO.md": {
@@ -5186,7 +5186,7 @@
       "executable": false
     },
     "src/core/features/auth/company-first-run.ts": {
-      "sha256": "31e8cd0e25d4701726cb9a1e76ad1cb4ef419c5eb30fa753e36e908b4308d7ce",
+      "sha256": "7546f2c25a1183092dc20ecd2078ca3fd9cc52193e06e84efbded60d44f158e1",
       "executable": false
     },
     "src/core/features/auth/dependencies.ts": {
@@ -8462,7 +8462,7 @@
       "executable": false
     },
     "tests/base/company-first-run.test.ts": {
-      "sha256": "12491d475bd47ff9f0e5f2d9521ac69eba56a39a48e2c466612ee742f90ec542",
+      "sha256": "290c429617521e72cccb4580e3fa93aa402fc5a832e79b2b4448f768d9781861",
       "executable": false
     },
     "tests/base/csv-vote-reconciliation.ts": {

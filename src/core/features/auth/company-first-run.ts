@@ -31,9 +31,13 @@ export async function applyFirstContent(env: AppBindings, input: FirstRunContent
   const now = new Date()
   const time = now.toISOString()
   const auditId = createUlid()
-  const initial = `NOT EXISTS (SELECT 1 FROM oa_first_run)
-    AND NOT EXISTS (SELECT 1 FROM audit_entries WHERE action='${action}')`
-  const products = [...new Set(company.offers.map(offer => offer.name))].map(name => ({ id: createUlid(), name }))
+  // A native restore or local rer import can precede first-run completion.
+  const initial = `EXISTS (SELECT 1 FROM oa_operators WHERE role='owner' AND status='active')
+    AND NOT EXISTS (SELECT 1 FROM oa_first_run)
+    AND NOT EXISTS (SELECT 1 FROM audit_entries WHERE action='${action}')
+    AND NOT EXISTS (SELECT 1 FROM data_operations WHERE kind='restore' AND status='complete')
+    AND NOT EXISTS (SELECT 1 FROM rer_portability_jobs WHERE kind='import' AND phase='complete')`
+  const products = company.offers.map(({ name }) => ({ id: createUlid(), name }))
 
   await db.batch([
     db.prepare(`INSERT INTO penny_workspace_clock

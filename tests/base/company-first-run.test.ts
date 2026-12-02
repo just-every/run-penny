@@ -1,12 +1,32 @@
 import { applyD1Migrations } from 'cloudflare:test'
-import { expect, inject, it } from 'vitest'
+import { beforeAll, beforeEach, expect, inject, it } from 'vitest'
 import { applyFirstContent } from '@/core/features/auth/company-first-run'
 import { schema } from '@/core/features/data/archive'
 import { call, env, owner } from './support'
 
-it('[OPS-005] opens the claimed company workspace with a moderated public board and private products', async () => {
+let ownerSession: Awaited<ReturnType<typeof owner>>
+const claimedOwner = async () => ownerSession ??= await owner({ finishSetup: false })
+beforeAll(async () => {
   await applyD1Migrations(env.DB, inject('migrations') as never)
-  const operator = await owner({ finishSetup: false })
+})
+
+beforeEach(async () => {
+  await env.DB.batch([
+    ...['oa_first_run', 'penny_portal_branding', 'penny_workspace_clock', 'penny_mail_identity',
+      'penny_products', 'boards', 'audit_entries', 'data_operations', 'rer_portability_jobs'].map(table => env.DB.prepare(`DELETE FROM ${table}`)),
+  ])
+})
+
+it('[OPS-005] keeps company content unapplied before the first owner is claimed', async () => {
+  const input = { name: 'Orchard Signal', address: '37 Juniper Lane', timeZone: 'America/Boise' }
+  await applyFirstContent(env, input)
+  expect(await (await call('/api/public/boards')).json()).toEqual([])
+  expect((await env.DB.prepare('SELECT COUNT(*) AS count FROM penny_workspace_clock').first())?.count).toBe(0)
+  expect((await env.DB.prepare("SELECT COUNT(*) AS count FROM audit_entries WHERE action='installation.company_content_applied'").first())?.count).toBe(0)
+})
+
+it('[OPS-005] opens the claimed company workspace with a moderated public board and private products', async () => {
+  const operator = await claimedOwner()
   const company = {
     name: 'Orchard Signal', address: '37 Juniper Lane', timeZone: 'America/Boise',
     about: 'Plan irrigation and compare field conditions.',
@@ -41,4 +61,37 @@ it('[OPS-005] opens the claimed company workspace with a moderated public board 
 
   await env.DB.prepare('CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)').run()
   expect((await schema(env.DB)).map(table => table.name)).not.toContain('rer_first_run')
+})
+
+it('[OPS-005] preserves separate catalog entries for offers with the same name', async () => {
+  const operator = await claimedOwner()
+  await applyFirstContent(env, {
+    name: 'Orchard Signal', address: '37 Juniper Lane', timeZone: 'America/Boise',
+    offers: [{ name: 'Field Reports', description: 'Basic plan' }, { name: 'Field Reports', description: 'Enterprise plan' }],
+  })
+  const hierarchy = await (await call('/api/operator/hierarchy', undefined, operator)).json() as { products: { id: string; name: string }[] }
+  expect(hierarchy.products.map(product => product.name)).toEqual(['Field Reports', 'Field Reports'])
+  expect(new Set(hierarchy.products.map(product => product.id)).size).toBe(2)
+})
+
+it.each(['native', 'portable'])('[OPS-005] preserves a %s restore with no boards or products', async (mode) => {
+  const operator = await claimedOwner()
+  if (mode === 'native') {
+    await env.DB.prepare(`INSERT INTO data_operations (id, kind, status, payload_json, created_at, updated_at)
+      VALUES ('restore-fixture', 'restore', 'complete', '{}', datetime(), datetime())`).run()
+  } else {
+    await env.DB.prepare(`INSERT INTO rer_portability_jobs (id, kind, actor, phase, metadata)
+      VALUES ('restore-fixture', 'import', 'local', 'complete', '{}')`).run()
+  }
+  await env.DB.prepare(`INSERT INTO penny_mail_identity (singleton, company_name, postal_address, updated_at)
+    VALUES (1, 'Restored Company', '3 Original Lane', datetime())`).run()
+  await applyFirstContent(env, {
+    name: 'Orchard Signal', address: '37 Juniper Lane', timeZone: 'America/Boise',
+    about: 'New portal wording.', offers: [{ name: 'Field Reports' }],
+  })
+  expect(await (await call('/api/public/boards')).json()).toEqual([])
+  const hierarchy = await (await call('/api/operator/hierarchy', undefined, operator)).json()
+  expect(hierarchy).toMatchObject({ products: [] })
+  expect(await (await call('/api/public/branding')).json()).toMatchObject({ companyName: 'Restored Company' })
+  expect((await call('/setup', undefined, operator)).status).toBe(200)
 })
