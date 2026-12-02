@@ -9086,7 +9086,7 @@
       "executable": false
     },
     "tests/browser/operator-completeness-read.mjs": {
-      "sha256": "91a1615cfa0cbd7a482175997f9163ccbede3571afb321bc77ada80af00cec73",
+      "sha256": "a8d689a6344cba86d1a7feb69be61949ded9872362a162a0109a9ae04c5b9b26",
       "executable": false
     },
     "tests/browser/operator-completeness-requester.mjs": {
