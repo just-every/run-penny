@@ -66,7 +66,7 @@ fragments, URL credentials, foreign redirects and TLS downgrade are refused.
 Only these commands need a session file; the Data page never does. The session file is a regular, owner-owned 0600 JSON file with exactly one
 `cookie` property containing the existing native operator cookie. To obtain it, sign in to this installation as the owner. Open browser developer
 tools, then Application (or Storage) → Cookies → the installation’s exact origin.
-Find `__Host-operator_session` (local HTTP uses `operator_session_local`). Create
+Find `__Host-operator_session` (local HTTP uses `operator_session_local_<port>`). Create
 a private directory with mode 0700 and an empty session file with mode 0600
 before opening it in a local text editor. Save `{"cookie":"__Host-operator_session=PASTE_VALUE_HERE"}`,
 replacing only the placeholder with the cookie’s value. Do not use a requester

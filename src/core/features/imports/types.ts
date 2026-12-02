@@ -1,5 +1,6 @@
 import type { Json, SourceBundle } from '../../../../base/modules/import-kit/src/types.ts'
-export type FeedbackKind = 'boards' | 'users' | 'posts' | 'votes' | 'comments' | 'tags' | 'merges'
+export const feedbackKinds = ['boards','users','posts','votes','comments','tags','merges','categories','entries','companies','statusChanges'] as const
+export type FeedbackKind = typeof feedbackKinds[number]
 export type FeedbackStatus = 'open' | 'under_review' | 'planned' | 'in_progress' | 'shipped' | 'declined'
 /** Headings are explicitly supplied by the operator. Canny documents Ideas
  * categories, not a stable CSV schema or a guaranteed identifier column. */
@@ -33,5 +34,4 @@ export interface SavedFeedbackInput {
 }
 export interface FeedbackSource extends SourceBundle { options: SavedFeedbackInput }
 export interface NativeImportValue { rows: { table: string; values: Record<string, Json> }[]; provenance:{sourceId:string;artifactHash:string;payloadHash:string} }
-export const feedbackKinds: FeedbackKind[] = ['boards','users','posts','votes','comments','tags','merges']
 export const importBounds = { bytes: 4 * 1024 * 1024, sourceBytes:24 * 1024 * 1024, records: 50000, recordBytes: 128 * 1024, planBytes: 24 * 1024 * 1024 }

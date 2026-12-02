@@ -46,3 +46,14 @@ test('[DATA-001 BASE-SECRET-002] transport sets exact write Origin, refuses redi
   await assert.rejects(request('import',{data:'x'.repeat(33*1024*1024)}),/data_request_limit/)
  }finally{globalThis.fetch=original;await rm(dir,{recursive:true,force:true})}
 })
+
+test('port-scoped operator sessions are only admitted for their matching loopback port',async()=>{
+ const dir=await mkdtemp(join(await realpath(tmpdir()),'penny-data-local-session-'))
+ try{
+  const session=join(dir,'session.json')
+  await json(session,{cookie:'operator_session_local_15300='+cookie.split('=')[1]})
+  assert.equal(typeof await dataTransport('http://127.0.0.1:15300',session),'function')
+  await assert.rejects(dataTransport('http://127.0.0.1:15301',session),/operator_session_origin_mismatch/)
+  await assert.rejects(dataTransport('https://penny.example:15300',session),/operator_session_origin_mismatch/)
+ }finally{await rm(dir,{recursive:true,force:true})}
+})

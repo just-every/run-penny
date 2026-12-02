@@ -10,6 +10,7 @@ import { withoutLabelNamespace } from './mapping-support'
 import { readSavedFeedback } from './source'
 import { importBounds,type SavedFeedbackInput } from './types'
 import { feedbackReceipt } from './receipt'
+import { duplicateKind, duplicateReason, originalOccurrence, streamSourceRecords } from './stream-duplicates'
 import { planIterable } from './bundle'
 import { erasedPlanRecords } from './erasure-preview'
 import { NativeError } from '../auth/native-tokens'
@@ -29,6 +30,7 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
   for(const row of results)claims.set(row.identity,row)
  }
  const mapping={version:nativeMapping.version,map:(record:typeof source.records[number])=>{
+  if(record.kind===duplicateKind)return {effects:[],unmapped:[{reason:duplicateReason}]}
   const mapped=nativeMapping.map(record),prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId))
   if(!prior||prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
   // A job applied before the namespace joined the evidence label keeps the wording it was applied with.
@@ -49,16 +51,27 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
   if(canonicalSize(ordinary)>512*1024)ordinary=undefined
  }
  if(!ordinary){
-  stream=await planD1ImportStream({...retainedSource,diagnostics:[],artifacts:artifacts.map(artifact=>({...artifact,original:{status:'unavailable' as const,reason:'not-supplied' as const}}))},mapping,context)
+  stream=await planD1ImportStream({...retainedSource,records:streamSourceRecords(retainedSource.records),diagnostics:[],artifacts:artifacts.map(artifact=>({...artifact,original:{status:'unavailable' as const,reason:'not-supplied' as const}}))},mapping,context)
   if(stream.pages.some(page=>Number(JSON.parse(page).expandedSize??JSON.parse(page).size)>importBounds.planBytes))throw new NativeError(`Normalized import plan exceeds the ${importBounds.planBytes}-byte page limit. No history was applied.`,413)
  }
  const plans=ordinary?[ordinary]:planIterable(stream!.pages),receipt=feedbackReceipt(plans)
  if(stream)receipt.unresolved.push(...diagnostics.filter(d=>d.code==='UNRESOLVED_REFERENCE').map(d=>({kind:d.kind!,sourceId:d.sourceId!,field:d.field!,target:d.message})))
  const rows=[]
- for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){if(rows.length<100)rows.push({kind:entry.source.kind,sourceId:entry.source.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})}
+ for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){
+  const record=originalOccurrence(entry.source)
+  if(rows.length<100)rows.push({kind:record.kind,sourceId:record.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})
+ }
  const metadata=ordinary??stream!.header
+ const previewDiagnostics=stream?[...diagnostics,...metadata.diagnostics]:metadata.diagnostics
+ const boundedDiagnostics=[...previewDiagnostics.filter(d=>d.code==='PARTIAL_HISTORY'),...previewDiagnostics.filter(d=>d.code!=='PARTIAL_HISTORY'&&d.code!=='ORIGINAL_UNAVAILABLE')].slice(0,100)
+ const counts={...metadata.counts}
+ if(stream&&counts.byKind[duplicateKind]){
+  const duplicates=counts.byKind[duplicateKind],byKind={...counts.byKind}
+  delete byKind[duplicateKind]
+  Object.assign(counts,{byKind,duplicates,unique:counts.unique-duplicates,unmapped:counts.unmapped-duplicates})
+ }
  const erasedRecords=await erasedPlanRecords(context.storage.database as unknown as D1Database,context.destination,ordinary?[ordinary]:planIterable(stream!.pages))
- return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,ordinary,stream,artifacts,legacyFingerprint}
+ return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts,diagnostics:boundedDiagnostics,rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,ordinary,stream,artifacts,legacyFingerprint}
 }
 export type PreparedFeedback=Awaited<ReturnType<typeof prepareFeedback>>
 export function previewResponse(value:PreparedFeedback){const {ordinary,stream,artifacts,legacyFingerprint,...response}=value;void ordinary;void stream;void artifacts;void legacyFingerprint;return response}

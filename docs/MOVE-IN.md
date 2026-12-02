@@ -97,14 +97,19 @@ JSON file contains an array of objects or the corresponding endpoint collection
 (`boards`, `users`, `posts`, `items` for votes/comments, `tags`). Embedded author/voter
 objects are accepted when their ID, name and original creation time are supplied.
 An unresolved identity or relation is refused, never inferred from email/name.
-The supported saved endpoint families are boards/posts/tags v1 and
-users/votes/comments v2. Empty arrays and empty endpoint collections are retained without
-invented records. A response declaring `hasMore` or `hasNextPage` displays a partial-history
-warning; acquire all remaining pages yourself for a complete-history import.
+The mapped saved endpoint families are boards/posts/tags/categories v1 and
+users/votes/comments v2. The optional `entries` (v1), `companies` (v2) and
+`statusChanges` (v2, collection `items`) files are counted and retained privately
+with a skip reason for each record. Empty arrays and endpoint collections are
+accepted. A response declaring `hasMore` or `hasNextPage` prompts a check for its
+next page, including on streamed previews. Save all pages for complete coverage.
+Overlapping identical records get one native entry and one skip per extra occurrence.
 Unknown fields stay in private originals and appear as named omissions.
 
 Board ID/name, explicit `isPrivate` and original `created` are required. Posts
-use ID, title, details, author, board, created, status and tag references. Map
+use ID, title, details, author, board, created, status and tag references. An explicit
+`author: null` records unknown attribution. Save all board categories to match the
+posts and subcategories to their native categories. Map
 each supplied status explicitly to `open`, `under_review`, `planned`,
 `in_progress`, `shipped` or `declined`. Votes require post/voter references and
 created time; duplicate votes for the same source person and post collapse with a
@@ -197,8 +202,9 @@ when called votes or comments: they create no people, individual votes/comments,
 follows, accounts or commercial context.
 
 Saved Canny post API `mergeHistory` entries map their `post.id` and `created`
-to a merge into the containing post. Both complete post records must be supplied;
-the embedded summary cannot invent board, author or status. For separately
+to a merge into the containing post when both complete posts are supplied. With
+only an embedded summary of the earlier post, Penny carries the surviving post
+and reports the missing merge. The summary supplies no board, author or status. For separately
 documented export relationships, add an owner-supplied relationship sidecar with `kind: "merges"`,
 `version: "relationships-v1"`. Each object has `id`, `sourcePostId`,
 `targetPostId` and original `created`. Keep its exact supplied provenance with
@@ -254,7 +260,8 @@ Read the persisted receipt after each phase:
 pnpm run feedback:import -- receipt --job SAVED_JOB_ID --origin http://127.0.0.1:8787 --session-file ./private/operator-session.json
 ```
 
-The receipt shows source/read/applied/skipped rows by kind, skip reasons,
+The receipt shows source/read/applied/skipped rows by kind, with file, source ID
+and reason for each skip,
 destination rows created by table, named omissions with counts, every unresolved
 relationship, identity treatment and job-created mail/notification counts. After
 undo it lists removed effects and conflicts/kept effects, with originals retained.

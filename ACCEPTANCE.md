@@ -1372,7 +1372,7 @@ Core · published · **done**
 1. Reversal names removed effects and conflicts preserving later native work, and reports retained originals.
 2. Receipt contents, attribution and commercial/source fields remain outside public projections.
 
-**Evidence.** `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts`
+**Evidence.** `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts`; `tests/browser/canny-move-in.mjs`
 **Gap.** None.
 
 #### IMP-008 — UserVoice saved source
@@ -2422,7 +2422,7 @@ Core · target · **partial**
 5. A Canny API fixture's categories and subcategories arrive as categories on their boards, and no tag or public payload changes as a result.
 
 **Evidence.** `tests/base/board-categories.test.ts`; `visual/board-categories/REQ-034/`
-**Gap.** Board categories/subcategories, rename/order/archive/merge, required submission, moderation and later assignment, visible-only counts/filtering, canonical merge custody, CSV/API/archive and roadmap cards are implemented; route and 1440/390 browser journeys pass. Gap: incumbent category imports, category automation rules and a standalone SDK interface remain missing.
+**Gap.** Board categories/subcategories, rename/order/archive/merge, required submission, moderation and later assignment, visible-only counts/filtering, canonical merge custody, CSV/API/archive and roadmap cards are implemented; route and 1440/390 browser journeys pass. Saved Canny categories and subcategories map from API response files. Gap: other incumbent category imports, category automation rules and a standalone SDK interface remain missing.
 
 #### REQ-035 — Vote importance
 
@@ -3286,7 +3286,7 @@ Core · target · **partial** · Rules D-5 · Register R-9
 6. The migration itself queues zero deliveries, sends no mail and creates no notification.
 
 **Evidence.** `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts`
-**Gap.** Saved Canny CSV and API-response files import today (IMP-001, IMP-006), including reviewed board participation and display settings (REQ-043), with stale-preview refusal, before/after custody, replay and conflict-safe undo. Remaining: live API acquisition; categories; and the complete-fixture acceptance of the board structure, preview approval, receipt, delta run and zero deliveries.
+**Gap.** Saved Canny CSV and API-response files import today (IMP-001, IMP-006), including board categories and subcategories, reviewed participation and display settings (REQ-043), stale-preview refusal, replay and conflict-safe undo. The saved Canny rehearsal checks counts, per-row skips and zero deliveries. Live API acquisition, the full board structure and access mapping, redirects and changed-source delta runs remain open.
 
 #### MIG-008 — Canny posts and statuses
 
@@ -3302,7 +3302,7 @@ Core · target · **partial** · From MIG-001 · Rules D-5
 5. Status-change history lands as published status updates with Canny's dates and comments.
 
 **Evidence.** `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts`
-**Gap.** Saved Canny custom statuses import with owner-approved public mappings (PRIO-002). Remaining: live API acquisition of posts, closed-post decline reasons, ETAs, status-change history and custom post fields, and their complete-fixture acceptance.
+**Gap.** Saved Canny posts preserve explicit unknown authors and empty descriptions. Custom statuses use owner-approved public mappings (PRIO-002). Live API acquisition, closed-post decline reasons, ETAs, status-change history and custom post fields remain open.
 
 #### MIG-009 — Canny votes, comments and merges
 

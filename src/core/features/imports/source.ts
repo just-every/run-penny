@@ -26,7 +26,7 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
   if(bytes>importBounds.sourceBytes)throw new NativeError(`Saved source has ${bytes} bytes; the bundle limit is ${importBounds.sourceBytes} bytes. No history was applied.`,413)
   const uservoice = file.version.startsWith('uservoice-')
   const format = ['classic-csv','ideas-csv'].includes(file.version) || uservoice ? 'csv' : 'json'
-  const version = file.kind === 'merges' ? 'relationships-v1' : ['users','votes','comments'].includes(file.kind) ? 'v2' : 'v1'
+  const version = file.kind === 'merges' ? 'relationships-v1' : ['users','votes','comments','companies','statusChanges'].includes(file.kind) ? 'v2' : 'v1'
   if (format === 'csv' ? (file.version === 'uservoice-voters-csv' ? file.kind !== 'votes' || file.boardId !== undefined : file.kind !== 'posts' || !file.boardId) : file.version !== version) throw new NativeError('feedback_format_unsupported',422)
   if (file.tagMapping && !['classic-csv','ideas-csv'].includes(file.version)) throw new NativeError('feedback_format_unsupported',422)
   if(file.ideas&&file.version!=='ideas-csv')throw new NativeError('feedback_format_unsupported',422)
@@ -43,7 +43,7 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
   } else {
    const value = parseJson(new TextDecoder('utf-8',{fatal:true}).decode(original),{artifact:file.name})
    safeValue(value)
-   const collection = ['votes','comments'].includes(file.kind) ? 'items' : file.kind
+   const collection = ['votes','comments','statusChanges'].includes(file.kind) ? 'items' : file.kind
    if (value && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value[collection])) {
     content = Buffer.from(JSON.stringify(value[collection])); collectionPointer = '/'+collection
     for (const field of Object.keys(value).filter(key=>key!==collection)) bundle.diagnostics.push({severity:'warning',code:'SOURCE_ENVELOPE_OMISSION',message:'Saved response envelope field is retained without product effects.',kind:file.kind,field,location:{artifact:file.name,pointer:'/'+field}})

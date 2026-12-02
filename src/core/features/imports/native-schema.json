@@ -9,6 +9,20 @@
     ],
     "keys": ["request_id", "requester_id"]
   },
+  "request_categories": {
+    "columns": [
+      { "name": "id", "default": null },
+      { "name": "board_id", "default": null },
+      { "name": "parent_id", "default": null },
+      { "name": "name", "default": null },
+      { "name": "position", "default": "0" },
+      { "name": "archived_at", "default": null },
+      { "name": "merged_into_category_id", "default": null },
+      { "name": "created_at", "default": null },
+      { "name": "updated_at", "default": null }
+    ],
+    "keys": ["id"]
+  },
   "boards": {
     "columns": [
       {

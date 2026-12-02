@@ -35,7 +35,7 @@ export async function privateInput(path,max=MAX_ARCHIVE_BYTES) {
 }
 export async function privateSession(path) {
  const value=await privateInput(path,8192)
- if(!value||Object.keys(value).length!==1||typeof value.cookie!=='string'||!/^(__Host-operator_session|operator_session_local)=[A-Za-z0-9_-]{20,4096}$/.test(value.cookie))refuse('invalid_operator_session_file')
+ if(!value||Object.keys(value).length!==1||typeof value.cookie!=='string'||!/^(__Host-operator_session|operator_session_local(?:_\d{1,5})?)=[A-Za-z0-9_-]{20,4096}$/.test(value.cookie))refuse('invalid_operator_session_file')
  return value.cookie
 }
 export async function privateDestination(path,replace=false) {

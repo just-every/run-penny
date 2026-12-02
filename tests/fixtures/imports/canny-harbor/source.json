@@ -1,0 +1,108 @@
+{
+  "namespace": "harbor-canny-history",
+  "statuses": {
+    "planned": "planned",
+    "open": "open",
+    "complete": "shipped",
+    "in progress": "in_progress",
+    "closed": "declined",
+    "under review": "under_review"
+  },
+  "boardPolicies": {
+    "010000000000000000000000": {
+      "postingPolicy": "requesters",
+      "commentsAllowed": true,
+      "showVoteCounts": true,
+      "showVoters": false,
+      "anonymousRequesters": false
+    },
+    "010000000000000000000001": {
+      "postingPolicy": "requesters",
+      "commentsAllowed": true,
+      "showVoteCounts": false,
+      "showVoters": false,
+      "anonymousRequesters": true
+    },
+    "010000000000000000000002": {
+      "postingPolicy": "operators",
+      "commentsAllowed": true,
+      "showVoteCounts": true,
+      "showVoters": false,
+      "anonymousRequesters": false
+    }
+  },
+  "files": [
+    {
+      "name": "boards.json",
+      "path": "boards.json",
+      "kind": "boards",
+      "version": "v1"
+    },
+    {
+      "name": "categories.json",
+      "path": "categories.json",
+      "kind": "categories",
+      "version": "v1"
+    },
+    {
+      "name": "tags.json",
+      "path": "tags.json",
+      "kind": "tags",
+      "version": "v1"
+    },
+    {
+      "name": "users.json",
+      "path": "users.json",
+      "kind": "users",
+      "version": "v2"
+    },
+    {
+      "name": "companies.json",
+      "path": "companies.json",
+      "kind": "companies",
+      "version": "v2"
+    },
+    {
+      "name": "posts.json",
+      "path": "posts.json",
+      "kind": "posts",
+      "version": "v1"
+    },
+    {
+      "name": "comments.json",
+      "path": "comments.json",
+      "kind": "comments",
+      "version": "v2"
+    },
+    {
+      "name": "votes-01.json",
+      "path": "votes-01.json",
+      "kind": "votes",
+      "version": "v2"
+    },
+    {
+      "name": "votes-02.json",
+      "path": "votes-02.json",
+      "kind": "votes",
+      "version": "v2"
+    },
+    {
+      "name": "votes-03.json",
+      "path": "votes-03.json",
+      "kind": "votes",
+      "version": "v2"
+    },
+    {
+      "name": "entries.json",
+      "path": "entries.json",
+      "kind": "entries",
+      "version": "v1"
+    },
+    {
+      "name": "status-changes.json",
+      "path": "status-changes.json",
+      "kind": "statusChanges",
+      "version": "v2"
+    }
+  ]
+}

@@ -5,6 +5,9 @@ const MAX_RESPONSE_BYTES=MAX_ARCHIVE_BYTES+1024*1024
 export async function dataTransport(originValue,sessionFile,namespace='data') {
  if(!['data','feedback-import'].includes(namespace))refuse('invalid_data_namespace')
  const origin=dataOrigin(originValue),cookie=await privateSession(sessionFile)
+ const localCookie=/^operator_session_local(?:_(\d+))?=/.exec(cookie)
+ const port=origin.port||(origin.protocol==='https:'?'443':'80')
+ if(localCookie&&(!['localhost','127.0.0.1','[::1]'].includes(origin.hostname)||localCookie[1]&&localCookie[1]!==port))refuse('operator_session_origin_mismatch')
  return async function request(path,body) {
   if(!/^[a-z0-9_/-]+$/i.test(path))refuse('invalid_data_path')
   const encoded=body===undefined?undefined:JSON.stringify(body)

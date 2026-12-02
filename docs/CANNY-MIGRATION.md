@@ -12,7 +12,7 @@ or evidence that the intended public source repository has been published.
 | --- | --- | --- |
 | Classic board CSV (`classic-csv`) | One held request and exact-wording evidence per row; explicit status, board visibility and whole-cell tag mappings | Individual votes/comments, matched author identity, follows/consent, revenue, attachments or prior status history from aggregate cells |
 | Ideas view CSV (`ideas-csv`) | One held request and exact-wording evidence per idea, with an operator-mapped supplied idea ID/URL, status and destination board | Individual insights, voters/comments or companies from totals; hierarchy, owner authority, scoring behavior, custom-field semantics or linked portal history |
-| Saved API responses | Supplied boards/posts/tags v1 and users/votes/comments v2, complete-post merge history or explicit relationship sidecars | Missing pagination pages, absent relationships, company/MRR context, live verification/consent or subscriptions |
+| Saved API responses | Supplied boards/posts/tags/categories v1 and users/votes/comments v2, complete-post merge history or explicit relationship sidecars | Missing pages, absent relationships, company/MRR context, status history, changelog publication, verification and consent |
 
 ### Official references, read 2026-10-13 (Australia/Brisbane)
 
@@ -52,26 +52,38 @@ MRR. Penny maps the first nine as before. Image URLs, Category, Owner and Associ
 stay in the private original and are named as omissions; Associated MRR must be a plain
 number. A users or voters export (an idea's Impact Overview, or the classic voter list)
 lists up to 10 companies per user, with a Company Count and MRR/ARR column. Penny reads
-neither: supply individual votes through saved API JSON. The API reference now also
-documents Ideas, Groups, Insights and Opportunities objects, which the saved API reader
-does not read; it keeps reading boards, posts and tags (v1) and users, votes and comments (v2).
+neither: supply individual votes through saved API JSON. The API reference also documents Ideas, Groups, Insights and Opportunities objects.
+These collections are outside the saved API reader. Use the Ideas CSV workflow for
+a view export.
 If the supplied Ideas file has no stable idea ID/URL, stop:
 Penny refuses it rather than inventing a key from title, position or count.
 
 ## Choose the saved source family
 
-**Saved API JSON:** supply boards/posts/tags v1, and users/votes/comments v2.
-The collection fields are `boards`, `posts`, `tags`, `users`, and `items` for both
-votes and comments. Root arrays also work. Save all pages; a response declaring
-more pages produces a partial-history warning. Remove credential/share-token
-fields in a safe copy before import; Penny retains that copy exactly.
+**Saved API JSON:** supply boards/posts/tags/categories v1 and users/votes/comments
+v2. The collection field matches the file kind, with `items` for votes, comments
+and optional `statusChanges` (v2). Optional `entries` (v1), `companies` (v2) and
+`statusChanges` files are kept privately and counted as skipped by source ID. Their
+changelog publications, account data and past status events have no saved-import
+mapping. Root arrays also work. Save every page. Each response which advertises a
+next page prompts the reviewer to check that the rest were saved. Remove credential
+and share-token fields in a safe copy before import. Penny retains the supplied copy.
+
+Save the categories for every included board when supplying category files. A
+post category points to a category on that board. A subcategory points to a
+top-level category on the same board. A post with Canny's explicit `author: null`
+keeps unknown attribution and creates no contributor. An empty API post description
+is preserved. Repeated identical records in overlapping pages are counted and the
+receipt identifies each extra occurrence. Conflicting versions of an ID refuse review.
 
 A post's `mergeHistory` supplies entries with `created` and `post.id`. Penny
 imports each as a merge into the containing post only when both complete post
 records exist. An embedded prior-post summary alone cannot supply its missing
-board, author or status. Missing posts, repeated merge sources, cycles and
-cross-privacy merges refuse. Do not also supply the same relationship in a
-sidecar. There is no inferred duplicate discovery.
+board, author or status. If the old post is absent, Penny carries the surviving
+post and reports the embedded merge as skipped, with its source ID. Incomplete
+explicit relationship sidecars, repeated merge sources, cycles and cross-privacy
+merges refuse. Supply each relationship once. Identical titles keep separate
+post IDs.
 
 **Classic CSV plus supplemental JSON:** put each board's CSV in a separate file,
 with explicit `boardId`. Supply board metadata as `boards` JSON or the manifest's
@@ -173,9 +185,11 @@ persisted jobs resume from their saved plan. Older hand-prepared comments v1
 files need conversion to the documented v2 saved format for a new preview;
 this does not rewrite existing jobs or SQL migrations.
 
-Imported people gain no email verification, consent, session or operator access.
-Requests/comments remain held. No import sends mail, queues integrations or
-publishes anything. Internal boards, historical private comments, addresses,
+Imported people are historical contributors. The Canny user response supplies
+`isAdmin` without a native Penny role, and these saved responses provide no
+verified subscription roster. A requester name or email grants no authority or
+consent. Requests and comments await moderation. The import sends zero mail,
+queues zero integrations and publishes zero records. Internal boards, historical private comments, addresses,
 tags and commercial material stay outside public projections even after explicit
 approval of a public request.
 

@@ -1,0 +1,5 @@
+{"boards": [
+  {"id":"010000000000000000000000","created":"2024-08-18T11:22:33.456Z","name":"Harbor feedback","isPrivate":false,"privateComments":false,"url":"https://feedback.example.com/admin/board/0","postCount":24},
+  {"id":"010000000000000000000001","created":"2024-08-18T11:22:33.456Z","name":"Customer support","isPrivate":false,"privateComments":true,"url":"https://feedback.example.com/admin/board/1","postCount":18},
+  {"id":"010000000000000000000002","created":"2024-08-18T11:22:33.456Z","name":"Internal operations","isPrivate":true,"privateComments":false,"url":"https://feedback.example.com/admin/board/2","postCount":18}
+]}

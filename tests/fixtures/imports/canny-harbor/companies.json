@@ -1,0 +1,10 @@
+{"hasNextPage": false, "companies": [
+  {"id":"harbor-account-1","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Pro"},"domain":"example.com","memberCount":11,"monthlySpend":650.0,"name":"Acme Freight"},
+  {"id":"harbor-account-2","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Team"},"domain":"example.com","memberCount":11,"monthlySpend":1063.25,"name":"Northstar Warehousing"},
+  {"id":"harbor-account-3","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Enterprise"},"domain":"example.com","memberCount":11,"monthlySpend":1476.5,"name":"Rivermill Logistics"},
+  {"id":"harbor-account-4","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Pro"},"domain":"example.com","memberCount":11,"monthlySpend":1889.75,"name":"Beacon Labs"},
+  {"id":"harbor-account-5","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Team"},"domain":"example.com","memberCount":10,"monthlySpend":2303.0,"name":"Tern Cargo"},
+  {"id":"harbor-account-6","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Enterprise"},"domain":"example.com","memberCount":10,"monthlySpend":2716.25,"name":"Pineworks Exchange"},
+  {"id":"harbor-account-7","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Pro"},"domain":"example.com","memberCount":10,"monthlySpend":3129.5,"name":"Ridgeway Marine"},
+  {"id":"harbor-account-8","created":"2024-08-18T11:22:33.456Z","customFields":{"Tier":"Team"},"domain":"example.com","memberCount":10,"monthlySpend":3542.75,"name":"Meridian Docks"}
+]}

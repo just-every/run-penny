@@ -3,24 +3,10 @@ import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { secondaryButtonClass } from '@/core/ui/app/classes'
 import type { FeedbackReceipt } from '../receipt'
-import type { UserVoiceReceipt } from '../uservoice-receipt'
 import { UserVoiceReceiptSection } from './uservoice-receipt'
 import { byPlainName } from '../../data/ui/record-words'
 
-export interface ImportReceipt {
-  phase: string
-  sources: { kind: string; read: number; generated: number; eligible: number; applied: number; reused: number; skipped: { reason: string; count: number }[] }[]
-  destinations: { table: string; planned: number; created: number; removed: number; retained: number }[]
-  omissions: { kind: string; field: string; count: number; reason: string }[]
-  aggregates: { field: string; category: string; total: number | null; rows: number }[]
-  unresolved: { kind: string; sourceId: string; field: string; target: string }[]
-  identities: { kind: string; treatment: string }[]
-  effects: { mail: number; notifications: number }
-  originalsRetained: boolean
-  conflicts: { kind: string; sourceId: string; reason: string }[]
-  voteImportance?:FeedbackReceipt['voteImportance']
-  uservoice?: UserVoiceReceipt
-}
+export type ImportReceipt = FeedbackReceipt
 
 const pageSize = 20
 /** Where the import stands, in plain words. */
@@ -74,6 +60,8 @@ export function ReceiptContent({ receipt, title }: { receipt: ImportReceipt; tit
       {receipt.sources.some(source => source.generated > 0) ? <p className="text-sm leading-6 text-penny-muted">Generated rows come from supplied bundle metadata, such as a board mapping or CSV author. They are counted separately from rows read from source files.</p> : null}
       {receipt.sources.some(source => source.skipped.length > 0) ? <ul className="space-y-2 text-sm leading-6 text-penny-muted">{receipt.sources.flatMap(source => source.skipped.map(item => <li key={`${source.kind}-${item.reason}`}><span className="font-medium text-penny-ink">{source.kind}: {item.count} skipped.</span> {item.reason}</li>))}</ul> : null}
     </div>
+
+    {receipt.skippedRows.length ? <div className="space-y-2"><h4 className="font-bold text-penny-ink">Skipped source records ({receipt.skippedRows.length})</h4><ReceiptPages items={receipt.skippedRows} label="skipped records" render={item => <><span className="font-medium">{item.kind} · {item.sourceId} · {item.artifact}</span><span className="text-penny-muted"> — {item.reason}</span></>}/></div> : null}
 
     {receipt.voteImportance?.length?<section className="space-y-2" aria-label="Imported vote importance"><h4 className="font-bold text-penny-ink">Imported vote importance</h4><ul className="grid gap-3 text-sm sm:grid-cols-2">{receipt.voteImportance.map(item=><li key={item.sourceValue} className="rounded-lg border border-penny-line p-3"><span className="font-semibold">{item.sourceValue}</span><p className="mt-1 text-penny-muted">{item.planned} in source · {item.created} imported · {item.removed} removed · {item.retained} retained</p></li>)}</ul></section>:null}
     {receipt.uservoice ? <UserVoiceReceiptSection history={receipt.uservoice}/> : null}

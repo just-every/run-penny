@@ -151,6 +151,7 @@
       "commands": [
         "pnpm run build",
         "node tests/browser/import-statuses.mjs",
+        "node tests/browser/canny-move-in.mjs",
         "PENNY_EVIDENCE=../evidence/operator-completeness PENNY_OPERATOR_FIELDS_ONLY=1 node tests/browser/operator-pages.mjs"
       ]
     },
