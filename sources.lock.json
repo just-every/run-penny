@@ -4554,7 +4554,7 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "5c118b40acd0536f0ffa93dfc5f0f928afae239727b4736688eb28d2579984a8",
+      "sha256": "dad3641640584be2f436af86ed7910059d4a40b03b2de3355afe4cfa1db6da2c",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -4582,11 +4582,11 @@
       "executable": false
     },
     "scripts/installer/owner-environment.mjs": {
-      "sha256": "49d0d83223665e6fd5b2e279a39d9e1ad556e755dd960b94e18ead2fe17d72a1",
+      "sha256": "9d12816c9c10d080cd545dd4b1b7778ad1ee784060a577fb7a79d1f1c5434a65",
       "executable": false
     },
     "scripts/installer/owner-settings.mjs": {
-      "sha256": "5357d03c51d5521c3e1cdf59a36749f7019874c9c18d910a44678e15533e6c97",
+      "sha256": "f1b786b7b3818b03462c24663aa84c54d816459b4710353463205bc97c0be035",
       "executable": false
     },
     "scripts/installer/placement.mjs": {
