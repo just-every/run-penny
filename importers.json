@@ -8,12 +8,12 @@
       "status": "documented format",
       "evidence": {
         "link": "https://github.com/just-every/run-penny/blob/main/docs/CANNY-MIGRATION.md",
-        "sha256": "33a1d88ea784bf1d3902801fa7e2f6f1d701e29e68cda4fb72456031d13226bd",
-        "size": 17824,
-        "sourceRepository": "urn:git:commit:d9375103cec265ea978c59bd9b81a69406cbaeae",
-        "sourceRevision": "d9375103cec265ea978c59bd9b81a69406cbaeae",
+        "sha256": "50371cb9f15ce64ac9c7f908067a0fd7dbf6d0dc57da1291f02893df1fd3bce4",
+        "size": 18893,
+        "sourceRepository": "urn:git:commit:d715801289408815dee6e518cc4816257ab987e5",
+        "sourceRevision": "d715801289408815dee6e518cc4816257ab987e5",
         "sourcePath": "docs/CANNY-MIGRATION.md",
-        "sourceSha256": "33a1d88ea784bf1d3902801fa7e2f6f1d701e29e68cda4fb72456031d13226bd",
+        "sourceSha256": "50371cb9f15ce64ac9c7f908067a0fd7dbf6d0dc57da1291f02893df1fd3bce4",
         "validation": "synthetic-only",
         "realExport": "not-supplied"
       }
