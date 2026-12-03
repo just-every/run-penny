@@ -91,13 +91,17 @@ it('[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider e
  await proveRequesterOAuth()
 })
 
-it('[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator and requester verification links; the owner-only relay refusal is its own state',async()=>{
- await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
+it('[BASE-ACCESS-001 REQ-023] unconfirmed sends invalidate operator sign-in, invitation and requester verification links; the owner-only relay refusal is its own state',async()=>{
+ const cookie=await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
  expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
  expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
  const refused=await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})
  expect(refused.status).toBe(503);expect(await refused.json()).toEqual({error:'mail_unavailable'})
  expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
+ const invite = await call('/api/operator/settings/operators',{email:'invitee@example.test'},cookie)
+ expect(invite.status).toBe(503)
+ expect(await invite.json()).toEqual({error:'mail_unavailable'})
+ expect(await env.DB.prepare("SELECT revoked_at FROM oa_tokens WHERE kind='invite'").first()).toMatchObject({revoked_at:expect.any(Number)})
  // The Run Edit Run relay mails only the owner by design: its 403 for a visitor says customer mail needs the company's own domain.
  vi.mocked(fetch).mockResolvedValue(Response.json({code:'business_mail_recipient_forbidden',error:'A Business tool’s sender mails only the Business owner’s verified address'},{status:403}))
  const relay={...env,MAIL_PROVIDER:'rer',MAIL_RELAY_URL:'https://relay.example.test/api/managed-mail/send'} as typeof env,app=createPennyApi()

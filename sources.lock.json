@@ -5278,7 +5278,7 @@
       "executable": false
     },
     "src/core/features/auth/mail-audit.ts": {
-      "sha256": "3fc802dd30a9625493787d4ba8b5fee3c96107ce04410e3ff7baadf310c0f132",
+      "sha256": "b706eabd9b0df65a039554cc24cc9919ab3053bda7de4b547c4935a86a02301b",
       "executable": false
     },
     "src/core/features/auth/mail.ts": {
@@ -5318,7 +5318,7 @@
       "executable": false
     },
     "src/core/features/auth/operator-management.ts": {
-      "sha256": "8ab9fc8ab001c2b0d2d81256b4f9bffad02440293f74fcd0ec4d1644f67165f9",
+      "sha256": "ce15f6afabfe6d63d42153d9828bb30ec2949020257c7bba9086c244187c6c9b",
       "executable": false
     },
     "src/core/features/auth/operator.ts": {
@@ -8498,7 +8498,7 @@
       "executable": false
     },
     "tests/base/auth.test.ts": {
-      "sha256": "2772da549337467d54cdda9d487ead9506512cc2b3366aa3c8b89c342b4f5d44",
+      "sha256": "1f8e259f051eb847204a9f415a0128d57435b97e971941d4ecf53aafb6a181a6",
       "executable": false
     },
     "tests/base/board-categories.test.ts": {

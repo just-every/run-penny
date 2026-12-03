@@ -51,14 +51,25 @@ export async function inviteOperator(runtime:PennyRuntime, request:Request, inpu
     let result:Awaited<ReturnType<MailSender['send']>>
     try { result=await sender.send(message) } catch { result={status:'uncertain',provider:'mail',providerMessageId:null} }
     const token=await db.prepare('SELECT operator_id AS target,issuer_id AS actor FROM oa_tokens WHERE id=?').bind(message.deliveryId).first<{target:string;actor:string}>()
-    if(token) await audit(db,token.actor,'operator.invitation_delivery',token.target,{deliveryId:message.deliveryId,outcome:result.status}).run()
-    return result
+    const failed = result.status !== 'accepted' && result.status !== 'development'
+    if(token) {
+      const receipt = audit(db,token.actor,'operator.invitation_delivery',token.target,{deliveryId:message.deliveryId,outcome:result.status})
+      // Penny delivers invitation links only by mail. Invalidate an unconfirmed
+      // link before Base offers a failed invitation to the calling owner.
+      if (failed) {
+        await db.batch([db.prepare('UPDATE oa_tokens SET revoked_at=? WHERE id=? AND consumed_at IS NULL AND revoked_at IS NULL')
+          .bind(Date.now(), message.deliveryId), receipt])
+      } else await receipt.run()
+    }
+    return failed ? { ...result, status: 'rejected' } : result
   }}
   const auth=createOperatorAuth({db:guarded,config:authConfig(runtime, operatorMailName),mailSender:brandedOperatorMail(runtime, mailSender),
     clientIp:r=>r.headers.get('CF-Connecting-IP')??(['local','test'].includes(runtime.configuration.environment)?'local':''),rolePolicy:()=>true})
   // Presentation has Base's shorter name limit; never truncate the address
   // used for identity and delivery to satisfy that independent constraint.
-  return auth.invite(request,{email:input.email,displayName:input.email.split('@')[0].slice(0,120),role:'member',returnTo:'/app'})
+  const invitation = await auth.invite(request,{email:input.email,displayName:input.email.split('@')[0].slice(0,120),role:'member',returnTo:'/app'})
+  if (invitation.delivery === 'failed') throw new NativeError('mail_unavailable',503)
+  return invitation
 }
 export async function removeOperator(runtime:PennyRuntime, session:Session, targetId:string, successorId?:string) {
   const db=runtime.database.binding

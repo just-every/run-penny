@@ -45,6 +45,11 @@ export function auditedIdentityMail(runtime: PennyRuntime, feature: Feature): Pe
       : result.status === 'rejected' || result.status === 'rate_limited' ? 'failed' : 'unknown')
     // A failed receipt write throws: callers revoke the link, and the durable
     // pre-send unknown record remains. Never report an unaudited acceptance.
+    // Penny revokes unconfirmed operator links. Keep the actual provider
+    // outcome in the audit row even when auth treats it as a refusal.
+    if (feature === 'operator_magic_link' && result.status === 'uncertain') {
+      return { ...result, status: 'rejected' }
+    }
     return result
   }}
 }
