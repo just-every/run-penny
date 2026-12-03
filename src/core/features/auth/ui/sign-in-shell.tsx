@@ -1,6 +1,6 @@
 import { HydrationUnit } from '@/base/hydration/unit'
 import { useEffect, useState } from 'react'
-import branding from '@/branding.json'
+import { useCompanyName } from '@/core/app/ui/use-company-name'
 import { Link, useLocation } from '@tanstack/react-router'
 import { normalizeEmail } from '../../../../../base/modules/operator-auth/index.mjs'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
@@ -11,6 +11,7 @@ import { PageTitle } from '@/core/ui/app/PageTitle'
 import { CoinMark } from '@/core/ui/brand/CoinMark'
 import { buttonClass, fieldClass, postJson } from '../client-mutations'
 export function SignInShell() {
+  const companyName = useCompanyName()
   const search = useLocation({ select: location => location.searchStr })
   let emailHint = ''
   try { emailHint = normalizeEmail(new URLSearchParams(search).get('login_hint')) } catch { /* Base ignores incomplete hints. */ }
@@ -24,7 +25,7 @@ export function SignInShell() {
   return <BrandRoot><main className="grid min-h-svh place-items-center overflow-x-clip px-4 py-12 sm:px-6"><div className="relative w-full max-w-lg"><HydrationUnit><SignInArtWide /></HydrationUnit><HydrationUnit><SignInArtTop /></HydrationUnit><HydrationUnit><section className={`${paperCardClass} relative z-10 w-full p-7 text-center sm:p-10 [&_.pl-stroke]:mx-auto`}>
     <div className="mb-6 flex justify-center"><CoinMark className="[--coin-slot:3rem]" /></div>
     <p className={eyebrowClass}>Operator access</p>
-    <PageTitle size="card" className="mt-3">Sign in to {branding.name}</PageTitle>
+    <PageTitle size="card" className="mt-3 wrap-anywhere">Sign in to {companyName}</PageTitle>
     {session === 'checking' ? <p role="status" className="mt-5 text-base">Checking your session…</p> : session === 'valid' ? <><p className="mt-4 text-lg leading-normal text-penny-muted">You are already signed in.</p><Link to="/app" className={buttonClass + ' mt-6 w-full'}>Continue to workspace</Link></> : session === 'error' ? <p role="alert" className="mt-5 text-base leading-normal">Your session could not be checked. Reload this page to try again.</p> : requested ? <>
       <p role="status" className="mt-4 text-lg leading-normal text-penny-muted">If your address is allowed, check your email for a sign-in link.</p>
       <p className="mt-4 text-base text-penny-muted">The link is single-use and expires in 15 minutes.</p><button className={`mt-4 min-h-11 text-base ${textLinkClass}`} onClick={() => { setRequested(false); setMessage('') }}>Use another email</button>

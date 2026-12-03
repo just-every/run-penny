@@ -5,10 +5,10 @@ import { Link } from '@tanstack/react-router'
 import { postJson, requesterStorageKey } from '@/core/features/auth/client-mutations'
 import { buttonClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 import { PageTitle } from '@/core/ui/app/PageTitle'
-import { PublicPortalLayout, type PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
+import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicCard } from '@/core/features/portal/ui/public-primitives'
 
-export function VerifyRequester({ content }: { readonly content: PublicPortalContent }) {
+export function VerifyRequester() {
   const hydrated = useHydrated()
   const [message, setMessage] = useState(''), [verified, setVerified] = useState(false), [busy, setBusy] = useState(false), [back, setBack] = useState<string | null>(null)
   const started=useRef(false)
@@ -45,7 +45,7 @@ export function VerifyRequester({ content }: { readonly content: PublicPortalCon
     }
   }
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <div className="mx-auto max-w-2xl py-2 sm:py-6">
         <PageTitle id="verify-heading" eyebrow="Feedback">Verify your email</PageTitle>
         <PublicCard className="mt-8 p-5 sm:p-7">

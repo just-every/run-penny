@@ -6,7 +6,7 @@ import test from 'node:test'
 import { chromium } from '@playwright/test'
 import { evidenceDirectory } from './acceptance-audit.mjs'
 import { freshLocalRuntime } from './fresh-local-runtime.mjs'
-import { signIn } from './local-signin.mjs'
+import { firstRunCompanyName, signIn } from './local-signin.mjs'
 
 // rer dev runs React's development build, the only one that reports render
 // loops; both flows run there, signed in as the owner, through the pages.
@@ -23,6 +23,15 @@ test.before(async () => {
   await signIn(page, runtime, async () => {})
 })
 test.after(async () => { await runtime?.saveDiagnostics(); await browser?.close(); await runtime?.close() })
+
+test('local sign-in shows the configured company with the Dev label', async () => {
+  const chooser = await page.context().newPage()
+  try {
+    await chooser.goto(runtime.origin + '/signin')
+    await chooser.getByRole('heading', { name: `Sign in to ${firstRunCompanyName}`, exact: true }).waitFor()
+    assert.equal(await chooser.title(), `Sign in to ${firstRunCompanyName} Dev`)
+  } finally { await chooser.close() }
+})
 
 const post = (path, body) => page.evaluate(async ([path, body]) => (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).status, [path, body])
 

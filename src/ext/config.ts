@@ -3,11 +3,10 @@ import branding from '../branding.json'
 /**
  * BUYER-OWNED CONFIGURATION
  *
- * Replace these values to make the public portal your own. Example: set
- * `ownerName` to "Northstar" and `portalDescription` to a concise explanation of
- * what Northstar's customers can do here. `showPoweredByCredit` switches the
- * "Powered by" credit in both the portal footer and the product landing at `/`
- * (whose own copy lives in src/core/features/landing/copy.ts).
+ * These defaults apply before the owner configures the installation. Setup saves
+ * the company name and a linked Base display name takes precedence when set.
+ * `showPoweredByCredit` controls the software credit in the portal and product
+ * site footers.
  */
 export const publicLandingConfig = {
   ownerName: branding.name,

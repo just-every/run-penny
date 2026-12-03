@@ -12,4 +12,4 @@ export function devBindings(original: DevBindings): DevBindings {
   const local = env.PENNY_ENVIRONMENT === 'local' && Boolean(env.APP_ORIGIN?.startsWith('http:'))
   return { ...env, AUTH_ORIGIN: env.APP_ORIGIN, AUTH_LOCAL: local ? 'true' : 'false' }
 }
-export const devAuthConfig = (env: DevBindings) => authConfig(createPennyRuntime(env))
+export const devAuthConfig = (env: DevBindings, name?: string) => authConfig(createPennyRuntime(env), name)

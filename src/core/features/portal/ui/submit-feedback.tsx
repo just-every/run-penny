@@ -7,13 +7,12 @@ import { Link } from '@tanstack/react-router'
 import type { PublicBoard } from '@/core/shared/api/public'
 import { postJson, requesterStorageKey, requesterHeaders } from '@/core/features/auth/client-mutations'
 import { buttonClass, fieldClass, fieldLabelClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
-import type { PublicPortalContent } from './public-portal-layout'
 import { PublicPortalLayout } from './public-portal-layout'
 import { PublicCard } from './public-primitives'
 import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from './public-resource'
 const h2Class='text-xl font-bold tracking-[-0.02em] text-penny-ink'
-export function SubmitFeedbackPage({content}:{readonly content:PublicPortalContent}){
+export function SubmitFeedbackPage(){
   const [capabilities]=usePublicResource<{transport:string;testCustomers?:boolean}>('/api/auth/capabilities')
   const ready=capabilities.kind==='ready'&&capabilities.data.transport!=='unavailable'
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
@@ -25,7 +24,7 @@ export function SubmitFeedbackPage({content}:{readonly content:PublicPortalConte
   const [key,setKey]=useState(()=>crypto.randomUUID())
   useEffect(()=>{const token=localStorage.getItem(requesterStorageKey);if(token)void fetch('/api/public/identity/session',{headers:{Authorization:`Bearer ${token}`}}).then(async response=>{if(response.ok)setIdentity({token,...await response.json() as {displayName:string}});else localStorage.removeItem(requesterStorageKey)}).catch(()=>setMessage('Could not validate your session. Please retry.'))},[])
   useEffect(()=>{const changed=()=>{const name=hostRequesterName();setIdentity(name?{token:'',displayName:name}:null)};changed();window.addEventListener('penny-requester-changed',changed);return ()=>window.removeEventListener('penny-requester-changed',changed)},[])
-  return <PublicPortalLayout content={content}><div className="mx-auto max-w-2xl py-2 sm:py-6">
+  return <PublicPortalLayout><div className="mx-auto max-w-2xl py-2 sm:py-6">
     <PageTitle id="submit-heading" eyebrow="Feedback">Submit feedback</PageTitle>
     {!ready?<p role="status" className="mt-5 text-sm text-penny-ink">{identity?'Email delivery is not configured. You can submit feedback with your verified session.':'Email verification is temporarily unavailable. You can browse published feedback; new visitors need verification before submitting.'}</p>:null}
     <PublicCard className="mt-8 p-5 sm:p-7">

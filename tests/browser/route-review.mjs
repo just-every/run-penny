@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { finishFirstRun } from './local-signin.mjs'
+import { finishFirstRun, firstRunCompanyName } from './local-signin.mjs'
 
 const evidenceRoot = resolve(process.env.PENNY_EVIDENCE_ROOT ?? join(process.env.PENNY_WORK_ROOT ?? '..', 'evidence'))
 const runId = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-')
@@ -36,6 +36,7 @@ const pageErrors = []
 const consoleErrors = [], externalRequests = [], expectedDiagnostics = []
 const expectedFailures = new Map(), observedFailures = new Set()
 let reviewState = 'populated'
+let installationName = 'Penny'
 function expectFailure(path,status) { expectedFailures.set(new URL(path,origin).href,status) }
 function watch(page) {
  page.on('pageerror', error => pageErrors.push({route:new URL(page.url()).pathname,message:error.message}))
@@ -381,7 +382,7 @@ async function checkEmptyRoutes() {
 
 async function authenticateOperator(page, context, width) {
   const email = 'owner@penny.invalid'
-  await visit(page, width, { route: 'operator-signin', path: '/signin', auth: 'anonymous', contains: 'Sign in to Penny' })
+  await visit(page, width, { route: 'operator-signin', path: '/signin', auth: 'anonymous', contains: `Sign in to ${installationName}` })
   await page.getByLabel('Operator email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Send sign-in link', exact: true }).click()
   await page.getByText('If your address is allowed, check your email for a sign-in link.', { exact: true }).waitFor()
@@ -392,7 +393,7 @@ async function authenticateOperator(page, context, width) {
   await visit(page, width, { route: 'base-confirm-signin', path: confirmationLink, finalPath: '/auth/confirm', auth: 'sign-in-link', contains: 'Confirm sign-in' })
   await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await page.waitForURL((url) => ['/setup', '/app', '/app/'].includes(url.pathname))
-  await finishFirstRun(page, async () => {})
+  if (await finishFirstRun(page, async () => {})) installationName = firstRunCompanyName
   await page.waitForURL((url) => url.pathname === '/app' || url.pathname === '/app/')
   assert.match(await page.locator('body').innerText(), /Make the next roadmap call defensible\./)
   await capture(page, 'operator-confirmed', page.url(), 200, 'operator-session', width)
@@ -434,7 +435,7 @@ try {
 
     await visit(anonymousPage, width, { route: 'requester-activity-anonymous', path: '/portal/feedback/activity', auth: 'anonymous', contains: 'Verify your email to see your feedback.' })
 
-    await visit(operatorPage, width, { route: 'operator-protected-redirect', path: '/app/moderation', finalPath: '/signin', auth: 'anonymous', contains: 'Sign in to Penny' })
+    await visit(operatorPage, width, { route: 'operator-protected-redirect', path: '/app/moderation', finalPath: '/signin', auth: 'anonymous', contains: `Sign in to ${installationName}` })
     const cookie = await authenticateOperator(operatorPage, operatorContext, width)
     await visit(operatorPage, width, { route: 'operator-signin-existing-session', path: '/signin', auth: 'operator-session', contains: 'You are already signed in.' })
 

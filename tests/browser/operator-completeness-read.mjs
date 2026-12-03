@@ -1,3 +1,4 @@
+import {firstRunCompanyName} from './local-signin.mjs'
 import assert from 'node:assert/strict'
 import {generatedOperatorTransport,generatedHeaders} from './operator-completeness-transport.mjs'
 import { entities,marker,proofId } from './operator-completeness-data.mjs'
@@ -11,7 +12,7 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
   hierarchy.push({id:(await response.json()).id,entity:kind==='product'?'products':kind==='component'?'components':'features',name})
  }
  await page.goto(origin+'/app/search')
- await page.getByLabel('Search Penny',{exact:true}).fill('privateproof')
+ await page.getByLabel(`Search ${firstRunCompanyName}`,{exact:true}).fill('privateproof')
  const started=performance.now()
  await page.getByRole('button',{name:'Search',exact:true}).click()
  await page.getByRole('link',{name:marker('accountname'),exact:true}).waitFor()
@@ -36,7 +37,7 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
     assert.equal(peerResult.status(),200,'[OPS-004] active peer keeps native hierarchy search admission')
     assert.deepEqual((await peerResult.json()).items,global.items)
     assert.equal((await api(peer,global.items[0].href)).status(),200,'[OPS-004] peer can open each returned hierarchy record')
-    await page.getByLabel('Search Penny',{exact:true}).fill(q)
+    await page.getByLabel(`Search ${firstRunCompanyName}`,{exact:true}).fill(q)
     await page.getByRole('button',{name:'Search',exact:true}).click()
     await page.waitForURL(url=>url.searchParams.get('q')===q)
     await page.getByRole('link',{name:record.name,exact:true}).waitFor()
@@ -110,7 +111,7 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
    assert.doesNotMatch(await response.text(),/privateproof|customproof/,'[OPS-004 DATA-004] public documents/API contain no private fixture fields')
   }
  }finally{await anonymous.close()}
- await page.getByLabel('Search Penny',{exact:true}).fill('missing-proof-no-match')
+ await page.getByLabel(`Search ${firstRunCompanyName}`,{exact:true}).fill('missing-proof-no-match')
  await page.getByRole('button',{name:'Search',exact:true}).click()
  await page.getByText('No records match this search.',{exact:true}).waitFor()
  await capture('OPS-004-empty-search',page)

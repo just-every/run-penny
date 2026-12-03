@@ -1,14 +1,25 @@
-import {loadEditorAdmission} from '@/core/features/editor/admission'
 import { createRootRoute } from '@tanstack/react-router'
-import { publicLandingConfig } from '@/core/app/extension-config'
+import { loadRootData } from '@/core/app/loaders'
 import { PennyNotFound } from '@/core/app/root-layout'
 import { PennyRootLayout } from '@/core/app/root-layout'
 import { coinFaviconLinks } from '@/core/ui/brand/coin'
 import { fontLinks } from '@/core/ui/brand/font-head'
+import branding from '@/branding.json'
 
 export const Route = createRootRoute({
-  loader: () => loadEditorAdmission(),
+  // Docs and installation pages share a root match but use different branding.
+  preload: false,
+  shouldReload: true,
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: async ({ location }) => {
+      const { pathname } = location
+      const docs = pathname === '/docs' || pathname.startsWith('/docs/')
+      const data = await loadRootData({ data: !docs })
+      return { ...data, companyName: data.companyName ?? branding.name }
+    },
+  },
   component: PennyRootLayout,
-  head: () => ({ links: [...fontLinks, ...coinFaviconLinks], meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: publicLandingConfig.ownerName }] }),
+  head: ({ loaderData }) => ({ links: [...fontLinks, ...coinFaviconLinks], meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: loaderData?.companyName }] }),
   notFoundComponent: PennyNotFound,
 })

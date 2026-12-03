@@ -3,7 +3,6 @@ import { HydrationUnit } from '@/base/hydration/unit'
 import { useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { PublicRoadmapItem } from '@/core/shared/api/public'
-import type { PublicPortalContent } from '@/core/features/portal/ui/public-portal-layout'
 import { PublicPortalLayout } from '@/core/features/portal/ui/public-portal-layout'
 import { PortalIcon, PublicCard, PublicEmpty, PublicStatus, ResourceFailure, ResourceLoading } from '@/core/features/portal/ui/public-primitives'
 import { PageTitle } from '@/core/ui/app/PageTitle'
@@ -11,7 +10,7 @@ import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 import { dataLabelClass, ledeClass, textLinkClass } from '@/core/features/portal/ui/portal-classes'
 import type { PublicRoadmapSettings } from '../status-roadmap-settings'
 
-export function PublicRoadmapPage({ content }: { readonly content: PublicPortalContent }) {
+export function PublicRoadmapPage() {
   const [roadmap, retry] = usePublicResource<readonly PublicRoadmapItem[]>('/api/public/roadmap')
   const [settings, retrySettings] = usePublicResource<PublicRoadmapSettings>('/api/public/roadmap/settings')
   useEffect(() => {
@@ -26,7 +25,7 @@ export function PublicRoadmapPage({ content }: { readonly content: PublicPortalC
   }, [settings, retrySettings])
 
   return (
-    <PublicPortalLayout content={content}>
+    <PublicPortalLayout>
       <HydrationUnit><section aria-labelledby="roadmap-heading">
         <header className="min-w-0"><PageTitle id="roadmap-heading" eyebrow="Roadmap">What we're working toward</PageTitle><p className={ledeClass}>{settings.kind === 'ready' && settings.data.source === 'request_statuses' ? 'Follow the progress of published feedback. Any ETA shown is a month or quarter.' : 'Only approved customer-safe roadmap items are shown here. Any ETA shown is an approved month or quarter.'}</p></header>
         <div className="mt-8">

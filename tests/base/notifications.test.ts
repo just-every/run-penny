@@ -182,7 +182,11 @@ it('[NOTIFY-005 REL-006] bounded exponential known failures, ambiguous outcomes 
 it('[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tampering and retains votes, follows and access',async()=>{
  const g=await setup();await g.follow();await call(`/api/public/requests/${g.slug}/vote`,{},g.person)
  const link=await unsubscribeUrl(runtime(),g,g.requestId),all=await unsubscribeUrl(runtime(),g,'all')
- expect((await call(new URL(link).pathname+new URL(link).search)).status).toBe(200)
+ const preferences=await call(new URL(link).pathname+new URL(link).search)
+ expect(preferences.status).toBe(200)
+ const html=await preferences.text()
+ expect(html.match(/<title>([^<]*)<\/title>/)?.[1]).toContain('Test business')
+ expect(html.match(/<main>(.*)<\/main>/s)?.[1]).toContain('Test business')
  expect(await env.DB.prepare('SELECT * FROM request_notification_mutes').first()).toBeNull()
  const post=async(url:string)=>exports.default.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'}))
  expect((await post(link)).status).toBe(200);expect((await post(link)).status).toBe(200)
@@ -198,6 +202,15 @@ it('[NOTIFY-002 REQ-025] signed no-login request/global unsubscribe resists tamp
  expect((await env.DB.prepare('SELECT count(*) n FROM request_follows').first<{n:number}>())!.n).toBe(1)
  await env.DB.prepare("UPDATE requester_addresses SET email='changed@example.test' WHERE id=?").bind(g.addressId).run()
  expect((await post(all)).status).toBe(400)
+})
+
+it('[NOTIFY-002] a signed one-click unsubscribe takes effect when Business branding is unavailable',async()=>{
+ const g=await setup();await g.follow()
+ const url=await unsubscribeUrl(runtime(),g,g.requestId)
+ const api=createPennyApi({runtimeConfiguration:source})
+ const response=await api.fetch(new Request(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'}),{...env,RER_OWNER_CLAIM_ISSUER:'https://business.example'})
+ expect(response.status).toBe(200)
+ expect(await env.DB.prepare('SELECT requester_id FROM request_notification_mutes WHERE request_id=?').bind(g.requestId).first('requester_id')).toBe(g.requesterId)
 })
 it('[NOTIFY-002] Base providers send through public identity and Queue paths with durable relay failures',async()=>{
  const config=(provider:string,values:Partial<AppBindings>)=>loadRuntimeConfiguration(source,{...env,PENNY_ENVIRONMENT:'production',MAIL_PROVIDER:provider,MAIL_API_KEY:undefined,...values})
