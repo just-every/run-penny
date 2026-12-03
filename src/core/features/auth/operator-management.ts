@@ -68,7 +68,7 @@ export async function inviteOperator(runtime:PennyRuntime, request:Request, inpu
   // Presentation has Base's shorter name limit; never truncate the address
   // used for identity and delivery to satisfy that independent constraint.
   const invitation = await auth.invite(request,{email:input.email,displayName:input.email.split('@')[0].slice(0,120),role:'member',returnTo:'/app'})
-  if (invitation.delivery === 'failed') throw new NativeError('mail_unavailable',503)
+  if ('inviteUrl' in invitation) throw new NativeError('mail_unavailable',503)
   return invitation
 }
 export async function removeOperator(runtime:PennyRuntime, session:Session, targetId:string, successorId?:string) {

@@ -5318,7 +5318,7 @@
       "executable": false
     },
     "src/core/features/auth/operator-management.ts": {
-      "sha256": "ce15f6afabfe6d63d42153d9828bb30ec2949020257c7bba9086c244187c6c9b",
+      "sha256": "fcbd5a1b5f3f193b06b61fb4c804249edf77f776b238ee96c7a88118a2772c8e",
       "executable": false
     },
     "src/core/features/auth/operator.ts": {
