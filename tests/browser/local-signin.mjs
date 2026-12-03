@@ -12,12 +12,11 @@ export async function finishFirstRun(page, audit) {
   await page.waitForURL(url => ['/app', '/app/', '/app/overview'].includes(url.pathname))
   await page.waitForLoadState('networkidle')
   // The shared browser journeys use a named workspace and subscriber delivery.
-  const origin = new URL(page.url()).origin
-  const saved = await page.request.put(origin+'/api/operator/settings/business', {
-    headers:{Origin:origin},
-    data:{companyName:firstRunCompanyName,postalAddress:'14 Example Street, Brisbane QLD 4000, Australia'},
-  })
-  assert.equal(saved.status(),200)
+  // The page's own fetch carries its session, same-origin Origin and the runtime's certificate trust.
+  const saved = await page.evaluate(async data => (await fetch('/api/operator/settings/business', {
+    method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
+  })).status, {companyName:firstRunCompanyName,postalAddress:'14 Example Street, Brisbane QLD 4000, Australia'})
+  assert.equal(saved,200)
   await page.reload({waitUntil:'networkidle'})
   return true
 }

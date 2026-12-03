@@ -2,8 +2,6 @@ import manifest from '../../../seed.json'
 
 const publicPaths = manifest.deploy.publicPaths as readonly string[]
 
-export const ownerMailProofPath = '/auth/rer-mail-proof'
-
 // A trailing slash means the rule is a prefix covering everything under it
 // (the schema's own convention). The root path "/" is the one path that
 // ends in "/" without being a meaningful prefix — every pathname starts

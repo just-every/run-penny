@@ -4962,11 +4962,11 @@
       "executable": false
     },
     "src/core/app/public-paths.ts": {
-      "sha256": "ffcfecb57525c1c558c43c7d7ec2970317c58f4aa2b0f57688c288e7ab324df1",
+      "sha256": "dac7017709f44d01d3b021e25a2821c53f5372cbdf0028bc3460465284418a1f",
       "executable": false
     },
     "src/core/app/public-rate.ts": {
-      "sha256": "5b14ee4bc3248acc2d720c60cb1281f8b63a27f8d09133a75d7c458584f37813",
+      "sha256": "8fef64e46387dc5b936b48a6a101fc1c60d2fbdf04b32366e1743472cdfacf93",
       "executable": false
     },
     "src/core/app/request-context.server.ts": {
@@ -5326,7 +5326,7 @@
       "executable": false
     },
     "src/core/features/auth/operator.ts": {
-      "sha256": "30750c8e9f6dc36e6ca1583d243c4ede4a6ac7ab47f7e20dfab1e5410b21a71b",
+      "sha256": "a9ef990e29bdca60f1979d9a0ff949a54f2b88acdd7f76e4f91ed5ac04980c9e",
       "executable": false
     },
     "src/core/features/auth/owner-claim.ts": {
@@ -9102,7 +9102,7 @@
       "executable": false
     },
     "tests/browser/local-signin.mjs": {
-      "sha256": "51d07a51266e25913480fb6508ba7b4e066801afaa6e50392ad7f81d693d114e",
+      "sha256": "713aa4ea89252f1e7fe6933ceda49c06db112fde2d544ca05af6efa7cd03aa27",
       "executable": false
     },
     "tests/browser/loopjourney-release.mjs": {

@@ -1,5 +1,6 @@
 import manifest from '../../../seed.json'
-import {isDeclaredSessionlessPath,isPublicAssetPath,ownerMailProofPath} from './public-paths'
+import {isDeclaredSessionlessPath,isPublicAssetPath} from './public-paths'
+import {ownerMailProofPath} from './mail-proof-path'
 import type {AppBindings} from '@/core/shared/bindings'
 import {digest} from '@/core/features/auth/native-tokens'
 
