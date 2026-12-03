@@ -1,0 +1,11 @@
+{
+  "version": "0.2.4",
+  "previousVersion": "0.2.3",
+  "date": "2026-12-03",
+  "publicReleaseNotes": "Penny 0.2.4 pins rer 0.2.184. Requesters can verify their email and submit feedback on a company's own domain: verification links are sent through Cloudflare's keyless EMAIL Worker binding that mail.domain provides, with no mail API key. Penny now shows the company name saved during setup across the portal, workspace, sign-in, email preferences and browser titles.\n\nThis Penny upgrade adds no database migrations.",
+  "contractChanges": {},
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Update the checkout from v0.2.3 and run rer install. Deploy hosted copies with the existing environment and deployment records. To mail requesters through the company's own domain, put the mail.domain answer's send_email binding and its MAIL_PROVIDER and MAIL_FROM settings in deploy.json and deploy; a copy that held MAIL_FROM as a secret has it replaced by the setting in the same upload. There are no new migrations."
+}

@@ -155,6 +155,13 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.5 — 2026-12-03
+
+- Pin rer 0.2.186 for install, build, deployment and local commands.
+- Accept `rer deploy --answers`: Penny's deploy hook takes the company's setup answers (`OPERATOR_EMAIL`, `APP_ORIGIN`, `WORKSPACE_TIMEZONE`, `IDENTITY_PROVIDER`) and builds with the company files rer stages from them. An answer that conflicts with the same setting in the environment or `--env-file` is refused before any change.
+- Keep one `AUTH_SECRET` and `INSTALLATION_KEY`, in rer's custody (`.rer/deploy/<environment>.secrets.env`). The deploy hook no longer mints or keeps its own copies, so `rer signin --as operator`, which signs its member link with rer's secret, is accepted by the deployed Worker; plain `rer signin` is unchanged. A copy first deployed by 0.2.4 or earlier, whose Worker holds the hook's values, hands those values to rer on its next deploy and stops keeping them in `production-secrets.json`: the Worker keeps the same secrets, so signed-in sessions and emailed links keep working. `SETUP_TOKEN` is rer's one-time token for each deploy and is no longer kept.
+- A visitor whose sign-in email the Run Edit Run relay refuses because it mails only the owner (`business_mail_recipient_forbidden`) gets `customer_mail_unavailable` and is told that this board cannot send sign-in emails to customers yet, without a retry prompt. `/health` and the owner's Overview report `customerMail` (`needs_company_mail_domain` on the relay), and Overview states that customer sign-in mail needs the company's own mail domain, as a fact outside Needs you.
+
 ## 0.2.4 — 2026-12-03
 
 - Pin rer 0.2.184 for install, build, deployment and local commands.

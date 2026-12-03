@@ -1,11 +1,11 @@
 {
-  "version": "0.2.4",
-  "previousVersion": "0.2.3",
+  "version": "0.2.5",
+  "previousVersion": "0.2.4",
   "date": "2026-12-03",
-  "publicReleaseNotes": "Penny 0.2.4 pins rer 0.2.184. Requesters can verify their email and submit feedback on a company's own domain: verification links are sent through Cloudflare's keyless EMAIL Worker binding that mail.domain provides, with no mail API key. Penny now shows the company name saved during setup across the portal, workspace, sign-in, email preferences and browser titles.\n\nThis Penny upgrade adds no database migrations.",
+  "publicReleaseNotes": "Penny 0.2.5 pins rer 0.2.186. `rer deploy --answers` now works with Penny's deploy: the company's setup answers (owner email, address and time zone) reach the deployment. Penny's sign-in secret now has one home, rer's own record, so `rer signin --as operator` signs a teammate in on a deployed copy. A copy first deployed by 0.2.4 or earlier hands its existing secrets to rer on its next deploy and keeps its signed-in sessions.\n\nOn a copy that sends mail through the Run Edit Run relay, which mails only the owner, a visitor who asks for a sign-in email is told plainly that this board cannot send sign-in emails to customers yet, and the owner's Overview and /health say that customer mail needs the company's own mail domain.\n\nThis Penny upgrade adds no database migrations.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update the checkout from v0.2.3 and run rer install. Deploy hosted copies with the existing environment and deployment records. To mail requesters through the company's own domain, put the mail.domain answer's send_email binding and its MAIL_PROVIDER and MAIL_FROM settings in deploy.json and deploy; a copy that held MAIL_FROM as a secret has it replaced by the setting in the same upload. There are no new migrations."
+  "agentUpdateInstructions": "Update the checkout from v0.2.4 and run rer install. Deploy hosted copies from the checkout that holds their .rer/deploy records: the first deploy on 0.2.5 moves AUTH_SECRET and INSTALLATION_KEY from .rer/deploy/production-secrets.json into rer's .rer/deploy/production.secrets.env (the same values, so sessions and emailed links keep working), then signs in with rer signin or rer signin --as operator. There are no new migrations or required configuration changes."
 }
