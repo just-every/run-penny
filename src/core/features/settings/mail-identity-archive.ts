@@ -16,7 +16,10 @@ export function validateMailIdentityArchive(data:Record<string,Row[]>){
   if(!installationIdentityInput.safeParse(business).success||!mailIdentityInput.pick({senderName:true,replyTo:true}).safeParse({senderName:row.sender_name,replyTo:row.reply_to}).success)fail()
   if(row.from_address!==null&&!mailIdentityInput.safeParse({...business,senderName:row.sender_name,fromAddress:row.from_address,replyTo:row.reply_to}).success)fail()
  }
- if(!(data.penny_mail_identity??[]).length&&((data.boards??[]).some(row=>row.vote_subscriptions===1)||(data.requester_update_permissions??[]).some(row=>row.grant_origin!=='explicit'&&row.revoked_at===null)))fail()
+ const hasPostalAddress=(data.penny_mail_identity??[]).some(row=>String(row.postal_address).trim()!=='')
+ const hasAutomaticSubscriptions=(data.boards??[]).some(row=>row.vote_subscriptions===1)
+  ||(data.requester_update_permissions??[]).some(row=>row.grant_origin!=='explicit'&&row.revoked_at===null)
+ if(!hasPostalAddress&&hasAutomaticSubscriptions)fail()
  for(const row of data.requester_update_permissions??[]){
   if(!['explicit','vote_subscription','author_subscription'].includes(String(row.grant_origin)))fail()
   if(row.grant_origin==='explicit')continue

@@ -38,6 +38,14 @@ it('[DATA-001 BASE-ACCESS-002 NOTIFY-001] round-trips exact notification custody
  expect(JSON.stringify(snapshot)).not.toContain(graph.person.Authorization.slice(7))
  const destination = await freshDestination()
  expect(destination.authority[0].id).not.toBe(sourceAuthority)
+ const incomplete = structuredClone(snapshot.archive)
+ incomplete.tables.penny_mail_identity[0].postal_address = ''
+ incomplete.tables.boards[0].vote_subscriptions = 1
+ const { sha256: ignored, ...unsigned } = incomplete; void ignored
+ incomplete.sha256 = await digest(canonical(unsigned))
+ const rejected = await call('/api/operator/data/import', { archive: incomplete, journal: snapshot.journal }, destination.operator)
+ expect(rejected.status).toBe(400)
+ expect(await rejected.json()).toMatchObject({ error: 'invalid_mail_identity_archive' })
  const imported = await call('/api/operator/data/import', snapshot, destination.operator)
  expect(imported.status, await imported.clone().text()).toBe(200)
  expect((await env.DB.prepare('SELECT * FROM oa_operators').all()).results).toEqual(destination.authority)

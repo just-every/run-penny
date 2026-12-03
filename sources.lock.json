@@ -7770,7 +7770,7 @@
       "executable": false
     },
     "src/core/features/settings/mail-identity-archive.ts": {
-      "sha256": "733818d9d5da589a1c031c6d82da90d06f55d2cf649ef781c7aeacd717db9794",
+      "sha256": "e54ab2f60b71b84c0b7da13c415313cea9c48c35b04efce958dd2bb8e7eb2415",
       "executable": false
     },
     "src/core/features/settings/mail-identity-routes.ts": {
@@ -8702,7 +8702,7 @@
       "executable": false
     },
     "tests/base/notification-custody.test.ts": {
-      "sha256": "bacfcc983060db428cbf7a2fd65d21b9d68b4166742c09287cdae3302846cb2a",
+      "sha256": "23dc14bb99526901bf2dff54ff5abf39e8591a48b8dc973ce1483dc2657a4929",
       "executable": false
     },
     "tests/base/notification-regression-fixture.ts": {
