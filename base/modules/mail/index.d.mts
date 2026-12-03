@@ -95,6 +95,9 @@ export interface MailSender {
 }
 
 export function createMailSender(config: MailConfig, dependencies?: MailDependencies): MailSender;
+/** Sends ordinary test mail to the trusted recipient supplied by the caller. */
+export function sendSenderTest(sender: Pick<MailSender, 'send'>, recipient: string,
+  message: Pick<MailMessage, 'deliveryId' | 'from' | 'replyTo' | 'subject' | 'messageKey'> & { text: string }): Promise<MailSendResult>;
 /** Sends only to ownerEmail, through the relay. */
 export function createOwnerRelaySender(settings: { ownerEmail: string; relayUrl: string; apiKey: string }, dependencies?: MailDependencies): Pick<MailSender, 'send'>;
 

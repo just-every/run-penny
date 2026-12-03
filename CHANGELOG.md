@@ -155,6 +155,10 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.7 — 2026-12-03
+
+- Penny sends owner-only sender tests through Cloudflare Email or the managed RER relay and reports whether the provider accepted them.
+
 ## 0.2.6 — 2026-12-03
 
 - Set-up takes the business postal address: `rer-setup.json` asks for `MAIL_PHYSICAL_ADDRESS` (optional, prefilled from the company's address) and the deploy hook stores it with the owner's settings, so first-run setup finishes in one click with the deployed company name and the supplied address. Subscriber email waits for a postal address while sign-in and operator email remain available; Settings, Overview and `/health` (`subscriberMailWaitsForPostalAddress`) report when subscriber mail is waiting. Addressless restores keep automatic subscriptions off.

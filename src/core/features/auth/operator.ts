@@ -3,7 +3,7 @@ import { operatorMailName, brandedOperatorMail } from './operator-mail'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
-import { authMail } from './mail'
+import { authMail, providerMail } from './mail'
 import { auditedIdentityMail } from './mail-audit'
 import { createUlid } from '@/core/shared/ulid'
 import { NativeError } from './native-tokens'
@@ -36,6 +36,7 @@ export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
   const c = runtime.configuration
   return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime, operatorMailName),
   mailProofDeployment: runtime.bindings,
+  mailProofSender: c.mailProvider==='rer' ? providerMail(runtime) : authMail(runtime),
   mailSender: brandedOperatorMail(runtime, auditedIdentityMail(runtime,'operator_magic_link')), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
   // Penny operators are equals. Base still preserves the last active owner.
   rolePolicy: () => true })

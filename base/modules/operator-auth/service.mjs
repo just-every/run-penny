@@ -82,7 +82,7 @@ export function createOperatorAuth(options) {
   const external = legacyAdmission({ admission, config });
   return Object.freeze({
     ...admin,
-    ownerMailProof: ownerMailProof({ config, store, clock, mailSender, deployment: options.mailProofDeployment }),
+    ownerMailProof: ownerMailProof({ config, store, clock, mailSender: options.mailProofSender ?? mailSender, deployment: options.mailProofDeployment }),
     delegatedAdministration: input => delegatedAdministration(adminContext, input),
     businessTeam: businessTeam(adminContext),
     ...businessSettingsControls({ businessSettings: options.businessSettings, config, accounts, authenticate, requireFreshProof, store, clock }),

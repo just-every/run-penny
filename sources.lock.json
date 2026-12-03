@@ -686,7 +686,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "0852bf987f4319dfea635ef34f11aaca2c1c878603321ed088418cc61a27b97b",
+      "sha256": "8196bfb7b64116953caca53c9a86c5cc5e459acf5262e5f220797ad880afda1d",
       "executable": false
     },
     "base/foundation/runtime/icon-head.ts": {
@@ -2658,11 +2658,11 @@
       "executable": false
     },
     "base/modules/mail/index.d.mts": {
-      "sha256": "a102fa0f7527f740af9f1679711855917603c79a78fd188917e89e5da791f0bf",
+      "sha256": "6d960a678df82b5c814cb96c0433ab7cae2f9483749bb178a6f4a8226d1ed053",
       "executable": false
     },
     "base/modules/mail/index.mjs": {
-      "sha256": "1828d6ddff3456c49114498b722ae884da1736f6181858c1607568bf8b659bd0",
+      "sha256": "d6566789f19df114a8d42b3d82ac5f145bc1e8eb3ad8dbaea442e5f024bc2dd6",
       "executable": false
     },
     "base/modules/mail/LICENSE": {
@@ -2903,6 +2903,10 @@
     },
     "base/modules/mail/src/inbound/sendgrid.mjs": {
       "sha256": "b599533e99e7912adfd10fc7343ba59e9387d783a623af0c6ac0843314265118",
+      "executable": false
+    },
+    "base/modules/mail/src/sender-test.mjs": {
+      "sha256": "8a9b2e8509a39731ba4b4057be4ca4aed7b18ec3380f1af1c351bb3946613d85",
       "executable": false
     },
     "base/modules/mail/src/sender.mjs": {
@@ -3282,7 +3286,7 @@
       "executable": false
     },
     "base/modules/operator-auth/index.d.mts": {
-      "sha256": "eb2ec79e840fadf30a0bffecca8af2ef331f838529009c32154a478873de9922",
+      "sha256": "c0753e39713039e1e72b14fe905b78e2cffec08f1ffccf32d338f79c1c562cee",
       "executable": false
     },
     "base/modules/operator-auth/index.mjs": {
@@ -3302,7 +3306,7 @@
       "executable": false
     },
     "base/modules/operator-auth/mail-proof.mjs": {
-      "sha256": "c9e8a67173916a1219a3b9ef6028505a550eb9185029fedea4711572fe0eb9df",
+      "sha256": "4bf929a0aa18164536df7d7608dc6f8c3c7b3cf1b9f424cdb598aaff39fb617e",
       "executable": false
     },
     "base/modules/operator-auth/owner-signin-grant.mjs": {
@@ -3334,7 +3338,7 @@
       "executable": false
     },
     "base/modules/operator-auth/routes.mjs": {
-      "sha256": "3686eb100241210b7af8038d6d7b46b33197b689d1f8db5a3907fdb751864894",
+      "sha256": "93f5b7bcc732a0d68700590e8fdaa7506f761537c15bc876df3307bd66339313",
       "executable": false
     },
     "base/modules/operator-auth/SCHEDULED-POLICY.md": {
@@ -3370,7 +3374,7 @@
       "executable": false
     },
     "base/modules/operator-auth/service.mjs": {
-      "sha256": "a6178a3671f0106b100714c79838cefb6ecb6c6ccd104db3493b13d0b18797bb",
+      "sha256": "37cdcf544045060f6a52d3367c4a647533e3f01de532cfb2e2b38c91335c712a",
       "executable": false
     },
     "base/modules/operator-auth/signin/index.d.mts": {
@@ -3446,7 +3450,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4c4223072e08e0799123b7194e99c9fdcf801015be39e02eb103b18a4461f65a",
+      "sha256": "141744e739b9807ce31aa60cfb310ffefccd382666ef2735ab006cdad334bc9b",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3566,7 +3570,7 @@
       "executable": false
     },
     "docs/EMAIL.md": {
-      "sha256": "e765d654cac37aee62218a7b6fbd4d425cf6c70c9add18abfe92896307b6f114",
+      "sha256": "89e93f1d55889217479bad555f78755d278e1bdaffdb87bb33e11c8cb6db128c",
       "executable": false
     },
     "docs/flagship-acceptance.md": {
@@ -4218,7 +4222,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0ab6fc4a0c6b035aad12e14b69c75e76031a16ddc57e296ef3762e01d563c776",
+      "sha256": "8844b7d847e68505806593507e2c7fed248b98780866bec04e90b443765fec86",
       "executable": false
     },
     "packaging.json": {
@@ -4226,7 +4230,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "23bcd39dba85eaedf54849208305c48a8167c01a90770267050767bc2ef3a2dc",
+      "sha256": "2c6da36a1572eea7c133d09d642782a6eaa6e3b3a1bd5b725cce26c94aa97404",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4301,12 +4305,16 @@
       "sha256": "4348bd7ff50966f7fae88691fa7f0d253475a88257ba23035fb6a952e2ac9f34",
       "executable": false
     },
-    "RELEASE.json": {
+    "release-history/0.2.6.json": {
       "sha256": "ca01c777204c371cd8311c55a86e63f2fdeb6036e90184e3d2c9a0d6d9c34baa",
       "executable": false
     },
+    "RELEASE.json": {
+      "sha256": "364d683e17911cf836c30e0599945194a39bd63908f1e16f61ef83d678787986",
+      "executable": false
+    },
     "RELEASE.md": {
-      "sha256": "290c43d423ad8096acbfc07d5f5437e783c650b586f024fd7ba5906cbbd57602",
+      "sha256": "07960190f6a4bc83a9ff63966b5f6994360a0f79996471b51b3443c587f2456f",
       "executable": false
     },
     "rer-project.json": {
@@ -4798,11 +4806,11 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "13a3f91daf7f5052a97eeb66bc65d214a3040fcdcff0bbe5ea8f79fb73be81ad",
+      "sha256": "01f12ddd3fda6013f5513bcb112fdd1e2b0b9536c3d78f0463b3c9dc95d3ff25",
       "executable": false
     },
     "src/base-mail.ts": {
-      "sha256": "e101ad5833d0cebb69f282ec392e5b55a1ecea012486b3f9fd828aaf01204d0e",
+      "sha256": "d172763ac20c2f22f25f4383de8fc3ee2c4316ba918cc0ee19b3ba37d21904f7",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -5330,7 +5338,7 @@
       "executable": false
     },
     "src/core/features/auth/operator.ts": {
-      "sha256": "a9ef990e29bdca60f1979d9a0ff949a54f2b88acdd7f76e4f91ed5ac04980c9e",
+      "sha256": "9a3d8f7e9583b3c6d41941c48618a657738035a1c410ba0aab76bb3d76f5185d",
       "executable": false
     },
     "src/core/features/auth/owner-claim.ts": {
@@ -7782,7 +7790,7 @@
       "executable": false
     },
     "src/core/features/settings/mail-identity-routes.ts": {
-      "sha256": "0fb2624d863c11153aa45ba6695054eb3d1d59110c2ca10fadae2964fbb357f0",
+      "sha256": "5e6e31ece23211f24a6cbe8a1f9d1ac09571dc3bcb8b2b54466c7c886f1cef6c",
       "executable": false
     },
     "src/core/features/settings/mail-identity.ts": {
@@ -7818,7 +7826,7 @@
       "executable": false
     },
     "src/core/features/settings/ui/mail-identity-settings.tsx": {
-      "sha256": "e4d2bf1fcaedea5a440248714d8f872cd4b80900de84cf400a54cac40660891f",
+      "sha256": "ab847df448cb2f91062f5d38f8a7bb74cca28b01e79f76b4d0520a3088f24d35",
       "executable": false
     },
     "src/core/features/settings/ui/request-status-settings.tsx": {
@@ -8694,7 +8702,7 @@
       "executable": false
     },
     "tests/base/mail-identity.test.ts": {
-      "sha256": "e48de4e559d9f2b8d164749bd5d1714a0cac1c8503f2c46877ad786f257dee7e",
+      "sha256": "d0dddba344cfdd21de4a9a8d26d8c6f74dd96efb328de2f5e93b0c18ba420ab4",
       "executable": false
     },
     "tests/base/merge-notices.test.ts": {
@@ -8810,7 +8818,7 @@
       "executable": false
     },
     "tests/base/release-mail-identity.ts": {
-      "sha256": "360952dd4da29aec8e32f9780c13c6aee652890615eeb24e2e423fde1c619bfd",
+      "sha256": "8a6c2065bbef912910bfb07dc0c6a5485840f69f4ff93ad8b1212f91c5e3ffd4",
       "executable": false
     },
     "tests/base/release-planning.test.ts": {

@@ -1,11 +1,11 @@
 {
-  "version": "0.2.6",
-  "previousVersion": "0.2.5",
+  "version": "0.2.7",
+  "previousVersion": "0.2.6",
   "date": "2026-12-03",
-  "publicReleaseNotes": "Penny 0.2.6 keeps rer 0.2.186. Set-up now asks for the business postal address (optional, prefilled from the company's address) and saves it with the owner's settings, so first-run setup finishes in one click. Email updates to subscribers wait until a postal address is set; sign-in and operator email work without one, and Settings, Overview and /health say when subscriber mail is waiting.\n\nHosted smoke can now prove the deployed sender: a signed, single-use request to /auth/rer-mail-proof emails only the configured owner. The README now says that a Business with its own domain whose customers verify by email should call mail.domain with recipients \"anyone\" before the first deploy, because the relay mails only the owner.\n\nThis Penny upgrade adds no database migrations.",
+  "publicReleaseNotes": "Penny sends owner-only sender tests through Cloudflare Email or the managed RER relay and reports whether the provider accepted them.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update the checkout from v0.2.5 and run rer install. Deploy hosted copies with the existing environment and .rer/deploy records. To start subscriber email, give the business postal address as MAIL_PHYSICAL_ADDRESS in the setup answers (or set it in Settings) and deploy. There are no new migrations."
+  "agentUpdateInstructions": "Update the checkout from v0.2.6 and run rer install. Redeploy hosted copies from the checkout holding their existing deployment records."
 }

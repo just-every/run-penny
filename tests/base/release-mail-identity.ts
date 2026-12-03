@@ -80,4 +80,5 @@ export async function proveReleaseMailIdentity(){
  expect(await (await accepted(call('/api/public/requester/notifications',undefined,g.person))).json()).toEqual({muted:true})
  await cron();expect(sent).toHaveLength(2)
  vi.useRealTimers()
+ return g.operator
 }

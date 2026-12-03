@@ -134,6 +134,8 @@ export interface AuthOptions<R extends string = Role> {
     RER_DEPLOY_FINGERPRINT?: string; RER_DEPLOY_VERSION?: string; RER_VERSION?: { id: string };
     RER_DEMO?: string; MAIL_PROVIDER?: string; MAIL_RELAY_URL?: string;
   };
+  /** A transport for the ordinary sender test when sign-in uses a specialized wrapper. */
+  mailProofSender?: MailSender;
   /** OA store only: trusted source, re-read at approval/run/action time. */
   scheduledPolicies?: () => import('./scheduled/index.mjs').ScheduledPolicy[];
   db: Database; config: AuthConfig; mailSender?: MailSender; clientIp: (request: Request) => string | Promise<string>; rolePolicy?: RolePolicy; clock?: () => number;

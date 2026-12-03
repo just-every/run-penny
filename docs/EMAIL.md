@@ -130,6 +130,12 @@ A decision owner receives one email when a committed decision first becomes revi
 
 Open **Feedback settings** in the operator app and look under **Requester email delivery**. Messages with an unknown or failed result are listed there with their provider, attempt count and message ID. For an unknown result, check your provider’s activity log, or ask RER to reconcile a Managed relay send, before you decide what to do. A release page shows delivery counts for that release.
 
+## Test the sender
+
+In **Feedback settings → Email identity and postal address**, select **Send test to my operator email**. Penny sends one message through the configured provider to the signed-in owner's address. The result reports provider acceptance or refusal. Confirm receipt before saving the tested identity. The managed relay supplies its own sender.
+
+Agents with an owner session can POST the proposed `companyName`, `postalAddress`, `senderName`, `fromAddress` and `replyTo` to `/api/operator/settings/mail/test` on the same origin. Read `accepted` and `result` in the response. Use `null` for an empty `replyTo`. The route takes the recipient from the session.
+
 ## Honest limits
 
 - **Provider acceptance is not inbox delivery.** "Accepted" means the provider took the message. Penny cannot see whether it reached an inbox.

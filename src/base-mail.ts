@@ -1,5 +1,6 @@
 export {
   createMailSender,
+  sendSenderTest,
   type CloudflareEmailBinding,
   type CloudflareEmailMessage,
   type MailMessage as NotificationMessage,
