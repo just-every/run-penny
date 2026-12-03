@@ -8,8 +8,9 @@ await moderationJourney('request-demand',async({runtime,origin,operator,json,sen
  await json(`/api/operator/moderation/${request.slug}`,{verdict:'approved',title:'Schedule monthly finance exports',description:'Schedule monthly CSV exports for finance reviews.',boardSlug:'finance',displayName:'Eli Wong'},operator)
  await send(`/api/public/requests/${request.slug}/vote`,{},other,'POST',204)
  const db=runtime.db,actor=await db.prepare('SELECT id FROM operators').first('id'),requestId=await db.prepare('SELECT id FROM requests WHERE slug=?').bind(request.slug).first('id'),now=new Date().toISOString()
+ const privateAccountNames=['Harbor Fields Accounting','Northstar Logistics','Cedar Health']
  const accounts=[]
- for(const name of ['Harbor Analytics','Northstar Logistics','Cedar Health'])accounts.push(await json('/api/operator/accounts',{name,internalOwnerId:actor},operator,'POST',201))
+ for(const name of privateAccountNames)accounts.push(await json('/api/operator/accounts',{name,internalOwnerId:actor},operator,'POST',201))
  const people=(await db.prepare('SELECT id,display_name FROM requesters').all()).results,eli=people.find(person=>person.display_name==='Eli Wong'),morgan=people.find(person=>person.display_name==='Morgan Reed')
  for(const [person,account] of [[eli,accounts[0]],[morgan,accounts[0]],[morgan,accounts[1]]])await db.prepare('INSERT INTO requester_account_links(requester_id,account_id,created_at) VALUES(?,?,?)').bind(person.id,account.id,now).run()
  await db.prepare('INSERT INTO requester_addresses(id,requester_id,email,verified_at,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),morgan.id,'morgan.finance@example.test',now,now,now).run()
@@ -48,6 +49,6 @@ await moderationJourney('request-demand',async({runtime,origin,operator,json,sen
  await owner.getByRole('region',{name:'Customer demand'}).evaluate(element=>scrollBy(0,element.getBoundingClientRect().top-100))
  await capture(owner,'demand-after-block',owner.getByRole('region',{name:'Customer demand'}))
  await visitor.goto(origin+`/portal/feedback/${request.slug}`,{waitUntil:'networkidle'})
- for(const value of ['morgan@example.test','morgan.finance@example.test','Harbor Analytics','Northstar Logistics','Cedar Health'])assert.equal((await visitor.content()).includes(value),false)
+ for(const value of ['morgan@example.test','morgan.finance@example.test',...privateAccountNames])assert.equal((await visitor.content()).includes(value),false)
  await capture(visitor,'public-demand-privacy')
 })

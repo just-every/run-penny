@@ -9198,7 +9198,7 @@
       "executable": false
     },
     "tests/browser/request-demand.mjs": {
-      "sha256": "b48af520d415e9baedf66b2abdbfae2a4ae749e42b9b8d9c80aa992b235eb1ed",
+      "sha256": "27c4e2768774e9cd4cc62c05aaa8b8bab5761c9d4a1ff094931aadbfb4ef9316",
       "executable": false
     },
     "tests/browser/request-withdrawal.mjs": {
