@@ -105,7 +105,7 @@ The dry run builds and validates locally and prints the resource, binding and mi
 
 Status and release publications start the Queue mail consumer immediately; they do not wait for the first Cron tick. The minute Cron remains a recovery backstop. The deploy prints a notice after it registers that schedule: Cloudflare may take up to about two hours to start the first scheduled run on some accounts, because a new schedule only starts at the account's next provider refresh. Judge delivery by Penny's own rows, not by Cloudflare's scheduled-analytics (which can list a new Worker as `__unknown__`): `notification_batches` holds each gathered request delivery and its state and any failure reason, whether handled by Queue or Cron.
 
-The first deploy generates the required private `AUTH_SECRET`, `INSTALLATION_KEY` and `SETUP_TOKEN` once and saves them in `.rer/deploy/production-secrets.json`, mode 0600, with a ledger of what it created under `.rer/deploy/`. You do not supply these generated secrets. Resource names begin with `penny-production`, and the address comes from your account's workers.dev subdomain.
+`rer` generates the private `AUTH_SECRET` and `INSTALLATION_KEY` on the first deploy and keeps them in `.rer/deploy/production.secrets.env`, mode 0600, so every later deploy and `rer signin` uses the same values; it issues the one-time `SETUP_TOKEN` fresh for each deploy and does not keep it. Penny's deploy uses those values and keeps a ledger of what it created under `.rer/deploy/`. You do not supply these generated secrets. A Penny first deployed by version 0.2.4 or earlier, which kept its own copies in `.rer/deploy/production-secrets.json`, hands them to `rer` on its next deploy, so signed-in sessions and emailed links keep working. Resource names begin with `penny-production`, and the address comes from your account's workers.dev subdomain.
 
 > [!WARNING]
 > Deploy changes the Cloudflare account that the token belongs to. Check which account that is first. Do not run remote Wrangler migrations yourself before deploying: Penny keeps its own record of applied migrations and will refuse a history it cannot trust.
@@ -114,7 +114,7 @@ The first deploy generates the required private `AUTH_SECRET`, `INSTALLATION_KEY
 
 The first `rer deploy` claims the owner for you: it uses the one-time `SETUP_TOKEN`, then removes it and prints "Claimed the hosted owner". Open `/signin`, request a link for your `OPERATOR_EMAIL`, open the message and press **Confirm**; the first sign-in ends at **Finish setup**. If the email does not arrive, check your provider's activity log and sender verification, fix `MAIL_FROM` or `MAIL_API_KEY`, and run `rer deploy` again.
 
-Only if a deploy stopped after the Worker went live but before that claim do you claim by hand: POST `{"token": "<SETUP_TOKEN>", "displayName": "Your name", "returnTo": "/setup"}` to `/auth/bootstrap` with `Content-Type: application/json` and an `Origin` header equal to the deployment's exact origin, reading the token from `.rer/deploy/production-secrets.json`. Keep the token and the returned cookie out of shell history, logs and screenshots.
+If a deploy stopped after the Worker went live but before that claim, run `rer deploy` again: it issues a new one-time `SETUP_TOKEN` and claims the owner.
 
 ### Remove a deployment
 

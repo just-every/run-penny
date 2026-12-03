@@ -1,5 +1,5 @@
 import {mintVerifiedRequester} from './verified-requester'
-import { mailReady } from './mail'
+import { mailReady, relayOwnerOnlyRefusal } from './mail'
 import { auditedIdentityMail } from './mail-audit'
 import { bindPendingRequesterActions } from '@/core/features/requests/pending-actions'
 import type { PennyRuntime } from '@/core/app/runtime'
@@ -25,16 +25,21 @@ export async function issueNativeLink(runtime: PennyRuntime, purpose: 'requester
     db.prepare('INSERT INTO native_magic_links(id,purpose,email,display_name,token_hash,expires_at,created_at,updated_at,pending_token_hash,pending_email_hash) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,purpose,email,displayName,await digest(token),expires,now,now,pendingHash,pendingToken?await digest(`${pendingToken}:${email}`):null),
 
   ])
+  let ownerOnly = false
   try {
     const url = new URL('/portal/verify', runtime.configuration.appOrigin)
     url.hash = new URLSearchParams({token}).toString()
     const sent = await auditedIdentityMail(runtime,'requester_verification')!.send({ deliveryId: id, from: runtime.configuration.mailFrom!, to: [email], subject: `Verify your email for ${await companyName(runtime)}`, text: `Verify your email to continue. This single-use link expires in 30 minutes.\n\n${url.href}`, headers: { 'Auto-Submitted': 'auto-generated' } })
-    if (sent.status !== 'accepted' && !(sent.status === 'development' && (runtime.configuration.environment === 'local' || runtime.configuration.demo))) throw new Error('mail_not_accepted')
+    if (sent.status !== 'accepted' && !(sent.status === 'development' && (runtime.configuration.environment === 'local' || runtime.configuration.demo))) {
+      ownerOnly = relayOwnerOnlyRefusal(runtime, sent.status, email)
+      throw new Error('mail_not_accepted')
+    }
   } catch {
     // An unusable send is not a consumption. Its independent audit survives
     // removal of the credential, including an ambiguous provider effect.
     await db.prepare('DELETE FROM native_magic_links WHERE id=?').bind(id).run()
-    throw new NativeError('mail_unavailable',503)
+    // The owner-only relay refusing a customer is permanent until the company has its own mail domain.
+    throw new NativeError(ownerOnly ? 'customer_mail_unavailable' : 'mail_unavailable',503)
   }
 }
 

@@ -10,6 +10,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import type { AppBindings } from '@/core/shared/bindings'
 import { workspaceReadService } from './service'
+import { customerMail } from '@/core/features/auth/mail'
 
 interface WorkspaceRouteEnvironment {
   Bindings: AppBindings
@@ -54,7 +55,8 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
     return context.json(await loopHealthRecords(runtime.database.binding,await loopHealthToday(runtime),metric as LoopHealthMetric,page))
   })
   app.get('/api/operator/overview', async (context) => {
-    try { return context.json(await workspaceReadService(context.get('runtime').database).getOverview(validateListSearch(context.req.query()),await loopHealthToday(context.get('runtime')))) }
+    const runtime = context.get('runtime')
+    try { return context.json({ ...await workspaceReadService(runtime.database).getOverview(validateListSearch(context.req.query()),await loopHealthToday(runtime)), customerMail: customerMail(runtime) }) }
     catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
   })
   app.get('/api/operator/decisions/:slug', async (context) => {

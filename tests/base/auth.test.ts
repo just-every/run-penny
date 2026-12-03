@@ -53,12 +53,21 @@ it('[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider e
  await proveRequesterOAuth()
 })
 
-it('[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator and requester verification links',async()=>{
+it('[BASE-ACCESS-001 REQ-023] rejected provider sends invalidate both operator and requester verification links; the owner-only relay refusal is its own state',async()=>{
  await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
  expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
  expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
- expect((await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})).status).toBe(503)
+ const refused=await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})
+ expect(refused.status).toBe(503);expect(await refused.json()).toEqual({error:'mail_unavailable'})
  expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
+ // The Run Edit Run relay mails only the owner by design: its 403 for a visitor says customer mail needs the company's own domain.
+ vi.mocked(fetch).mockResolvedValue(Response.json({code:'business_mail_recipient_forbidden',error:'A Business tool’s sender mails only the Business owner’s verified address'},{status:403}))
+ const relay={...env,MAIL_PROVIDER:'rer',MAIL_RELAY_URL:'https://relay.example.test/api/managed-mail/send'} as typeof env,app=createPennyApi()
+ const visitor=await app.fetch(new Request(origin+'/api/public/identity/email',{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'198.51.100.8','Content-Type':'application/json'},body:JSON.stringify({email:'visitor@example.test',displayName:'Visitor'})}),relay)
+ expect(visitor.status).toBe(503);expect(await visitor.json()).toEqual({error:'customer_mail_unavailable'})
+ expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
+ expect(await (await app.fetch(new Request(origin+'/health'),relay)).json()).toMatchObject({customerMail:'needs_company_mail_domain'})
+ expect(await (await app.fetch(new Request(origin+'/health'),env)).json()).toMatchObject({customerMail:'ready'})
 })
 
 it('[OPS-001 BASE-ACCESS-001] configuring a bootstrap owner preserves existing explicitly allowlisted operators',async()=>{

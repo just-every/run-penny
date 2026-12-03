@@ -1,13 +1,18 @@
-import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { readSettings } from '@runeditrun/rer/local-installer'
 import { privateDirectory, writePrivateFile } from '@runeditrun/rer/private-files'
 import { assertRegular, inspect } from '@runeditrun/rer/local/files'
 import { localOperation } from '@runeditrun/rer/local/operation'
+import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs'
 import {model,manifest} from './manifest.mjs'
 import { ownerDeclaration } from './owner-environment.mjs'
 const fields=model.fields
 const optionalFields=manifest.fields.filter(field=>['host','identity'].includes(field.group))
+// AUTH_SECRET, INSTALLATION_KEY and SETUP_TOKEN: rer generates them, keeps AUTH_SECRET and INSTALLATION_KEY in its own
+// custody (.rer/deploy/<environment>.secrets.env), issues SETUP_TOKEN fresh, and hands all three to this hook in its
+// environment. The hook uses rer's values and never mints or saves its own.
+const managedFields=manifest.fields.filter(field=>field.kind==='secret'&&field.generate)
+const tokenField='SETUP_TOKEN'
 
 export function ownerInputs(env, domainMail) {
   const missing = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'OPERATOR_EMAIL', 'MAIL_PROVIDER'].filter(key => !env[key]?.trim())
@@ -66,14 +71,22 @@ export async function ownerSettings(root, env, store, { readOnly = false, enviro
 async function saveOwnerSettings(root, env, store, readOnly, environment) {
   const { file, saved, effective, input, declaration, domainMail, declarationFile, stateFile, worker, directory } = await ownerConfiguration(root, env, environment)
   if (saved.values.OPERATOR_EMAIL && saved.values.OPERATOR_EMAIL !== input.email) throw new Error('saved-owner-identity-conflict')
-  const generated = Object.fromEntries(manifest.fields.filter(field=>field.kind==='secret'&&field.generate).map(field=>[field.name,saved.values[field.name]??randomBytes(32).toString(field.generate)]))
-  if (!Object.values(generated).every(value => /^[a-f0-9]{64}$/.test(value))) throw new Error('invalid-saved-owner-secret')
+  const given = Object.fromEntries(managedFields.filter(field=>env[field.name]!==undefined).map(field=>[field.name,env[field.name]]))
+  if (!readOnly && managedFields.some(field=>given[field.name]===undefined)) throw new Error('missing-managed-secret')
+  if (!Object.values(given).every(value => /^[a-f0-9]{64}$/.test(value))) throw new Error('invalid-managed-secret')
+  // Penny 0.2.4 and earlier minted their own AUTH_SECRET and INSTALLATION_KEY into this file and uploaded them, so a
+  // live Worker holds those values, and Cloudflare keeps a held secret on every later deploy. Keep sessions, emailed
+  // links and sealed keys working: once, move each such value into rer's custody, then stop keeping it here.
+  const adopted = readOnly ? {} : Object.fromEntries(managedFields.filter(field=>field.name!==tokenField&&saved.values[field.name]!==undefined&&saved.values[field.name]!==given[field.name]).map(field=>[field.name,saved.values[field.name]]))
+  if (!Object.values(adopted).every(value => /^[a-f0-9]{64}$/.test(value))) throw new Error('invalid-saved-owner-secret')
+  const generated = { ...given, ...adopted }
   const optional=Object.fromEntries(optionalFields.filter(field=>effective[field.name]!==undefined).map(field=>{
     if(!fields[field.name].valid(effective[field.name]))throw new Error('invalid-installation-input')
     if(saved.values[field.name]!==undefined&&saved.values[field.name]!==effective[field.name])throw new Error('saved-owner-configuration-conflict')
     return [field.name,effective[field.name]]
   }))
-  const values = { ...saved.values, ...generated,...optional, ...domainMail, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
+  const kept = Object.fromEntries(Object.entries(saved.values).filter(([name])=>!managedFields.some(field=>field.name===name)))
+  const values = { ...kept, ...generated,...optional, ...domainMail, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
   if (saved.text !== undefined) {
     // Turning mail on after an install with mail off (or set up later) is a settings change: the saved installation
     // holds no sender or key, and this run supplies the provider's. Every other saved setting still has to match.
@@ -83,9 +96,12 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   }
   store?.addSecrets([optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
   if (readOnly && saved.text === undefined) throw new Error('missing-owner-credential-file')
-  if (!readOnly && JSON.stringify(values) !== JSON.stringify(saved.values)) {
+  // rer's custody holds the live values before this file stops holding them, so an interrupted run repeats safely.
+  if (!readOnly && Object.keys(adopted).length) await saveSecrets(root, environment, adopted)
+  const stored = Object.fromEntries(Object.entries(values).filter(([name])=>!managedFields.some(field=>field.name===name)))
+  if (!readOnly && JSON.stringify(stored) !== JSON.stringify(saved.values)) {
     await privateDirectory(root, directory)
-    await writePrivateFile(join(root, file), JSON.stringify(values, null, 2) + '\n')
+    await writePrivateFile(join(root, file), JSON.stringify(stored, null, 2) + '\n')
   }
   declaration.vars = { ...declaration.vars, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, MAIL_RELAY_URL: input.provider === 'rer' ? input.relayUrl : '' }
   // deploy.json declares every mail input rer's sign-in preflight reads; this
@@ -93,5 +109,5 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   declaration.secrets = declaration.secrets.filter(item => values[item.environment] !== undefined)
   for(const field of optionalFields)if(values[field.name]){if(field.kind==='secret')declaration.secrets.push({binding:field.name,environment:field.name});else declaration.vars[field.name]=values[field.name]}
   if (!readOnly) await writePrivateFile(join(root, declarationFile), JSON.stringify(declaration, null, 2) + '\n')
-  return { declaration, declarationFile, stateFile, environment, worker, credentialFile: file, values, input }
+  return { declaration, declarationFile, stateFile, environment, worker, credentialFile: file, values, input, adopted: Object.keys(adopted) }
 }

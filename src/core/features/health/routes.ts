@@ -3,6 +3,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
 import { verifyHealth } from './service'
 import { deploymentHealth } from '@/base/deployment-health'
+import { customerMail } from '@/core/features/auth/mail'
 
 interface HealthRouteEnvironment {
   Bindings: AppBindings
@@ -16,6 +17,6 @@ export function registerHealthRoutes(app: Hono<HealthRouteEnvironment>): void {
     const runtime = context.get('runtime')
     await verifyHealth(runtime)
 
-    return context.json({ status: 'ok', ...deploymentHealth(context.env) })
+    return context.json({ status: 'ok', ...deploymentHealth(context.env), customerMail: customerMail(runtime) })
   })
 }

@@ -1,5 +1,6 @@
 import type { LoopHealth } from './loop-health-types'
 import type { OperatorOverview, OperatorRoadmapCard } from '@/core/shared/api/operator'
+import type { CustomerMail } from '@/core/features/auth/mail'
 
 /** Attention supplements the existing planning context; it never changes its records. */
 export interface WorkspaceOverviewDto extends OperatorOverview {
@@ -10,4 +11,6 @@ export interface WorkspaceOverviewDto extends OperatorOverview {
   readonly awaitingModeration: readonly { readonly id: string; readonly slug: string; readonly title: string }[]
   readonly unpublishedStatusUpdates: readonly { readonly id: string; readonly title: string; readonly roadmapSlug: string; readonly versionNumber: number }[]
   readonly shippedWithoutRelease: readonly OperatorRoadmapCard[]
+  /** The overview route adds what customer mail can do; the read model does not. */
+  readonly customerMail?: CustomerMail
 }

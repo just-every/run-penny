@@ -30,6 +30,9 @@ const causes = {
   'invalid-workspace-timezone': 'The workspace timezone is not a valid IANA timezone.',
   'saved-owner-identity-conflict': 'This deployment already belongs to a different owner. Keep its saved owner settings.',
   'saved-owner-configuration-conflict': 'These inputs conflict with the saved deployment. Keep its saved settings.',
+  'missing-managed-secret': 'AUTH_SECRET, INSTALLATION_KEY and SETUP_TOKEN come from rer. Deploy with rer deploy, which keeps them in .rer/deploy/<environment>.secrets.env.',
+  'invalid-managed-secret': 'AUTH_SECRET, INSTALLATION_KEY and SETUP_TOKEN must each be 64 lowercase hex characters, as rer generates them.',
+  'invalid-saved-owner-secret': 'The secrets saved in the private deployment settings are not 64 lowercase hex characters. Restore them from your deployment backup.',
   'missing-owner-credential-file': 'The private deployment settings are missing. Restore them from your deployment backup.',
   'owner-origin-mismatch': 'The selected Cloudflare account does not match the expected Penny address.',
 }

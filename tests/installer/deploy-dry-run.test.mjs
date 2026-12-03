@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {mkdtemp,readFile,rm,stat} from 'node:fs/promises'
+import {mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 
-test('[BASE-OPS-001] the public deploy dry run builds the real artifact without credentials or provider requests',async()=>{
+test('[BASE-OPS-001] the public deploy dry run takes the setup answers and builds the real artifact without credentials or provider requests',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'penny-deploy-dry-run-')),requests=join(directory,'requests.jsonl')
  try{
   const fixture=pathToFileURL(resolve('tests/installer/cloudflare-dry-run-fixture.mjs')).href
@@ -20,7 +20,10 @@ test('[BASE-OPS-001] the public deploy dry run builds the real artifact without 
   const before=await stat('dist/server/index.js').catch(()=>null)
   // rer 0.2.91's owner dry run is a local build/plan. Target credentials,
   // permissions and remote readiness are checked only by a real deployment.
-  const result=await invoke()
+  // The company's setup answers reach the deploy hook (rer deploy --answers).
+  const answers=join(directory,'answers.json')
+  await writeFile(answers,JSON.stringify({OPERATOR_EMAIL:'owner@example.com',APP_ORIGIN:'https://feedback.example.com',WORKSPACE_TIMEZONE:'Australia/Brisbane'}),{mode:0o600})
+  const result=await invoke(['--answers',answers])
   assert.equal(result.code,0,result.output);assert.equal(result.signal,null)
   const built=await stat('dist/server/index.js')
   assert.ok(!before||built.mtimeMs>before.mtimeMs,'The public command builds the real Worker artifact')

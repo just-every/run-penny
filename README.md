@@ -239,9 +239,9 @@ name: `rer queue health -- npm run deploy:health -- --environment NAME`.
 Deploy builds before the provider credentials reach its deployment command. The
 owner-account kit uses `deploy.json` for D1 `DB`, R2 `FILES`, Queue
 `JOBS` with its mail consumer and the minute Cron. Resource names start with `penny-production`; the
-account supplies the workers.dev origin. The first run saves generated
-`AUTH_SECRET` and `SETUP_TOKEN` once in `.rer/deploy/production-secrets.json`
-(0600), and a durable ledger under `.rer/deploy/`. Repeat deploy and health reuse
+account supplies the workers.dev origin. `rer` generates `AUTH_SECRET` and
+`INSTALLATION_KEY` once and keeps them in `.rer/deploy/production.secrets.env`
+(0600); Penny keeps a durable ledger under `.rer/deploy/`. Repeat deploy and health reuse
 saved settings and never rotate secrets. Conflicting identities, foreign
 resources, drift and uncertain creates are refused. The output names the origin
 and credential-file path, never values. On a production deploy, `rer` automatically

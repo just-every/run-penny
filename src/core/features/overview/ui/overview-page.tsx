@@ -34,6 +34,7 @@ function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto
     <div className="space-y-10">
       <LoopHealth health={overview.loopHealth} />
       <AttentionSection overview={overview} />
+      {overview.customerMail === 'needs_company_mail_domain' ? <CustomerMailFact /> : null}
       <AgingPanel/>
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-2">
         <DecisionsSection decisions={overview.decisions} />
@@ -42,6 +43,18 @@ function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto
         <ReleasesSection releases={overview.recentReleases} />
       </div>
     </div>
+  )
+}
+
+// A fact about this installation, not a task: the relay mails only the owner until the company has its own mail domain.
+function CustomerMailFact() {
+  return (
+    <section aria-labelledby="overview-customer-mail">
+      <SectionHeading id="overview-customer-mail" title="Customer email">What Penny can send to customers today.</SectionHeading>
+      <OperatorCard className="mt-4 p-5 sm:p-6">
+        <p className="text-base">Customers can read your boards, roadmap and updates. Submitting and voting need a sign-in email, which Penny can send to customers once the company has its own mail domain. Until then the Run Edit Run relay sends Penny's mail to you only.</p>
+      </OperatorCard>
+    </section>
   )
 }
 

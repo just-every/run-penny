@@ -135,8 +135,10 @@ validation; invalid names refuse before build, private settings or provider call
 The account supplies that Worker's `APP_ORIGIN`; `PENNY_EXPECTED_ORIGIN`, when
 supplied, must match that environment's account workers.dev origin.
 
-Runtime `AUTH_SECRET` and one-time `SETUP_TOKEN` are generated independently for
-each install. Production keeps `.rer/deploy/production-secrets.json`,
+Runtime `AUTH_SECRET` and `INSTALLATION_KEY` are generated independently for each
+install and kept by `rer` in `.rer/deploy/<environment>.secrets.env`; the one-time
+`SETUP_TOKEN` is issued fresh for each deploy. Production keeps
+`.rer/deploy/production-secrets.json` (other private settings),
 `production-declaration.json` and `production.json` unchanged as its private paths.
 Other environments use `.rer/deploy/environments/NAME/secrets.json`,
 `declaration.json` and `state.json`, so even a name such as `production-secrets`
@@ -174,11 +176,9 @@ the one-time setup token to `/auth/bootstrap`, then removes the token from the
 Worker and prints "Claimed the hosted owner". Then sign in at `/signin` with
 `OPERATOR_EMAIL` and confirm the delivered link; the first sign-in ends at the
 first-run setup. If that email does not arrive, fix the provider settings and
-deploy again. A manual
-`/auth/bootstrap` POST is recovery only, for a deploy that stopped after the
-Worker went live but before the claim: read the setup token privately from the
-environment's credential file and post it same-origin with `displayName` and
-`returnTo: "/setup"`. Never put the token in argv, URLs, source, logs or receipts.
+deploy again. A deploy that stopped after the Worker went live but before the
+claim is recovered by deploying again: `rer` issues a new one-time setup token and
+claims. Never put the token in argv, URLs, source, logs or receipts.
 
 `rer deploy --environment NAME --remove --yes` takes a deployment down: it deletes
 the Worker, D1 database, R2 bucket and Queue that environment's deploy record says
