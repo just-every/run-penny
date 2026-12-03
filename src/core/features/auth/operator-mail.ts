@@ -16,7 +16,7 @@ export function brandedOperatorMail(runtime: PennyRuntime, sender?: MailSender):
       ...message,
       subject: message.subject.replaceAll(operatorMailName, () => name),
       text: message.text.replaceAll(operatorMailName, () => name),
-      html: message.html.replaceAll(operatorMailName, () => escapeHtml(name)),
+      html: message.html?.replaceAll(operatorMailName, () => escapeHtml(name)),
     })
   } }
 }

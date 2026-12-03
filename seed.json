@@ -498,6 +498,7 @@
       "/auth/confirm",
       "/auth/bootstrap",
       "/auth/magic-link",
+      "/auth/rer-mail-proof",
       "/auth/signout",
       "/auth/session",
       "/api/public/notifications/unsubscribe",

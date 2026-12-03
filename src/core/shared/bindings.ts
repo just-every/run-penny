@@ -26,6 +26,7 @@ export interface AppBindings {
   RESEND_WEBHOOK_SECRET?: string
   RER_DEPLOY_SOURCE?: string
   RER_DEPLOY_FINGERPRINT?: string
+  RER_DEPLOY_VERSION?: string
   RER_VERSION?: { id: string }
   DB: D1Database
   ASSETS?: Fetcher

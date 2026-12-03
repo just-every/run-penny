@@ -1,3 +1,4 @@
+import { terminalHelp } from './terminal-guidance.mjs';
 import { rejectedResponse } from './rejected-response.mjs';
 import { identitySettingsPage } from './accounts/settings-page.mjs';
 import { settingsRefusalPage } from './page.mjs';
@@ -9,6 +10,8 @@ import { securityHeaders, requireLoopback } from './http.mjs';
 import { safeReturnTo } from './policy.mjs';
 import { readInput, readParameters } from './input.mjs';
 import { OWNER_SIGNIN_PATH } from './owner-signin-grant.mjs';
+import { MAIL_PROOF_PATH, MAIL_PROOF_PROTOCOL } from './mail-proof.mjs';
+const ONE_CLICK_REFUSED = 'This sign-in link did not open here. Open the link from the app itself, or run ~/.local/bin/rer dev --as followed by the email address from the project folder.' + ' ' + terminalHelp;
 function json(value, status = 200) { return Response.json(value, { status, headers: securityHeaders() }); }
 function seeOther(location, cookie) { return new Response(null, { status: 303, headers: { ...securityHeaders(), ...(cookie ? { 'Set-Cookie': cookie } : {}), Location: location } }); }
 // A native HTML form (the sign-in page before any script) gets a page back; an
@@ -32,6 +35,13 @@ export function createAuthHandler(auth) {
       const providerResponse = await oidc?.(request);
       if (providerResponse) return providerResponse;
       if (!path.startsWith('/auth/')) return null;
+      if (path === MAIL_PROOF_PATH) {
+        if (!auth.ownerMailProof || url.search) return json({ error: 'not_found' }, 404);
+        if (request.method === 'HEAD') return new Response(null, { headers: { ...securityHeaders(), 'rer-mail-proof': MAIL_PROOF_PROTOCOL,
+          'rer-mail-proof-availability': auth.ownerMailProof.availability } });
+        if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+        return json(await auth.ownerMailProof.send(request, await readInput(request)));
+      }
       if (path === '/auth/one-click' && auth.oneClick) {
         const value = await auth.oneClick.enter(request, readParameters(url.searchParams));
         return seeOther(value.returnTo, value.cookie);
@@ -143,6 +153,9 @@ export function createAuthHandler(auth) {
         return settingsRefusalPage(request, auth.presentation, code, status);
       }
       if (form) return seeOther(notice(auth, error instanceof AuthError ? error.code : 'auth_unavailable'));
+      // A browser that follows a refused local one-click link gets words, with the same status and headers as the JSON.
+      if (path === '/auth/one-click' && auth.oneClick?.local && error instanceof AuthError && error.code === 'not_found' && representation(request) === 'html')
+        return new Response(ONE_CLICK_REFUSED, { status: error.status, headers: { ...securityHeaders(), 'Content-Type': 'text/plain; charset=utf-8' } });
       if (error instanceof AuthError) return json({ error: error.code }, error.status);
       // Do not put SQL, email addresses, setup tokens or provider exceptions on the wire.
       return json({ error: 'auth_unavailable' }, 503);

@@ -17,7 +17,7 @@
         ],
         "origin": {
           "repository": "https://github.com/runeditrun/base.git",
-          "revision": "670337b90174dd708aba9c9ec235e3be2e816d39",
+          "revision": "be59e85af6a7f70fe30ff6e28a7aec1b50ddad0d",
           "paths": [
             "modules/operator-auth"
           ]

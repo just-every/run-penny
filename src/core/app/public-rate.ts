@@ -1,5 +1,5 @@
 import manifest from '../../../seed.json'
-import {isDeclaredSessionlessPath,isPublicAssetPath} from './public-paths'
+import {isDeclaredSessionlessPath,isPublicAssetPath,ownerMailProofPath} from './public-paths'
 import type {AppBindings} from '@/core/shared/bindings'
 import {digest} from '@/core/features/auth/native-tokens'
 
@@ -15,6 +15,7 @@ export const publicAssetRatePolicy={...publicRatePolicy,scope:'public_entry_asse
 export const publicChromePaths=new Set(['/api/public/branding','/api/public/identity/host/frames'])
 export const publicChromeRatePolicy={...publicRatePolicy,scope:'public_entry_chrome',allowance:manifest.limits.publicChromeRequestsPerMinutePerIp} as const
 const mailEventRatePolicy={...publicRatePolicy,scope:'public_entry_mail',allowance:manifest.limits.mailEventsPerMinutePerIp} as const
+const authRatePolicy={...publicRatePolicy,scope:'public_entry_auth',allowance:manifest.limits.identityActionsPerMinutePerIp} as const
 const admitted=new WeakSet<Request>()
 
 // Subjects beyond maxClients share one bucket instead of being refused, so a
@@ -48,7 +49,7 @@ export async function admitPublicRequest(request:Request,bindings:AppBindings):P
  const path=new URL(request.url).pathname
  if(!isDeclaredSessionlessPath(path)&&!isPublicAssetPath(path)&&!path.startsWith('/api/public/')&&!path.startsWith('/auth/')&&!path.startsWith('/.well-known/'))return null
  const read=['GET','HEAD','OPTIONS'].includes(request.method)||path.startsWith('/_serverFn/')
- const policy=read?isPublicAssetPath(path)?publicAssetRatePolicy:publicChromePaths.has(path)?publicChromeRatePolicy:publicRatePolicy:path==='/api/public/mail/events'?mailEventRatePolicy:publicWriteRatePolicy
+ const policy=path===ownerMailProofPath?authRatePolicy:read?isPublicAssetPath(path)?publicAssetRatePolicy:publicChromePaths.has(path)?publicChromeRatePolicy:publicRatePolicy:path==='/api/public/mail/events'?mailEventRatePolicy:publicWriteRatePolicy
  const {scope,allowance,windowMs,maxClients}=policy,now=new Date().toISOString()
  try{
   const db=bindings.DB,subject=await digest(clientAddress(request)),overflow=await digest(overflowSubject),expires=new Date(Date.now()+windowMs).toISOString()

@@ -8,6 +8,7 @@ import { importPennySample } from '../../src/core/features/sample-data/service'
 import sample from '../../sample-data/penny.v1.json'
 import { call,env,owner,mockMail,messages,origin } from './support'
 import { observeD1 } from './review-race-storage'
+import { createOpaqueToken, sign } from '../../src/core/features/auth/tokens'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()})
 afterEach(()=>vi.restoreAllMocks())
 it('[BASE-ACCESS-001/002/004] Base bootstrap, real cookie, private API and generated Start authorization, sign-out',async()=>{
@@ -35,6 +36,43 @@ it('[BASE-ACCESS-001/003] SendGrid mail uses Base, admission does not enumerate,
  const results=await Promise.all(Array.from({length:4},()=>call('/auth/confirm',{token})))
  expect(results.map(r=>r.status).sort()).toEqual([303,400,400,400]);expect((await call('/auth/confirm',{token})).status).toBe(400)
  expect((await call('/api/auth/magic-link/consume?token='+token)).status).toBe(404)
+})
+it('proves the deployed sender once to the configured owner', async () => {
+ const relay = 'https://127.0.0.1:44301/api/managed-mail/send'
+ const versionId = crypto.randomUUID(), fingerprint = crypto.randomUUID()
+ const bindings = {
+  ...env, PENNY_ENVIRONMENT: 'production', MAIL_PROVIDER: 'rer', MAIL_RELAY_URL: relay,
+  RER_DEPLOY_FINGERPRINT: fingerprint, RER_VERSION: { id: versionId },
+ }
+ const recorded: unknown[] = []
+ vi.mocked(fetch).mockImplementation(async (input, init) => {
+  expect(String(input)).toBe(relay)
+  expect(init?.method).toBe('POST')
+  recorded.push(JSON.parse(String(init?.body)).to)
+  return Response.json({ messageId: '<owner-proof@recorder.invalid>' }, { status: 202 })
+ })
+ const app = createPennyApi()
+ const send = (method: 'HEAD' | 'POST', body?: object, requestOrigin = origin) => app.fetch(
+  new Request(origin + '/auth/rer-mail-proof', {
+   method, headers: { Origin: requestOrigin, 'CF-Connecting-IP': '203.0.113.10', 'Content-Type': 'application/json' },
+   body: body && JSON.stringify(body),
+  }), bindings)
+ const head = await send('HEAD')
+ expect(head.status).toBe(200)
+ expect(head.headers.get('rer-mail-proof-availability')).toBe('available')
+ const nonce = createOpaqueToken(), expiresAt = Date.now() + 45_000
+ const signedPayload = `rer-mail-proof/1\0${JSON.stringify([origin, fingerprint, versionId, nonce, expiresAt])}`
+ const signature = Buffer.from(await sign(env.AUTH_SECRET!, signedPayload)).toString('hex')
+ const proof = { nonce, expiresAt, signature }
+ expect((await send('POST', proof, 'https://foreign.example')).status).toBe(403)
+ expect((await send('POST', { ...proof, to: 'elsewhere@example.test' })).status).toBe(403)
+ expect((await send('POST', { ...proof, signature: 'invalid' })).status).toBe(403)
+ expect(recorded).toEqual([])
+ const accepted = await send('POST', proof)
+ expect(accepted.status).toBe(200)
+ expect(await accepted.json()).toMatchObject({ status: 'accepted', mode: 'recorder', versionId })
+ expect((await send('POST', proof)).status).toBe(403)
+ expect(recorded).toEqual([env.OPERATOR_EMAIL])
 })
 it('[BASE-ACCESS-001/002] expired links and expired sessions deny access; membership survives configuration changes',async()=>{
  const cookie=await owner();await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
