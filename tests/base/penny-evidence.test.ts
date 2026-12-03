@@ -324,6 +324,8 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
  // Scan the complete built response, including metadata and serialized hydration data.
  for(const [path,status,approvedCopy] of documents){const response=await builtCall(path);expect(response.status,path).toBe(status);const html=await response.text();for(const text of approvedCopy??[])expect(html,path).toContain(text);for(const marker of markers)expect(html,path).not.toContain(marker)}
  await json(call(`/api/operator/requests/${g.request.slug}/status-updates`,{status:'under_review',body:'Reports are being reviewed',pinned:false},g.operator))
+ // Subscriber mail waits for a postal address; record one so the requester's updates send.
+ expect((await call('/api/operator/settings/business',{companyName:'Penny',postalAddress:'42 Synthetic Street, Brisbane QLD 4000'},g.operator,'PUT')).status).toBe(200)
  const nextDay=new Date();nextDay.setUTCDate(nextDay.getUTCDate()+1);nextDay.setUTCHours(12,0,0,0)
  await drainNotifications(createPennyRuntime(bindings()),()=>nextDay.getTime())
  await drainReleaseDeliveries(createPennyRuntime(bindings()),()=>nextDay.getTime())

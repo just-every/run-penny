@@ -4297,6 +4297,10 @@
       "sha256": "5f547b373d2bcb3c9648012b9c0fec2ca3a7f584f8f2147f395f1ce5e3433f47",
       "executable": false
     },
+    "release-history/0.2.5.json": {
+      "sha256": "4348bd7ff50966f7fae88691fa7f0d253475a88257ba23035fb6a952e2ac9f34",
+      "executable": false
+    },
     "RELEASE.json": {
       "sha256": "ca01c777204c371cd8311c55a86e63f2fdeb6036e90184e3d2c9a0d6d9c34baa",
       "executable": false
@@ -8738,7 +8742,7 @@
       "executable": false
     },
     "tests/base/penny-evidence.test.ts": {
-      "sha256": "ec91e0cb54ffce52b207d7333f80ce5e897449720a4ddfa461245bdf4e091a9a",
+      "sha256": "8bab3d0996c120ea42927d5881aa11e7f411215e925465c2215711bcdd1b163a",
       "executable": false
     },
     "tests/base/penny-releases.test.ts": {
