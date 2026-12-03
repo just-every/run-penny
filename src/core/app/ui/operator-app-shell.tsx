@@ -1,6 +1,5 @@
 import {MentionNotices} from '@/core/features/discussion/mention-notices'
 import {WorkspaceClockPrompt} from '@/core/features/settings/ui/workspace-clock-settings'
-import {PostalAddressPrompt} from '@/core/features/settings/ui/postal-address-prompt'
 import { ReviewNotifications } from '@/core/features/notifications/ui/review-notifications'
 import { useRef } from 'react'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
@@ -97,7 +96,7 @@ export function OperatorAppShell() {
           </div>
         </div>
       </header>
-      <main id="operator-content" className="bg-penny-column mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-9 lg:ml-60 lg:w-[calc(100%_-_15rem)] lg:px-12 lg:pt-10"><ReviewNotifications/><MentionNotices/><PostalAddressPrompt/><WorkspaceClockPrompt/><Outlet /></main>
+      <main id="operator-content" className="bg-penny-column mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-9 lg:ml-60 lg:w-[calc(100%_-_15rem)] lg:px-12 lg:pt-10"><ReviewNotifications/><MentionNotices/><WorkspaceClockPrompt/><Outlet /></main>
     </BrandRoot>
   )
 }

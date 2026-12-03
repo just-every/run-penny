@@ -1,4 +1,4 @@
-import {requesterMailFooter,mailIdentity,identityHeaders} from '../settings/mail-identity'
+import {requesterMailFooter,mailIdentity,identityHeaders,type MailIdentity} from '../settings/mail-identity'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { providerMail,mailUnsubscribe,mailMissingReason } from '../auth/mail'
 import { createUlid } from '@/core/shared/ulid'
@@ -18,12 +18,14 @@ export async function drainReleaseDeliveries(runtime:PennyRuntime,clock=Date.now
   db.prepare("UPDATE notification_outbox_attempts SET state='unknown',failure_reason='attempt_interrupted_review_required',updated_at=? WHERE state='sending' AND created_at<?").bind(now,new Date(clock()-300000).toISOString()),
   db.prepare("UPDATE notification_outbox SET delivery_state='unknown',failure_reason='attempt_interrupted_review_required',updated_at=? WHERE delivery_state='queued' AND claim_id IN(SELECT id FROM notification_outbox_attempts WHERE state='unknown')").bind(now),
  ])
+ const identity=await mailIdentity(runtime)
+ if(!identity?.postalAddress)return
  if(await requesterQuietHours(runtime,new Date(clock())))return
  const rows=await db.prepare(`SELECT id,requester_id AS requesterId,address_id AS addressId,attempt_count AS attemptCount,first_attempt_at AS firstAttemptAt
  FROM notification_outbox WHERE event_type='release_version' AND release_snapshot_id IS NOT NULL AND delivery_state='queued' AND claim_id IS NULL AND available_at<=? ORDER BY available_at,id LIMIT 50`).bind(now).all<Outbox>()
- for(const row of rows.results)await deliver(runtime,row,clock)
+ for(const row of rows.results)await deliver(runtime,row,identity,clock)
 }
-async function deliver(runtime:PennyRuntime,row:Outbox,clock:()=>number){
+async function deliver(runtime:PennyRuntime,row:Outbox,identity:MailIdentity,clock:()=>number){
  const db=runtime.database.binding,now=new Date(clock()).toISOString(),claim=createUlid(),provider=runtime.configuration.mailProvider??'unconfigured'
  if(row.firstAttemptAt&&clock()-Date.parse(row.firstAttemptAt)>=retryWindowMs){await db.prepare("UPDATE notification_outbox SET delivery_state='failed',failure_reason='retry_window_exhausted',updated_at=? WHERE id=? AND delivery_state='queued' AND claim_id IS NULL").bind(now,row.id).run();return}
  const [owned]=await db.batch([
@@ -50,8 +52,8 @@ async function deliver(runtime:PennyRuntime,row:Outbox,clock:()=>number){
   if(!initial.length){await finish('suppressed','recipient_no_longer_eligible');return}
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
-  const mailHeaders=identityHeaders(await mailIdentity(runtime),runtime.configuration.mailFrom!)
-  const footer=await requesterMailFooter(runtime,row.requesterId,row.addressId,undefined,initial.flatMap(context=>context.requestSlug?[context.requestSlug]:[]))
+  const mailHeaders=identityHeaders(identity,runtime.configuration.mailFrom!)
+  const footer=await requesterMailFooter(runtime,identity.postalAddress,row.requesterId,row.addressId,undefined,initial.flatMap(context=>context.requestSlug?[context.requestSlug]:[]))
   const globalLink=await unsubscribeUrl(runtime,{...row,email:initial[0].email},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   const admission=await admitReleaseDelivery(db,row.id,claim,initial[0].email),contexts=admission.contexts,release=contexts[0]

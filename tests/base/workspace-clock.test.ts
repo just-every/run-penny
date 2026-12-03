@@ -81,6 +81,7 @@ it('[OPS-008][NOTIFY-002] sends Eastern daytime updates, holds overnight to 08:0
 
 it('[OPS-008][DEC-007][NOTIFY-003] calendar reviews use the recorded timezone and operator mail has no requester quiet hours',async()=>{
  const operator=await owner();expect((await save(operator)).status).toBe(200)
+ await env.DB.prepare("UPDATE penny_mail_identity SET postal_address=''").run()
  const response=await call('/api/operator/decisions',{question:'What should change?'},operator)
  expect(response.status).toBe(201)
  const decision=await response.json() as {id:string}

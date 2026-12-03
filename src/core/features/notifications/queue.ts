@@ -2,6 +2,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import { createPennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
 import {workspaceClock,withinQuietHours} from '../settings/workspace-clock'
+import {postalAddressConfigured} from '../settings/mail-identity'
 import { drainRequesterMail } from './scheduled'
 import { priorRequestUpdatesSettled } from '../releases/delivery-order'
 
@@ -35,6 +36,8 @@ export async function runNotificationQueue(batch: MessageBatch<unknown>, binding
 async function nextNotificationDelay(runtime: PennyRuntime): Promise<number | undefined> {
  const db = runtime.database.binding, now = Date.now()
  if ((await db.prepare('SELECT phase FROM data_state WHERE singleton=1').first<{phase:string}>())?.phase !== 'idle') return
+ // Cron picks up the held work after an address is saved.
+ if (!await postalAddressConfigured(runtime)) return
  const row = await db.prepare(`SELECT MIN(due) AS due FROM (
   SELECT next_attempt_at AS due FROM notification_batches WHERE state='queued' AND failure_reason IS NOT 'restored_delivery_review_required'
   UNION ALL SELECT strftime('%Y-%m-%dT%H:%M:%fZ',updated_at,'+5 minutes') FROM notification_batches WHERE state='sending'

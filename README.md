@@ -102,7 +102,7 @@ foreground (Ctrl-C stops it); started from a script or an agent it returns once
 Penny is ready and keeps running in the background until `rer dev --stop`. Open
 `RER_OPEN` in your
 browser; it trades the key for a local cookie and lands on `/setup`, the owner's
-first-run setup: enter your company and postal address, choose the workspace timezone and requester quiet hours, then press **Finish setup** to open the app.
+first-run page. Press **Finish setup** to open the app.
 Until you do, every `/app` page sends the owner back to `/setup`; afterwards
 `/setup` opens the app. Keep `RER_OPEN` to yourself: anyone holding the key can
 sign in to this local copy. To act as a dev teammate (`teammate@dev.localhost`,
@@ -374,8 +374,7 @@ dependencies or provider accounts.
 
 ## Mail, quiet hours and suppression
 
-Choose the workspace timezone at **Finish setup**. It starts with your browser's
-timezone, or `WORKSPACE_TIMEZONE` when that deployment input is set. Change it in
+Penny records the workspace timezone at first run. It uses the `WORKSPACE_TIMEZONE` deployment input when set, then the browser timezone or the configured default. Change it in
 **Feedback settings → Workspace time and customer email**, where you can also set
 requester quiet hours (default **20:00–08:00**) or turn them off. Older
 installations ask the owner to confirm their current timezone once. Changes apply

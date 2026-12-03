@@ -8,7 +8,8 @@ import {authMail,providerMail} from '../auth/mail'
 import {NativeError,digest} from '../auth/native-tokens'
 import {parseInput} from '../auth/native-routes'
 import {createUlid} from '@/core/shared/ulid'
-import {businessInput,identityHeaders,mailIdentity,mailIdentityInput} from './mail-identity'
+import {installationIdentityInput,identityHeaders,mailIdentity,mailIdentityInput} from './mail-identity'
+import {companyName} from './company-name'
 async function owner(runtime:Parameters<typeof integrationOperator>[0],request:Request){
  const {session,actor}=await integrationOperator(runtime,request)
  if(session.operator.role!=='owner')throw new NativeError('owner_required',403)
@@ -20,12 +21,12 @@ export function registerMailIdentityRoutes(app:Hono<OperatorMutationEnvironment>
  app.get('/api/operator/settings/mail',async c=>{
   const runtime=c.get('runtime'),{session}=await integrationOperator(runtime,c.req.raw),identity=await mailIdentity(runtime)
   const provider=runtime.configuration.mailProvider
-  return c.json({identity:identity?{...identity,fromAddress:identity.fromAddress??runtime.configuration.mailFrom?.match(/<([^<>]+)>$/u)?.[1]??runtime.configuration.mailFrom??''}:{companyName:'',senderName:'',fromAddress:runtime.configuration.mailFrom?.match(/<([^<>]+)>$/u)?.[1]??runtime.configuration.mailFrom??'',replyTo:null,postalAddress:''},owner:session.operator.role==='owner',providerTestAvailable:Boolean(authMail(runtime)&&['sendgrid','resend'].includes(provider??'')&&!runtime.configuration.demo&&runtime.configuration.environment!=='local'),postalAddressRequired:!identity?.postalAddress})
+  return c.json({identity:identity?{...identity,fromAddress:identity.fromAddress??runtime.configuration.mailFrom?.match(/<([^<>]+)>$/u)?.[1]??runtime.configuration.mailFrom??''}:{companyName:await companyName(runtime),senderName:'',fromAddress:runtime.configuration.mailFrom?.match(/<([^<>]+)>$/u)?.[1]??runtime.configuration.mailFrom??'',replyTo:null,postalAddress:''},owner:session.operator.role==='owner',providerTestAvailable:Boolean(authMail(runtime)&&['sendgrid','resend'].includes(provider??'')&&!runtime.configuration.demo&&runtime.configuration.environment!=='local'),postalAddressRequired:!identity?.postalAddress})
  })
  // Recording the postal address remains possible while delivery is unconfigured.
  app.put('/api/operator/settings/business',async c=>{
-  const runtime=c.get('runtime'),input=await parseInput(c.req.raw,businessInput.extend({confirmPostalAddress:z.literal(true)})),{db,actor}=await owner(runtime,c.req.raw),now=new Date().toISOString()
-  await db.batch([db.prepare(`INSERT INTO penny_mail_identity(singleton,company_name,postal_address,updated_at) VALUES(1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET company_name=excluded.company_name,postal_address=excluded.postal_address,updated_at=excluded.updated_at`).bind(input.companyName,input.postalAddress,now),audit(db,actor.id,'business.postal_address_confirmed',now)])
+  const runtime=c.get('runtime'),input=await parseInput(c.req.raw,installationIdentityInput.extend({confirmPostalAddress:z.literal(true).optional()})),{db,actor}=await owner(runtime,c.req.raw),now=new Date().toISOString()
+  await db.batch([db.prepare(`INSERT INTO penny_mail_identity(singleton,company_name,postal_address,updated_at) VALUES(1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET company_name=excluded.company_name,postal_address=COALESCE(NULLIF(excluded.postal_address,''),penny_mail_identity.postal_address),updated_at=excluded.updated_at`).bind(input.companyName,input.postalAddress,now),audit(db,actor.id,input.postalAddress?'business.postal_address_confirmed':'business.identity_saved',now)])
   return c.json({saved:true})
  })
  app.post('/api/operator/settings/mail/test',async c=>{
@@ -47,7 +48,7 @@ export function registerMailIdentityRoutes(app:Hono<OperatorMutationEnvironment>
   // changed setting or concurrent save cannot reuse it, and rejection never saves.
   try{await db.batch([
    db.prepare(`INSERT INTO requester_write_guards(id,permitted) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM penny_mail_identity_tests WHERE id=? AND operator_id=? AND operator_version=? AND input_hash=? AND outcome='accepted' AND tested_at>? AND consumed_at IS NULL) AND NOT EXISTS(SELECT 1 FROM penny_email_capture_settings WHERE capture_address IN(?,?)) THEN 1 ELSE 0 END)`).bind(guard,testId,session.operatorId,session.operator.version,hash,Date.now()-1800000,input.fromAddress,input.replyTo),
-   db.prepare(`INSERT INTO penny_mail_identity(singleton,company_name,sender_name,from_address,reply_to,postal_address,updated_at) VALUES(1,?,?,?,?,?,?) ON CONFLICT(singleton) DO UPDATE SET company_name=excluded.company_name,sender_name=excluded.sender_name,from_address=excluded.from_address,reply_to=excluded.reply_to,postal_address=excluded.postal_address,updated_at=excluded.updated_at`).bind(input.companyName,input.senderName,input.fromAddress,input.replyTo,input.postalAddress,now),
+   db.prepare(`INSERT INTO penny_mail_identity(singleton,company_name,sender_name,from_address,reply_to,postal_address,updated_at) VALUES(1,?,?,?,?,?,?) ON CONFLICT(singleton) DO UPDATE SET company_name=excluded.company_name,sender_name=excluded.sender_name,from_address=excluded.from_address,reply_to=excluded.reply_to,postal_address=COALESCE(NULLIF(excluded.postal_address,''),penny_mail_identity.postal_address),updated_at=excluded.updated_at`).bind(input.companyName,input.senderName,input.fromAddress,input.replyTo,input.postalAddress,now),
    db.prepare('UPDATE penny_mail_identity_tests SET consumed_at=? WHERE id=?').bind(Date.now(),testId),audit(db,actor.id,'mail.identity_saved',now),db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guard),
   ])}catch(error){if(String(error).includes('requester_write_admitted'))throw new NativeError('accepted_sender_test_required',409);throw error}
   return c.json({saved:true})

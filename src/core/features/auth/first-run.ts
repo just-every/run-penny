@@ -1,7 +1,6 @@
 import {workspaceClock} from '../settings/workspace-clock'
 import {completeProductSetup} from './setup-completion'
 import {setupForm} from './setup-form'
-import {mailIdentity} from '../settings/mail-identity'
 import {companyName} from '../settings/company-name'
 import { firstRunResponse, needsFirstRun } from '@/base/setup'
 import { createPennyRuntime, type PennyRuntime } from '@/core/app/runtime'
@@ -13,7 +12,7 @@ import branding from '@/branding.json'
 import { pennyDocumentFonts } from '@/core/ui/brand/font-head'
 
 // Base's first-run runtime owns /setup and the redirect to it. Penny supplies its native owner session,
-// its database and configured origin. Product fields extend the themed document;
+// its database and configured origin. The document uses the deployment's company name;
 // completion commits the business details with the native first-run installation fact.
 function boundary(runtime: PennyRuntime) {
   return {
@@ -37,8 +36,8 @@ export function firstRunDocument(request: Request, bindings: AppBindings, config
       reads.firstRun = Promise.resolve(response !== null)
     }
     if(response&&path==='/setup'&&request.method==='GET'&&response.status===200){
-      const identity = await mailIdentity(runtime)
-      response = await setupForm(response, identity, identity?.companyName ?? await companyName(runtime), await workspaceClock(runtime), Boolean(runtime.bindings.WORKSPACE_TIMEZONE))
+      const clock = await workspaceClock(runtime)
+      response = await setupForm(response, await companyName(runtime), !clock.confirmed && !runtime.bindings.WORKSPACE_TIMEZONE)
     }
     return response ? pennyDocumentFonts(response) : null
   })

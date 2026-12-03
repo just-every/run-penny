@@ -100,9 +100,11 @@ One gap remains: SendGrid bounces that arrive later without a message ID are rej
 
 Customers choose to hear from you. A requester becomes eligible for email by following a request, ticking **Email me updates** when they vote or submit, or subscribing to every release from Updates after verifying their address. Votes alone grant nothing, and an address an operator types in grants nothing.
 
+**Postal address.** Penny records `MAIL_PHYSICAL_ADDRESS` at first run when supplied. With rer 0.2.180 or later, the deployment can fill this binding from the company profile's address. Requester updates, private review notices, weekly summaries and release emails wait for a business postal address before sending. Queued mail resumes after the address is saved in **Feedback settings → Email identity and postal address**, subject to permission, quiet hours and provider availability. Sign-in, verification and operator mail can send independently.
+
 **Request updates are batched.** When something email-worthy happens on a request, Penny starts a one-minute window for that requester and request. Everything that happens inside the window goes out as one message, and later events never extend the window.
 
-**Quiet hours apply.** Choose the workspace timezone at setup and change it in **Feedback settings → Workspace time and customer email**. Requester quiet hours default to 20:00–08:00 in that timezone. The owner can choose different start and end hours or turn quiet hours off. Each send checks the current choice, including daylight-saving changes. Older installations ask the owner to confirm the timezone once.
+**Quiet hours apply.** The workspace timezone is set at first run and can be changed in **Feedback settings → Workspace time and customer email**. Requester quiet hours default to 20:00–08:00 in that timezone. The owner can choose different start and end hours or turn quiet hours off. Each send checks the current choice, including daylight-saving changes. Older installations ask the owner to confirm the timezone once.
 
 **Release emails** have their own schedule. They are not batched. They go out straight away outside your configured quiet hours; ones published during quiet hours wait until those hours end. With quiet hours off, they become due immediately. If a follower's request updates are still being batched when a release email goes to them, the batch is sent first, in the same minute, so the release never arrives before the news that led to it.
 

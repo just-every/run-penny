@@ -32,7 +32,7 @@ export function OverviewPage() {
 function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto }) {
   return (
     <div className="space-y-10">
-      <LoopHealth health={overview.loopHealth} />
+      <LoopHealth health={overview.loopHealth} subscriberMailWaitsForPostalAddress={overview.subscriberMailWaitsForPostalAddress} />
       <AttentionSection overview={overview} />
       {overview.customerMail === 'needs_company_mail_domain' ? <CustomerMailFact /> : null}
       <AgingPanel/>

@@ -1,4 +1,4 @@
-import {requesterMailFooter,mailIdentity,identityHeaders} from '../settings/mail-identity'
+import {requesterMailFooter,mailIdentity,identityHeaders,type MailIdentity} from '../settings/mail-identity'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { providerMail, mailUnsubscribe, mailMissingReason } from '../auth/mail'
 import { createUlid } from '@/core/shared/ulid'
@@ -13,13 +13,15 @@ export async function drainRejectionNotices(runtime:PennyRuntime,clock=Date.now)
  const db=runtime.database.binding,now=new Date(clock()).toISOString()
  if((await db.prepare('SELECT phase FROM data_state WHERE singleton=1').first<{phase:string}>())?.phase!=='idle')return
  await recoverRejections(db,now,new Date(clock()-300000).toISOString())
+ const identity=await mailIdentity(runtime)
+ if(!identity?.postalAddress)return
  if(await requesterQuietHours(runtime,new Date(clock())))return
  const rows=await db.prepare(`SELECT id,attempt_count AS attemptCount,first_attempt_at AS firstAttemptAt FROM notification_outbox
   WHERE event_type='moderation_rejected' AND delivery_state='queued' AND claim_id IS NULL AND available_at<=?
   ORDER BY available_at,id LIMIT 50`).bind(now).all<RejectionIntent>()
- for(const row of rows.results)await deliver(runtime,row,clock)
+ for(const row of rows.results)await deliver(runtime,row,identity,clock)
 }
-async function deliver(runtime:PennyRuntime,row:RejectionIntent,clock:()=>number){
+async function deliver(runtime:PennyRuntime,row:RejectionIntent,identity:MailIdentity,clock:()=>number){
  const db=runtime.database.binding,now=new Date(clock()).toISOString(),claim=createUlid(),provider=runtime.configuration.mailProvider??'unconfigured'
  const [owned]=await db.batch([
   db.prepare(`UPDATE notification_outbox SET claim_id=?,attempt_count=attempt_count+1,provider=?,updated_at=?
@@ -37,8 +39,8 @@ async function deliver(runtime:PennyRuntime,row:RejectionIntent,clock:()=>number
   if(!initial||initial.suppressionReason||!initial.email||!initial.addressId||!initial.requesterId){await finish('suppressed',initial?.suppressionReason??'recipient_no_longer_eligible');return}
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
-  const mailHeaders=identityHeaders(await mailIdentity(runtime),runtime.configuration.mailFrom!)
-  const footer=await requesterMailFooter(runtime,initial.requesterId,initial.addressId,initial.requestId??undefined)
+  const mailHeaders=identityHeaders(identity,runtime.configuration.mailFrom!)
+  const footer=await requesterMailFooter(runtime,identity.postalAddress,initial.requesterId,initial.addressId,initial.requestId??undefined)
   const globalLink=await unsubscribeUrl(runtime,{email:initial.email,addressId:initial.addressId,requesterId:initial.requesterId},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   // Admission snapshots the current verified recipient atomically with content

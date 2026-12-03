@@ -1,5 +1,5 @@
 import { activateMergeNoticeStatements } from '../requests/merge-notices'
-import {requesterMailFooter,mailIdentity,identityHeaders} from '../settings/mail-identity'
+import {requesterMailFooter,mailIdentity,identityHeaders,type MailIdentity} from '../settings/mail-identity'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { providerMail,mailUnsubscribe,mailMissingReason } from '@/core/features/auth/mail'
 import { createUlid } from '@/core/shared/ulid'
@@ -26,6 +26,8 @@ export async function drainNotifications(runtime:PennyRuntime, clock=Date.now):P
  ])
  await db.batch(activateMergeNoticeStatements(db,now))
  await prepareBatches(db,now)
+ const identity=await mailIdentity(runtime)
+ if(!identity?.postalAddress)return
  if(await requesterQuietHours(runtime,new Date(clock())))return
  // A queued release note to the same address about the same request closes its open
  // window now, so this drain sends the status digest before the release drain that follows.
@@ -37,9 +39,9 @@ export async function drainNotifications(runtime:PennyRuntime, clock=Date.now):P
  (SELECT MIN(created_at) FROM notification_attempts a WHERE a.batch_id=notification_batches.id
   AND NOT (a.state='suppressed' AND a.failure_reason IS 'quiet_hours')) AS firstAttemptAt
  FROM notification_batches WHERE state='queued' AND next_attempt_at<=? ORDER BY next_attempt_at,id LIMIT 50`).bind(now).all<Batch>()
- for(const batch of rows.results)await deliver(runtime,batch,clock)
+ for(const batch of rows.results)await deliver(runtime,batch,identity,clock)
 }
-async function deliver(runtime:PennyRuntime,batch:Batch,clock:()=>number){
+async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,clock:()=>number){
  const db=runtime.database.binding,now=new Date(clock()).toISOString(),claim=createUlid(),provider=runtime.configuration.mailProvider??'unconfigured'
  if(batch.failureReason==='restored_delivery_review_required'){await settleRestoredBatch(db,batch.id,now);return}
  if(batch.firstAttemptAt && clock()-Date.parse(batch.firstAttemptAt)>=3600000){
@@ -71,8 +73,8 @@ async function deliver(runtime:PennyRuntime,batch:Batch,clock:()=>number){
   if(!recipient){await finish('suppressed','recipient_no_longer_eligible');return}
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
-  const mailHeaders=identityHeaders(await mailIdentity(runtime),runtime.configuration.mailFrom!)
-  const footer=await requesterMailFooter(runtime,batch.requesterId,batch.addressId,recipient.requestId)
+  const mailHeaders=identityHeaders(identity,runtime.configuration.mailFrom!)
+  const footer=await requesterMailFooter(runtime,identity.postalAddress,batch.requesterId,batch.addressId,recipient.requestId)
   const requestLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},recipient.requestId)
   const globalLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},'all')
   // This claim made no provider call: retain its audit and sealed membership,

@@ -15,7 +15,7 @@ export function registerBoardSubscriptionRoutes(app:Hono<OperatorMutationEnviron
   if(input.withdrawExisting&&!input.reason)throw new NativeError('withdrawal_reason_required',400)
   const board=await runtime.database.binding.prepare('SELECT id FROM boards WHERE slug=? AND vote_subscription_version=?').bind(c.req.param('slug'),input.version).first<{id:string}>()
   if(!board)throw new NativeError('board_setting_changed',409)
-  if(input.enabled&&!await runtime.database.binding.prepare("SELECT 1 FROM penny_mail_identity WHERE singleton=1 AND trim(postal_address)!=''").first())throw new NativeError('postal_address_required',409,'Record and confirm the business postal address in email settings before enabling vote subscriptions.')
+  if(input.enabled&&!await runtime.database.binding.prepare("SELECT 1 FROM penny_mail_identity WHERE singleton=1 AND trim(postal_address)!=''").first())throw new NativeError('postal_address_required',409,'Vote subscriptions become available once a business postal address is set.')
   const guard=sessionGuard(session)
   guard.sql+=` AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner') AND EXISTS(SELECT 1 FROM boards WHERE id=? AND vote_subscription_version=?) AND (?=0 OR EXISTS(SELECT 1 FROM penny_mail_identity WHERE singleton=1 AND trim(postal_address)!=''))`
   guard.params.push(session.operatorId,board.id,input.version,Number(input.enabled))

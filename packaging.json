@@ -91,6 +91,7 @@
         "SETUP_TOKEN"
       ],
       "optionalSecretNames": [
+        "MAIL_PHYSICAL_ADDRESS",
         "INSTALLATION_KEY_PREVIOUS",
         "MAIL_API_KEY",
         "RESEND_WEBHOOK_SECRET",

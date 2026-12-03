@@ -8,6 +8,7 @@ import { OperatorCard } from '@/core/app/ui/operator-primitives'
 import { OperatorEmpty, OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
 import { secondaryButtonClass, textLinkClass } from '@/core/ui/app/classes'
 import { SectionHeading } from '@/core/ui/app/SectionHeading'
+import { SubscriberMailStatus } from '../../settings/ui/subscriber-mail-status'
 import { cardHoverClass, cardLinkClass } from './overview-parts'
 
 const metrics = {
@@ -16,7 +17,7 @@ const metrics = {
   notified: { title: 'Shipped requests notified', description: 'All shipped requests. A request counts as notified when at least one release recipient snapshot is fully delivered.', empty: 'No shipped requests yet.' },
   promises: { title: 'Promises at risk', description: 'Active roadmap items with a past-due approved public ETA or a slipped delivery dependency. Each item is counted once.', empty: 'No promises are currently at risk.' },
 } as const
-export function LoopHealth({ health }: { readonly health: WorkspaceOverviewDto['loopHealth'] }) {
+export function LoopHealth({ health, subscriberMailWaitsForPostalAddress }: { readonly health: WorkspaceOverviewDto['loopHealth']; readonly subscriberMailWaitsForPostalAddress?: boolean }) {
   const location = useLocation()
   const hash = location.hash.replace(/^#/, '')
   const selected = (Object.keys(metrics) as Metric[]).find(metric => hash === `loop-health-${metric}`)
@@ -30,6 +31,7 @@ export function LoopHealth({ health }: { readonly health: WorkspaceOverviewDto['
   return (
     <section aria-labelledby="overview-loop-health" className="min-w-0">
       <SectionHeading id="overview-loop-health" title="Loop health">Across the workspace. Open a figure to inspect the records behind it.</SectionHeading>
+      {subscriberMailWaitsForPostalAddress ? <SubscriberMailStatus /> : null}
       <ul className="mt-4 grid min-w-0 list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-4">
         {figures.map(figure => (
           <li key={figure.metric} className="min-w-0">

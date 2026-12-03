@@ -42,11 +42,12 @@ off leaves existing grants in force.
 
 `GET /api/operator/settings/mail` exposes identity, owner permission, missing
 postal address and provider test availability. `PUT /api/operator/settings/business`
-accepts `{companyName, postalAddress, confirmPostalAddress:true}` and works before
-mail is configured. `/setup` requires these company/address fields and the native
-owner confirmation; completion and business details commit together under
-current native owner authority and the configured origin. Legacy owners see a
-postal-address prompt across the operator app until they confirm the address.
+accepts `{companyName, postalAddress}` independently of the mail provider.
+`/setup` records the deployment company name and any supplied postal address
+in the same transaction as native first-run completion. Current native owner
+authority and the configured origin govern the write. Settings and the owner's
+Overview state when subscriber updates can start. Subscriber deliveries stay
+queued until an address is saved.
 
 Sender configuration is `{companyName, senderName, fromAddress, replyTo,
 postalAddress}`; `replyTo` is nullable and a blank sender name uses the company

@@ -81,6 +81,16 @@
       ]
     },
     {
+      "name": "MAIL_PHYSICAL_ADDRESS",
+      "label": "Business postal address",
+      "kind": "text",
+      "required": false,
+      "audience": "developer",
+      "prefill": "company-address",
+      "group": "mail",
+      "help": "Email updates to subscribers start once a postal address is set."
+    },
+    {
       "name": "MAIL_FROM",
       "label": "Verified sender email",
       "kind": "email",

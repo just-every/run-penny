@@ -35,6 +35,12 @@ export async function proveReleaseMailIdentity(){
  expect(delivery).toMatchObject({event_type:'release_version',subject_id:g.draft.versionId,requester_id:g.recipient.requesterId,address_id:g.recipient.addressId,delivery_state:'queued'})
  const worker=exports.default as typeof exports.default&{scheduled(options:{scheduledTime:number;cron:string}):Promise<void>}
  const cron=()=>worker.scheduled({scheduledTime:Date.now(),cron:'* * * * *'})
+ await env.DB.prepare("UPDATE penny_mail_identity SET postal_address=''").run()
+ await cron()
+ expect(sent).toHaveLength(1)
+ expect(await rows('notification_outbox')).toEqual(deliveries)
+ expect(await rows('notification_outbox_attempts')).toHaveLength(0)
+ await accepted(call('/api/operator/settings/business',{companyName:identity.companyName,postalAddress:identity.postalAddress},g.operator,'PUT'))
  await cron()
  // Correlate this release's durable delivery, rather than the sender-test mail.
  expect(sent).toHaveLength(2)

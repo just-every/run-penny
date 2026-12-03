@@ -212,7 +212,7 @@ Stage intentional edits and removals, run `pnpm source:lock`, then
 
 ## Quiet hours and provider events
 
-The owner records the workspace timezone at **Finish setup**. Owners and Admins change it in
+Penny records the workspace timezone at **Finish setup** using the deployment setting or browser timezone. Owners and Admins change it in
 **Feedback settings → Workspace time and customer email**. Setup preselects the
 browser timezone, or the optional validated `WORKSPACE_TIMEZONE` deployment input.
 The saved choice takes precedence over deployment and source defaults. Older

@@ -86,7 +86,9 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
     return [field.name,effective[field.name]]
   }))
   const kept = Object.fromEntries(Object.entries(saved.values).filter(([name])=>!managedFields.some(field=>field.name===name)))
-  const values = { ...kept, ...generated,...optional, ...domainMail, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
+  const postalAddress = effective.MAIL_PHYSICAL_ADDRESS?.trim()
+  if (postalAddress && (postalAddress.length > 2000 || postalAddress.includes('\0'))) throw new Error('invalid-installation-input')
+  const values = { ...kept, ...(postalAddress ? { MAIL_PHYSICAL_ADDRESS: postalAddress } : {}), ...generated,...optional, ...domainMail, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
   if (saved.text !== undefined) {
     // Turning mail on after an install with mail off (or set up later) is a settings change: the saved installation
     // holds no sender or key, and this run supplies the provider's. Every other saved setting still has to match.
@@ -94,7 +96,7 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
     const mailSettings = domainMail ? [] : [...(mailOn ? [] : ['MAIL_PROVIDER']), 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential]
     for (const key of ['WORKSPACE_TIMEZONE', ...mailSettings].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
   }
-  store?.addSecrets([optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
+  store?.addSecrets([values.MAIL_PHYSICAL_ADDRESS, optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
   if (readOnly && saved.text === undefined) throw new Error('missing-owner-credential-file')
   // rer's custody holds the live values before this file stops holding them, so an interrupted run repeats safely.
   if (!readOnly && Object.keys(adopted).length) await saveSecrets(root, environment, adopted)

@@ -26,7 +26,7 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
   const email = 'aisha@harbourphysio.example'
   const company = 'Harbour & Finch Studio'
   const postalAddress = '14 Example Street, Brisbane QLD 4000, Australia'
-  const runtime = await startBrowserRuntime({ bindings: { OPERATOR_EMAIL: email } })
+  const runtime = await startBrowserRuntime({ bindings: { OPERATOR_EMAIL: email, MAIL_PHYSICAL_ADDRESS: postalAddress } })
   const output = resolve(process.env.PENNY_SIGNIN_SHOTS ?? '../shots')
   await mkdir(output, { recursive: true })
   let browser
@@ -83,10 +83,14 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
         await page.getByRole('button', { name: 'Confirm', exact: true }).click()
         await page.waitForURL(url => url.pathname === '/setup' || url.pathname.startsWith('/app'))
         if (new URL(page.url()).pathname === '/setup') {
-          await page.getByLabel('Company name', {exact:true}).fill(company)
-          await page.getByLabel('Business postal address', {exact:true}).fill(postalAddress)
-          await page.getByRole('checkbox', {name:'I confirm this owner account and business postal address are ready to use.'}).check()
           await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
+          await page.waitForURL(url => url.pathname.startsWith('/app'))
+          assert.equal(await runtime.db.prepare('SELECT postal_address FROM penny_mail_identity').first('postal_address'),postalAddress)
+          const saved = await context.request.put(runtime.origin+'/api/operator/settings/business',{
+            headers:{Origin:runtime.origin},data:{companyName:company,postalAddress},
+          })
+          assert.equal(saved.status(),200)
+          await page.reload({waitUntil:'networkidle'})
         }
         await page.waitForURL(url => url.pathname.startsWith('/app'))
         await page.waitForLoadState('networkidle')

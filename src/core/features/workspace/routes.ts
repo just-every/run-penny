@@ -7,7 +7,8 @@ import { pagedList, pagedModeration } from './paged-service'
 import { searchRecords } from './search-repository'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
-import { hasOperatorSession } from '@/core/features/auth/operator'
+import { hasOperatorSession, operatorSession } from '@/core/features/auth/operator'
+import { postalAddressConfigured } from '@/core/features/settings/mail-identity'
 import type { AppBindings } from '@/core/shared/bindings'
 import { workspaceReadService } from './service'
 import { customerMail } from '@/core/features/auth/mail'
@@ -55,8 +56,15 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
     return context.json(await loopHealthRecords(runtime.database.binding,await loopHealthToday(runtime),metric as LoopHealthMetric,page))
   })
   app.get('/api/operator/overview', async (context) => {
-    const runtime = context.get('runtime')
-    try { return context.json({ ...await workspaceReadService(runtime.database).getOverview(validateListSearch(context.req.query()),await loopHealthToday(runtime)), customerMail: customerMail(runtime) }) }
+    const runtime=context.get('runtime')
+    try {
+      const query=validateListSearch(context.req.query())
+      const [overview, session] = await Promise.all([
+        loopHealthToday(runtime).then(today => workspaceReadService(runtime.database).getOverview(query,today)),
+        operatorSession(runtime, context.req.raw),
+      ])
+      return context.json({ ...overview, customerMail: customerMail(runtime), subscriberMailWaitsForPostalAddress: session?.operator.role === 'owner' && !await postalAddressConfigured(runtime) })
+    }
     catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
   })
   app.get('/api/operator/decisions/:slug', async (context) => {

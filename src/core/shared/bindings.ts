@@ -17,6 +17,7 @@ export interface AppBindings {
   WORKSPACE_TIMEZONE?: string
   OPERATOR_EMAIL?: string
   SETUP_TOKEN?: string
+  MAIL_PHYSICAL_ADDRESS?: string
   MAIL_PROVIDER?: string
   EMAIL?: CloudflareEmailBinding
   MAIL_API_KEY?: string

@@ -1,17 +1,23 @@
 import {applyD1Migrations,reset} from 'cloudflare:test'
 import {exports} from 'cloudflare:workers'
 import {beforeEach,afterEach,vi,expect,inject,it} from 'vitest'
-import {mockMail,owner,finishFirstRun} from './support'
+import {mockMail,owner} from './support'
 import {proveReleaseMailIdentity} from './release-mail-identity'
 import {accepted,body,graph,call,env,origin} from './subscription-fixture'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()});afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks()})
-it('[NOTIFY-013][OPS-005] setup requires company and postal details, rejected sender tests cannot save, and accepted identity reaches real follower and release transport',async()=>{
+it('[NOTIFY-013][OPS-005] subscriber updates wait for a postal address and a tested sender reaches follower and release transport',async()=>{
  const operator=await owner({finishSetup:false})
- const incomplete=await exports.default.fetch(new Request(origin+'/setup',{method:'POST',headers:{...operator,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=yes&companyName=Example'}));expect(incomplete.status).toBe(400)
- expect(await env.DB.prepare('SELECT * FROM oa_first_run').first()).toBeNull()
- await accepted(finishFirstRun(operator,'UTC'),303)
+ await accepted(exports.default.fetch(new Request(origin+'/setup',{method:'POST',redirect:'manual',headers:{...operator,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:'timezone=UTC'})),303)
+ expect(await env.DB.prepare('SELECT postal_address FROM penny_mail_identity').first('postal_address')).toBe('')
+ expect(await (await accepted(call('/health'))).json()).toMatchObject({status:'ok',subscriberMailWaitsForPostalAddress:true})
+ expect(await (await accepted(call('/api/operator/overview',undefined,operator))).json()).toMatchObject({subscriberMailWaitsForPostalAddress:true})
  const g=await graph(operator),slug=await g.submit();await g.publish(slug);await g.flush()
  await accepted(call(`/api/public/requests/${slug}/follow`,{},g.voter),204)
+ const attemptsBefore=await env.DB.prepare('SELECT COUNT(*) AS n FROM notification_attempts').first('n')
+ await g.status(slug,'under_review');await g.flush()
+ expect(g.sent).toHaveLength(0)
+ expect(await env.DB.prepare("SELECT state,attempt_count FROM notification_batches WHERE state='queued'").first()).toMatchObject({state:'queued',attempt_count:0})
+ expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM notification_attempts').first('n')).toBe(attemptsBefore)
  const input={companyName:'Example Company',senderName:'Customer team',fromAddress:'updates@example.test',replyTo:'team@example.test',postalAddress:'14 Example Street, Brisbane QLD 4000'}
  vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({errors:[{message:'Sender identity rejected'}]}),{status:403}))
  const rejected=await (await accepted(call('/api/operator/settings/mail/test',input,g.operator))).json() as {testId:string;accepted:boolean};expect(rejected.accepted).toBe(false)
@@ -19,23 +25,26 @@ it('[NOTIFY-013][OPS-005] setup requires company and postal details, rejected se
  expect(await env.DB.prepare('SELECT from_address FROM penny_mail_identity').first('from_address')).toBeNull()
  const tested=await (await accepted(call('/api/operator/settings/mail/test',input,g.operator))).json() as {testId:string;accepted:boolean};expect(tested.accepted).toBe(true)
  await accepted(call('/api/operator/settings/mail',{...input,testId:tested.testId,acceptProviderResult:true},g.operator,'PUT'))
- await g.status(slug,'under_review');await g.flush()
+ await g.flush()
  const update=g.sent.at(-1)!;expect(update.from).toEqual({email:input.fromAddress,name:input.senderName});expect(update.reply_to?.email).toBe(input.replyTo);expect(body(update)).toContain(input.postalAddress)
- // A legacy installation has already finished setup without a postal address.
+ // A legacy installation may have finished setup without a postal address.
  await env.DB.prepare('DELETE FROM penny_mail_identity').run()
  const custody=async():Promise<Record<string,Record<string,unknown>[]>>=>Object.fromEntries(await Promise.all(['penny_mail_identity','penny_weekly_summary','audit_entries','requester_update_permissions','notification_events','notification_intents','notification_batches','notification_attempts','notification_outbox','notification_outbox_attempts','notification_delivery_facts','penny_weekly_choices','penny_weekly_publications'].map(async table=>[table,(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results])))
  const beforeWeekly=await custody(),mailBeforeWeekly=structuredClone(g.sent)
  const refused=await call('/api/operator/settings/weekly-summary',{enabled:true},g.operator,'PUT')
  expect(refused.status).toBe(409)
- expect(await refused.json()).toMatchObject({error:'postal_address_required',message:expect.stringMatching(/business postal address.*before enabling weekly requester summaries/iu)})
+ expect(await refused.json()).toMatchObject({error:'postal_address_required'})
  expect(await custody()).toEqual(beforeWeekly)
  expect(g.sent).toEqual(mailBeforeWeekly)
  expect(await (await accepted(call('/api/operator/settings/weekly-summary',undefined,g.operator))).json()).toMatchObject({enabled:false})
- await accepted(call('/api/operator/boards/subscriptions/vote-subscriptions',{enabled:false,version:g.disclosure.version},g.operator,'PUT'))
- expect((await call('/api/operator/boards/subscriptions/vote-subscriptions',{enabled:true,version:g.disclosure.version+1},g.operator,'PUT')).status).toBe(409)
- const before=g.sent.length;await g.status(slug,'planned');await g.flush();expect(g.sent.length).toBeGreaterThan(before)
- expect(g.sent.filter(message=>message.personalizations[0].to[0].email===update.personalizations[0].to[0].email).length).toBeGreaterThan(1)
- await accepted(call('/api/operator/settings/business',{companyName:input.companyName,postalAddress:input.postalAddress,confirmPostalAddress:true},g.operator,'PUT'))
+ expect(g.disclosure.enabled).toBe(false)
+ expect((await call('/api/operator/boards/subscriptions/vote-subscriptions',{enabled:true,version:g.disclosure.version},g.operator,'PUT')).status).toBe(409)
+ const before=g.sent.length;await g.status(slug,'planned');await g.flush();expect(g.sent).toHaveLength(before)
+ await accepted(call('/api/operator/settings/business',{companyName:input.companyName,postalAddress:input.postalAddress},g.operator,'PUT'))
+ await g.flush()
+ expect(g.sent).toHaveLength(before+1)
+ expect(body(g.sent.at(-1)!)).toContain(input.postalAddress)
+ expect(await (await accepted(call('/health'))).json()).toMatchObject({status:'ok',subscriberMailWaitsForPostalAddress:false})
  const {penny_weekly_summary:priorSetting,audit_entries:priorAudit,...priorEffects}=await custody(),mailBeforeEnable=structuredClone(g.sent)
  expect(priorSetting).toEqual(beforeWeekly.penny_weekly_summary)
  expect(await (await accepted(call('/api/operator/settings/weekly-summary',{enabled:true},g.operator,'PUT'))).json()).toEqual({enabled:true,canConfigure:true})

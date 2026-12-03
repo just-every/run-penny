@@ -31,7 +31,7 @@ function WeeklySettingForm({ initial }: { initial: boolean }) {
   }}>
     <label className={checkRowClass}><input type="checkbox" className={checkboxClass} checked={enabled} disabled={busy} onChange={event => setEnabled(event.target.checked)} />Enable weekly requester summaries</label>
     <p className="text-sm text-penny-muted">Requesters can choose a summary of followed requests’ public changes and published releases. Existing vote permission stays limited to its requests. Empty weeks send no summary.</p>
-    <p className="text-sm text-penny-muted">A <a href="#mail-identity" className={textLinkClass}>confirmed business postal address</a> is required before enabling. Turning summaries off keeps requester choices for when you enable them again.</p>
+    <p className="text-sm text-penny-muted">Weekly summaries use the <a href="#mail-identity" className={textLinkClass}>business postal address</a> in email settings. Turning summaries off keeps requester choices for when you enable them again.</p>
     <button className={primaryButtonClass} disabled={busy}>{busy ? 'Saving…' : 'Save weekly summary setting'}</button>
     <p role="status" className="text-sm empty:hidden">{message}</p>
   </form>
