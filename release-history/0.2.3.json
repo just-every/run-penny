@@ -1,0 +1,11 @@
+{
+  "version": "0.2.3",
+  "previousVersion": "0.2.2",
+  "date": "2026-12-02",
+  "publicReleaseNotes": "Penny 0.2.3 pins rer 0.2.176. The hosted setup guide takes agents from install to deployment and live checks. A company migration can create the initial feedback boards during deployment.\n\nA hosted installation started with mail off can turn mail on through a later deploy with a configured sender. This Penny upgrade adds no database migrations.",
+  "contractChanges": {},
+  "extensionPointChanges": [],
+  "migrations": [],
+  "breaking": false,
+  "agentUpdateInstructions": "Update the checkout from v0.2.2 and run rer install. Deploy hosted copies with the existing environment and deployment records. There are no new migrations or required configuration changes."
+}

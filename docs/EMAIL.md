@@ -50,7 +50,7 @@ Penny sends only through the provider you name, so the key must belong to that p
 ### Cloudflare Email Sending
 
 Penny can use the keyless `EMAIL` Worker binding when deployed on your
-company’s Cloudflare account with rer 0.2.182 or later. Connect the account
+company’s Cloudflare account with rer 0.2.184 or later. Connect the account
 that holds the company’s active zone and grant Email Sending scope. Sending
 to customer addresses that Cloudflare has not verified requires Workers Paid.
 

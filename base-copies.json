@@ -1284,7 +1284,7 @@
     {
       "path": "base/modules/mail",
       "originPath": "modules/mail",
-      "revision": "2625cfbfec55ffa0733c2d6906bf67b16c6c1e7a",
+      "revision": "d37561034d63391b66ea464c2b2dc679c494e378",
       "files": {
         "base/modules/mail/.gitignore": "bac5cb305c3cbf6aa42e50e7f2c0f5331a71d70dac15f239b8ec6746afed0db5",
         "base/modules/mail/doctor.mjs": "861a2be20c051247d590cc14d173037f648666fc28ac39f826d69e38e5e2f5d9",
@@ -1424,7 +1424,77 @@
         "base/modules/mail/src/sendgrid-email/index.d.mts": "100644",
         "base/modules/mail/src/sendgrid-email/index.mjs": "100644",
         "base/modules/mail/src/unsubscribe/index.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/mail/.gitignore",
+        "modules/mail/LICENSE",
+        "modules/mail/README.md",
+        "modules/mail/doctor.mjs",
+        "modules/mail/index.d.mts",
+        "modules/mail/index.mjs",
+        "modules/mail/live-proof/README.md",
+        "modules/mail/live-proof/run.mjs",
+        "modules/mail/package.json",
+        "modules/mail/pnpm-lock.yaml",
+        "modules/mail/src/adapters/cloudflare/README.md",
+        "modules/mail/src/adapters/cloudflare/binding.mjs",
+        "modules/mail/src/adapters/cloudflare/headers.mjs",
+        "modules/mail/src/adapters/cloudflare/index.mjs",
+        "modules/mail/src/adapters/cloudflare/response.mjs",
+        "modules/mail/src/adapters/messaging/README.md",
+        "modules/mail/src/adapters/messaging/contract.mjs",
+        "modules/mail/src/adapters/messaging/event-schema.mjs",
+        "modules/mail/src/adapters/messaging/index.mjs",
+        "modules/mail/src/adapters/messaging/jws.mjs",
+        "modules/mail/src/adapters/messaging/request.mjs",
+        "modules/mail/src/adapters/messaging/serialize.mjs",
+        "modules/mail/src/adapters/rer/contract.mjs",
+        "modules/mail/src/adapters/rer/index.mjs",
+        "modules/mail/src/adapters/rer/list-headers.mjs",
+        "modules/mail/src/adapters/rer/owner.mjs",
+        "modules/mail/src/adapters/resend/README.md",
+        "modules/mail/src/adapters/resend/index.mjs",
+        "modules/mail/src/adapters/resend/response.mjs",
+        "modules/mail/src/adapters/resend/serialize.mjs",
+        "modules/mail/src/adapters/resend/size.mjs",
+        "modules/mail/src/adapters/sendgrid/README.md",
+        "modules/mail/src/adapters/sendgrid/index.mjs",
+        "modules/mail/src/adapters/sendgrid/serialize.mjs",
+        "modules/mail/src/core/errors.mjs",
+        "modules/mail/src/core/transport.mjs",
+        "modules/mail/src/core/validation.mjs",
+        "modules/mail/src/development/index.d.mts",
+        "modules/mail/src/development/index.mjs",
+        "modules/mail/src/development/outbox.mjs",
+        "modules/mail/src/development/schema.sql",
+        "modules/mail/src/doctor/README.md",
+        "modules/mail/src/doctor/common.mjs",
+        "modules/mail/src/doctor/dns.mjs",
+        "modules/mail/src/doctor/index.mjs",
+        "modules/mail/src/doctor/probe.mjs",
+        "modules/mail/src/doctor/receive.mjs",
+        "modules/mail/src/doctor/records.mjs",
+        "modules/mail/src/events/README.md",
+        "modules/mail/src/events/d1-schema.sql",
+        "modules/mail/src/events/d1-storage.mjs",
+        "modules/mail/src/events/index.mjs",
+        "modules/mail/src/events/intake.mjs",
+        "modules/mail/src/events/storage.mjs",
+        "modules/mail/src/events/verify.mjs",
+        "modules/mail/src/inbound/README.md",
+        "modules/mail/src/inbound/bytes.mjs",
+        "modules/mail/src/inbound/headers.mjs",
+        "modules/mail/src/inbound/index.mjs",
+        "modules/mail/src/inbound/mime.mjs",
+        "modules/mail/src/inbound/multipart.mjs",
+        "modules/mail/src/inbound/resend-attachment.mjs",
+        "modules/mail/src/inbound/resend.mjs",
+        "modules/mail/src/inbound/sendgrid.mjs",
+        "modules/mail/src/sender.mjs",
+        "modules/mail/src/sendgrid-email/index.d.mts",
+        "modules/mail/src/sendgrid-email/index.mjs",
+        "modules/mail/src/unsubscribe/index.mjs"
+      ]
     },
     {
       "path": "base/modules/operator-auth",
@@ -2633,13 +2703,16 @@
     {
       "path": "src/base/deployment-health.ts",
       "originPath": "foundation/runtime/deployment-health.ts",
-      "revision": "11f94fec479228d71ba6d7dd6ea7796c0d42c544",
+      "revision": "d37561034d63391b66ea464c2b2dc679c494e378",
       "files": {
-        "src/base/deployment-health.ts": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7"
+        "src/base/deployment-health.ts": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31"
       },
       "modes": {
         "src/base/deployment-health.ts": "100644"
-      }
+      },
+      "originFiles": [
+        "foundation/runtime/deployment-health.ts"
+      ]
     },
     {
       "path": "src/base/dispatch.ts",
