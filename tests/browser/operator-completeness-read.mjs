@@ -63,7 +63,12 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
   assert.deepEqual(sameName.items.map(({id,entity,title,href})=>({id,entity,title,href})),[hierarchy[0],duplicate].sort((a,b)=>a.id.localeCompare(b.id)).map(record=>({id:record.id,entity:record.entity,title:record.name,href:`/app/features#${record.entity}-${record.id}`})))
  }
  hierarchy.push(duplicate)
- await page.goto(origin+'/app/search?q=privateproof')
+ // The server-rendered links are visible before the router restores scroll on attachment.
+ async function openResults() {
+  const document=await page.goto(origin+'/app/search?q=privateproof',{waitUntil:'networkidle'})
+  assert.equal(document.status(),200,'[OPS-004] signed-in search document is admitted')
+ }
+ await openResults()
  // Capture the real record destinations at both widths; behavioural assertions run at desktop.
  for(const record of hierarchy) {
   const destination=`/app/features#${record.entity}-${record.id}`
@@ -81,7 +86,7 @@ export async function reviewPrivateSearch({page,peer,origin,capture,checks,width
    assert.ok(box.y>=0&&box.y<page.viewportSize().height,'[OPS-004] the selected hierarchy record is scrolled into view')
   }
   await capture(`OPS-004-${record.entity}${record.duplicate?'-same-name':''}-destination`,page)
-  await page.goto(origin+'/app/search?q=privateproof')
+  await openResults()
   await page.getByRole('link',{name:record.name,exact:true}).and(page.locator(`a[href="${destination}"]`)).waitFor()
  }
 

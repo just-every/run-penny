@@ -9170,7 +9170,7 @@
       "executable": false
     },
     "tests/browser/operator-completeness-read.mjs": {
-      "sha256": "a8d689a6344cba86d1a7feb69be61949ded9872362a162a0109a9ae04c5b9b26",
+      "sha256": "2640d32f730d70c80ecdfd03946d519f93bbce19ccd5985bc049655c6729f861",
       "executable": false
     },
     "tests/browser/operator-completeness-requester.mjs": {
@@ -9362,7 +9362,7 @@
       "executable": false
     },
     "tests/browser/weekly-summary-choice.mjs": {
-      "sha256": "c5c23989fa0a11f7cd9d27221367761bf8f929115700d6a29e993babf363127b",
+      "sha256": "aef9e3c624d5bd34bd53a53ee34faddcc199d939c8ae2b283b7c5381129f94a3",
       "executable": false
     },
     "tests/browser/workspace-clock.mjs": {

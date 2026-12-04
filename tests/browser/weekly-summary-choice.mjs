@@ -29,14 +29,20 @@ export async function weeklySummaryChoice({browser,owner,runtime,viewport,inspec
  })
  try {
   const page=await context.newPage(),email='weekly-reader@example.test'
-  // Portal appearance is fetched by the mounted layout effect, so it proves
-  // client attachment before interacting with the server-rendered auth form.
-  async function authDocument(url) {
-   const ready=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/branding'&&response.request().method()==='GET')
-   await page.goto(url,{waitUntil:'networkidle'})
-   assert.equal((await ready).status(),200)
+  // The submission document includes branding. Its mounted sign-in form reads
+  // the available providers. The verification document still loads branding on mount.
+  async function authDocument(url,clientResource) {
+   const [ready,document]=await Promise.all([
+    page.waitForResponse(response=>response.url()===origin+clientResource&&response.request().method()==='GET'),
+    page.goto(url,{waitUntil:'networkidle'}),
+   ])
+   assert.equal(document.status(),200)
+   assert.equal(ready.status(),200)
   }
-  await authDocument(origin+'/portal/feedback/new')
+  await authDocument(origin+'/portal/feedback/new','/api/portal/oauth/providers')
+  const branding=await context.request.get(origin+'/api/public/branding')
+  assert.equal(branding.status(),200)
+  await page.getByRole('contentinfo').getByText((await branding.json()).description,{exact:true}).waitFor()
   await page.getByRole('heading',{name:'Verify your email first',exact:true}).waitFor()
   await page.getByLabel('Display name',{exact:true}).fill('Jordan Rivera')
   await page.getByLabel('Email',{exact:true}).fill(email)
@@ -46,7 +52,7 @@ export async function weeklySummaryChoice({browser,owner,runtime,viewport,inspec
   await page.getByText('Check your email for a verification link; it expires after 30 minutes.',{exact:true}).waitFor()
   const verification=runtime.outbox.findLast(message=>message.email===email)?.url
   assert.ok(verification,'the mail-edge fixture receives the native verification link')
-  await authDocument(verification)
+  await authDocument(verification,'/api/public/branding')
   await page.getByRole('button',{name:'Verify email',exact:true}).click()
   await page.getByText('Email verified.',{exact:true}).waitFor()
   const region=()=>page.getByRole('region',{name:'Weekly summary',exact:true})
