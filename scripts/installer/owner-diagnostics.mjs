@@ -22,7 +22,7 @@ export function missingOwnerInputs(names, command = deploymentCheckCommand()) {
 }
 
 const causes = {
-  'domain-mail-scope-mismatch': 'The deployed EMAIL sender or recipient scope differs from the mail.domain answer. Check the active Worker binding.',
+  'domain-mail-scope-mismatch': 'The deployed mail bindings or sender settings differ from the saved configuration. Check script settings and the Worker version serving traffic.',
   'unsafe-owner-settings-file': 'Restore the selected environment’s private owner settings as an owned 0600 file.',
   'invalid-owner-settings-file': 'Restore the selected environment’s private owner settings from its JSON backup.',
   'invalid-owner-input': 'The Cloudflare account, API token or owner email is invalid.',

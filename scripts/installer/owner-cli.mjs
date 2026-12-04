@@ -38,9 +38,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, { cw
   try {
     const result = await nativeOwner([argv[0], '--declaration', settings.declarationFile, '--environment', settings.environment, '--state', settings.stateFile], { ...env, ...settings.values }, { cwd, fetch: checkedFetch, healthOptions })
     const api = cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, fetch: checkedFetch })
-    if (argv[0] === 'health' && settings.declaration.send_email) {
+    if (argv[0] === 'health') {
       const active = await activeWorker(api, result.worker)
-      verifyDomainMail(active, settings.declaration.send_email)
+      verifyDomainMail(active, settings.declaration)
     }
     if (argv[0] === 'deploy') {
       await registerDeploymentCrons(api, { worker: settings.worker, crons: target.declaration.crons ?? [] }, result.changed)

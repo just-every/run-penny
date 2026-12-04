@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { ownerWorkerName } from '@runeditrun/rer/modules/deploy-kit/owner'
 import { inspect, assertRegular } from '@runeditrun/rer/local/files'
 import { readPrivateFile } from '@runeditrun/rer/private-files'
-import { applyDomainMail } from './domain-mail.mjs'
+import { applyDomainMail, retryDomainMail } from './domain-mail.mjs'
 
 // Base declarations name bindings; the caller's environment names the install.
 // Penny's runtime accepts production or preview for hosted installations.
@@ -44,12 +44,21 @@ async function savedSettings(root, target) {
 export async function ownerDeployment(root, env, environment, { declaration, readOnly = false } = {}) {
   const target = await ownerDeclaration(root, environment, declaration)
   const saved = await savedSettings(root, target)
-  if (readOnly) {
-    if (!saved.text) throw new Error('missing-owner-credential-file')
-    target.declaration = JSON.parse(await readPrivateFile(join(root, target.declarationFile)))
+  if (readOnly && !saved.text) throw new Error('missing-owner-credential-file')
+  // Older installs with the grant in deploy.json saved it only in the private declaration.
+  const legacyGrant = saved.values.MAIL_PROVIDER === 'cloudflare' && saved.values.MAIL_SEND_EMAIL === undefined
+  let prior = saved.values
+  if (readOnly || legacyGrant) {
+    const installed = JSON.parse(await readPrivateFile(join(root, target.declarationFile)))
+    if (readOnly) target.declaration = installed
+    if (legacyGrant) {
+      if (!installed.send_email) throw new Error('invalid-owner-settings-file')
+      prior = { ...prior, MAIL_SEND_EMAIL: JSON.stringify(installed.send_email) }
+    }
   }
-  const given = { ...saved.values, ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)) }
-  const domainMail = applyDomainMail(target.declaration, readOnly ? saved.values : given)
+  const supplied = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined))
+  const given = { ...prior, ...supplied, ...retryDomainMail(prior, readOnly ? {} : supplied) }
+  const domainMail = applyDomainMail(target.declaration, readOnly ? prior : given)
   return { ...target, saved, domainMail, effective: { ...given, ...domainMail } }
 }
 

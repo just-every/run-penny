@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { main as owner } from '../../scripts/installer/owner-cli.mjs'
@@ -33,11 +33,49 @@ test('[BASE-OPS-001] owner deployment keeps the approved mail scope on upload, r
     const retry = await owner(['deploy', ...flags], { ...credentials, ...managed }, options)
     assert.equal(retry.changed, false)
     await owner(['health', ...flags], credentials, options)
+    if (environment === 'production') {
+      await t.test('the same answer can be resupplied without rewriting approval', async () => {
+        const equivalent = JSON.stringify([binding], null, 2)
+        const result = await owner(['deploy', ...flags], { ...credentials, ...managed, MAIL_SEND_EMAIL: equivalent }, options)
+        assert.equal(result.changed, false)
+        assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved)
+      })
+      await t.test('a conflicting retry preserves the restricted grant', async () => {
+        const before = provider.state.calls.length
+        const widened = JSON.stringify([{ name: 'EMAIL', allowed_sender_addresses: senders }])
+        await assert.rejects(owner(['deploy', ...flags], { ...credentials, ...managed, MAIL_SEND_EMAIL: widened }, options), /conflicts with the saved/i)
+        assert.equal(provider.state.calls.length, before)
+        assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved)
+        assert.deepEqual(worker.version.resources.bindings.filter(row => row.type === 'send_email'), [{ type: 'send_email', ...binding }])
+      })
+      await t.test('an older install can recover its grant from the private declaration', async () => {
+        const legacy = { ...saved }
+        delete legacy.MAIL_SEND_EMAIL
+        await writeFile(path, JSON.stringify(legacy))
+        const result = await owner(['deploy', ...flags], { ...credentials, ...managed }, options)
+        assert.equal(result.changed, false)
+        assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved)
+      })
+    }
     if (environment === 'customers') {
       const settings = uploaded()[0]
       const serving = worker.version.resources.bindings.find(row => row.name === 'EMAIL')
       const ownerOnly = [env.OPERATOR_EMAIL]
       const health = extra => owner(['health', ...flags], { ...credentials, ...extra }, options)
+
+      for (const [label, bindings] of [['script settings', worker.settings.bindings], ['serving version', worker.version.resources.bindings]]) {
+        await t.test(`health refuses an additional mail binding in ${label}`, async () => {
+          bindings.push({ type: 'send_email', name: 'OTHER_MAIL' })
+          try { await assert.rejects(health(), /domain-mail-scope-mismatch/) }
+          finally { bindings.pop() }
+        })
+      }
+      await t.test('health refuses a serving version with a different MAIL_FROM', async () => {
+        const sender = worker.version.resources.bindings.find(row => row.name === 'MAIL_FROM')
+        sender.text = 'outside@example.test'
+        try { await assert.rejects(health(), /domain-mail-scope-mismatch/) }
+        finally { sender.text = from }
+      })
 
       settings.allowed_destination_addresses = ownerOnly
       await assert.rejects(health(), /domain-mail-scope-mismatch/, 'Only script settings restrict delivery')
@@ -52,4 +90,12 @@ test('[BASE-OPS-001] owner deployment keeps the approved mail scope on upload, r
       assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved)
     }
   }
+  await t.test('health checks mail authority even when delivery is off', async () => {
+    const flags = ['--environment', 'mail-off']
+    await owner(['deploy', ...flags], { ...env, ...managed, MAIL_PROVIDER: 'none' }, options)
+    await owner(['health', ...flags], credentials, options)
+    const worker = provider.state.workers.get('penny-mail-off')
+    worker.version.resources.bindings.push({ type: 'send_email', name: 'OTHER_MAIL' })
+    await assert.rejects(owner(['health', ...flags], credentials, options), /domain-mail-scope-mismatch/)
+  })
 })

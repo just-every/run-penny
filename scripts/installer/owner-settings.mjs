@@ -81,7 +81,7 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   const values = {
     ...kept, ...generated, ...optional, ...domainMail,
     ...(postalAddress ? { MAIL_PHYSICAL_ADDRESS: postalAddress } : {}),
-    ...(domainMail && effective.MAIL_SEND_EMAIL !== undefined ? { MAIL_SEND_EMAIL: effective.MAIL_SEND_EMAIL } : {}),
+    ...(domainMail ? { MAIL_SEND_EMAIL: effective.MAIL_SEND_EMAIL ?? JSON.stringify(declaration.send_email) } : {}),
     OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider,
     ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? { MAIL_RELAY_URL: input.relayUrl } : {}), [input.credential]: effective[input.credential] } : {}),
     ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}),
