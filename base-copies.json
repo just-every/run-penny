@@ -85,7 +85,7 @@
     {
       "path": "base/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "125433419f539aba1f49128403c7529ee4e62c25",
+      "revision": "af59c6b4f39119b4def06eee9043335a1e4e32cf",
       "files": {
         "base/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "base/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",

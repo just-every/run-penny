@@ -1,4 +1,5 @@
 import { createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { operatorMailName, brandedOperatorMail } from './operator-mail'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
@@ -35,8 +36,6 @@ export function authConfig(runtime: PennyRuntime, productName: string = branding
 export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
   const c = runtime.configuration
   return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime, operatorMailName),
-  mailProofDeployment: runtime.bindings,
-  mailProofSender: c.mailProvider==='rer' ? providerMail(runtime) : authMail(runtime),
   mailSender: brandedOperatorMail(runtime, auditedIdentityMail(runtime,'operator_magic_link')), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
   // Penny operators are equals. Base still preserves the last active owner.
   rolePolicy: () => true })
@@ -69,11 +68,19 @@ export async function authenticateOperator(runtime: PennyRuntime, request: Reque
   if (!actor) throw new NativeError('operator_auth_unavailable',503)
   return actor
 }
+const ownerMailProof = createOwnerMailProofHandler<PennyRuntime>(runtime => ({
+  db: runtime.database.binding,
+  config: authConfig(runtime, operatorMailName),
+  mailSender: runtime.configuration.mailProvider === 'rer' ? providerMail(runtime) : authMail(runtime),
+  mailProofDeployment: runtime.bindings,
+}))
+
 export function registerOperatorAuthRoutes(app: Hono<Environment>): void {
+  app.all(ownerMailProofPath, async c => (await ownerMailProof(c.req.raw, c.get('runtime')))!)
   app.all('/auth/*', async c => {
     // Penny has no roles, and review/password entry points are not exposed.
     // The provider routes answer only once the owner has linked an Auth install and enabled it.
-    if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin',ownerMailProofPath].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
+    if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin'].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
     // Base's themed auth documents link only rer-theme.css; Penny's mark sizing lives in fonts.css, as on /setup.
     const runtime = c.get('runtime')
     const auth = operatorAuth(runtime)

@@ -54,8 +54,12 @@ company’s Cloudflare account with rer 0.2.184 or later. Connect the account
 that holds the company’s active zone and grant Email Sending scope. Sending
 to customer addresses that Cloudflare has not verified requires Workers Paid.
 
-For a Business, request `mail.domain` with `recipients: "anyone"`. Once it
-answers `ready`, put its `MAIL_PROVIDER` and `MAIL_FROM` settings in the owned
+For a Business, call `rer business call mail.domain --args-file domain.json --json`
+with an owned 0600 JSON file. Supply the standing Cloudflare `grant_id`, the
+domain in `name`, and the list of addresses on that domain in `senders`.
+`recipients` defaults to `"owner"`. Use `"anyone"` for customer verification
+when the Business has approved that scope. Once the tool answers `ready`,
+put its `MAIL_PROVIDER` and `MAIL_FROM` settings in the owned
 0600 deploy env file. Add `MAIL_SEND_EMAIL` with the exact
 `binding.wrangler.send_email` array serialized as one line of JSON. Keep the
 sender and recipient restrictions from the answer. Run

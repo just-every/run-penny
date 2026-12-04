@@ -157,7 +157,8 @@
 
 ## 0.2.8 — 2026-12-04
 
-- Pin rer 0.2.190 and refresh Penny's Base MCP door. The discovery check covers the resource-metadata challenge and the authenticated tool catalogue.
+- Pin rer 0.2.192 and refresh Penny's Base MCP door. The discovery check covers the resource-metadata challenge and the authenticated tool catalogue.
+- Same-environment deploy retries preserve the saved sender and recipient grant. Health checks all Email Sending bindings and sender settings on the script and serving version. The packaged owner-mail proof reports explicit mail-off and fails smoke when the production provider is missing.
 - Company answers open a branded, moderated feedback board and can seed private product names. A claimed owner with a supplied company name and postal address lands in the workspace.
 - Inherit Base's setup, adaptation and update instructions. Upgrading from v0.2.7 requires no new SQL migrations.
 

@@ -121,6 +121,11 @@ async function proveHostedSenderTests(operator:{Cookie:string}){
   submitted.push(JSON.parse(String(init?.body)))
   return Response.json({messageId:'<recorded-test@relay.example.test>'},{status:202})
  })
+ for(const [provider,availability] of [['none','none'],['','unverifiable']]){
+  const capability=await app.fetch(new Request(origin+proofPath,{method:'HEAD'}),{...recorder,MAIL_PROVIDER:provider})
+  expect(capability.status).toBe(200)
+  expect(capability.headers.get('rer-mail-proof-availability')).toBe(availability)
+ }
  const proof=await accepted(Promise.resolve(app.fetch(new Request(origin+proofPath,{method:'HEAD'}),recorder)))
  expect(proof.headers.get('rer-mail-proof')).toBe(protocol)
  expect(proof.headers.get('rer-mail-proof-availability')).toBe('available')

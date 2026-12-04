@@ -2,7 +2,7 @@
   "version": "0.2.8",
   "previousVersion": "0.2.7",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Penny uses rer 0.2.190. Company answers can open a branded feedback board and a claimed owner workspace with an optional private product list. Penny refreshes its scoped MCP door and provides shared instructions for setup, adaptation and updates.",
+  "publicReleaseNotes": "Penny uses rer 0.2.192. Deploy retries preserve the saved mail grant, health checks the serving sender and every Email Sending binding, and smoke recognizes explicitly disabled mail. Company answers can open a branded feedback board and a claimed owner workspace with an optional private product list. Penny refreshes its scoped MCP door and provides shared instructions for setup, adaptation and updates.",
   "contractChanges": {
     "OPS-005": {
       "change": "changed",

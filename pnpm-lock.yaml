@@ -49,8 +49,8 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
       '@runeditrun/rer':
-        specifier: 0.2.190
-        version: 0.2.190
+        specifier: 0.2.192
+        version: 0.2.192
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.2.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
@@ -1141,8 +1141,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.190':
-    resolution: {integrity: sha512-mr5geFcLQClpdW5ZaOEIvGOQgKxC0FmREhjgtdi8p3o2lM3bO2cF7Oi3XKzygWUUARqPpPkWopTIinViHqkdlw==}
+  '@runeditrun/rer@0.2.192':
+    resolution: {integrity: sha512-74qCD3XWdp0tUFTMCMwv92Wf+jIQwYtmfMckQkDw0BmqPTgXEB/Hj9eqGBLCmHr82DeNWeywqMWkiX/kI1/2Vw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -3206,7 +3206,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.190': {}
+  '@runeditrun/rer@0.2.192': {}
 
   '@sindresorhus/is@7.2.0': {}
 
