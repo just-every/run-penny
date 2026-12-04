@@ -233,9 +233,10 @@
       "file": "CONTRACT.md",
       "line": 46,
       "text": "*Superseded by HOME-002; the portal's guarantees live under REQ-001.*",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-1"
+        "HOME-001",
+        "HOME-002"
       ]
     },
     {
@@ -269,9 +270,10 @@
       "file": "CONTRACT.md",
       "line": 49,
       "text": "**Owner decision (12 October 2026): two homepages.** An installed Penny serves its public board at `/` (with its search, status, board and sort parameters and Sign in); `/portal` and `/portal/` redirect to `/`, and `/portal/feedback` serves the same board. The HOME-002 product landing is the separate run site (run-penny.com, built from `src/site`), not a route of an installation. This supersedes HOME-002's `/` mapping and the redirect target below.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-1"
+        "HOME-001",
+        "HOME-002"
       ],
       "also": [
         {
@@ -287,9 +289,10 @@
       "file": "CONTRACT.md",
       "line": 51,
       "text": "**Public board address (HOME-001, REQ-001).** Under the owner's 12 October 2026 installed-board decision above, an installation serves its public feedback board at `/`, with search, status, board, category and sort parameters, server rendering and customer-safe reads. `/portal` and `/portal/` answer `302` to `/` with the same query; `/portal/feedback` serves the same board as a compatibility address. Portal navigation, board filters, the submission page's way back, sign-in's \"Back to feedback\" and the operator's \"Open public board\" link use `/`. Existing board links to either `/` or `/portal/feedback` keep working; `/` does not redirect filtered board requests to a landing page. HOME-002's product landing lives at `/` on the separate run site (run-penny.com, built from `src/site`), not on the installation. The portal-home guarantees under REQ-001 apply at both board addresses: the board's home identifies the workspace by the owner's company name and logo (INT-007) and shows the owner's configured one-line portal description, makes no vendor, pricing, testimonial or metric claims, and exposes no operator-only data (REQ-001 tests: `trust-boundary.test.ts` for the configured description without server configuration, `read-spine.test.ts` for customer-safe projected reads). Security consequences: the installed root exposes the same customer-safe board as `/portal/feedback`; no operator data becomes public and no protection is relaxed.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-2"
+        "HOME-001",
+        "REQ-001"
       ],
       "also": [
         {
@@ -325,18 +328,19 @@
       "file": "CONTRACT.md",
       "line": 57,
       "text": "**Docs share the landing's header and footer (DOCS-001).** The docs use the landing's header and footer, so `/` and `/docs` read as one site, and the public board link is `/portal` as on the landing. Security consequences: none; the links are to the same public pages and no data or protection changes.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-4"
+        "DOCS-001",
+        "HOME-002"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 59,
       "text": "**Documentation site (DOCS-001).** Operators get the install, portal, decision-loop, email, data and customization guides from the deployment itself rather than from the source repository. Affected IDs: `DOCS-001` and its mirrors in `seed.json` (capability `first-party-docs`, `deploy.publicPaths` and its notes) and `RELEASE.json`. Security consequences: `/docs` and `/docs/` become declared public document paths that serve fixed build-time pages and read no workspace data; no existing protection is relaxed.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-5"
+        "DOCS-001"
       ],
       "also": [
         {
@@ -1145,9 +1149,10 @@
       ],
       "also": [
         {
-          "to": "rulings",
+          "to": "clause",
           "ids": [
-            "RL-3"
+            "REL-006",
+            "REL-007"
           ]
         }
       ]
@@ -1171,18 +1176,20 @@
       "file": "CONTRACT.md",
       "line": 152,
       "text": "**SendGrid policy decision (REL-006/REL-007):** the selected",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 153,
       "text": "SendGrid transport has no provider-side duplicate suppression; its delivery key",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1198,9 +1205,10 @@
       "file": "CONTRACT.md",
       "line": 154,
       "text": "is correlation only. Ambiguous or interrupted sends stay unknown and are never",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1216,9 +1224,10 @@
       "file": "CONTRACT.md",
       "line": 155,
       "text": "automatically retried. This explicitly supersedes REL-006's ambiguous retry path",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1234,9 +1243,10 @@
       "file": "CONTRACT.md",
       "line": 156,
       "text": "for this transport. REL-007's provider-idempotency guarantee remains unsatisfied",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1252,9 +1262,10 @@
       "file": "CONTRACT.md",
       "line": 157,
       "text": "for SendGrid; local durable claims do not prove provider exactly-once delivery.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1270,9 +1281,10 @@
       "file": "CONTRACT.md",
       "line": 158,
       "text": "Resend receives each delivery key as its `Idempotency-Key` and suppresses a",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1288,9 +1300,10 @@
       "file": "CONTRACT.md",
       "line": 159,
       "text": "duplicate within 24 hours; Penny still never replays an ambiguous send. Signed event",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -1306,9 +1319,10 @@
       "file": "CONTRACT.md",
       "line": 160,
       "text": "receipts are retained without automatic deletion, consistent with BASE-DATA-002.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "REL-006",
+        "REL-007"
       ],
       "also": [
         {
@@ -6025,9 +6039,9 @@
       "line": 799,
       "cell": "gap",
       "text": "Default ADOPTED: Owner/Admin only; the operator role policy awaits ct.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-101"
+        "TRIAGE-005"
       ]
     },
     {
@@ -12163,45 +12177,50 @@
       "file": "docs/CLAIMS.md",
       "line": 14,
       "text": "NOTIFY-004 previously said: “The Worker has no mail handler and no route accepts",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "NOTIFY-004",
+        "CAP-009"
       ]
     },
     {
       "file": "docs/CLAIMS.md",
       "line": 15,
       "text": "a mail message.” With CAP-009 it now says: “The Worker accepts inbound mail only",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "NOTIFY-004",
+        "CAP-009"
       ]
     },
     {
       "file": "docs/CLAIMS.md",
       "line": 16,
       "text": "through CAP-009’s dedicated platform-invoked email handler; no HTTP route accepts",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "NOTIFY-004",
+        "CAP-009"
       ]
     },
     {
       "file": "docs/CLAIMS.md",
       "line": 17,
       "text": "a posted mail message.” NOTIFY-004 remains done. No issued release metadata is",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "NOTIFY-004",
+        "CAP-009"
       ]
     },
     {
       "file": "docs/CLAIMS.md",
       "line": 18,
       "text": "changed by this contract round.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "NOTIFY-004",
+        "CAP-009"
       ]
     },
     {

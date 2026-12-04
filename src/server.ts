@@ -17,6 +17,7 @@ import { pennyRequest, requestContext } from './core/app/request-context.server'
 import { preloadOperatorModules } from './core/app/operator-preloads'
 import { withLocalOrigin } from './core/app/local-origin'
 import { firstRunDocument } from './core/features/auth/first-run'
+import { initializeCompany } from './core/features/auth/company-first-run'
 import type { AppBindings } from './core/shared/bindings'
 import { staticAssetResponse } from './base/static-assets'
 import { setupStateResponse } from './base/setup-state'
@@ -67,6 +68,7 @@ async function respond(request: Request, bindings: AppBindings, execution: Execu
   if (url.pathname === '/favicon.ico' && ['GET', 'HEAD'].includes(request.method)) {
     return new Response(null, { status: 302, headers: { location: '/brand/penny-mark.svg' } })
   }
+  await initializeCompany(request, bindings)
   const operatorDocument = request.method === 'GET' && bindings.RER_DEMO !== '1' && (url.pathname === '/app' || url.pathname.startsWith('/app/')) ? { request } : undefined
   return pennyRequest.run({ bindings, operatorDocument }, async () => {
     const runtime = createPennyRuntime(bindings, requestContext().configuration)
@@ -90,6 +92,10 @@ async function respond(request: Request, bindings: AppBindings, execution: Execu
       if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 })
       return start.fetch(request)
     }
-    return createPennyApp({ renderDocument: async (document) => preloadOperatorModules(await start.fetch(document),new URL(document.url).pathname) }).fetch(request, bindings, execution)
+    const response = await createPennyApp({ renderDocument: async (document) => preloadOperatorModules(await start.fetch(document),new URL(document.url).pathname) }).fetch(request, bindings, execution)
+    if (request.method === 'POST' && response.status < 400 && ['/auth/bootstrap', '/auth/owner-claim'].includes(url.pathname)) {
+      await initializeCompany(request, bindings)
+    }
+    return response
   })
 }

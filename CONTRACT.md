@@ -36,7 +36,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 - Each clause states the behavior a buyer gets and its acceptance points, and the Status table at the end marks it `done`, `partial` or `missing`. Done means every acceptance point passes through Penny's own doors in a recorded Verify run; no clause is stubbed green to close an implementation gap. Real-world proof Penny cannot produce itself is a row in the Field proof register, visible and dated, and never blocks done.
 - Security, privacy and operational guarantees are Base duties in `BASELINE.md`, cited by id; a clause here supersedes one only by naming its `BASE-` id and stating the changed requirement and consequences. REQ-011 is the current supersession.
 - Clauses marked *Policy* have a default that buyers may replace through the named extension point. Every connector, model and transcription provider named here sits behind an adapter at the paid or network edge; tests use fixtures only there.
-- ACCEPTANCE.md and docs/CLAIMS.md are generated from this file. Rulings are in RULINGS.md, history and run receipts in CHANGELOG.md, and mechanism in docs/contract-mechanism.md. `seed.json`, the product landing and `/docs` describe only what ships; a build round that completes a clause updates them with it.
+- ACCEPTANCE.md and docs/CLAIMS.md are generated from this file. CHANGELOG.md records release history and docs/contract-mechanism.md describes shared rules. `seed.json`, the product landing and `/docs` describe only what ships; a build round that completes a clause updates them with it.
 
 ## Door rules
 
@@ -297,15 +297,16 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### OPS-005 — First-run setup
 
-**Requirement.** The signed-in owner whose setup is unfinished completes it at `/setup`, and every `/app` document and client-side app navigation sends that owner there first.
+**Requirement.** The signed-in owner whose setup is unfinished completes it at `/setup`, and every `/app` document and client-side app navigation sends that owner there first. With explicit company answers, a claimed new installation records the supplied company name and postal address and the selected workspace timezone with the default requester quiet hours. It opens the owner workspace without a second form when those details are valid. The company setup opens an unpopulated public feedback board for moderated submissions and takes supplied public wording and private product names into their native records. It preserves existing and restored settings and records and audits the initialization.
 
 **Acceptance.**
 1. Finishing setup opens the app, and later visits to `/setup` go to the app.
 2. A signed-out visitor to `/setup` is sent to sign-in and back, and a signed-in operator who is not the owner is never sent there.
-3. Setup completion is installation state recorded once by the owner under the same-origin and authority checks of the business transaction; it is not portable domain data and does not transfer in an archive.
+3. Setup completion is installation state recorded once under native owner authority. Interactive completion also checks the request origin in the business transaction. The completion record is excluded from archives.
 4. An installation that already has an active owner is treated as finished.
 5. After `rer setup`, local `rer dev` opens automatically signed in as the owner and returns them to `/setup` until it is finished; local development has no outbox and silently suppresses mail.
 6. The Finish setup button opens the workspace using the deployment company name (INT-007) and the default workspace clock (OPS-008). It records the deployment postal address when supplied (NOTIFY-014).
+7. With explicit company answers, a signed-out visitor sees the company portal and a submission board. The owner opens the workspace directly and sees any supplied products privately. A repeat and a change to the company answers preserve the owner's edits and the initialization audit.
 
 #### OPS-004 — Global search
 
@@ -818,7 +819,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 **Acceptance.**
 1. A failure returned before provider acceptance is retried up to 5 times with exponential backoff over 1 hour and then marked failed.
 2. After acceptance Penny never resends automatically.
-3. A result the provider leaves ambiguous, or a send interrupted before its outcome is known, is marked unknown and shown to operators, and Penny never replays it automatically with either provider (RULINGS.md RL-3): Resend suppresses a duplicate for its delivery key (REL-007), while SendGrid's delivery key is correlation only.
+3. A result the provider leaves ambiguous, or a send interrupted before its outcome is known, is marked unknown and shown to operators, and Penny never replays it automatically with either provider: Resend suppresses a duplicate for its delivery key (REL-007), while SendGrid's delivery key is correlation only.
 4. The published update stays visible on the portal in every failure state.
 
 #### REL-007 — Idempotent delivery and provider events
@@ -2042,7 +2043,7 @@ commit together.
 
 *Tier:* Core · *Cites:* BASE-ROLE-001
 
-**Requirement.** Operators select many inbox items or requests and tag, assign, move board, set status (REQ-036), link, mark reviewed, remove published requests with one reason (REQ-041) or propose merge in one action, see a summary of what changed and can undo the batch. One batch authorization rule applies (RULINGS.md RL-101): each selected record and verb is authorized with the same current operator, board and feature permission as its individual action (OPS-001 roles, ROLE-001 custom permissions, REQ-036 status, REQ-041 reasoned removal); tag, assign and review may be delegated, while merge, move, status and reasoned removal need their own rights, and selecting many records never widens them.
+**Requirement.** Operators select many inbox items or requests and tag, assign, move board, set status (REQ-036), link, mark reviewed, remove published requests with one reason (REQ-041) or propose merge in one action, see a summary of what changed and can undo the batch. One batch authorization rule applies: each selected record and verb is authorized with the same current operator, board and feature permission as its individual action (OPS-001 roles, ROLE-001 custom permissions, REQ-036 status, REQ-041 reasoned removal); tag, assign and review may be delegated, while merge, move, status and reasoned removal need their own rights, and selecting many records never widens them.
 
 **Acceptance.**
 1. Tagging and assigning 200 fixture items writes one audited batch; undo restores every item.

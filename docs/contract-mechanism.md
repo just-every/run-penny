@@ -4,7 +4,7 @@ The mechanism behind Penny's contract clauses: formats, timing and accounting ru
 
 ## Where the shipped slice is described
 
-`docs/read-spine.md`, `docs/native-feedback.md`, `docs/requester-board.md` and [HANDOVER.md](HANDOVER.md) describe the proven and deferred boundaries of the shipped slice. `rer verify` runs the repository's actual structural, source-custody, lint, type, importer, Worker, installer and build checks, not a universal satisfied/overridden/broken clause ledger. Base integration and its proof boundary are recorded in `docs/base-adoption.md`; local proof does not establish hosted mail delivery, and source custody checks do not satisfy runtime or release clauses.
+`docs/read-spine.md`, `docs/native-feedback.md`, `docs/requester-board.md` and [ACCEPTANCE.md](../ACCEPTANCE.md) describe the proven and deferred boundaries of the shipped slice. `rer verify` runs the repository's actual structural, source-custody, lint, type, importer, Worker, installer and build checks, not a universal satisfied/overridden/broken clause ledger. Base integration and its proof boundary are recorded in `docs/base-adoption.md`; local proof does not establish hosted mail delivery, and source custody checks do not satisfy runtime or release clauses.
 
 Local running is `rer install`, `setup`, `dev`, then `verify`, `reset`, `export`/`import` and `deploy`, as README.md and OPERATIONS.md describe. Setup claims the first owner, and the owner completes first-run setup at `/setup` (OPS-005).
 

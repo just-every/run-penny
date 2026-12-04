@@ -32,7 +32,6 @@
     { "source": "CONTRACT.md", "reason": "Product requirement clauses, for maintainers and reviewers" },
     { "source": "DIVERGENCE.md", "reason": "Historical record of friction with shared seed documents, for maintainers" },
     { "source": "FLAGSHIP-PLAN.md", "reason": "Proposed future direction beyond the current release, not current capability" },
-    { "source": "HANDOVER.md", "reason": "Maintainer orientation, implementation status and current verification scope" },
     { "source": "OPERATIONS.md", "reason": "Maintainer description of the operations inspector descriptor and its checks" },
     { "source": "OWNER-STEPS.md", "reason": "Reversible local UserVoice saved-export trial for the owner, identical to docs/USERVOICE-TRIAL.md; taking the UserVoice exports is an unperformed live owner action" },
     { "source": "README.md", "reason": "The repository front page with developer commands and the screen map; the docs home is Overview" },
@@ -68,7 +67,6 @@
     { "source": "visual/README.md", "reason": "Index of recorded UI screenshots used as visual evidence, for maintainers" },
     { "source": "docs/TRIAL.md", "reason": "Reversible local Canny saved-export trial with a private operator comparison worksheet" },
     { "source": "docs/USERVOICE-TRIAL.md", "reason": "Reversible local UserVoice saved-export trial, identical to OWNER-STEPS.md, with a private operator comparison worksheet" },
-    { "source": "RULINGS.md", "reason": "Rulings that shape contract clauses, with their dates and who ruled, for maintainers" },
     { "source": "docs/contract-mechanism.md", "reason": "Formats, timing and accounting rules behind contract clauses, for maintainers" },
     { "source": "docs/verify.md", "reason": "The hand-written acceptance record kept from before ACCEPTANCE.md was generated, for maintainers" },
     { "source": "docs/DISCORD.md", "reason": "Discord application, owner-run Gateway relay and enforcing transport setup for installation owners" }

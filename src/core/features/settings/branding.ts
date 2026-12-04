@@ -13,7 +13,7 @@ function readableAccent(hex:string){
  const values=[1,3,5].map(index=>parseInt(hex.slice(index,index+2),16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4)
  return 1.05/(.2126*values[0]+.7152*values[1]+.0722*values[2]+.05)>=4.5
 }
-export const brandingInput=z.object({description:z.string().trim().min(1).max(300),accent:z.string().regex(/^#[a-fA-F0-9]{6}$/).refine(readableAccent),showLogo:z.boolean()}).strict()
+export const brandingInput=z.object({description:z.string().trim().min(1).max(500),accent:z.string().regex(/^#[a-fA-F0-9]{6}$/).refine(readableAccent),showLogo:z.boolean()}).strict()
 export async function portalBranding(runtime:PennyRuntime){
  const row=await runtime.database.binding.prepare('SELECT description,accent,show_logo FROM penny_portal_branding WHERE singleton=1').first<{description:string;accent:string;show_logo:number}>()
  return {description:row?.description??branding.description,accent:row?.accent??branding.accent,showLogo:row?Boolean(row.show_logo):branding.logo==='penny-mark'}

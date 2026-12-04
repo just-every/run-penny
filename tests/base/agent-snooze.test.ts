@@ -1,3 +1,4 @@
+import surface from '../../agent-surface.json'
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, expect, inject, it, vi } from 'vitest'
 import { env, owner, origin, call, mockMail } from './support'
@@ -11,10 +12,35 @@ import type { AgingSummary } from '@/core/features/triage/reminders'
 
 afterEach(() => vi.restoreAllMocks())
 
-it('snoozes and clears native evidence equally through HTTP and MCP with standard policy, attributed approval, once-only replay and unchanged-state refusals', async () => {
+it('challenges MCP discovery, lists the declared tools and preserves native snooze authority, approvals and replay', async () => {
   await reset(); mockMail(); await applyD1Migrations(env.DB, inject('migrations'))
   const cookie = await owner(), email = 'owner' + String.fromCharCode(64) + 'penny.invalid'
   const session = await good<{ operator: { id: string } }>('/auth/session', undefined, cookie)
+  const listing = { jsonrpc: '2.0', id: 'discover', method: 'tools/list' }
+  const mcpHeaders = { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }
+  const challenge = async (response: Response | null) => {
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('WWW-Authenticate')).toBe(`Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`)
+  }
+  await challenge(await call('/mcp', listing, mcpHeaders))
+  const localKey = await call('/api/operator/integrations/keys', { name: 'Read public feedback', scopes: ['requests:read'] }, cookie)
+  expect(localKey.status).toBe(201)
+  const { token: localToken, credential } = await localKey.json() as { token: string; credential: { id: string } }
+  const localHeaders = { ...mcpHeaders, Authorization: `Bearer ${localToken}` }
+  const localCatalog = await call('/mcp', listing, localHeaders)
+  expect(localCatalog.status).toBe(200)
+  const localNames = (await localCatalog.json() as { result: { tools: { name: string }[] } }).result.tools.map(tool => tool.name)
+  expect(localNames).toContain('penny.portal.requests.get')
+  const forbidden = await call('/mcp', { ...listing, method: 'tools/call', params: {
+    name: 'penny.requests.create',
+    arguments: { title: 'Denied draft', description: 'No write scope', boardSlug: 'none', idempotency_key: crypto.randomUUID() },
+  } }, localHeaders)
+  expect(forbidden.status).toBe(403)
+  expect(await forbidden.json()).toMatchObject({ error: { data: { code: 'insufficient_scope' } } })
+  expect(await env.DB.prepare('SELECT COUNT(*) n FROM requests').first('n')).toBe(0)
+  expect((await call('/api/operator/integrations/keys/' + credential.id, {}, cookie, 'DELETE')).status).toBe(200)
+  expect((await call('/mcp', listing, localHeaders)).status).toBe(401)
+
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const key = await crypto.subtle.exportKey('jwk', pair.publicKey)
   const signer = { issuer: 'https://synthetic-penny-1.invalid', installationId: 'synthetic-penny-1', kid: 'synthetic-penny-1', privateKey: pair.privateKey }
@@ -32,7 +58,15 @@ it('snoozes and clears native evidence equally through HTTP and MCP with standar
     const policy = await signJws(pair.privateKey, signer.kid, 'rer-agent-policy+jwt', { v: 1, iss: signer.issuer, aud: origin, sub: signer.installationId, business, seq, revision, paused: false, catalogue: 'rer-agent-classes/1', document, revision_signature, revoked: { agents: [], consents }, iat: seconds(), exp: seconds() + 300 })
     expect((await door.handle(post('/api/rer/agent-policy', { policy })))?.status).toBe(200)
   }
+  const discover = (credential: string) => door.handle(post('/mcp', listing, { ...mcpHeaders, Authorization: `Bearer ${credential}` }))
+  const catalogToken = await accessToken({ ...context, surface })
+  await challenge(await discover(catalogToken))
   await adopt(autonomousPolicy())
+  const catalog = await discover(catalogToken)
+  expect(catalog?.status).toBe(200)
+  const { result: { tools } } = await catalog!.json() as { result: { tools: { name: string }[] } }
+  expect(tools.map(tool => tool.name).sort()).toEqual(surface.tools.map(tool => tool.name).sort())
+
   const token = await accessToken(context), narrow = await accessToken(context, { scope: 'evidence:read' })
   const rpc = async (args: Record<string, unknown>, credential = token) => {
     const response = await door.handle(post('/mcp', { jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name: 'penny.evidence.update', arguments: args } }, { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', Authorization: `Bearer ${credential}` }))

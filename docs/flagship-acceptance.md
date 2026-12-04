@@ -84,7 +84,7 @@ Each gate's record should link the exact source revision, clauses changed, comma
 
 Before each future implementation stage, reconcile `CONTRACT.md` and `seed.json` explicitly. Mark which non-goals are being reopened for the bounded stage; define new/replacement clause IDs and tests; retain OPS-001 equal-operator behavior, EVID-002 supplied identity, public/private projection, `DATA-003` erasure precedence, and `NOTIFY-004` no inbound mail loop. Update `RELEASE.json` only when a real release uses its actual schema. The future scope does not itself amend runtime guarantees.
 
-Read [HANDOVER.md](../HANDOVER.md) for current source status, [docs/read-spine.md](read-spine.md) for current route proof.
+Read [ACCEPTANCE.md](../ACCEPTANCE.md) for current source status and [docs/read-spine.md](read-spine.md) for route proof.
 
 ## Stage 2–3 implementation evidence boundary, 14 October 2026
 

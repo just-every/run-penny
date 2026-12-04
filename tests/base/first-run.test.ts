@@ -2,12 +2,13 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { beforeEach, afterEach, vi, expect, inject, it } from 'vitest'
 import { call, env, owner, mockMail, origin, messages } from './support'
 import { exports } from 'cloudflare:workers'
+import { proveCompanySetup } from './company-first-run'
 beforeEach(async () => { await reset(); await applyD1Migrations(env.DB, inject('migrations')); mockMail() })
 afterEach(() => vi.restoreAllMocks())
 const html = { Accept: 'text/html' }
 const location = (response: Response) => new URL(response.headers.get('Location')!, origin)
 
-it('[FIRST-RUN] an owner whose setup is unfinished is sent to /setup from every app document, finishes there and then reaches the app', async () => {
+it('[FIRST-RUN] an owner finishes setup interactively or opens the company workspace with first content', async () => {
   const signedOut = await call('/setup', undefined, html)
   expect(signedOut.status).toBe(303)
   expect(location(signedOut).pathname + location(signedOut).search).toBe('/signin?returnTo=%2Fsetup')
@@ -45,4 +46,5 @@ it('[FIRST-RUN] an owner whose setup is unfinished is sent to /setup from every 
   expect(later.status).toBe(303)
   expect(location(later).pathname).toBe('/app')
   expect((await env.DB.prepare('SELECT COUNT(*) n FROM oa_first_run').first<{ n: number }>())!.n).toBe(1)
+  await proveCompanySetup()
 })

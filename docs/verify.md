@@ -278,7 +278,7 @@ failure; source `f372d4cc863da0cb7a7d83f587f397e6025869f4` passed the corrected
 literal README journey at both widths: one test, zero failures/skips, 72.715
 command seconds, 14 inspected captures with zero serious/critical axe findings,
 unexpected errors/external requests or overflow. Product/runtime copies were unchanged by the
-later proof-caller corrections. HANDOVER.md describes these bounded receipts;
+later proof-caller corrections. The [v0.2.7 handover](https://github.com/just-every/run-penny/blob/v0.2.7/HANDOVER.md) describes these bounded receipts;
 finished merge CI and final clean-clone proof remain separate.
 
 All six existing browser scripts remain required on the final integrated source.
@@ -381,7 +381,7 @@ coverage, not a passing runtime receipt. The integrated Base runtime adopts its
 upstream readiness correction for Penny's declared `AUTH_SECRET`; no duplicate
 `SESSION_SECRET` or local vendor patch is added. Full verify remains a separate
 command boundary. No provider/deployment/publication acceptance is implied.
-HANDOVER.md gives the remote commands and recovery boundaries.
+The [v0.2.7 handover](https://github.com/just-every/run-penny/blob/v0.2.7/HANDOVER.md) gives the remote commands and recovery boundaries.
 
 The subsequent operations correction reproduces Part 1's five failures among
 seven obsolete release-metadata tests and replaces the global-mail assumptions
@@ -402,7 +402,7 @@ apply, resume, repeat and undo; a populated previous-head import checkpoint
 upgrades without changed prior rows or original R2 bytes and resumes afterward.
 Restoration preserves source custody and destination authority, and erasure
 retains opaque source/target fences across another archive round trip. TypeScript
-passed. HANDOVER.md records the consumer schema defect and bounded correction;
+passed. The [v0.2.7 handover](https://github.com/just-every/run-penny/blob/v0.2.7/HANDOVER.md) records the consumer schema defect and bounded correction;
 full integration, browser, real-export and release acceptance remain separate.
 
 ## Saved Canny Ideas and move-in receipts — 12 October 2026

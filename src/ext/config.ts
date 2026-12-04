@@ -1,4 +1,4 @@
-import branding from '../branding.json'
+import branding from '@/branding.json'
 
 /**
  * BUYER-OWNED CONFIGURATION

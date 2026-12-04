@@ -1,0 +1,8 @@
+{
+  "opens": "the public feedback board at / and the claimed owner's workspace at /app when company name and postal address are supplied",
+  "takes": {
+    "name": { "label": "company name", "optional": true },
+    "about": { "label": "public portal description", "optional": true },
+    "offers": { "label": "private products (names only)", "optional": true }
+  }
+}

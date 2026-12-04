@@ -32,7 +32,7 @@ projection are independent boundaries. Do not replace them with client checks,
 mock application services, hidden failure or a fallback transport. Unknown
 configuration fails visibly. Keep files small and remove retired paths.
 
-Read CONTRACT.md, BASELINE.md, ACCEPTANCE.md, HANDOVER.md and the actual tests
+Read CONTRACT.md, BASELINE.md, ACCEPTANCE.md, OPERATIONS.md and the actual tests
 before editing. Deliberate owner changes are legitimate; document changed
 requirements and consequences with meaningful verification. Preserve applied
 migration bytes and append tested forward migrations. Keep expanded schema on

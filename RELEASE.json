@@ -1,11 +1,18 @@
 {
-  "version": "0.2.7",
-  "previousVersion": "0.2.6",
-  "date": "2026-12-03",
-  "publicReleaseNotes": "Penny sends owner-only sender tests through Cloudflare Email or the managed RER relay and reports whether the provider accepted them.",
-  "contractChanges": {},
+  "version": "0.2.8",
+  "previousVersion": "0.2.7",
+  "date": "2026-12-04",
+  "publicReleaseNotes": "Penny uses rer 0.2.190. Company answers can open a branded feedback board and a claimed owner workspace with an optional private product list. Penny refreshes its scoped MCP door and provides shared instructions for setup, adaptation and updates.",
+  "contractChanges": {
+    "OPS-005": {
+      "change": "changed",
+      "summary": "A claimed owner can open Penny with a company feedback board prepared from setup answers.",
+      "was": "The signed-in owner finished setup at /setup using the deployment company name, workspace clock defaults and optional postal address.",
+      "now": "An uninitialized installation can open a moderated board and take public wording and private product names from company answers after native owner claim. A valid supplied name and postal address complete setup and open the workspace. The interactive setup path remains available and initialization preserves existing and restored data."
+    }
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update the checkout from v0.2.6 and run rer install. Redeploy hosted copies from the checkout holding their existing deployment records."
+  "agentUpdateInstructions": "Take v0.2.8 over v0.2.7 and run rer install. Preserve the installed database, configuration and migration ledger. Company content is optional and initializes only once after owner claim. Reuse the existing deployment records for hosted updates."
 }

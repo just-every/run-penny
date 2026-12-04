@@ -1,7 +1,7 @@
 {
   "name": "penny",
   "private": true,
-  "version": "0.2.7",
+  "version": "0.2.8",
   "type": "module",
   "repository": {
     "type": "git",
@@ -121,9 +121,7 @@
     "BASELINE.md",
     "CHANGELOG.md",
     "CONTRACT.md",
-    "RULINGS.md",
     "README.md",
-    "HANDOVER.md",
     "seed.json",
     "pnpm-lock.yaml",
     "tsconfig*.json",

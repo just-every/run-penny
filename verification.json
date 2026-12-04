@@ -284,7 +284,8 @@
       "hosted": false,
       "commands": [
         "node scripts/agent-docs.mjs check",
-        "pnpm run build"
+        "pnpm run build",
+        "pnpm run test:base tests/base/agent-snooze.test.ts"
       ]
     }
   ],

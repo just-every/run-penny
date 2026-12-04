@@ -41,7 +41,7 @@ setup uses deploy.json and private durable owner files; the artifact controller
 remains separate. Import and integration additions must first earn their named
 native receipts.
 Keep Unreleased changes, RELEASE migration/reconfiguration instructions and
-ACCEPTANCE/HANDOVER truthful. Preserve 0.0.0 and existing tags until a separately
+ACCEPTANCE truthful. Preserve 0.0.0 and existing tags until a separately
 authorized release; public preparation uses the maintained Base tool and a
 reviewed parentless tree, preserving private ancestry.
 

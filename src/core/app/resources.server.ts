@@ -36,6 +36,7 @@ export function publicResources(href: string): Promise<Resources> {
   const url = new URL(href, 'https://document.invalid')
   const path = url.pathname.replace(/\/$/, '') || '/'
   if (path === '/signin') return signInResources()
+  const portal = (...paths: string[]) => read(['/api/public/branding', ...paths])
   if (path === '/' || path === '/portal/feedback') {
     const query = new URLSearchParams()
     const q = url.searchParams.get('q')?.trim()
@@ -48,14 +49,14 @@ export function publicResources(href: string): Promise<Resources> {
     const category=url.searchParams.get('category')
     if(category)query.set('category',category)
     if (sort === 'votes' || sort === 'recent' || sort==='newest' || sort==='trending') query.set('sort', sort)
-    return read([`/api/public/requests${query.size ? `?${query}` : ''}`, '/api/public/boards'])
+    return portal(`/api/public/requests${query.size ? `?${query}` : ''}`, '/api/public/boards')
   }
-  if (path === '/portal/feedback/new') return read(['/api/public/boards', '/api/auth/capabilities'])
-  if (/^\/portal\/roadmap\/[a-z0-9-]+$/.test(path)) return read([path.replace('/portal/roadmap/', '/api/public/roadmap/')])
-  if (path === '/portal/roadmap') return read(['/api/public/roadmap', '/api/public/roadmap/settings'])
-  if (path === '/portal/updates') return read(['/api/public/releases'])
-  if (/^\/portal\/feedback\/[a-z0-9-]+$/.test(path) && path !== '/portal/feedback/new') return read([path.replace('/portal/feedback/', '/api/public/requests/')])
-  if (/^\/portal\/updates\/[a-z0-9-]+$/.test(path)) return read([path.replace('/portal/updates/', '/api/public/releases/')])
+  if (path === '/portal/feedback/new') return portal('/api/public/boards', '/api/auth/capabilities')
+  if (/^\/portal\/roadmap\/[a-z0-9-]+$/.test(path)) return portal(path.replace('/portal/roadmap/', '/api/public/roadmap/'))
+  if (path === '/portal/roadmap') return portal('/api/public/roadmap', '/api/public/roadmap/settings')
+  if (path === '/portal/updates') return portal('/api/public/releases')
+  if (/^\/portal\/feedback\/[a-z0-9-]+$/.test(path) && path !== '/portal/feedback/new') return portal(path.replace('/portal/feedback/', '/api/public/requests/'))
+  if (/^\/portal\/updates\/[a-z0-9-]+$/.test(path)) return portal(path.replace('/portal/updates/', '/api/public/releases/'))
   return Promise.resolve({})
 }
 

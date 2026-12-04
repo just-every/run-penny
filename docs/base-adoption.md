@@ -189,13 +189,13 @@ including native authority prerequisites. Historical credential fixtures and the
 resolver remain test-only. The production profile applies the complete inventory
 and emits the actual Worker used by native/browser tests.
 
-The existing browser journeys named in HANDOVER.md retain real sign-in, privacy, same-origin
+The existing browser journeys in verification.json retain real sign-in, privacy, same-origin
 admission, genuine 404s, hydrated navigation, axe/layout and owned-process
 teardown. Expected negative HTTP diagnostics are counted narrowly; successful
 journeys still allow no unexpected errors or external requests. Final proof
 needs a genuine frozen clone with its own install/gate, and inspected desktop
 and mobile captures. Current merged-head evidence belongs in
-[ACCEPTANCE](../ACCEPTANCE.md) and [HANDOVER](../HANDOVER.md).
+[ACCEPTANCE](../ACCEPTANCE.md) and [CHANGELOG](../CHANGELOG.md).
 
 Earlier adoption milestones used different module pins and runners. Their
 receipts remain historical in [acceptance history](acceptance-history.md); they
