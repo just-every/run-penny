@@ -27,11 +27,19 @@ export function applyDomainMail(declaration, settings) {
   return { MAIL_PROVIDER: vars.MAIL_PROVIDER, MAIL_FROM: vars.MAIL_FROM }
 }
 
+export function requireOwnerRecipient(declaration, owner) {
+  const recipients = declaration.send_email?.[0].allowed_destination_addresses
+  if (recipients && !recipients.includes(owner?.trim().toLowerCase())) {
+    throw refuse('For owner sign-in, the configured OPERATOR_EMAIL must be an allowed recipient of the mail.domain grant.')
+  }
+}
+
 // The kit compares the requested fields. An extra destination restriction on
 // a binding requested for anyone also changes who can receive sign-in links.
-export function verifyDomainMail(bindings, requested) {
-  const actual = bindings?.filter(binding => binding.name === 'EMAIL')
-  if (!isDeepStrictEqual(actual, requested.map(item => ({ type: 'send_email', ...item })))) {
-    throw new Error('domain-mail-scope-mismatch')
+export function verifyDomainMail(active, requested) {
+  const expected = requested.map(item => ({ type: 'send_email', ...item }))
+  for (const bindings of [active?.settings.bindings, active?.version.resources.bindings]) {
+    const actual = bindings?.filter(binding => binding.name === 'EMAIL')
+    if (!isDeepStrictEqual(actual, expected)) throw new Error('domain-mail-scope-mismatch')
   }
 }

@@ -1,4 +1,5 @@
 import { ownerInputs } from './owner-settings.mjs'
+import { requireOwnerRecipient } from './domain-mail.mjs'
 import { ownerDeployment } from './owner-environment.mjs'
 import { main as owner } from './owner-cli.mjs'
 import { localOnlyBinding } from '@runeditrun/rer/modules/deploy-kit/owner'
@@ -25,6 +26,7 @@ export async function deployPenny(context) {
   const { commandAdapter } = await import('./local.mjs')
   const settings = { ...process.env, ...answerEnvironment(context.answerInput?.answers, process.env) }
   const target = await ownerDeployment(context.root, settings, context.options.environment)
+  requireOwnerRecipient(target.declaration, target.effective.OPERATOR_EMAIL)
   const absent = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(name => !process.env[name]?.trim())
   if (absent.length && !(target.domainMail && context.options.dryRun)) throw missing(missingOwnerInputs(absent, deploymentCheckCommand(context.options)))
   const local = localOnlyBinding(target.declaration, context.localOnlyKeys)

@@ -7,6 +7,7 @@ import { ownerSettings } from './owner-settings.mjs'
 import { verifyDomainMail } from './domain-mail.mjs'
 import { ownerDeclaration } from './owner-environment.mjs'
 import { createRedaction, credentialValues } from '@runeditrun/rer/redaction'
+import { activeWorker } from '@runeditrun/rer/internal/modules/deploy-kit/worker.mjs'
 import { cloudflare } from '@runeditrun/rer/modules/deploy-kit/provider'
 import { registerDeploymentCrons } from '../deployment/cron-registration.mjs'
 
@@ -38,8 +39,8 @@ export async function main(argv = process.argv.slice(2), env = process.env, { cw
     const result = await nativeOwner([argv[0], '--declaration', settings.declarationFile, '--environment', settings.environment, '--state', settings.stateFile], { ...env, ...settings.values }, { cwd, fetch: checkedFetch, healthOptions })
     const api = cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, fetch: checkedFetch })
     if (argv[0] === 'health' && settings.declaration.send_email) {
-      const { bindings } = await api.request(`/workers/scripts/${settings.worker}/settings`)
-      verifyDomainMail(bindings, settings.declaration.send_email)
+      const active = await activeWorker(api, result.worker)
+      verifyDomainMail(active, settings.declaration.send_email)
     }
     if (argv[0] === 'deploy') {
       await registerDeploymentCrons(api, { worker: settings.worker, crons: target.declaration.crons ?? [] }, result.changed)

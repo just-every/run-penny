@@ -19,7 +19,7 @@ test('[BASE-OPS-001] the public deploy dry run takes the setup answers and build
   const fixture=pathToFileURL(resolve('tests/installer/cloudflare-dry-run-fixture.mjs')).href
   const invoke=(flags=[],settings={})=>new Promise((done,reject)=>{
    const child=spawn(process.execPath,['node_modules/@runeditrun/rer/global/rer.mjs','deploy','--dry-run','--owner-name','Owner',...flags],{env:{...commandEnvironment(),
-    CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',OPERATOR_EMAIL:'owner@example.com',...settings,
+    CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',...settings,
     PENNY_DRY_RUN_REQUESTS:requests,NODE_OPTIONS:`--import=${fixture}`},stdio:['ignore','pipe','pipe']})
    let output='';for(const stream of [child.stdout,child.stderr])stream.on('data',data=>{output=(output+data).slice(-16000)})
    child.on('error',reject);child.on('close',(code,signal)=>done({code,signal,output}))
@@ -62,6 +62,15 @@ test('[BASE-OPS-001] the public deploy dry run takes the setup answers and build
   assert.notEqual(conflict.code,0)
   assert.match(conflict.output,/sender allowed by the EMAIL binding/)
   assert.equal((await stat('dist/server/index.js')).mtimeMs,beforeRefusal.mtimeMs)
+
+  const excluded=[{...binding[0],allowed_destination_addresses:['requester@example.test']}]
+  await writeFile(domainFile,`MAIL_PROVIDER=cloudflare\nMAIL_FROM=${sender}\nMAIL_SEND_EMAIL=${JSON.stringify(excluded)}\n`)
+  const excludedOwner=await invoke([...flags,'--env-file',domainFile,'--json'])
+  assert.notEqual(excludedOwner.code,0)
+  assert.match(excludedOwner.output,/owner sign-in.*recipient/i)
+  assert.doesNotMatch(excludedOwner.output,/requester@example\.test/)
+  assert.equal((await stat('dist/server/index.js')).mtimeMs,beforeRefusal.mtimeMs,'An excluded owner refuses before building')
+  assert.equal(await stat(saved).catch(()=>null),null)
 
   await writeFile(saved,JSON.stringify(settings),{mode:0o600})
   const retry=await invoke([...flags,'--json'])

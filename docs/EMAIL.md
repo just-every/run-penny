@@ -65,14 +65,17 @@ omits it, ask for that address once before enabling subscriber updates.
 
 A retry for the same `--environment` can reuse the saved binding and settings
 with fresh account credentials. Use `rer deploy --dry-run` to build the plan
-locally. To verify a deployed installation:
+locally. A restricted grant must include the configured owner for sign-in.
+If it excludes the owner, the dry run stops before building. To verify a
+deployed installation:
 
 1. Compare the active Worker's `EMAIL` binding with the ready answer. Check
    every allowed sender, including `MAIL_FROM`. For `recipients: "anyone"`,
    both `destination_address` and `allowed_destination_addresses` must be
    absent. For restricted delivery, check the exact destination list and
    confirm the owner can receive sign-in links. Run `npm run deploy:health`
-   for the same environment to check the deployed scope against saved settings.
+   for the same environment. It checks both script settings and the version
+   serving traffic against that environment’s saved grant.
 2. Sign in as the native owner. In **Feedback settings → Email identity and
    postal address**, choose **Send test to my operator email**. Open the
    message in the owner's controlled inbox, check the sender, then confirm receipt.

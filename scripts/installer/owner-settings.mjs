@@ -3,6 +3,7 @@ import { privateDirectory, writePrivateFile } from '@runeditrun/rer/private-file
 import { localOperation } from '@runeditrun/rer/local/operation'
 import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs'
 import {model,manifest} from './manifest.mjs'
+import { requireOwnerRecipient } from './domain-mail.mjs'
 import { ownerDeployment } from './owner-environment.mjs'
 const fields=model.fields
 const optionalFields=manifest.fields.filter(field=>['host','identity'].includes(field.group))
@@ -41,22 +42,24 @@ export function ownerInputs(env, domainMail) {
 
 // Missing first-run inputs are refused without creating private storage. An
 // existing file is admitted through Base's regular-file and ownership checks.
-export async function ownerConfiguration(root, env, environment = 'production') {
+export async function ownerConfiguration(root, env, environment = 'production', readOnly = false) {
   const missing = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(key => !env[key]?.trim())
   if (missing.length) { const error = new Error('missing-owner-input'); error.inputs = missing; throw error }
-  const target = await ownerDeployment(root, env, environment)
-  return { ...target, file: target.credentialFile, input: ownerInputs(target.effective, target.domainMail) }
+  const target = await ownerDeployment(root, env, environment, { readOnly })
+  const input = ownerInputs(target.effective, target.domainMail)
+  requireOwnerRecipient(target.declaration, input.email)
+  return { ...target, file: target.credentialFile, input }
 }
 
 export async function ownerSettings(root, env, store, { readOnly = false, environment = 'production' } = {}) {
-  await ownerConfiguration(root, env, environment)
+  await ownerConfiguration(root, env, environment, readOnly)
   const operation = await localOperation(root, env.RER_LOCAL_OPERATION)
   try { return await saveOwnerSettings(root, env, store, readOnly, environment) }
   finally { await operation.release() }
 }
 
 async function saveOwnerSettings(root, env, store, readOnly, environment) {
-  const { file, saved, effective, input, declaration, domainMail, declarationFile, stateFile, worker, directory } = await ownerConfiguration(root, env, environment)
+  const { file, saved, effective, input, declaration, domainMail, declarationFile, stateFile, worker, directory } = await ownerConfiguration(root, env, environment, readOnly)
   if (saved.values.OPERATOR_EMAIL && saved.values.OPERATOR_EMAIL !== input.email) throw new Error('saved-owner-identity-conflict')
   const given = Object.fromEntries(managedFields.filter(field=>env[field.name]!==undefined).map(field=>[field.name,env[field.name]]))
   if (!readOnly && managedFields.some(field=>given[field.name]===undefined)) throw new Error('missing-managed-secret')
@@ -91,7 +94,6 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
     for (const key of ['WORKSPACE_TIMEZONE', ...mailSettings].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
   }
   store?.addSecrets([values.MAIL_SEND_EMAIL, values.MAIL_PHYSICAL_ADDRESS, optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
-  if (readOnly && saved.text === undefined) throw new Error('missing-owner-credential-file')
   // rer's custody holds the live values before this file stops holding them, so an interrupted run repeats safely.
   if (!readOnly && Object.keys(adopted).length) await saveSecrets(root, environment, adopted)
   const stored = Object.fromEntries(Object.entries(values).filter(([name])=>!managedFields.some(field=>field.name===name)))

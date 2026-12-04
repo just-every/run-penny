@@ -136,7 +136,7 @@ export function ownerProvider() {
       if (suffix === '/assets-upload-session') { write(); return response({ jwt: 'penny-upload-ticket', buckets: [Object.values(body.manifest).map(item => item.hash)] }) }
       if (suffix === '/settings') return worker.settings ? response(worker.settings) : missing()
       if (suffix === '/deployments') return response({ deployments: worker.deployments })
-      if (suffix.startsWith('/versions/')) return response(worker.version)
+      if (suffix.startsWith('/versions/')) return suffix === `/versions/${worker.version?.id}` ? response(worker.version) : missing()
       if (suffix === '/secrets') return response(worker.secrets.map(({ name }) => ({ name, type: 'secret_text' })))
       if (suffix === '/schedules') { if (method !== 'GET') { worker.schedules = body; write() } return response({ schedules: worker.schedules }) }
       if (suffix === '/subdomain') { if (method !== 'GET') { worker.subdomain = body.enabled; write() } return response({ enabled: worker.subdomain }) }
@@ -148,7 +148,7 @@ export function ownerProvider() {
       const main = await body.get(metadata.main_module).text(), id = randomUUID(), etag = createHash('sha256').update(main).digest('hex')
       // Like the platform, report the handlers the uploaded module exports.
       const handlers = ['fetch', 'scheduled', 'queue'].filter(name => new RegExp(`\\b${name}\\s*\\(`).test(main))
-      worker.version = { id, resources: { bindings, script: { etag, handlers } } }; worker.deployments = [{ id: randomUUID(), versions: [{ version_id: id, percentage: 100 }] }]
+      worker.version = { id, resources: { bindings: structuredClone(bindings), script: { etag, handlers } } }; worker.deployments = [{ id: randomUUID(), versions: [{ version_id: id, percentage: 100 }] }]
       write(); result = response({ id: name, deployment_id: id })
     }
     if (lost) throw new TypeError('test-only lost account response')

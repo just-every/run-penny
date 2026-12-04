@@ -41,11 +41,15 @@ async function savedSettings(root, target) {
   return { text, values }
 }
 
-export async function ownerDeployment(root, env, environment, declaration) {
+export async function ownerDeployment(root, env, environment, { declaration, readOnly = false } = {}) {
   const target = await ownerDeclaration(root, environment, declaration)
   const saved = await savedSettings(root, target)
+  if (readOnly) {
+    if (!saved.text) throw new Error('missing-owner-credential-file')
+    target.declaration = JSON.parse(await readPrivateFile(join(root, target.declarationFile)))
+  }
   const given = { ...saved.values, ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)) }
-  const domainMail = applyDomainMail(target.declaration, given)
+  const domainMail = applyDomainMail(target.declaration, readOnly ? saved.values : given)
   return { ...target, saved, domainMail, effective: { ...given, ...domainMail } }
 }
 
@@ -53,5 +57,5 @@ export async function ownerDeployment(root, env, environment, declaration) {
 // Maintenance commands operate on an existing installation independently of mail.
 export async function deployPolicy({ root, options, environment, env, declaration }) {
   if (options.remove || options.setSecret || options.unsetSecret || options.rotateSecret || options.reopenInstallationKey) return
-  await ownerDeployment(root, env, environment, declaration)
+  await ownerDeployment(root, env, environment, { declaration })
 }
