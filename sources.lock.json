@@ -686,7 +686,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "8196bfb7b64116953caca53c9a86c5cc5e459acf5262e5f220797ad880afda1d",
+      "sha256": "ac1f20be4fbde29d9d4a8f8a23e2b2a489570daf35773af7d07d9a904e2c92f4",
       "executable": false
     },
     "base/foundation/runtime/icon-head.ts": {
@@ -730,7 +730,7 @@
       "executable": false
     },
     "base/modules/agent-door/CLAUSES.md": {
-      "sha256": "62281acddb1dccf99acc264b1415ea83d2d9716bbffbd3f2c5fd9868764be4e6",
+      "sha256": "403180752aaf21591740d2e484e3ccc998914de0207d7e29a5ca3e8685a5b323",
       "executable": false
     },
     "base/modules/agent-door/company-policy.ts": {
@@ -882,7 +882,7 @@
       "executable": false
     },
     "base/modules/agent-door/counting.ts": {
-      "sha256": "5e16fcc366488fd14d90363bfed618d682c6974f8810734cb03780772c77317a",
+      "sha256": "cf6d83d0530afe97aca7cb0b8de3e916d8ff75fa02379f1070edcd7572890b79",
       "executable": false
     },
     "base/modules/agent-door/credentials.ts": {
@@ -934,7 +934,7 @@
       "executable": false
     },
     "base/modules/agent-door/pages.ts": {
-      "sha256": "1969f324c7471c01bdcf0d2ce8878a7b92b168bc3367af679e33101a2d42a9e9",
+      "sha256": "3dea8b2dbd2e7bdc239f87ebfe77d53cf3db1ef29eba939a714353fb6d363741",
       "executable": false
     },
     "base/modules/agent-door/people.ts": {
@@ -954,7 +954,7 @@
       "executable": false
     },
     "base/modules/agent-door/policy-store.ts": {
-      "sha256": "11446ee7bbbb5ce0fd47c2435c9062a405087ff891c1b3199dfe9566259b36cb",
+      "sha256": "1dd504dc18e8eec463d5193c97f0c4bc2ce043396ad264c802817f18a1930246",
       "executable": false
     },
     "base/modules/agent-door/policy/catalogue.ts": {
@@ -986,7 +986,7 @@
       "executable": false
     },
     "base/modules/agent-door/README.md": {
-      "sha256": "dd854afd1e1de7cf1201c9450295fbe1745616129ede066454d9bfe9d6da3478",
+      "sha256": "dd69771e93b19508693f4aa79e217bbd9209354172084d60e26a102866f75faa",
       "executable": false
     },
     "base/modules/agent-door/registry.ts": {
@@ -4222,7 +4222,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8844b7d847e68505806593507e2c7fed248b98780866bec04e90b443765fec86",
+      "sha256": "450fdc43d4bc0fcda48e3552efd226627d87d6c2a79ae5e9ff325defebaf7e8c",
       "executable": false
     },
     "packaging.json": {
@@ -4230,7 +4230,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "2c6da36a1572eea7c133d09d642782a6eaa6e3b3a1bd5b725cce26c94aa97404",
+      "sha256": "d6e97484de39bfd412e166129507b1572854ef0498271581e1ba16452eae1cec",
       "executable": false
     },
     "public/brand/band.svg": {
