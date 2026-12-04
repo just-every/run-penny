@@ -2,6 +2,7 @@ import {applyD1Migrations,reset} from 'cloudflare:test'
 import {exports} from 'cloudflare:workers'
 import {beforeEach,afterEach,vi,expect,inject,it} from 'vitest'
 import {mockMail,owner} from './support'
+import {proveDomainMailAccess} from './domain-mail-journey'
 import {proveReleaseMailIdentity} from './release-mail-identity'
 import {accepted,body,graph,call,env,origin} from './subscription-fixture'
 import {createPennyApi} from '@/core/app/api'
@@ -86,6 +87,7 @@ async function proveHostedSenderTests(operator:{Cookie:string}){
  await accepted(request(path,'PUT',{...input,testId:result.testId,acceptProviderResult:true}))
  expect((await request(path+'/test','POST',{...input,to:'another@example.test'})).status).toBe(400)
  expect(send).toHaveBeenCalledTimes(1)
+ await proveDomainMailAccess(bindings,()=>send.mock.calls.at(-1)![0])
 
  const unbound={...bindings,EMAIL:undefined}
  expect(await (await accepted(request(path,'GET',undefined,unbound))).json()).toMatchObject({providerTestAvailable:false})

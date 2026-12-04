@@ -1,11 +1,9 @@
 import { join } from 'node:path'
-import { readSettings } from '@runeditrun/rer/local-installer'
 import { privateDirectory, writePrivateFile } from '@runeditrun/rer/private-files'
-import { assertRegular, inspect } from '@runeditrun/rer/local/files'
 import { localOperation } from '@runeditrun/rer/local/operation'
 import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs'
 import {model,manifest} from './manifest.mjs'
-import { ownerDeclaration } from './owner-environment.mjs'
+import { ownerDeployment } from './owner-environment.mjs'
 const fields=model.fields
 const optionalFields=manifest.fields.filter(field=>['host','identity'].includes(field.group))
 // AUTH_SECRET, INSTALLATION_KEY and SETUP_TOKEN: rer generates them, keeps AUTH_SECRET and INSTALLATION_KEY in its own
@@ -44,21 +42,10 @@ export function ownerInputs(env, domainMail) {
 // Missing first-run inputs are refused without creating private storage. An
 // existing file is admitted through Base's regular-file and ownership checks.
 export async function ownerConfiguration(root, env, environment = 'production') {
-  const target = await ownerDeclaration(root, environment)
   const missing = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(key => !env[key]?.trim())
   if (missing.length) { const error = new Error('missing-owner-input'); error.inputs = missing; throw error }
-  const file = target.credentialFile
-  for (let length = 1; length <= target.directory.length; length++) {
-    const parts = target.directory.slice(0, length)
-    const status = await inspect(join(root, ...parts))
-    if (status && (!status.isDirectory() || status.isSymbolicLink())) throw new Error('unsafe-owner-settings-directory')
-  }
-  const status = await inspect(join(root, file))
-  assertRegular(status)
-  const saved = status ? await readSettings(root, { file, format: 'json' }) : { text: undefined, values: {} }
-  const effective = { ...saved.values, ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)), ...target.domainMail }
-  const input = ownerInputs(effective, target.domainMail)
-  return { ...target, file, saved, effective, input }
+  const target = await ownerDeployment(root, env, environment)
+  return { ...target, file: target.credentialFile, input: ownerInputs(target.effective, target.domainMail) }
 }
 
 export async function ownerSettings(root, env, store, { readOnly = false, environment = 'production' } = {}) {
@@ -88,7 +75,14 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   const kept = Object.fromEntries(Object.entries(saved.values).filter(([name])=>!managedFields.some(field=>field.name===name)))
   const postalAddress = effective.MAIL_PHYSICAL_ADDRESS?.trim()
   if (postalAddress && (postalAddress.length > 2000 || postalAddress.includes('\0'))) throw new Error('invalid-installation-input')
-  const values = { ...kept, ...(postalAddress ? { MAIL_PHYSICAL_ADDRESS: postalAddress } : {}), ...generated,...optional, ...domainMail, OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider, ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? {MAIL_RELAY_URL:input.relayUrl} : {}), [input.credential]: effective[input.credential] } : {}), ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}) }
+  const values = {
+    ...kept, ...generated, ...optional, ...domainMail,
+    ...(postalAddress ? { MAIL_PHYSICAL_ADDRESS: postalAddress } : {}),
+    ...(domainMail && effective.MAIL_SEND_EMAIL !== undefined ? { MAIL_SEND_EMAIL: effective.MAIL_SEND_EMAIL } : {}),
+    OPERATOR_EMAIL: input.email, WORKSPACE_TIMEZONE: input.timezone, MAIL_PROVIDER: input.provider,
+    ...(input.credential ? { MAIL_FROM: input.from, ...(input.provider === 'rer' ? { MAIL_RELAY_URL: input.relayUrl } : {}), [input.credential]: effective[input.credential] } : {}),
+    ...(input.eventCredential && effective[input.eventCredential] ? { [input.eventCredential]: effective[input.eventCredential] } : {}),
+  }
   if (saved.text !== undefined) {
     // Turning mail on after an install with mail off (or set up later) is a settings change: the saved installation
     // holds no sender or key, and this run supplies the provider's. Every other saved setting still has to match.
@@ -96,7 +90,7 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
     const mailSettings = domainMail ? [] : [...(mailOn ? [] : ['MAIL_PROVIDER']), 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential]
     for (const key of ['WORKSPACE_TIMEZONE', ...mailSettings].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
   }
-  store?.addSecrets([values.MAIL_PHYSICAL_ADDRESS, optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
+  store?.addSecrets([values.MAIL_SEND_EMAIL, values.MAIL_PHYSICAL_ADDRESS, optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])
   if (readOnly && saved.text === undefined) throw new Error('missing-owner-credential-file')
   // rer's custody holds the live values before this file stops holding them, so an interrupted run repeats safely.
   if (!readOnly && Object.keys(adopted).length) await saveSecrets(root, environment, adopted)

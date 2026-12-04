@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util'
 import { main as nativeOwner } from '@runeditrun/rer/modules/deploy-kit/owner-cli'
 import { ownerFailureMessage, deploymentCheckCommand } from './owner-diagnostics.mjs'
 import { ownerSettings } from './owner-settings.mjs'
+import { verifyDomainMail } from './domain-mail.mjs'
 import { ownerDeclaration } from './owner-environment.mjs'
 import { createRedaction, credentialValues } from '@runeditrun/rer/redaction'
 import { cloudflare } from '@runeditrun/rer/modules/deploy-kit/provider'
@@ -35,9 +36,12 @@ export async function main(argv = process.argv.slice(2), env = process.env, { cw
   }
   try {
     const result = await nativeOwner([argv[0], '--declaration', settings.declarationFile, '--environment', settings.environment, '--state', settings.stateFile], { ...env, ...settings.values }, { cwd, fetch: checkedFetch, healthOptions })
+    const api = cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, fetch: checkedFetch })
+    if (argv[0] === 'health' && settings.declaration.send_email) {
+      const { bindings } = await api.request(`/workers/scripts/${settings.worker}/settings`)
+      verifyDomainMail(bindings, settings.declaration.send_email)
+    }
     if (argv[0] === 'deploy') {
-      const credentials = { ...env, ...settings.values }
-      const api = cloudflare({ accountId: credentials.CLOUDFLARE_ACCOUNT_ID, token: credentials.CLOUDFLARE_API_TOKEN, fetch: checkedFetch })
       await registerDeploymentCrons(api, { worker: settings.worker, crons: target.declaration.crons ?? [] }, result.changed)
     }
     // The deploy hook hands rer the setup token this run put on the Worker; it is never printed.

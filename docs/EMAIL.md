@@ -55,11 +55,32 @@ that holds the company’s active zone and grant Email Sending scope. Sending
 to customer addresses that Cloudflare has not verified requires Workers Paid.
 
 For a Business, request `mail.domain` with `recipients: "anyone"`. Once it
-answers `ready`, copy its `binding.wrangler.send_email` to the top level of
-`deploy.json` and its two `settings` into `vars`. Commit the configuration
-and run `rer deploy`. Penny sends from `MAIL_FROM` to the requester’s entered
-address with no `MAIL_API_KEY`. The Submit feedback page enables verification
-once the Worker has the binding.
+answers `ready`, put its `MAIL_PROVIDER` and `MAIL_FROM` settings in the owned
+0600 deploy env file. Add `MAIL_SEND_EMAIL` with the exact
+`binding.wrangler.send_email` array serialized as one line of JSON. Keep the
+sender and recipient restrictions from the answer. Run
+`rer deploy --answers company.json --env-file deploy.env`. Use the postal
+address published on the company website in `company.address`. If the site
+omits it, ask for that address once before enabling subscriber updates.
+
+A retry for the same `--environment` can reuse the saved binding and settings
+with fresh account credentials. Use `rer deploy --dry-run` to build the plan
+locally. To verify a deployed installation:
+
+1. Compare the active Worker's `EMAIL` binding with the ready answer. Check
+   every allowed sender, including `MAIL_FROM`. For `recipients: "anyone"`,
+   both `destination_address` and `allowed_destination_addresses` must be
+   absent. For restricted delivery, check the exact destination list and
+   confirm the owner can receive sign-in links. Run `npm run deploy:health`
+   for the same environment to check the deployed scope against saved settings.
+2. Sign in as the native owner. In **Feedback settings → Email identity and
+   postal address**, choose **Send test to my operator email**. Open the
+   message in the owner's controlled inbox, check the sender, then confirm receipt.
+3. In a signed-out window, use **Submit feedback** with a second controlled
+   mailbox that belongs to a non-owner. Open its verification message, check
+   the sender, follow the link and finish the submission. Claim general
+   customer mail only after the unrestricted binding check and both journeys
+   succeed. A restricted install proves delivery only within its allowed list.
 
 ### Mail off (`MAIL_PROVIDER=none`)
 

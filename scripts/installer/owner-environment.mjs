@@ -1,36 +1,57 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ownerWorkerName } from '@runeditrun/rer/modules/deploy-kit/owner'
-import { refuse } from '@runeditrun/rer/errors'
-
-const domainSettings = ['MAIL_PROVIDER', 'MAIL_FROM']
-const otherMailInputs = ['MAIL_API_KEY', 'MAIL_RELAY_URL', 'SENDGRID_EVENT_PUBLIC_KEY', 'RESEND_WEBHOOK_SECRET']
-
-function domainMailSettings(declaration) {
-  const vars = declaration.vars ?? {}
-  if (declaration.send_email === undefined && vars.MAIL_PROVIDER !== 'cloudflare') return
-  if (!Array.isArray(declaration.send_email) || !declaration.send_email.some(binding => binding?.name === 'EMAIL')) {
-    throw refuse('Set deploy.json send_email to the EMAIL Worker binding from mail.domain.')
-  }
-  if (vars.MAIL_PROVIDER !== 'cloudflare' || typeof vars.MAIL_FROM !== 'string' || !vars.MAIL_FROM.trim()) {
-    throw refuse('Set deploy.json vars.MAIL_PROVIDER and vars.MAIL_FROM to the settings from mail.domain.')
-  }
-  // The selected Worker binding uses the two public settings from the same answer.
-  declaration.secrets = declaration.secrets.filter(item => ![...domainSettings, ...otherMailInputs].includes(item.binding))
-  return { MAIL_PROVIDER: vars.MAIL_PROVIDER, MAIL_FROM: vars.MAIL_FROM }
-}
+import { inspect, assertRegular } from '@runeditrun/rer/local/files'
+import { readPrivateFile } from '@runeditrun/rer/private-files'
+import { applyDomainMail } from './domain-mail.mjs'
 
 // Base declarations name bindings; the caller's environment names the install.
 // Penny's runtime accepts production or preview for hosted installations.
-export async function ownerDeclaration(root, environment = 'production') {
-  const declaration = JSON.parse(await readFile(join(root, 'deploy.json'), 'utf8'))
-  const domainMail = domainMailSettings(declaration)
+export async function ownerDeclaration(root, environment = 'production', source) {
+  const declaration = source ?? JSON.parse(await readFile(join(root, 'deploy.json'), 'utf8'))
   const worker = ownerWorkerName(declaration.project, environment)
   declaration.vars = { ...declaration.vars, PENNY_ENVIRONMENT: environment === 'production' ? 'production' : 'preview' }
   const directory = environment === 'production' ? ['.rer', 'deploy'] : ['.rer', 'deploy', 'environments', environment]
   const file = name => [...directory, environment === 'production' ? `production${name === 'state' ? '' : `-${name}`}.json` : `${name}.json`].join('/')
   return {
-    declaration, domainMail, environment, worker, directory,
+    declaration, environment, worker, directory,
     stateFile: file('state'), credentialFile: file('secrets'), declarationFile: file('declaration'),
   }
+}
+
+// A dry run can reuse a saved installation without creating any custody files.
+// Validate the environment (ownerWorkerName above) before following its path.
+async function savedSettings(root, target) {
+  let path = root
+  for (const part of target.directory) {
+    path = join(path, part)
+    const status = await inspect(path)
+    if (!status) return { values: {} }
+    if (!status.isDirectory() || status.uid !== process.getuid() || (status.mode & 0o022)) throw new Error('unsafe-owner-settings-directory')
+  }
+  path = join(root, target.credentialFile)
+  const status = await inspect(path)
+  if (!status) return { values: {} }
+  assertRegular(status)
+  if ((status.mode & 0o777) !== 0o600) throw new Error('unsafe-owner-settings-file')
+  const text = await readPrivateFile(path)
+  let values
+  try { values = JSON.parse(text) } catch { throw new Error('invalid-owner-settings-file') }
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('invalid-owner-settings-file')
+  return { text, values }
+}
+
+export async function ownerDeployment(root, env, environment, declaration) {
+  const target = await ownerDeclaration(root, environment, declaration)
+  const saved = await savedSettings(root, target)
+  const given = { ...saved.values, ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)) }
+  const domainMail = applyDomainMail(target.declaration, given)
+  return { ...target, saved, domainMail, effective: { ...given, ...domainMail } }
+}
+
+// Rer passes the declaration its outer sign-in preflight is about to inspect.
+// Maintenance commands operate on an existing installation independently of mail.
+export async function deployPolicy({ root, options, environment, env, declaration }) {
+  if (options.remove || options.setSecret || options.unsetSecret || options.rotateSecret || options.reopenInstallationKey) return
+  await ownerDeployment(root, env, environment, declaration)
 }

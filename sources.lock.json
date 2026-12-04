@@ -3570,7 +3570,7 @@
       "executable": false
     },
     "docs/EMAIL.md": {
-      "sha256": "89e93f1d55889217479bad555f78755d278e1bdaffdb87bb33e11c8cb6db128c",
+      "sha256": "46e896701a2eefe812c20400911fd1cff9f086321a614319f113328abcc127ed",
       "executable": false
     },
     "docs/flagship-acceptance.md": {
@@ -4210,7 +4210,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7cc43f300e6ea14af263987cffdfc2b1d5355b0d1014d6f74adaa634d05eb537",
+      "sha256": "db8e42b386518a5cdf7d8350dae87303a5fa38dc239c89bcec682d1b8fdc45be",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -4278,7 +4278,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "f15d81c853c366829e7c80d1ad3ea0f6230ebea47ab63fae5000ff6b93bba3a0",
+      "sha256": "79677548bccd2f944b44a36238f95333d5da5e005f87e0828dcd625aeaa2f2ef",
       "executable": false
     },
     "release-history/0.2.1.json": {
@@ -4602,11 +4602,15 @@
       "executable": false
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "99b58d5cbf84b1a8c84cb0c81165e6c85b93923a41f2786bf5fff1759ea52f5a",
+      "sha256": "4c6e0c727097f5b99ea8de9aceb4d442058d4641667e5bd6b6da72411dd9c38b",
+      "executable": false
+    },
+    "scripts/installer/domain-mail.mjs": {
+      "sha256": "3da1e658914583fce8b528e2ec785c8980eb62f2a91e59eb855efe20457d65be",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "4a0882c9c61fc6baf47ddfe0c6dd24093043e1dea4421c8adde0e3406ab5b72c",
+      "sha256": "57af094aeaa7417e90475cc5520a9fc2dadbdef9f50949eaa01983c6ab403af3",
       "executable": false
     },
     "scripts/installer/manifest.mjs": {
@@ -4622,19 +4626,23 @@
       "executable": false
     },
     "scripts/installer/owner-cli.mjs": {
-      "sha256": "8cbb1cf3fcb3e8ab0f139a2f44f65d2b7f2e7c23d093c553d209ff4389b3909a",
+      "sha256": "64e7e990dd9ac6df909a82f5e4d6241db989b123c1f029b7a8a66ccd83327e68",
       "executable": false
     },
     "scripts/installer/owner-diagnostics.mjs": {
-      "sha256": "224ebd6435908001d46c9df1263dc99fd502af8927e1b4888073892e000a0fcd",
+      "sha256": "d01d443ca4c296fd6fdea3c9023635cfbccbe1eb05d55341d8a3e1b28aec7620",
       "executable": false
     },
     "scripts/installer/owner-environment.mjs": {
-      "sha256": "9d12816c9c10d080cd545dd4b1b7778ad1ee784060a577fb7a79d1f1c5434a65",
+      "sha256": "cad51a4c9e89bc3eb61b2ce774855043ee7d78df4a7c6bd78c629c1736e4b7c4",
+      "executable": false
+    },
+    "scripts/installer/owner-plan.mjs": {
+      "sha256": "6c76b639a944b507e53031dbb5982cca09d3883c7a3217f74c09e3e970396813",
       "executable": false
     },
     "scripts/installer/owner-settings.mjs": {
-      "sha256": "539fb07cc77f18c7670b612e7845bb994a7f587866200f2c6f305b41a47e9c41",
+      "sha256": "89abc8c3ba6b1b9a05c62dc26b86ec96db5567a405c954af58bd4e9420497b98",
       "executable": false
     },
     "scripts/installer/placement.mjs": {
@@ -8561,6 +8569,10 @@
       "sha256": "c85d106b5a81ea6b6f3082628498007e6d41181c649b6f093070a21f411a1ecb",
       "executable": false
     },
+    "tests/base/domain-mail-journey.ts": {
+      "sha256": "56fd01e2dcb1c5171daa160e7094cf1121350aa93b5e1680000fed69b091f78b",
+      "executable": false
+    },
     "tests/base/editor-admission.test.ts": {
       "sha256": "4e23eb9a4cbc732eca3475eb97f19c34abc1487908121868b042bbea2a5c615f",
       "executable": false
@@ -8710,7 +8722,7 @@
       "executable": false
     },
     "tests/base/mail-identity.test.ts": {
-      "sha256": "d0dddba344cfdd21de4a9a8d26d8c6f74dd96efb328de2f5e93b0c18ba420ab4",
+      "sha256": "59fc6fc03be7758dbed93f0e043ca8cb06869f0ff4949fe0497c00ca4a20aade",
       "executable": false
     },
     "tests/base/merge-notices.test.ts": {
@@ -9522,7 +9534,7 @@
       "executable": false
     },
     "tests/installer/cloudflare-account.mjs": {
-      "sha256": "886bff5eb878e64a68004ceb638ce69f747741039cf9c95a66884fb9054112f2",
+      "sha256": "ffdc447e26002905bb1bb53f56ff314088684b4c0d150bd0f342b745e0c3642e",
       "executable": false
     },
     "tests/installer/cloudflare-dry-run-fixture.mjs": {
@@ -9530,7 +9542,7 @@
       "executable": false
     },
     "tests/installer/deploy-dry-run.test.mjs": {
-      "sha256": "823a668ec1f63052a6ab8a2342aa2501972531aeca327845199148fab6e183db",
+      "sha256": "9d71feb8f788df5a43fd1637f0c45d71f0d31bf5301f1c36f696263ee036217d",
       "executable": false
     },
     "tests/installer/dev-credentials.test.mjs": {
@@ -9539,6 +9551,10 @@
     },
     "tests/installer/discord-relay.test.mjs": {
       "sha256": "70dbd813ffd846a86bdbdddf7e5aa489a93fa0fb9b7de1f2bcfab0cbb037b9ab",
+      "executable": false
+    },
+    "tests/installer/domain-mail-upload.test.mjs": {
+      "sha256": "05ec841f2d1a747002abde4e86eab265e372f467c27b9468cd59ea07e1ab19f8",
       "executable": false
     },
     "tests/installer/older-archive.test.mjs": {
@@ -9602,7 +9618,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "028f68bc48503e3c13eecc8df7bf36355ff3b54d3e8aa9209615179187ccbcd4",
+      "sha256": "cbc033e87f0a9193b676d976bce01949ab520417371fec04f06e8d3379627ea7",
       "executable": false
     },
     "visual/01-landing.jpg": {

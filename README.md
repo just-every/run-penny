@@ -251,9 +251,10 @@ Set these in your command environment:
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID. |
 | `CLOUDFLARE_API_TOKEN` | An account-scoped API token (Workers Scripts, D1, R2 Storage and Queues edit). |
 | `OPERATOR_EMAIL` | The owner's email address. |
-| `MAIL_PROVIDER` | `sendgrid`, `resend`, `rer` (Managed), `cloudflare` (via `deploy.json` with the `EMAIL` binding), `none` (mail off) or `later` (Assisted installer). |
+| `MAIL_PROVIDER` | `sendgrid`, `resend`, `rer` (Managed), `cloudflare` (with the `EMAIL` binding from `mail.domain`), `none` (mail off) or `later` (Assisted installer). |
 | `MAIL_FROM` | A verified sender address when enabling mail. |
-| `MAIL_API_KEY` | Your provider's API key when enabling mail. |
+| `MAIL_SEND_EMAIL` | For Cloudflare, the complete `binding.wrangler.send_email` array from the ready `mail.domain` answer, as single-line JSON in the private deploy env file. |
+| `MAIL_API_KEY` | The Resend, SendGrid or RER key. Cloudflare Email Sending uses a binding. |
 
 `WORKSPACE_TIMEZONE` is optional (see [quiet hours](#mail-quiet-hours-and-suppression)).
 See [operations](OPERATIONS.md) for permissions and private file custody. Then:

@@ -26,7 +26,9 @@ export function ownerProvider() {
       const interrupted = failure === -1 ? null : failures.splice(failure, 1)[0]
       if (interrupted && !interrupted.afterApply) return new Response(null, { status: 500 })
       const bytes = Buffer.from(init.body)
-      if (new Headers(init.headers).get('Content-Length') !== String(bytes.length) || createHash('md5').update(bytes).digest('hex') !== pending.etag) throw Error('invalid D1 import bytes')
+      // fetch supplies Content-Length on the wire for a Buffer body.
+      const length = new Headers(init.headers).get('Content-Length') ?? String(bytes.length)
+      if (length !== String(bytes.length) || createHash('md5').update(bytes).digest('hex') !== pending.etag) throw Error('invalid D1 import bytes')
       pending.bytes = bytes
       state.writes.push({ method, path })
       if (interrupted) throw new TypeError('test-only lost account response')

@@ -108,12 +108,14 @@ private command log.
 Owner-account hosting requires `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` explicitly; ambient Wrangler login is not used. Give the
 account-scoped token Workers Scripts edit, D1 edit, R2 Storage edit and Queues edit
-permissions for the chosen account. Supply the first `OPERATOR_EMAIL` and explicit
-`MAIL_PROVIDER` (`sendgrid` or `resend` for `rer deploy`, which refuses a
-deployment without sign-in email; the Assisted installer also accepts `later`).
-Both providers need a verified `MAIL_FROM` and the provider's key as
-`MAIL_API_KEY`. `deploy.json` declares these mail inputs as secrets, so rer's
-sign-in preflight reads them before building. Optional `WORKSPACE_TIMEZONE` is an IANA name and defaults to UTC.
+permissions for the chosen account. Supply the first `OPERATOR_EMAIL` and the selected
+mail provider. For SendGrid, Resend or the managed RER relay, supply the verified
+sender and provider credentials. Cloudflare Email Sending uses the ready
+`mail.domain` answer’s `MAIL_PROVIDER`, `MAIL_FROM` and `MAIL_SEND_EMAIL`
+in the private deploy env file. Penny saves that binding with the selected
+environment’s settings and reuses it for sign-in preflight, planning and upload.
+See [Email](docs/EMAIL.md#cloudflare-email-sending) for the scope and inbox checks.
+`MAIL_PROVIDER=none` supports owner access through `rer signin`. Optional `WORKSPACE_TIMEZONE` is an IANA name and defaults to UTC.
 Deploy also checks the expected account workers.dev origin before writes. Only
 dependency and build commands see the credential-stripped build environment;
 provider credentials reach the deployment command after those finish.
