@@ -1,18 +1,11 @@
 {
-  "version": "0.2.8",
-  "previousVersion": "0.2.7",
-  "date": "2026-12-04",
-  "publicReleaseNotes": "Penny uses rer 0.2.192. Deploy retries preserve the saved mail grant, health checks the serving sender and every Email Sending binding, and smoke recognizes explicitly disabled mail. Company answers can open a branded feedback board and a claimed owner workspace with an optional private product list. Penny refreshes its scoped MCP door and provides shared instructions for setup, adaptation and updates.",
-  "contractChanges": {
-    "OPS-005": {
-      "change": "changed",
-      "summary": "A claimed owner can open Penny with a company feedback board prepared from setup answers.",
-      "was": "The signed-in owner finished setup at /setup using the deployment company name, workspace clock defaults and optional postal address.",
-      "now": "An uninitialized installation can open a moderated board and take public wording and private product names from company answers after native owner claim. A valid supplied name and postal address complete setup and open the workspace. The interactive setup path remains available and initialization preserves existing and restored data."
-    }
-  },
+  "version": "0.2.9",
+  "previousVersion": "0.2.8",
+  "date": "2026-12-09",
+  "publicReleaseNotes": "Penny deploys isolated on a hosted company. Its deploy declaration names the owner mailbox and mail provider as secrets beside the setup token, and an isolated build prepares Penny through rer's public ownerDeploy. Own-account and operator-trusted deploys, setup and local runs are unchanged.",
+  "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.8 over v0.2.7 and run rer install. Preserve the installed database, configuration and migration ledger. Company content is optional and initializes only once after owner claim. Reuse the existing deployment records for hosted updates."
+  "agentUpdateInstructions": "Take v0.2.9 over v0.2.8 and run rer install. Preserve the installed database, configuration and migration ledger. No migration or configuration change is required."
 }

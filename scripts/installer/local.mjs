@@ -4,7 +4,7 @@ import './placement.mjs'
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter'
 import { previewTarget } from '@runeditrun/rer/operator-installer'
 import { operatorPrerequisites } from '@runeditrun/rer/operator-prerequisites'
-import { deployPenny } from './deploy.mjs'
+import { ownerDeploy, isolatedBuild } from './hosted-deploy.mjs'
 import { pennyPortability } from '../portability/adapter.mjs'
 import { localInstaller, ownerAccountHosting } from '@runeditrun/rer/local-installer'
 import { prepareLocal, savedOrigin, commandEnvironment, runtimeEnvironment, localState } from './settings.mjs'
@@ -14,6 +14,10 @@ import { applyMigrations } from './migrations.mjs'
 import { assertLocalAdmission, admissionOutput } from './admission.mjs'
 import { buildSource } from './build-source.mjs'
 import { deployPolicy, ownerDeclaration } from './owner-environment.mjs'
+
+// Setup claims the owner through the native bootstrap. An isolated deploy claims it at the route rer-setup.json declares.
+const localClaim = { owner: { displayName: input => input.displayName || 'Owner', returnTo: '/setup' } }
+const hostedClaim = { owner: { path: '/auth/owner-claim', returnTo: '/setup' } }
 
 const definitions = {
   node: '22.20.0', tools: ['pnpm'], prepare: prepareLocal, sessionSecretKey: 'AUTH_SECRET',
@@ -47,7 +51,7 @@ const definitions = {
   // Setup's temporary app is the built production runtime preview uses: no Vite
   // file server, trigger handlers or Local Explorer on the public port.
   start: previewTarget,
-  owner: { displayName: input => input.displayName || 'Owner', returnTo: '/setup' },
+  ...(isolatedBuild() ? hostedClaim : localClaim),
   signIn: { emailKey: 'OPERATOR_EMAIL', returnTo: '/setup' },
   hosting: async context => {
     if (context.input.target !== 'remote') return ownerAccountHosting({ cli: 'scripts/installer/owner-cli.mjs' })(context)
@@ -73,7 +77,7 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
   preview: previewTarget,
   // A demo never opens the checkout's database (even a read rewrites SQLite's -shm index); it migrates its own.
   localPrerequisites: async ({ root, vars, email, demo }) => vars.PENNY_ENVIRONMENT === 'local' && vars.MAIL_PROVIDER === 'development' && Boolean(vars.AUTH_SECRET) && (demo || await operatorPrerequisites(root, email)),
-  verify: ['pnpm', ['run', 'verify:app']], deploy: deployPenny, deployPolicy,
+  verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json'), ...(isolatedBuild() ? {} : { deployPolicy }),
   // A deploy with MAIL_PROVIDER=none runs with mail off: the owner signs in with this command instead of an emailed link.
   mailOffSignIn: 'rer signin',
   // Local dev identity: the local-only Worker entry, the build output rer build

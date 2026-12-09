@@ -5,12 +5,22 @@ import { inspect, assertRegular } from '@runeditrun/rer/local/files'
 import { readPrivateFile } from '@runeditrun/rer/private-files'
 import { applyDomainMail, retryDomainMail } from './domain-mail.mjs'
 
+// The values deploy.json carried as plain variables before it declared these two for rer's isolated and hosted routes.
+const ownerVariables = { OPERATOR_EMAIL: 'owner@penny.invalid', MAIL_PROVIDER: 'sendgrid' }
+
 // Base declarations name bindings; the caller's environment names the install.
 // Penny's runtime accepts production or preview for hosted installations.
 export async function ownerDeclaration(root, environment = 'production', source) {
   const declaration = source ?? JSON.parse(await readFile(join(root, 'deploy.json'), 'utf8'))
   const worker = ownerWorkerName(declaration.project, environment)
-  declaration.vars = { ...declaration.vars, PENNY_ENVIRONMENT: environment === 'production' ? 'production' : 'preview' }
+  // deploy.json declares these two as secrets (MAIL_PROVIDER also as a public setting) for rer's isolated and hosted
+  // routes. This installer binds them as plain variables from the saved settings, so it drops those declarations
+  // rather than binding each twice, and restores the variables' earlier defaults.
+  declaration.secrets = declaration.secrets?.filter(item => !(item.binding in ownerVariables))
+  const publicSettings = declaration.publicSettings?.filter(name => !(name in ownerVariables))
+  if (publicSettings?.length) declaration.publicSettings = publicSettings
+  else delete declaration.publicSettings
+  declaration.vars = { ...declaration.vars, ...ownerVariables, PENNY_ENVIRONMENT: environment === 'production' ? 'production' : 'preview' }
   const directory = environment === 'production' ? ['.rer', 'deploy'] : ['.rer', 'deploy', 'environments', environment]
   const file = name => [...directory, environment === 'production' ? `production${name === 'state' ? '' : `-${name}`}.json` : `${name}.json`].join('/')
   return {

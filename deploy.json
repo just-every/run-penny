@@ -12,14 +12,17 @@
     { "binding": "INSTALLATION_KEY", "environment": "INSTALLATION_KEY" },
     { "binding": "INSTALLATION_KEY_PREVIOUS", "environment": "INSTALLATION_KEY_PREVIOUS", "optional": true },
     { "binding": "SETUP_TOKEN", "environment": "SETUP_TOKEN" },
+    { "binding": "OPERATOR_EMAIL", "environment": "OPERATOR_EMAIL" },
+    { "binding": "MAIL_PROVIDER", "environment": "MAIL_PROVIDER", "optional": true },
     { "binding": "MAIL_PHYSICAL_ADDRESS", "environment": "MAIL_PHYSICAL_ADDRESS", "optional": true },
     { "binding": "MAIL_FROM", "environment": "MAIL_FROM", "verifyStandIn": "penny@example.com", "optional": true },
     { "binding": "MAIL_API_KEY", "environment": "MAIL_API_KEY", "optional": true },
     { "binding": "SENDGRID_EVENT_PUBLIC_KEY", "environment": "SENDGRID_EVENT_PUBLIC_KEY", "optional": true },
     { "binding": "RESEND_WEBHOOK_SECRET", "environment": "RESEND_WEBHOOK_SECRET", "optional": true }
   ],
+  "publicSettings": ["MAIL_PROVIDER"],
   "crons": ["* * * * *"],
-  "vars": { "WORKSPACE_TIMEZONE": "UTC", "OPERATOR_EMAIL": "owner@penny.invalid", "MAIL_PROVIDER": "sendgrid", "MAIL_RELAY_URL": "" },
+  "vars": { "WORKSPACE_TIMEZONE": "UTC", "MAIL_PROVIDER": "", "MAIL_RELAY_URL": "" },
   "originVar": "APP_ORIGIN",
   "platforms": ["workers", "container"],
   "container": { "engine": "workerd" }
