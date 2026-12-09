@@ -1,11 +1,11 @@
 {
-  "version": "0.2.9",
-  "previousVersion": "0.2.8",
+  "version": "0.2.10",
+  "previousVersion": "0.2.9",
   "date": "2026-12-09",
-  "publicReleaseNotes": "Penny deploys isolated on a hosted company. Its deploy declaration names the owner mailbox and mail provider as secrets beside the setup token, and an isolated build prepares Penny through rer's public ownerDeploy. Own-account and operator-trusted deploys, setup and local runs are unchanged.",
+  "publicReleaseNotes": "Penny reads a named environment's deploy record where rer keeps it, so a Penny first deployed isolated or hosted redeploys the trusted way without refusing its own Worker. A Worker with no Penny record still refuses, and installs from earlier Penny releases keep their records where they are.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.9 over v0.2.8 and run rer install. Preserve the installed database, configuration and migration ledger. No migration or configuration change is required."
+  "agentUpdateInstructions": "Take v0.2.10 over v0.2.9 and run rer install. Preserve the installed database, configuration, migration ledger and deployment records. No migration or configuration change is required."
 }

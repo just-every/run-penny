@@ -25,8 +25,18 @@ export async function ownerDeclaration(root, environment = 'production', source)
   const file = name => [...directory, environment === 'production' ? `production${name === 'state' ? '' : `-${name}`}.json` : `${name}.json`].join('/')
   return {
     declaration, environment, worker, directory,
-    stateFile: file('state'), credentialFile: file('secrets'), declarationFile: file('declaration'),
+    stateFile: await stateFile(root, environment), credentialFile: file('secrets'), declarationFile: file('declaration'),
   }
+}
+
+// The deploy record lives where rer keeps it, .rer/deploy/<environment>.json, so an install made by any of rer's routes
+// (isolated, hosted, Penny's own) is recognised as Penny's. Penny 0.2.9 and earlier kept a named environment's record
+// under .rer/deploy/environments/<environment>/state.json; such an install keeps it there until rer's place holds one.
+async function stateFile(root, environment) {
+  const standard = `.rer/deploy/${environment}.json`
+  if (environment === 'production') return standard
+  const earlier = `.rer/deploy/environments/${environment}/state.json`
+  return !await inspect(join(root, standard)) && await inspect(join(root, earlier)) ? earlier : standard
 }
 
 // A dry run can reuse a saved installation without creating any custody files.

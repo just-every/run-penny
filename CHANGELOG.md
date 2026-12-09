@@ -155,6 +155,11 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.10 — 2026-12-09
+
+- A named environment's deploy record is read from rer's place, `.rer/deploy/<environment>.json`, the record rer's isolated and hosted routes leave. A Penny first installed by one of those routes now redeploys trusted: its own Worker passes the owner check instead of refusing with `resource-name-collision`. A live Worker with no Penny record still refuses. An install made by Penny 0.2.9 or earlier keeps its record at `.rer/deploy/environments/<environment>/state.json` until rer's place holds one; production's record was already at `.rer/deploy/production.json`.
+- Upgrading from v0.2.9 requires no new SQL migrations and no configuration change.
+
 ## 0.2.9 — 2026-12-09
 
 - Deploy isolated. deploy.json declares the owner mailbox (`OPERATOR_EMAIL`) and the mail provider (`MAIL_PROVIDER`) as secrets beside `SETUP_TOKEN`, which rer's isolated controller requires of the owner claim in rer-setup.json. An isolated build loads the adapter in its networkless container and now gets rer's public `ownerDeploy` preparation and the `/auth/owner-claim` route; setup, own-account and operator-trusted deploys keep Penny's own owner deploy, which binds the two as plain variables from the saved settings, exactly as before.

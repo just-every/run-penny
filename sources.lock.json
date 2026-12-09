@@ -3450,7 +3450,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9047057dce9bb4acd1639b526cd48f098b45abc82ba2d7f6f3a78e742bed6e9a",
+      "sha256": "3d2ecf10d21b05b9b8021b31712a5dd9750d8d08d0e138f2d34ab56bc774de77",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4218,7 +4218,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0fd1a65d7c19201b38a8a0c740310a95c56a83ec04113b4aede05f3b9ef23e1f",
+      "sha256": "d7924bb1b422fccf42aa7c76f36d78e7db4ccb73bbc9cb2b5ec56a1826b0f225",
       "executable": false
     },
     "packaging.json": {
@@ -4306,11 +4306,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "5bb8d47bcdeea430db160ee25ce7f0e582b97ad24443c554989992fce85cf1b4",
+      "sha256": "7c6d2f0098f176947ec6e6b702933746ee4930ed21427144020dc4f6b90ab01b",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "5ced897e6579e31fee4124d0ff2d4c3dffb4309941c1dd9630242d44a3158735",
+      "sha256": "2c0c363c2d1fe7d61bfc2b2c293f80234517d3035abc5d9fa6b08592daa97972",
       "executable": false
     },
     "rer-project.json": {
@@ -4638,7 +4638,7 @@
       "executable": false
     },
     "scripts/installer/owner-environment.mjs": {
-      "sha256": "18092a091076a1184d5d866e31dffc6f07249b08a42292d1aa61b6b0f8816e78",
+      "sha256": "7b1134af65862f3f17e1f1ee34cc6e4ed8e420464eb4b44e1124b9b77a32c4c9",
       "executable": false
     },
     "scripts/installer/owner-plan.mjs": {
@@ -4814,7 +4814,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a47de48ade1e133486a7c02822d7aea36ba4c7807f2f7b03f39f0391b32de4a5",
+      "sha256": "a7defd14161b7934b2f749984bc028f0de497b3d03c2d1666b4ba12974354ad4",
       "executable": false
     },
     "src/base-mail.ts": {
@@ -9549,6 +9549,10 @@
       "sha256": "5978c47c46e9f0329d655d0b0a6bb498c58bf607adca66c614ab5ad8daaaaa90",
       "executable": false
     },
+    "tests/installer/deploy-record.test.mjs": {
+      "sha256": "daaf057e4cbbdde38b658758ae56cbd2f3595fca4c960c7b401631ba6e06f80b",
+      "executable": false
+    },
     "tests/installer/dev-credentials.test.mjs": {
       "sha256": "e43ff6a1406709209f6dbe2a444f4901b28661ec42a4ad83d241c55954a1db99",
       "executable": false
@@ -9622,7 +9626,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "cbc033e87f0a9193b676d976bce01949ab520417371fec04f06e8d3379627ea7",
+      "sha256": "9bab03c3ed34ebae5fa2f1b79c86a00244c94d36f0f22b558d5ca174ff66f9c0",
       "executable": false
     },
     "visual/01-landing.jpg": {
