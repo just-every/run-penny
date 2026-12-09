@@ -1,11 +1,11 @@
 {
-  "version": "0.2.10",
-  "previousVersion": "0.2.9",
+  "version": "0.2.11",
+  "previousVersion": "0.2.10",
   "date": "2026-12-09",
-  "publicReleaseNotes": "Penny reads a named environment's deploy record where rer keeps it, so a Penny first deployed isolated or hosted redeploys the trusted way without refusing its own Worker. A Worker with no Penny record still refuses, and installs from earlier Penny releases keep their records where they are.",
+  "publicReleaseNotes": "A trusted deploy that names MAIL_PROVIDER=none (or later) over saved mail settings no longer refuses with incomplete-mail-provider: Penny drops its saved sender, relay address and key. A run that names no provider keeps the saved one. When both of a named environment's deploy records exist, Penny deploys from the one rer last recorded for it.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.10 over v0.2.9 and run rer install. Preserve the installed database, configuration, migration ledger and deployment records. No migration or configuration change is required."
+  "agentUpdateInstructions": "Take v0.2.11 over v0.2.10 and run rer install. Preserve the installed database, configuration, migration ledger, deployment records and rer's .hook.json pointer. No migration or configuration change is required."
 }

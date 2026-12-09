@@ -4,7 +4,7 @@ import { localOperation } from '@runeditrun/rer/local/operation'
 import { saveSecrets } from '@runeditrun/rer/internal/cli/deploy-secrets.mjs'
 import {model,manifest} from './manifest.mjs'
 import { requireOwnerRecipient } from './domain-mail.mjs'
-import { ownerDeployment } from './owner-environment.mjs'
+import { ownerDeployment, mailOffProvider, senderSettings } from './owner-environment.mjs'
 const fields=model.fields
 const optionalFields=manifest.fields.filter(field=>['host','identity'].includes(field.group))
 // AUTH_SECRET, INSTALLATION_KEY and SETUP_TOKEN: rer generates them, keeps AUTH_SECRET and INSTALLATION_KEY in its own
@@ -75,7 +75,9 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
     if(saved.values[field.name]!==undefined&&saved.values[field.name]!==effective[field.name])throw new Error('saved-owner-configuration-conflict')
     return [field.name,effective[field.name]]
   }))
-  const kept = Object.fromEntries(Object.entries(saved.values).filter(([name])=>!managedFields.some(field=>field.name===name)))
+  // Every saved setting is kept, except the managed secrets and, when this run turns mail off, the dropped sender.
+  const dropped = input.mailless && !domainMail ? senderSettings : []
+  const kept = Object.fromEntries(Object.entries(saved.values).filter(([name])=>!managedFields.some(field=>field.name===name)&&!dropped.includes(name)))
   const postalAddress = effective.MAIL_PHYSICAL_ADDRESS?.trim()
   if (postalAddress && (postalAddress.length > 2000 || postalAddress.includes('\0'))) throw new Error('invalid-installation-input')
   const values = {
@@ -88,9 +90,10 @@ async function saveOwnerSettings(root, env, store, readOnly, environment) {
   }
   if (saved.text !== undefined) {
     // Turning mail on after an install with mail off (or set up later) is a settings change: the saved installation
-    // holds no sender or key, and this run supplies the provider's. Every other saved setting still has to match.
-    const mailOn = ['none', 'later'].includes(saved.values.MAIL_PROVIDER) && !input.mailless
-    const mailSettings = domainMail ? [] : [...(mailOn ? [] : ['MAIL_PROVIDER']), 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential]
+    // holds no sender or key, and this run supplies the provider's. Turning it off (naming none or later) drops the
+    // saved sender. Every other saved setting still has to match.
+    const mailOn = mailOffProvider(saved.values.MAIL_PROVIDER) && !input.mailless
+    const mailSettings = domainMail || input.mailless ? [] : [...(mailOn ? [] : ['MAIL_PROVIDER']), 'MAIL_FROM', 'MAIL_RELAY_URL', input.credential, input.eventCredential]
     for (const key of ['WORKSPACE_TIMEZONE', ...mailSettings].filter(Boolean)) if (saved.values[key] !== undefined && values[key] !== saved.values[key]) throw new Error('saved-owner-configuration-conflict')
   }
   store?.addSecrets([values.MAIL_SEND_EMAIL, values.MAIL_PHYSICAL_ADDRESS, optionalFields.filter(field=>field.kind==='secret').map(field=>values[field.name]),Object.values(generated), input.credential && values[input.credential], input.eventCredential && values[input.eventCredential], env.CLOUDFLARE_API_TOKEN])

@@ -32,11 +32,31 @@ export async function ownerDeclaration(root, environment = 'production', source)
 // The deploy record lives where rer keeps it, .rer/deploy/<environment>.json, so an install made by any of rer's routes
 // (isolated, hosted, Penny's own) is recognised as Penny's. Penny 0.2.9 and earlier kept a named environment's record
 // under .rer/deploy/environments/<environment>/state.json; such an install keeps it there until rer's place holds one.
+// When both exist, the one rer last recorded for this hook (.rer/deploy/<environment>.hook.json) is current: rer reads
+// the owner claim and retired secrets from it, so the hook deploys from that same record.
 async function stateFile(root, environment) {
   const standard = `.rer/deploy/${environment}.json`
   if (environment === 'production') return standard
   const earlier = `.rer/deploy/environments/${environment}/state.json`
-  return !await inspect(join(root, standard)) && await inspect(join(root, earlier)) ? earlier : standard
+  const [hasStandard, hasEarlier] = [await inspect(join(root, standard)), await inspect(join(root, earlier))]
+  if (hasStandard && hasEarlier) return await hookRecord(root, environment) === earlier ? earlier : standard
+  return !hasStandard && hasEarlier ? earlier : standard
+}
+
+async function hookRecord(root, environment) {
+  const pointer = join(root, '.rer', 'deploy', `${environment}.hook.json`)
+  if (!await inspect(pointer)) return undefined
+  try { return JSON.parse(await readFile(pointer, 'utf8')).state }
+  catch { throw new Error('invalid-hook-record-pointer') }
+}
+
+// Naming `none` or `later` turns mail off. The saved sender, relay address and keys belonged to the provider being
+// dropped, so they are not carried into this run (a sender this run gives itself is still refused with mail off).
+export const senderSettings = ['MAIL_FROM', 'MAIL_API_KEY', 'MAIL_RELAY_URL', 'SENDGRID_EVENT_PUBLIC_KEY', 'RESEND_WEBHOOK_SECRET']
+export const mailOffProvider = value => ['none', 'later'].includes(value?.trim())
+function withoutSavedSender(saved, supplied) {
+  if (!mailOffProvider(supplied.MAIL_PROVIDER) || saved.MAIL_SEND_EMAIL !== undefined) return saved
+  return Object.fromEntries(Object.entries(saved).filter(([name]) => !senderSettings.includes(name)))
 }
 
 // A dry run can reuse a saved installation without creating any custody files.
@@ -77,6 +97,7 @@ export async function ownerDeployment(root, env, environment, { declaration, rea
     }
   }
   const supplied = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined))
+  prior = withoutSavedSender(prior, supplied)
   const given = { ...prior, ...supplied, ...retryDomainMail(prior, readOnly ? {} : supplied) }
   const domainMail = applyDomainMail(target.declaration, readOnly ? prior : given)
   return { ...target, saved, domainMail, effective: { ...given, ...domainMail } }

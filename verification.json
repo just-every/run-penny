@@ -16,7 +16,7 @@
         "pnpm run lint",
         "pnpm run test:mail-runtime",
         "pnpm run test:data:commands",
-        "node --test tests/installer/deploy-dry-run.test.mjs tests/installer/domain-mail-upload.test.mjs tests/installer/deploy-record.test.mjs"
+        "node --test tests/installer/deploy-dry-run.test.mjs tests/installer/domain-mail-upload.test.mjs tests/installer/deploy-record.test.mjs tests/installer/mail-off.test.mjs"
       ]
     },
     {

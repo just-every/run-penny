@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { main as owner } from '../../scripts/installer/owner-cli.mjs'
@@ -30,6 +30,15 @@ test('[BASE-OPS-001] a named environment deploys from the deploy record at rer\'
   await rename(standard, earlier)
   assert.equal((await owner(['deploy', ...flags], { ...credentials, ...managed }, options)).changed, false, 'An earlier install\'s record still owns its Worker')
   assert.equal(await exists(standard), false)
+
+  // Both records present (an install first made by rer's route, then deployed by Penny 0.2.9): the one rer's pointer
+  // names is current, because rer reads the owner claim from it.
+  await cp(earlier, standard)
+  const pointer = join(root, '.rer/deploy', `${environment}.hook.json`)
+  await writeFile(pointer, JSON.stringify({ state: `.rer/deploy/environments/${environment}/state.json` }) + '\n', { mode: 0o600 })
+  assert.match((await owner(['deploy', ...flags], { ...credentials, ...managed }, options)).state, /environments\/kettle\/state\.json$/, 'the pointed record is the one deployed from')
+  await rm(pointer)
+  await rm(standard)
 
   // A live Worker with no Penny record is someone else's.
   await rm(earlier)
