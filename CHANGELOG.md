@@ -158,6 +158,7 @@
 ## 0.2.9 — 2026-12-09
 
 - Deploy isolated. deploy.json declares the owner mailbox (`OPERATOR_EMAIL`) and the mail provider (`MAIL_PROVIDER`) as secrets beside `SETUP_TOKEN`, which rer's isolated controller requires of the owner claim in rer-setup.json. An isolated build loads the adapter in its networkless container and now gets rer's public `ownerDeploy` preparation and the `/auth/owner-claim` route; setup, own-account and operator-trusted deploys keep Penny's own owner deploy, which binds the two as plain variables from the saved settings, exactly as before.
+- Own-account and operator-trusted deploy dry runs work on macOS again: the plan is written under the real path of the temporary folder, which rer 0.2.192 reads without following symlinks.
 - Upgrading from v0.2.8 requires no new SQL migrations and no configuration change.
 
 ## 0.2.8 — 2026-12-04
