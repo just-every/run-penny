@@ -155,6 +155,11 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.15 — 2026-12-10
+
+- A manager's agent can read the requests waiting for review. `penny.search` with `unreviewed: true` answered HTTP 500 for requests, the default list; it now returns the requests awaiting moderation, the same queue Overview shows. Evidence is unchanged.
+- A `penny.search` filter, status or sort that a list does not have is refused as `invalid_arguments` with the reason, instead of HTTP 500, and the tool's description lists the values each list takes.
+
 ## 0.2.14 — 2026-12-10
 
 - The owner opens Penny straight into the workspace when the company supplied its name and time zone. A Business's Open signs the owner in to `/app`, but Penny sent an owner whose setup answers had no postal address to a Finish setup page: answers completed first run only with a postal address. The postal address is now optional there; customer mail keeps waiting for it (NOTIFY-014). OPS-005 says so.
