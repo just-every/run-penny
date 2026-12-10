@@ -86,3 +86,29 @@ it('[G.3 REQ-010 REL-011 BASE-ACCESS-003] signed no-mail writes keep blocking, s
  expect((await call('/api/public/requests',payload('Blocked'),headers,noMail())).status).toBe(403)
  expect(await env.DB.prepare('SELECT count(*) n FROM requests').first('n')).toBe(10)
 })
+it('[G.3 REQ-002 REQ-003] where hosted mail reaches only the owner, a customer posts with a return link and nobody is mailed',async()=>{
+ const mail=vi.spyOn(globalThis,'fetch')
+ const relay={...full(),MAIL_PROVIDER:'rer',MAIL_RELAY_URL:'https://relay.example.test/api/managed-mail/send'}
+ const get=(path:string,headers:Record<string,string>={},bindings:ReturnType<typeof full>=relay)=>app.fetch(new Request(origin+path,{headers}),bindings)
+ expect(await (await get('/health')).json()).toMatchObject({customerMail:'owner_only',customerPosting:'return_link'})
+ expect(await (await get('/health',{},full())).json()).toMatchObject({customerMail:'ready',customerPosting:'email'})
+ expect((await call('/api/public/identity/return-link',{displayName:'Mail on'},{},full())).status).toBe(404)
+ const open=async(name:string,ip:string)=>{const response=await call('/api/public/identity/return-link',{displayName:name},{'CF-Connecting-IP':ip},relay);expect(response.status).toBe(201);return `Bearer ${(await response.json() as {token:string}).token}`}
+ const visitor=await open('Visitor','198.51.100.40'),other=await open('Someone else','198.51.100.41')
+ const posted=await call('/api/public/requests',payload('Posted with a return link',true),{Authorization:visitor},relay)
+ expect(posted.status).toBe(201)
+ const {slug}=await posted.json() as {slug:string}
+ // The link's key brings the customer back to their own post, awaiting review; another key never sees it.
+ const back=await (await get('/api/public/requester/activity',{Authorization:visitor})).json() as {returnLink:boolean;requests:{slug:string;moderationState:string}[]}
+ expect(back.returnLink).toBe(true)
+ expect(back.requests).toEqual([expect.objectContaining({slug,moderationState:'awaiting_review'})])
+ expect((await (await get('/api/public/requester/activity',{Authorization:other})).json() as {requests:unknown[]}).requests).toEqual([])
+ expect(await (await get('/api/public/identity/session',{Authorization:visitor})).json()).toEqual({displayName:'Visitor',returnLink:true})
+ // Its placeholder address can never be mailed: suppressed, and any update permission it asked for is suppressed too.
+ expect(await env.DB.prepare("SELECT count(*) n FROM requester_addresses WHERE suppressed_at IS NULL OR email NOT LIKE '%@return-link.invalid'").first('n')).toBe(0)
+ expect(await env.DB.prepare('SELECT count(*) n FROM requester_update_permissions WHERE suppressed_at IS NULL').first('n')).toBe(0)
+ expect(mail).not.toHaveBeenCalled()
+ for(let i=0;i<3;i++)await open(`Visitor ${i}`,'198.51.100.42')
+ for(let i=0;i<2;i++)await open(`Visitor ${i}`,'198.51.100.42')
+ expect((await call('/api/public/identity/return-link',{displayName:'Sixth this hour'},{'CF-Connecting-IP':'198.51.100.42'},relay)).status).toBe(429)
+})

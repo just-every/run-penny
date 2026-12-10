@@ -1,3 +1,4 @@
+import { requesterEmailLabel } from '@/core/features/auth/return-link-address'
 import { Link } from '@tanstack/react-router'
 import type { OperatorAccountDetail } from '@/core/shared/api/operator'
 import { OperatorCard, OperatorDecisionState } from '@/core/app/ui/operator-primitives'
@@ -60,7 +61,7 @@ export function AccountLinkedRequesters({ account }: AccountProps) {
     {account.requesters.length === 0 ? <p className="mt-3 text-sm leading-6 text-penny-muted">No requester identity is linked to this account.</p> :
       <ul className="mt-3 divide-y divide-penny-line">{account.requesters.map(requester => <li key={requester.id} className="py-3 first:pt-0 last:pb-0">
         <p className="break-words font-semibold text-penny-ink">{requester.displayName}</p>
-        {requester.email ? <p className="mt-1 break-all text-sm text-penny-muted">{requester.email}</p> : null}
+        {requester.email ? <p className="mt-1 break-all text-sm text-penny-muted">{requesterEmailLabel(requester.email)}</p> : null}
         <CustomFieldsEditor entityType="requester" entityId={requester.id} />
       </li>)}</ul>}
     <p className="mt-5 border-t border-penny-line pt-4 text-xs leading-5 text-penny-muted">Requester addresses are visible only in this authenticated operator workspace.</p>

@@ -433,7 +433,7 @@ try {
     const anonymousPage = await anonymousContext.newPage()
     for(const page of [operatorPage,publicPage,anonymousPage])watch(page)
 
-    await visit(anonymousPage, width, { route: 'requester-activity-anonymous', path: '/portal/feedback/activity', auth: 'anonymous', contains: 'Verify your email to see your feedback.' })
+    await visit(anonymousPage, width, { route: 'requester-activity-anonymous', path: '/portal/feedback/activity', auth: 'anonymous', contains: 'Post feedback or open your return link to see your feedback here.' })
 
     await visit(operatorPage, width, { route: 'operator-protected-redirect', path: '/app/moderation', finalPath: '/signin', auth: 'anonymous', contains: `Sign in to ${installationName}` })
     const cookie = await authenticateOperator(operatorPage, operatorContext, width)

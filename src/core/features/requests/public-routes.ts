@@ -1,4 +1,5 @@
 import { importanceInput,importanceValue } from './vote-importance'
+import { isReturnLinkEmail } from '@/core/features/auth/return-link-address'
 import { requesterCommentAdmission } from '../categories/comment-policy'
 import type { ExistingHostIdentity } from '@/core/features/auth/host-identity'
 import { limitPublicWrite, readAttachment } from './mutation-boundaries'
@@ -165,7 +166,7 @@ export function registerPublicRequestMutationRoutes(app: Hono<PublicRequestRoute
   }))
 
   app.get('/api/public/requester/activity', async (context) => withIdentity(context, async (identity) => {
-    return context.json(await new RequestWriteRepository(context.get('runtime').database).requesterActivity(identity))
+    return context.json({...await new RequestWriteRepository(context.get('runtime').database).requesterActivity(identity),returnLink:isReturnLinkEmail(identity.verifiedEmail)})
   }))
 }
 

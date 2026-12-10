@@ -1,16 +1,11 @@
 {
-  "version": "0.2.12",
-  "previousVersion": "0.2.11",
+  "version": "0.2.13",
+  "previousVersion": "0.2.12",
   "date": "2026-12-10",
-  "publicReleaseNotes": "A company claims, pairs and hands Penny to its agent with no code change and no owner sign-in: Penny answers Run Edit Run's owner check (Base's owner-claim-status door, mounted with Base's demo module), its agent door answers for the Business-claimed owner before their first sign-in, and a deploy given only OWNER_EMAIL takes it as the owner. It runs on rer 0.2.223 with Base's current agent door. Where Penny cannot email customers, as on Run Edit Run hosting whose email reaches only the owner, the public board and Overview now say up front that posting is off (boards, roadmap and updates stay readable; Google or GitHub customer sign-in still lets customers post), and the README no longer asks for mail.domain recipients anyone.",
+  "publicReleaseNotes": "Customers can post where Penny cannot email them, as on Run Edit Run hosting whose email reaches only the owner. Instead of a verification email, a customer gives a display name, posts, votes or comments, and Penny shows them a private return link to their feedback and keeps it in their browser; opening it in any browser brings them back to their posts. Nothing is emailed to anyone, every post still waits for the owner's review, and creating return links is rate limited. /health reports customerPosting return_link (email where Penny can email customers, which keeps email verification as before).",
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0114_agent_installer_grants.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger. It adds the empty agent_door_installer_grants table (installation authority: never archived or exported) and changes no existing row."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.12 over v0.2.11 and run rer install, then deploy as before; setup or Run Edit Run's runner applies migration 0114_agent_installer_grants.sql (one new empty table). Preserve the installed database, configuration, migration ledger, deployment records and rer's .hook.json pointer. No configuration change is required; an env file may name the owner OPERATOR_EMAIL or OWNER_EMAIL. A copy that vendored its own owner-claim-status door (src/rer-door/*, a withOwnerClaimStatus wrapper in src/server.ts, an RER_IMPORT_DOOR read) drops it and takes this release's src/server.ts: this release mounts Base's door itself. After the deploy, re-run app.verify_owner, then app.access; agent tool calls work without the owner signing in."
+  "agentUpdateInstructions": "Take v0.2.13 over v0.2.12 and run rer install, then deploy as before. No migration or configuration change. After the deploy, /health reports customerPosting \"return_link\" where Penny cannot email customers; a customer post is then one call: POST /api/public/identity/return-link {\"displayName\":\"...\"} returns a token, and POST /api/public/requests with Authorization: Bearer <token> posts (201, awaiting review). Use a synthetic name and withdraw or reject the test post afterwards."
 }

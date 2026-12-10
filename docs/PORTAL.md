@@ -27,7 +27,7 @@ Visitors can search request titles and descriptions, filter by status and sort b
 
 ## Submitting a request
 
-A visitor chooses **Submit feedback**. Before anything else, Penny asks them to verify their email address. Where Penny cannot email customers, such as on Run Edit Run hosting (its email reaches only the owner), the page says posting is off instead and the board stays open to read; Google or GitHub sign-in for requesters, when turned on, still lets visitors post. See [Email](/docs/email#customer-posting-on-run-edit-run-hosting).
+A visitor chooses **Submit feedback**. Before anything else, Penny asks them to verify their email address. Where Penny cannot email customers, such as on Run Edit Run hosting (its email reaches only the owner), the visitor gives only a display name instead; Penny then shows them a private return link to their feedback and keeps it in their browser, and nothing is emailed. Google or GitHub sign-in for requesters, when turned on, also works. See [Email](/docs/email#customer-posting-on-run-edit-run-hosting).
 
 1. **Verify.** The visitor gives a display name and an email address. Penny emails a single-use link, which expires after 30 minutes. Once it is used, that browser stays verified for 30 days. The display name is what the public will see. The email address is never shown.
 2. **Write the request.** A title, a problem description and a board are required. A proposed solution, an impact statement and one attachment are optional. Attachments can be PNG, JPEG, GIF or PDF, up to 10 MB.

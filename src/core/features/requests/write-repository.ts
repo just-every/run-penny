@@ -26,7 +26,8 @@ export class RequestWriteRepository {
   }
 
   async submit(identity: RequesterReference, input: SubmissionInput, _now: string): Promise<PublicMutationResult> {
-    const addressId = await this.findVerifiedAddress(identity)
+    // Posting is not a mail permission: a suppressed address posts, as the direct submission route already lets it.
+    const addressId = await this.findVerifiedAddress(identity,true)
     return await submitNativeRequest(this.connection, { id: identity.requesterId, addressId, email: identity.verifiedEmail, displayName: identity.displayName,sessionId:identity.sessionId,verifiedAt:identity.verifiedAt,verificationSessions:identity.verificationSessions,hostEmailHash:identity.hostEmailHash,hostClaimHash:identity.hostClaimHash }, { ...input, proposedSolution: input.proposedSolution ?? undefined, impactStatement: input.impactStatement ?? undefined }) as PublicMutationResult
   }
 

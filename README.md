@@ -233,8 +233,9 @@ upstream provider key never reaches Penny or its build. See
 [email and notifications](docs/EMAIL.md) for limits and recovery.
 
 On Run Edit Run hosting a Business tool's email reaches only its owner, by design, so Penny cannot email customers a
-verification link there. Customers still read the boards, roadmap and updates; submitting, voting, following and
-comments are off, and the board and Overview say so (see [Email](docs/EMAIL.md#customer-posting-on-run-edit-run-hosting)).
+verification link there. Customers post with a return link instead: they give a display name, post, and Penny shows
+them a private link back to their feedback and keeps it in their browser. Nobody is emailed, and every post waits for
+your review (see [Email](docs/EMAIL.md#customer-posting-on-run-edit-run-hosting)).
 
 **Free and Assisted hosting keep their existing email choices:** SendGrid,
 Resend or set up later. For deployment in your own hosting account, you need a

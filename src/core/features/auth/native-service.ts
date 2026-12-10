@@ -64,6 +64,6 @@ export async function authenticateNativeRequester(runtime: PennyRuntime, token: 
     WHERE s.token_hash=? AND s.expires_at>? AND s.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.requester_id=r.id`).bind(await digest(token),now).first<RequesterIdentity & {blocked:string|null;sessionId:string}>()
   if(!identity) throw new NativeError('requester_verification_required',401)
   if(identity.blocked) throw new NativeError('requester_blocked',403)
-  await db.prepare('UPDATE native_requester_sessions SET last_used_at=?,updated_at=?,expires_at=? WHERE id=?').bind(now,now,new Date(Date.now()+30*day).toISOString(),identity.sessionId).run()
+  await db.prepare('UPDATE native_requester_sessions SET last_used_at=?,updated_at=?,expires_at=MAX(expires_at,?) WHERE id=?').bind(now,now,new Date(Date.now()+30*day).toISOString(),identity.sessionId).run()
   return {id:identity.id,addressId:identity.addressId,displayName:identity.displayName,email:identity.email,sessionId:identity.sessionId}
 }

@@ -11,6 +11,8 @@ import {verifyHostClaims} from './host-claims'
 import {hostFrameOrigins} from './host-frames'
 import {addTestCustomer,testCustomersAvailable} from './test-customer'
 import {currentOperator} from './routes'
+import {openReturnLinkRequester,returnLinksAvailable} from './return-link'
+import {isReturnLinkEmail} from './return-link-address'
 type Environment={Bindings:AppBindings;Variables:{runtime:PennyRuntime}}
 const email=z.string().trim().toLowerCase().email().max(254)
 const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -25,7 +27,7 @@ export function registerNativeAuthRoutes(app:Hono<Environment>):void {
     const person=await requireRequesterIdentity(runtime,c.req.raw,existing)
     return c.json({displayName:person.displayName,expiresAt:Date.parse(claims.issuedAt)+24*60*60*1000})
   })
-  app.get('/api/auth/capabilities',c=>c.json({transport:mailTransport(c.get('runtime')),customerMail:customerMail(c.get('runtime')),testCustomers:testCustomersAvailable(c.get('runtime'))}))
+  app.get('/api/auth/capabilities',c=>c.json({transport:mailTransport(c.get('runtime')),customerMail:customerMail(c.get('runtime')),returnLinks:returnLinksAvailable(c.get('runtime')),testCustomers:testCustomersAvailable(c.get('runtime'))}))
   app.post('/api/operator/dev/test-customer',async c=>{
     const runtime=c.get('runtime')
     if(!testCustomersAvailable(runtime))return c.json({error:'not_found'},404)
@@ -38,6 +40,10 @@ export function registerNativeAuthRoutes(app:Hono<Environment>):void {
     await issueNativeLink(c.get('runtime'),'requester',input.email,input.displayName,clientIp(c.req.raw),input.pendingToken)
     return c.json({accepted:true},202)
   })
+  app.post('/api/public/identity/return-link',async c=>{
+    const input=await parseInput(c.req.raw,z.object({displayName:z.string().trim().min(1).max(160),pendingToken:token.optional()}).strict())
+    return c.json(await openReturnLinkRequester(c.get('runtime'),input.displayName,clientIp(c.req.raw),input.pendingToken),201)
+  })
   app.post('/api/public/identity/email/verify',async c=>{
     const input=await parseInput(c.req.raw,z.object({token}).strict())
     const session=await consumeNativeLink(c.get('runtime'),'requester',input.token)
@@ -45,7 +51,7 @@ export function registerNativeAuthRoutes(app:Hono<Environment>):void {
   })
   app.get('/api/public/identity/session',async c=>{
     const identity=await authenticateNativeRequester(c.get('runtime'),bearer(c.req.raw))
-    return c.json({displayName:identity.displayName})
+    return c.json({displayName:identity.displayName,returnLink:isReturnLinkEmail(identity.email)})
   })
 }
 export function bearer(request:Request):string|null { return /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get('Authorization')??'')?.[1]??null }

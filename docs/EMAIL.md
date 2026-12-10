@@ -30,12 +30,20 @@ Penny uses Base's relay adapter from pinned rer 0.2.22. It sends the recipient, 
 
 The relay mails only the Business owner's verified address. That is the hosting's rule for every Business tool, not
 a setting, and it applies to Cloudflare Email Sending through `mail.domain` too: Run Edit Run gives a Business tool
-only `recipients: "owner"`. Penny therefore cannot send a customer the verification link that submitting, voting,
-following and comments need. On this hosting:
+only `recipients: "owner"`. Penny therefore cannot send a customer a verification link. On this hosting, and
+wherever Penny's email is off, customers post with a **return link** instead (`/health` reports
+`customerPosting: "return_link"`; it is `"email"` where Penny can email customers):
 
-- the public board says posting is off before anyone tries, and keeps the boards, roadmap and updates open to read;
-- Overview says the same to you, and feedback you hear elsewhere comes in under Feedback, by you or your agent;
-- customers can still post if you turn on Google or GitHub sign-in for requesters, which needs no email.
+- the customer gives a display name and can then submit, vote and comment; nothing is emailed to them or anyone else;
+- Penny shows them a private link back to their feedback (`/portal/feedback/activity#key=…`) and keeps it in their
+  browser; opening it in another browser shows their posts and their review state;
+- every post waits for your review under Moderation before anything is public, as every customer post does; the
+  customer's address shows as "No email · posted with a return link";
+- following a request for email updates is not offered to them, since Penny has no address to mail;
+- creating return links is rate limited per network address (five an hour), on top of the usual posting limits;
+- Google or GitHub sign-in for requesters, if you turn it on, still works beside it.
+
+Where Penny can email customers, they verify their email as before and return links are off.
 
 Production and preview share an allowance of 20 messages per minute, 200 per hour and 1,000 per day per installation. Valid attempts count even if the provider fails. RER checks paid Managed access and active hosting on every send. A rate limit, unavailable configuration or revoked credential remains a visible delivery failure under Penny's normal delivery policy; Penny does not switch providers.
 

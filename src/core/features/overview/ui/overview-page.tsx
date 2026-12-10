@@ -47,16 +47,15 @@ function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto
   )
 }
 
-// A fact about this installation, not a task: customers verify by email before they post, and Penny cannot email them
-// here. On Run Edit Run hosting that is by design (a Business tool's mail reaches only its owner), so nothing here
-// promises a later switch.
+// A fact about this installation, not a task: Penny cannot email customers here (on Run Edit Run hosting a Business
+// tool's mail reaches only its owner, by design), so customers post with a return link instead of a verified email.
 function CustomerPostingFact({ mail, social }: { readonly mail: Exclude<CustomerMail, 'ready'>; readonly social: boolean }) {
   const why = mail === 'owner_only' ? 'On this hosting Penny\'s email reaches only you, so it cannot send customers a verification email.' : 'Penny\'s email is off, so it cannot send customers a verification email.'
   return (
     <section aria-labelledby="overview-customer-posting">
-      <SectionHeading id="overview-customer-posting" title="Customer posting">{social ? 'Customers post after signing in with Google or GitHub.' : 'Posting is off on your public board.'}</SectionHeading>
+      <SectionHeading id="overview-customer-posting" title="Customer posting">Customers post with a return link instead of an email.</SectionHeading>
       <OperatorCard className="mt-4 p-5 sm:p-6">
-        <p className="text-base">{why} {social ? 'Customers who sign in with Google or GitHub can still submit, vote, follow and comment; signing in by email is off.' : 'Customers can read your boards, roadmap and updates, but submitting, voting, following and comments are off, and the board says so.'} Feedback you hear elsewhere still comes in: add it under <Link to="/app/feedback" className={accentLinkClass}>Feedback</Link>, or have your agent add it.</p>
+        <p className="text-base">{why} Instead, a customer gives a display name and posts; Penny shows them a private link back to their feedback and keeps it in their browser. Every post waits for your review under <Link to="/app/moderation" className={accentLinkClass}>Moderation</Link> before anything is public, and Penny never emails them, so they cannot follow requests for email updates.{social ? ' Customers can also sign in with Google or GitHub.' : ''}</p>
       </OperatorCard>
     </section>
   )
