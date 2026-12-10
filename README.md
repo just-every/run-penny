@@ -116,9 +116,10 @@ public board wording and a private product name.
 The signed-out home at `/` is the company's feedback board. Submit feedback
 uses Penny's existing requester verification and moderation. The `about` text
 is public. Offer names appear in **Features** for staff. Penny starts with no
-customer posts, roadmap commitments or releases. When name and postal address
-are supplied, the claimed owner lands in the workspace. With either missing,
-the owner finishes setup interactively. Both the description and product list
+customer posts, roadmap commitments or releases. When name and time zone are
+supplied, the claimed owner lands in the workspace; the postal address is
+optional, and mail to customers waits for it. Without a time zone the owner
+finishes setup interactively. Both the description and product list
 are optional. Requester quiet hours start at 20:00–08:00 in the workspace
 timezone. The CLI writes the supplied company values to tracked
 configuration files, so use only details approved for that checkout. Local

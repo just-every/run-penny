@@ -1,11 +1,18 @@
 {
-  "version": "0.2.13",
-  "previousVersion": "0.2.12",
+  "version": "0.2.14",
+  "previousVersion": "0.2.13",
   "date": "2026-12-10",
-  "publicReleaseNotes": "Customers can post where Penny cannot email them, as on Run Edit Run hosting whose email reaches only the owner. Instead of a verification email, a customer gives a display name, posts, votes or comments, and Penny shows them a private return link to their feedback and keeps it in their browser; opening it in any browser brings them back to their posts. Nothing is emailed to anyone, every post still waits for the owner's review, and creating return links is rate limited. /health reports customerPosting return_link (email where Penny can email customers, which keeps email verification as before).",
-  "contractChanges": {},
+  "publicReleaseNotes": "The owner opens Penny straight into the workspace when the company supplied its name and time zone. A Business's Open signs the owner in to /app, but Penny sent an owner whose company gave no postal address to a Finish setup page: setup answers completed first run only with a postal address. The postal address is now optional there and customer mail keeps waiting for it, as before. An installation set up that way before 0.2.14 opens the workspace once updated. A company that supplied no time zone is no longer recorded as UTC: its owner finishes setup interactively and picks the time zone, as for every installation without answers. Local rer dev keeps its Finish setup step.",
+  "contractChanges": {
+    "OPS-005": {
+      "change": "changed",
+      "summary": "Company answers without a postal address open the owner workspace directly.",
+      "was": "With explicit company answers, a claimed new installation records the supplied company name and postal address and the selected workspace timezone with the default requester quiet hours. It opens the owner workspace without a second form when those details are valid.",
+      "now": "With explicit company answers, a claimed new installation records the supplied company name, the postal address when supplied, and the supplied workspace timezone with the default requester quiet hours. It opens the owner workspace without a second form when the name and timezone are valid; a missing postal address only holds customer mail (NOTIFY-014). An installation whose answers were applied without a postal address before this rule opens the same way."
+    }
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.13 over v0.2.12 and run rer install, then deploy as before. No migration or configuration change. After the deploy, /health reports customerPosting \"return_link\" where Penny cannot email customers; a customer post is then one call: POST /api/public/identity/return-link {\"displayName\":\"...\"} returns a token, and POST /api/public/requests with Authorization: Bearer <token> posts (201, awaiting review). Use a synthetic name and withdraw or reject the test post afterwards."
+  "agentUpdateInstructions": "Take v0.2.14 over v0.2.13 and run rer install, then deploy as before. No migration or configuration change. After the deploy, an installation whose setup answers named the company and time zone but no postal address (its owner met Finish setup) records first run on its next request, so Open lands the owner in /app; nothing is asked of the owner. Customer mail keeps waiting for a postal address in Feedback settings. Put-back: deploy v0.2.13 again; the first-run record stays, as if the owner had pressed Finish setup."
 }

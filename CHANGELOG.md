@@ -155,6 +155,12 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.14 — 2026-12-10
+
+- The owner opens Penny straight into the workspace when the company supplied its name and time zone. A Business's Open signs the owner in to `/app`, but Penny sent an owner whose setup answers had no postal address to a Finish setup page: answers completed first run only with a postal address. The postal address is now optional there; customer mail keeps waiting for it (NOTIFY-014). OPS-005 says so.
+- An installation set up that way before 0.2.14 (answers applied, the clock holding the supplied time zone, no first-run record) records first run on its first request after the update, under the active owner. A restored or imported installation is left alone.
+- A company that supplied no time zone is no longer recorded as UTC and confirmed: its owner finishes setup interactively and the form takes the browser's time zone (OPS-008). Local `rer dev` keeps its Finish setup step.
+
 ## 0.2.13 — 2026-12-10
 
 - Customers post where Penny cannot email them. On Run Edit Run hosting a Business tool's email reaches only its owner, and with mail off it reaches nobody, so 0.2.12 told customers posting was off. Now the customer gives a display name (`POST /api/public/identity/return-link`) and gets a requester session whose key Penny keeps in their browser and shows them as a private return link (`/portal/feedback/activity#key=…`, the key in the fragment so it never reaches a server log). Opening it in any browser shows their posts and review state; another browser without it sees nothing. They can submit, vote and comment; every post waits for the owner's review as before.

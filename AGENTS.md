@@ -65,8 +65,8 @@ Use the answers in `rer-setup.json`. Optional company content in
 `src/first-run.json` opens the feedback board at `/` and gives staff the supplied
 product names in Features. The company name and about text are public. Discuss
 which postal and contact details may be committed in the company's checkout.
-Setup can complete automatically after native owner claim with a name and
-postal address. Use `/setup` for interactive completion. Local mail is suppressed.
+Setup completes automatically after native owner claim with a name and time zone;
+the postal address is optional and customer mail waits for it. Use `/setup` for interactive completion. Local mail is suppressed.
 
 The catalogue ID is `penny`, the MCP specialist is `feedback-triager`, and
 `agent-surface.json` declares tools. See [company agent access](docs/AGENTS.md).

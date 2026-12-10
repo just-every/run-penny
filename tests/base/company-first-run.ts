@@ -1,6 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { expect, inject } from 'vitest'
-import { applyFirstContent } from '@/core/features/auth/company-first-run'
+import { applyFirstContent, completeSuppliedFirstRun } from '@/core/features/auth/company-first-run'
 import { schema } from '@/core/features/data/archive'
 import { call, env, owner } from './support'
 
@@ -99,4 +99,32 @@ async function proveExistingRestore(mode: string) {
   expect(hierarchy).toMatchObject({ products: [] })
   expect(await (await call('/')).text()).toContain('Restored Company')
   expect((await call('/setup', undefined, operator)).status).toBe(200)
+}
+
+/** A Business's Open lands on /app: answers with a name and time zone but no postal address finish setup, an
+ * installation left at Finish setup by an earlier release catches up, and answers without a time zone still ask. */
+export async function proveAnswersWithoutAddress() {
+  await freshDatabase()
+  const operator = await owner({ finishSetup: false })
+  const firstRuns = async () => (await env.DB.prepare('SELECT COUNT(*) n FROM oa_first_run').first<{ n: number }>())!.n
+  await applyFirstContent(env, { name: 'Orchard Signal', timeZone: 'Australia/Brisbane' })
+  expect(await firstRuns()).toBe(1)
+  expect((await call('/app', undefined, { ...operator, Accept: 'text/html' })).status).toBe(200)
+  expect(await env.DB.prepare('SELECT postal_address FROM penny_mail_identity').first()).toEqual({ postal_address: '' })
+
+  // What 0.2.13 left behind: answers applied and the supplied clock confirmed, but no first-run record.
+  await env.DB.prepare('DELETE FROM oa_first_run').run()
+  expect((await call('/app', undefined, { ...operator, Accept: 'text/html' })).headers.get('location')).toBe('/setup')
+  await completeSuppliedFirstRun(env, 'Europe/London')
+  expect(await firstRuns()).toBe(0)
+  await completeSuppliedFirstRun(env, 'Australia/Brisbane')
+  expect(await firstRuns()).toBe(1)
+  expect((await call('/app', undefined, { ...operator, Accept: 'text/html' })).status).toBe(200)
+
+  await freshDatabase()
+  const unzoned = await owner({ finishSetup: false })
+  await applyFirstContent({ ...env, WORKSPACE_TIMEZONE: '' }, { name: 'Orchard Signal' })
+  expect(await firstRuns()).toBe(0)
+  expect((await env.DB.prepare('SELECT COUNT(*) n FROM penny_workspace_clock').first<{ n: number }>())!.n).toBe(0)
+  expect((await call('/setup', undefined, { ...unzoned, Accept: 'text/html' })).status).toBe(200)
 }

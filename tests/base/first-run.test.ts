@@ -2,7 +2,7 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { beforeEach, afterEach, vi, expect, inject, it } from 'vitest'
 import { call, env, owner, mockMail, origin, messages } from './support'
 import { exports } from 'cloudflare:workers'
-import { proveCompanySetup } from './company-first-run'
+import { proveAnswersWithoutAddress, proveCompanySetup } from './company-first-run'
 beforeEach(async () => { await reset(); await applyD1Migrations(env.DB, inject('migrations')); mockMail() })
 afterEach(() => vi.restoreAllMocks())
 const html = { Accept: 'text/html' }
@@ -47,4 +47,5 @@ it('[FIRST-RUN] an owner finishes setup interactively or opens the company works
   expect(location(later).pathname).toBe('/app')
   expect((await env.DB.prepare('SELECT COUNT(*) n FROM oa_first_run').first<{ n: number }>())!.n).toBe(1)
   await proveCompanySetup()
+  await proveAnswersWithoutAddress()
 })
