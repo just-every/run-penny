@@ -24,7 +24,10 @@ export function answerEnvironment(answers = {}, env = {}) {
 
 export async function deployPenny(context) {
   const { commandAdapter } = await import('./local.mjs')
-  const settings = { ...process.env, ...answerEnvironment(context.answerInput?.answers, process.env) }
+  // OWNER_EMAIL is the name every other seed's deploy and Base's owner-claim door read for the owner's mailbox, so a
+  // set-up that writes one env file for all its tools reaches Penny too. OPERATOR_EMAIL, Penny's own name, wins when given.
+  const given = { ...process.env, ...(!process.env.OPERATOR_EMAIL?.trim() && process.env.OWNER_EMAIL?.trim() ? { OPERATOR_EMAIL: process.env.OWNER_EMAIL.trim() } : {}) }
+  const settings = { ...given, ...answerEnvironment(context.answerInput?.answers, given) }
   const target = await ownerDeployment(context.root, settings, context.options.environment)
   requireOwnerRecipient(target.declaration, target.effective.OPERATOR_EMAIL)
   const absent = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(name => !process.env[name]?.trim())
