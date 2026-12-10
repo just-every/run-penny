@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ToolRefusal, type ToolContext, type ToolDefinition, type ClassAndFacts, type ClassId } from '../../../../base/modules/agent-door/index.ts'
 import { MutationError } from '../../app/operator-mutations'
 import { RequestLifecycleError } from '../requests/lifecycle-types'
+import { ListQueryError } from '../workspace/list-query'
 import { NativeError } from '../auth/native-tokens'
 import { inputSchema } from './schema'
 import { nativeAudit, nativeContext } from './context'
@@ -36,6 +37,8 @@ export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): To
       if (error instanceof ToolRefusal) throw error
       if (error instanceof MutationError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.status === 409 ? 'revision_conflict' : 'invalid_arguments')
       if (error instanceof RequestLifecycleError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.code)
+      // A filter that does not apply to the list is the caller's to correct, and the native words say which one.
+      if (error instanceof ListQueryError) throw new ToolRefusal('invalid_arguments', error.message, { reason: error.message })
       if (error instanceof NativeError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.code)
       if (error instanceof z.ZodError) throw new ToolRefusal('invalid_arguments')
       throw error

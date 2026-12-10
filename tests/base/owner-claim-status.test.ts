@@ -72,11 +72,28 @@ it('[BASE-ACCESS-004] a Business-claimed owner is verified and their agent works
  expect((await pennyBusiness(runtime).handle(post('/api/rer/business-settings',{settings})))?.status).toBe(200)
  const context={signer,origin,business,person:{sub,email},agentId:'paired-agent',consent:'paired-consent',surface:{specialist:'feedback-triager',tools:[{scope:'workspace:read'}]}}
  expect((await door.handle(post('/api/rer/agent-policy',await policyEnvelope(context,autonomousPolicy()))))?.status).toBe(200)
- const search=await door.handle(post('/mcp',{jsonrpc:'2.0',id:'search',method:'tools/call',params:{name:'penny.search',arguments:{}}},
-  {Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25',Authorization:`Bearer ${await accessToken(context)}`}))
- const raw=await search!.text(),body=JSON.parse(raw.startsWith('data:')?raw.split('\n').find(line=>line.startsWith('data:'))!.slice(5):raw)
- expect(search!.status,raw).toBe(200)
- expect(body.result?.isError,raw).not.toBe(true)
+ // The manager reads what waits for review: the held request, not the approved one.
+ const at0='2026-12-10T00:00:00.000Z'
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('held-board','held','Held','internal',9,?,?)").bind(at0,at0),
+  ...[['waiting','awaiting_review'],['done','approved']].map(([slug,moderation])=>env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES(?,?,'held-board',?,'Synthetic',?,'unpublished',?,?)").bind(slug,slug,slug,moderation,at0,at0)),
+ ])
+ const bearer=await accessToken(context)
+ const search=async(args:Record<string,unknown>)=>{
+  const response=await door.handle(post('/mcp',{jsonrpc:'2.0',id:'search',method:'tools/call',params:{name:'penny.search',arguments:args}},
+   {Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25',Authorization:`Bearer ${bearer}`}))
+  const raw=await response!.text()
+  expect(response!.status,raw).toBe(200)
+  return {raw,result:JSON.parse(raw.startsWith('data:')?raw.split('\n').find(line=>line.startsWith('data:'))!.slice(5):raw).result}
+ }
+ const unreviewed=await search({unreviewed:true})
+ expect(unreviewed.result?.isError,unreviewed.raw).not.toBe(true)
+ expect(unreviewed.raw).toContain('waiting')
+ expect(unreviewed.raw).not.toContain('done')
+ // A filter the list does not have is refused with its reason, never a server error.
+ const wrong=await search({status:'unreviewed'})
+ expect(wrong.result?.isError,wrong.raw).toBe(true)
+ expect(wrong.raw).toContain('invalid_arguments')
  const actor=await env.DB.prepare('SELECT actor_id FROM penny_agent_people WHERE native_operator_id=?').bind(ownerId).first<string>('actor_id')
  expect(actor).toBeTruthy()
 
