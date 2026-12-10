@@ -32,16 +32,18 @@ export function authMail(runtime:PennyRuntime):PennyMailSender|undefined {
 /** Why no message can be sent: mail was turned off on purpose (MAIL_PROVIDER=none) or never configured. */
 export function mailMissingReason(runtime: PennyRuntime): 'mail_off' | 'mail_configuration_missing' { return runtime.configuration.mailOff ? 'mail_off' : 'mail_configuration_missing' }
 export function mailReady(runtime: PennyRuntime): boolean { return authMail(runtime) !== undefined }
-/** The Run Edit Run relay (MAIL_PROVIDER=rer) mails only the Business owner's verified address, by design, so mail to
- * customers needs the company's own mail domain. Mail off or not configured is `unavailable`. */
-export type CustomerMail = 'ready' | 'needs_company_mail_domain' | 'unavailable'
+/** Whether Penny can email a customer a verification link, which submitting, voting, following and comments need
+ * unless the customer signs in with Google or GitHub. The Run Edit Run relay (MAIL_PROVIDER=rer) mails only the
+ * Business owner's verified address, by design, so on that hosting it is `owner_only`. Mail off or not configured is
+ * `unavailable`. */
+export type CustomerMail = 'ready' | 'owner_only' | 'unavailable'
 export function customerMail(runtime: PennyRuntime): CustomerMail {
   if (!mailReady(runtime)) return 'unavailable'
-  return runtime.configuration.mailProvider === 'rer' && !suppressesMail(runtime) ? 'needs_company_mail_domain' : 'ready'
+  return runtime.configuration.mailProvider === 'rer' && !suppressesMail(runtime) ? 'owner_only' : 'ready'
 }
 /** The relay refused this message because it mails only the owner: retrying can never deliver it. */
 export function relayOwnerOnlyRefusal(runtime: PennyRuntime, status: string, to: string): boolean {
-  return status === 'rejected' && customerMail(runtime) === 'needs_company_mail_domain' && to.trim().toLowerCase() !== runtime.configuration.ownerEmail?.trim().toLowerCase()
+  return status === 'rejected' && customerMail(runtime) === 'owner_only' && to.trim().toLowerCase() !== runtime.configuration.ownerEmail?.trim().toLowerCase()
 }
 export function mailTransport(runtime: PennyRuntime): string {
   if (!mailReady(runtime)) return 'unavailable'

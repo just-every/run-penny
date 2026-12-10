@@ -26,6 +26,17 @@ Messages come from the sender address RER supplies for Managed hosting, or the v
 
 Penny uses Base's relay adapter from pinned rer 0.2.22. It sends the recipient, subject and message body to RER over authenticated HTTPS. RER supplies the sender and forwards the message to its provider; the upstream provider key never reaches Penny or its build. Replies go to the owner's verified account email, but create no record in Penny.
 
+#### Customer posting on Run Edit Run hosting
+
+The relay mails only the Business owner's verified address. That is the hosting's rule for every Business tool, not
+a setting, and it applies to Cloudflare Email Sending through `mail.domain` too: Run Edit Run gives a Business tool
+only `recipients: "owner"`. Penny therefore cannot send a customer the verification link that submitting, voting,
+following and comments need. On this hosting:
+
+- the public board says posting is off before anyone tries, and keeps the boards, roadmap and updates open to read;
+- Overview says the same to you, and feedback you hear elsewhere comes in under Feedback, by you or your agent;
+- customers can still post if you turn on Google or GitHub sign-in for requesters, which needs no email.
+
 Production and preview share an allowance of 20 messages per minute, 200 per hour and 1,000 per day per installation. Valid attempts count even if the provider fails. RER checks paid Managed access and active hosting on every send. A rate limit, unavailable configuration or revoked credential remains a visible delivery failure under Penny's normal delivery policy; Penny does not switch providers.
 
 RER manages credential rotation and revocation. After rotation, build and publish again to bind the new credential; an ordinary configuration save preserves the existing credential and does not revive a revoked one. Disconnecting or ending hosting revokes access. Scheduled cancellation retains mail through the paid period. These source/configuration details do not establish a hosted installation or inbox delivery.
@@ -57,8 +68,9 @@ to customer addresses that Cloudflare has not verified requires Workers Paid.
 For a Business, call `rer business call mail.domain --args-file domain.json --json`
 with an owned 0600 JSON file. Supply the standing Cloudflare `grant_id`, the
 domain in `name`, and the list of addresses on that domain in `senders`.
-`recipients` defaults to `"owner"`. Use `"anyone"` for customer verification
-when the Business has approved that scope. Once the tool answers `ready`,
+`recipients` is `"owner"`: Run Edit Run refuses `"anyone"` for every Business tool, so customers cannot
+verify by email with this binding (see [customer posting](#customer-posting-on-run-edit-run-hosting)).
+Once the tool answers `ready`,
 put its `MAIL_PROVIDER` and `MAIL_FROM` settings in the owned
 0600 deploy env file. Add `MAIL_SEND_EMAIL` with the exact
 `binding.wrangler.send_email` array serialized as one line of JSON. Keep the
@@ -75,9 +87,10 @@ If it excludes the owner, the dry run stops before building. To verify a
 deployed installation:
 
 1. Compare the active Worker's `EMAIL` binding with the ready answer. Check
-   every allowed sender, including `MAIL_FROM`. For `recipients: "anyone"`,
-   both `destination_address` and `allowed_destination_addresses` must be
-   absent. For restricted delivery, check the exact destination list and
+   every allowed sender, including `MAIL_FROM`. An unrestricted binding (one
+   you set up on your own account outside a Business) has neither
+   `destination_address` nor `allowed_destination_addresses`. For
+   restricted delivery, check the exact destination list and
    confirm the owner can receive sign-in links. Run `npm run deploy:health`
    for the same environment. It checks every Email Sending binding and the
    configured sender in both script settings and the version serving traffic

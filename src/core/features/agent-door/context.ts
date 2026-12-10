@@ -1,12 +1,36 @@
 import { ToolRefusal, type ToolContext, type ResourceContext } from '../../../../base/modules/agent-door/index.ts'
 import { guardedDatabase, type AuthorityGuard } from '../integrations/guarded-database'
 import { readDatabase } from '../integrations/read-database'
+import { createUlid } from '@/core/shared/ulid'
+
+/** The Business claims Penny's owner natively at deploy (/auth/owner-claim), before anyone signs in, but the product
+ * actor the door acts as was made only by a first sign-in (authenticateOperator). The door makes it the same way for the
+ * active native person it admitted: one row per address, so a later sign-in finds this same actor, and 0106's trigger
+ * binds it to the native id. An actor made for that address before the trigger existed is bound once instead. */
+async function bindProductActor(db: D1Database, nativeId: string) {
+  const now = new Date().toISOString()
+  await db.batch([
+    db.prepare(`INSERT INTO operators(id,email,display_name,created_at,updated_at)
+      SELECT ?,n.email,n.display_name,?,? FROM oa_operators n WHERE n.id=? AND n.status='active'
+      AND NOT EXISTS(SELECT 1 FROM penny_agent_people WHERE native_operator_id=n.id)
+      AND EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
+      ON CONFLICT(email) DO NOTHING`).bind(createUlid(), now, now, nativeId),
+    db.prepare(`INSERT INTO penny_agent_people(native_operator_id,actor_id)
+      SELECT n.id,p.id FROM oa_operators n JOIN operators p ON p.email=n.email WHERE n.id=? AND n.status='active'
+      ON CONFLICT DO NOTHING`).bind(nativeId),
+  ])
+}
 
 /** Token claims never choose a product actor. Both identities are persisted native IDs. */
 async function nativeAuthority(ctx: Pick<ToolContext, 'db' | 'person' | 'scopes' | 'clientId'>) {
-  const person = await ctx.db.prepare(`SELECT n.version,p.id,p.display_name AS displayName FROM oa_operators n
+  const read = () => ctx.db.prepare(`SELECT n.version,p.id,p.display_name AS displayName FROM oa_operators n
     JOIN penny_agent_people a ON a.native_operator_id=n.id JOIN operators p ON p.id=a.actor_id
     WHERE n.id=? AND n.status='active'`).bind(ctx.person.id).first<{ version: number; id: string; displayName: string }>()
+  let person = await read()
+  if (!person) {
+    await bindProductActor(ctx.db, ctx.person.id)
+    person = await read()
+  }
   if (!person) throw new ToolRefusal('unauthenticated')
   const guard: AuthorityGuard = { sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND version=?)", params: [ctx.person.id, person.version] }
   if (ctx.clientId?.startsWith('penny-api/')) {

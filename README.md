@@ -232,7 +232,9 @@ vendored in `base/modules/mail`. The key is issued by RER, never supplied by you
 upstream provider key never reaches Penny or its build. See
 [email and notifications](docs/EMAIL.md) for limits and recovery.
 
-If your Business has its own domain and customers verify by email, call [`mail.domain`](docs/EMAIL.md#cloudflare-email-sending) with `recipients: "anyone"` before the first deploy (the relay mails only the owner).
+On Run Edit Run hosting a Business tool's email reaches only its owner, by design, so Penny cannot email customers a
+verification link there. Customers still read the boards, roadmap and updates; submitting, voting, following and
+comments are off, and the board and Overview say so (see [Email](docs/EMAIL.md#customer-posting-on-run-edit-run-hosting)).
 
 **Free and Assisted hosting keep their existing email choices:** SendGrid,
 Resend or set up later. For deployment in your own hosting account, you need a
@@ -250,7 +252,7 @@ Set these in your command environment:
 |---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID. |
 | `CLOUDFLARE_API_TOKEN` | An account-scoped API token (Workers Scripts, D1, R2 Storage and Queues edit). |
-| `OPERATOR_EMAIL` | The owner's email address. |
+| `OPERATOR_EMAIL` | The owner's email address. A deploy given only `OWNER_EMAIL`, the name other seeds use, takes it as `OPERATOR_EMAIL`. |
 | `MAIL_PROVIDER` | `sendgrid`, `resend`, `rer` (Managed), `cloudflare` (with the `EMAIL` binding from `mail.domain`), `none` (mail off) or `later` (Assisted installer). |
 | `MAIL_FROM` | A verified sender address when enabling mail. |
 | `MAIL_SEND_EMAIL` | For Cloudflare, the complete `binding.wrangler.send_email` array from the ready `mail.domain` answer, as single-line JSON in the private deploy env file. |

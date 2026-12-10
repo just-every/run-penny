@@ -63,30 +63,32 @@ test('[BASE-OPS-001] owner deployment keeps the approved mail scope on upload, r
       const ownerOnly = [env.OPERATOR_EMAIL]
       const health = extra => owner(['health', ...flags], { ...credentials, ...extra }, options)
 
+      // rer's own health readback (0.2.222+) may refuse a changed or disagreeing mail
+      // binding before Penny's scope check does; either refusal stops health.
       for (const [label, bindings] of [['script settings', worker.settings.bindings], ['serving version', worker.version.resources.bindings]]) {
         await t.test(`health refuses an additional mail binding in ${label}`, async () => {
           bindings.push({ type: 'send_email', name: 'OTHER_MAIL' })
-          try { await assert.rejects(health(), /domain-mail-scope-mismatch/) }
+          try { await assert.rejects(health(), /domain-mail-scope-mismatch|binding-readback-mismatch/) }
           finally { bindings.pop() }
         })
       }
       await t.test('health refuses a serving version with a different MAIL_FROM', async () => {
         const sender = worker.version.resources.bindings.find(row => row.name === 'MAIL_FROM')
         sender.text = 'outside@example.test'
-        try { await assert.rejects(health(), /domain-mail-scope-mismatch/) }
+        try { await assert.rejects(health(), /domain-mail-scope-mismatch|binding-readback-mismatch/) }
         finally { sender.text = from }
       })
 
       settings.allowed_destination_addresses = ownerOnly
-      await assert.rejects(health(), /domain-mail-scope-mismatch/, 'Only script settings restrict delivery')
+      await assert.rejects(health(), /domain-mail-scope-mismatch|binding-readback-mismatch/, 'Only script settings restrict delivery')
       delete settings.allowed_destination_addresses
 
       serving.allowed_destination_addresses = ownerOnly
-      await assert.rejects(health(), /domain-mail-scope-mismatch/, 'Only the serving version restricts delivery')
+      await assert.rejects(health(), /domain-mail-scope-mismatch|binding-readback-mismatch/, 'Only the serving version restricts delivery')
 
       settings.allowed_destination_addresses = ownerOnly
       const ambient = JSON.stringify([{ ...binding, allowed_destination_addresses: ownerOnly }])
-      await assert.rejects(health({ MAIL_SEND_EMAIL: ambient }), /domain-mail-scope-mismatch/, 'Both readbacks match the shell but disagree with the saved grant')
+      await assert.rejects(health({ MAIL_SEND_EMAIL: ambient }), /domain-mail-scope-mismatch|binding-readback-mismatch/, 'Both readbacks match the shell but disagree with the saved grant')
       assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), saved)
     }
   }
@@ -96,6 +98,6 @@ test('[BASE-OPS-001] owner deployment keeps the approved mail scope on upload, r
     await owner(['health', ...flags], credentials, options)
     const worker = provider.state.workers.get('penny-mail-off')
     worker.version.resources.bindings.push({ type: 'send_email', name: 'OTHER_MAIL' })
-    await assert.rejects(owner(['health', ...flags], credentials, options), /domain-mail-scope-mismatch/)
+    await assert.rejects(owner(['health', ...flags], credentials, options), /domain-mail-scope-mismatch|binding-readback-mismatch/)
   })
 })

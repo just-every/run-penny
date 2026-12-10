@@ -2,6 +2,7 @@ import {AgingPanel} from '../../triage/aging-panel'
 import { ListControls } from '@/core/features/workspace/ui/list-controls'
 import { Link, useLocation } from '@tanstack/react-router'
 import type { WorkspaceOverviewDto } from '@/core/features/workspace/overview-dto'
+import type { CustomerMail } from '@/core/features/auth/mail'
 import { OperatorPageHeader } from '@/core/app/ui/operator-page-header'
 import { useOperatorResource } from '@/core/app/ui/operator-resource'
 import { OperatorResourceFailure, OperatorResourceLoading, OperatorResourceNotFound, OperatorSessionExpired } from '@/core/app/ui/operator-resource-state'
@@ -34,7 +35,7 @@ function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto
     <div className="space-y-10">
       <LoopHealth health={overview.loopHealth} subscriberMailWaitsForPostalAddress={overview.subscriberMailWaitsForPostalAddress} />
       <AttentionSection overview={overview} />
-      {overview.customerMail === 'needs_company_mail_domain' ? <CustomerMailFact /> : null}
+      {overview.customerMail && overview.customerMail !== 'ready' ? <CustomerPostingFact mail={overview.customerMail} social={overview.customerSocialSignIn === true} /> : null}
       <AgingPanel/>
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-2">
         <DecisionsSection decisions={overview.decisions} />
@@ -46,13 +47,16 @@ function OverviewContent({ overview }: { readonly overview: WorkspaceOverviewDto
   )
 }
 
-// A fact about this installation, not a task: the relay mails only the owner until the company has its own mail domain.
-function CustomerMailFact() {
+// A fact about this installation, not a task: customers verify by email before they post, and Penny cannot email them
+// here. On Run Edit Run hosting that is by design (a Business tool's mail reaches only its owner), so nothing here
+// promises a later switch.
+function CustomerPostingFact({ mail, social }: { readonly mail: Exclude<CustomerMail, 'ready'>; readonly social: boolean }) {
+  const why = mail === 'owner_only' ? 'On this hosting Penny\'s email reaches only you, so it cannot send customers a verification email.' : 'Penny\'s email is off, so it cannot send customers a verification email.'
   return (
-    <section aria-labelledby="overview-customer-mail">
-      <SectionHeading id="overview-customer-mail" title="Customer email">What Penny can send to customers today.</SectionHeading>
+    <section aria-labelledby="overview-customer-posting">
+      <SectionHeading id="overview-customer-posting" title="Customer posting">{social ? 'Customers post after signing in with Google or GitHub.' : 'Posting is off on your public board.'}</SectionHeading>
       <OperatorCard className="mt-4 p-5 sm:p-6">
-        <p className="text-base">Customers can read your boards, roadmap and updates. Submitting and voting need a sign-in email, which Penny can send to customers once the company has its own mail domain. Until then the Run Edit Run relay sends Penny's mail to you only.</p>
+        <p className="text-base">{why} {social ? 'Customers who sign in with Google or GitHub can still submit, vote, follow and comment; signing in by email is off.' : 'Customers can read your boards, roadmap and updates, but submitting, voting, following and comments are off, and the board says so.'} Feedback you hear elsewhere still comes in: add it under <Link to="/app/feedback" className={accentLinkClass}>Feedback</Link>, or have your agent add it.</p>
       </OperatorCard>
     </section>
   )

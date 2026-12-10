@@ -36,7 +36,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, { cw
     return response
   }
   try {
-    const result = await nativeOwner([argv[0], '--declaration', settings.declarationFile, '--environment', settings.environment, '--state', settings.stateFile], { ...env, ...settings.values }, { cwd, fetch: checkedFetch, healthOptions })
+    // Penny's owner mailbox and claim token are OPERATOR_EMAIL and SETUP_TOKEN (rer-setup.json's owner-claim step); rer's
+    // owner check would otherwise read Base's default OWNER_EMAIL and refuse the scoped mail binding.
+    const result = await nativeOwner([argv[0], '--declaration', settings.declarationFile, '--environment', settings.environment, '--state', settings.stateFile], { ...env, ...settings.values }, { cwd, fetch: checkedFetch, healthOptions, ownerEmailField: 'OPERATOR_EMAIL', ownerTokenField: 'SETUP_TOKEN' })
     const api = cloudflare({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, fetch: checkedFetch })
     if (argv[0] === 'health') {
       const active = await activeWorker(api, result.worker)

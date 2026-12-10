@@ -3,6 +3,7 @@ import { pennyBusiness } from './core/features/agent-door/business'
 import {captureEmail} from './core/features/evidence/email-capture'
 import {advanceRedactionWork,isRedactionWork,runRedactionQueue} from './core/features/redaction/background'
 import { withDemo } from '../base/modules/demo/index.mjs'
+import { ownerMailbox } from './core/app/owner-mailbox'
 import {isDeclaredSessionlessPath} from './core/app/public-paths'
 import {admitPublicRequest} from './core/app/public-rate'
 import {editorDocumentHeaders} from './core/features/editor/headers'
@@ -26,7 +27,7 @@ import { identity } from './identity'
 import { failureSummary } from './core/app/failure-log'
 import { seedDemo, withDemoBindings } from './demo'
 
-export default withDemo({
+const worker = withDemo({
   email: captureEmail,
   async queue(batch: MessageBatch<unknown>, bindings: AppBindings): Promise<void> {
     if (batch.messages.every(message => isRedactionWork(message.body))) return runRedactionQueue(batch, withDemoBindings(bindings))
@@ -52,6 +53,11 @@ export default withDemo({
     }
   },
 } satisfies ExportedHandler<AppBindings>, { seed: seedDemo })
+
+export default {
+  ...worker,
+  fetch: (request: Request, bindings: AppBindings, execution: ExecutionContext) => worker.fetch(request, ownerMailbox(bindings), execution),
+} satisfies ExportedHandler<AppBindings>
 
 async function respond(request: Request, bindings: AppBindings, execution: ExecutionContext): Promise<Response> {
   bindings = withLocalOrigin(withDemoBindings(bindings))

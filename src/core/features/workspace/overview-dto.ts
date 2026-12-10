@@ -14,4 +14,6 @@ export interface WorkspaceOverviewDto extends OperatorOverview {
   readonly shippedWithoutRelease: readonly OperatorRoadmapCard[]
   /** The overview route adds what customer mail can do; the read model does not. */
   readonly customerMail?: CustomerMail
+  /** Whether customers can sign in with Google or GitHub, which lets them post without a verification email. */
+  readonly customerSocialSignIn?: boolean
 }

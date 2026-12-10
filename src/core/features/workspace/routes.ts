@@ -12,6 +12,7 @@ import { postalAddressConfigured } from '@/core/features/settings/mail-identity'
 import type { AppBindings } from '@/core/shared/bindings'
 import { workspaceReadService } from './service'
 import { customerMail } from '@/core/features/auth/mail'
+import { oauthEnabled, oauthProvider } from '@/core/features/auth/oauth-provider'
 
 interface WorkspaceRouteEnvironment {
   Bindings: AppBindings
@@ -63,7 +64,7 @@ export function registerWorkspaceReadRoutes(app: Hono<WorkspaceRouteEnvironment>
         loopHealthToday(runtime).then(today => workspaceReadService(runtime.database).getOverview(query,today)),
         operatorSession(runtime, context.req.raw),
       ])
-      return context.json({ ...overview, customerMail: customerMail(runtime), subscriberMailWaitsForPostalAddress: session?.operator.role === 'owner' && !await postalAddressConfigured(runtime) })
+      return context.json({ ...overview, customerMail: customerMail(runtime), customerSocialSignIn: (await Promise.all(oauthProvider.options.map(provider => oauthEnabled(runtime, provider)))).some(Boolean), subscriberMailWaitsForPostalAddress: session?.operator.role === 'owner' && !await postalAddressConfigured(runtime) })
     }
     catch(error) { if(error instanceof ListQueryError)return context.json({error:error.message},400);throw error }
   })

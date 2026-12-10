@@ -11,10 +11,11 @@ import { PublicPortalLayout } from './public-portal-layout'
 import { PublicCard } from './public-primitives'
 import { PageTitle } from '@/core/ui/app/PageTitle'
 import { usePublicResource } from './public-resource'
+import { postingOffWords, useCustomerSignIn } from './customer-sign-in'
 const h2Class='text-xl font-bold tracking-[-0.02em] text-penny-ink'
 export function SubmitFeedbackPage(){
-  const [capabilities]=usePublicResource<{transport:string;testCustomers?:boolean}>('/api/auth/capabilities')
-  const ready=capabilities.kind==='ready'&&capabilities.data.transport!=='unavailable'
+  const {signIn,testCustomers}=useCustomerSignIn()
+  const ready=signIn==='email'
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
   const [identity,setIdentity]=useState<{token:string;displayName:string}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[submitted,setSubmitted]=useState(false),[selected,setSelected]=useState<{slug:string;title:string;action:'vote'|'follow'}|null>(null)
   const [title,setTitle]=useState(''),[boardSlug,setBoardSlug]=useState('')
@@ -26,7 +27,7 @@ export function SubmitFeedbackPage(){
   useEffect(()=>{const changed=()=>{const name=hostRequesterName();setIdentity(name?{token:'',displayName:name}:null)};changed();window.addEventListener('penny-requester-changed',changed);return ()=>window.removeEventListener('penny-requester-changed',changed)},[])
   return <PublicPortalLayout><div className="mx-auto max-w-2xl py-2 sm:py-6">
     <PageTitle id="submit-heading" eyebrow="Feedback">Submit feedback</PageTitle>
-    {!ready?<p role="status" className="mt-5 text-sm text-penny-ink">{identity?'Email delivery is not configured. You can submit feedback with your verified session.':'Email verification is temporarily unavailable. You can browse published feedback; new visitors need verification before submitting.'}</p>:null}
+    {!ready&&identity?<p role="status" className="mt-5 text-sm text-penny-ink">This board cannot email customers. You can submit feedback with your verified session.</p>:null}
     <PublicCard className="mt-8 p-5 sm:p-7">
       {selected?<><h2 className={h2Class}>{selected.action==='vote'?'Vote saved':'Following feedback'}</h2><p className="mt-3 leading-7 text-penny-ink">{selected.action==='vote'?'Your vote was added to':'You are following'} {selected.title}. No new feedback was submitted.</p><Link to="/portal/feedback/$requestSlug" params={{requestSlug:selected.slug}} className={`${textLinkClass} mt-4 flex min-h-11 w-fit items-center`}>View existing feedback</Link><button type="button" className={`${buttonClass} mt-2`} onClick={()=>{setSelected(null);setMessage('')}}>Start a new request</button></>:submitted?<><h2 className={h2Class}>Feedback is awaiting review</h2><p className="mt-3 leading-7 text-penny-ink">Your feedback and its original evidence were saved. An operator must approve customer-safe wording before it appears publicly.</p><Link to="/portal/feedback/activity" className={`${textLinkClass} mt-4 flex min-h-11 w-fit items-center`}>Your feedback</Link><button className={`${buttonClass} mt-2`} onClick={()=>{setSubmitted(false);setKey(crypto.randomUUID());setMessage('')}}>Submit another request</button></>:boards.kind==='ready'&&postingBoards.length===0?<><h2 className={h2Class}>Posting is closed</h2><p className="mt-3 leading-7 text-penny-ink">These boards accept posts from operators. You can vote on and follow published feedback, and comment where allowed.</p></>:identity?<>
         <p className="text-sm text-penny-muted">Verified as {identity.displayName}. Your vote is recorded when you submit.</p>
@@ -43,11 +44,12 @@ export function SubmitFeedbackPage(){
           {selectedBoard?.subscriptionDisclosure?.enabled?<p className="text-sm leading-6 text-penny-ink">{selectedBoard.subscriptionDisclosure.submission}</p>:null}
           <button className={buttonClass} disabled={busy||boards.kind!=='ready'||!key}>{busy?'Saving…':'Send for review'}</button>
         </form></>:<>
-        <h2 className={h2Class}>Verify your email first</h2><p className="mt-3 leading-7 text-penny-ink">A single-use verification link identifies your feedback. Your email stays private; an operator approves your display name before publication.</p>
-        {capabilities.kind==='ready'&&capabilities.data.testCustomers?<p className="mt-4 rounded-lg border border-penny-line p-4 text-sm leading-6 text-penny-ink">Penny Dev sends no email, so no verification link can arrive here. To act as a customer, sign in as an operator and add a test customer in <a href="/app/settings#settings-test-customers" className={textLinkClass}>Feedback settings</a>.</p>:
+        {signIn==='off'&&!testCustomers?<><h2 className={h2Class}>Posting is off</h2><p className="mt-3 leading-7 text-penny-ink">{postingOffWords}</p></>:<>
+        <h2 className={h2Class}>{signIn==='social'?'Sign in first':'Verify your email first'}</h2><p className="mt-3 leading-7 text-penny-ink">{signIn==='social'?'Sign in with Google or GitHub to identify your feedback; this board cannot email a verification link.':'A single-use verification link identifies your feedback.'} Your email stays private; an operator approves your display name before publication.</p>
+        {testCustomers?<p className="mt-4 rounded-lg border border-penny-line p-4 text-sm leading-6 text-penny-ink">Penny Dev sends no email, so no verification link can arrive here. To act as a customer, sign in as an operator and add a test customer in <a href="/app/settings#settings-test-customers" className={textLinkClass}>Feedback settings</a>.</p>:ready?
         <form className="mt-5 space-y-5" onSubmit={async event=>{event.preventDefault();const data=new FormData(event.currentTarget);setBusy(true);try{await postJson('/api/public/identity/email',{email:data.get('email'),displayName:data.get('displayName'),pendingToken:pendingRequesterToken()});setMessage('Check your email for a verification link; it expires after 30 minutes.')}catch(error){setMessage(error instanceof Error?error.message:'Verification failed.')}finally{setBusy(false)}}}>
           <label className={fieldLabelClass}>Display name<input name="displayName" className={fieldClass} required maxLength={160}/></label><label className={fieldLabelClass}>Email<input name="email" type="email" autoComplete="email" className={fieldClass} required maxLength={254}/></label><button className={buttonClass} disabled={!ready||busy}>{busy?'Requesting…':'Send verification link'}</button>
-        </form>}<SocialSignIn/></>}
+        </form>:null}<SocialSignIn/></>}</>}
       <p role="status" className="mt-4 text-sm leading-6 text-penny-ink">{message}</p>
     </PublicCard><Link to="/" className={`${textLinkClass} mt-6 inline-flex min-h-11 items-center`}>Browse published feedback</Link>
   </div></PublicPortalLayout>

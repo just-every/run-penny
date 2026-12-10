@@ -9,11 +9,11 @@ import { requesterHeaders } from '@/core/features/auth/client-mutations'
 import { buttonClass, fieldClass, accentLinkClass, fieldLabelClass, secondaryButtonClass } from '@/core/features/portal/ui/portal-classes'
 import { PortalIcon } from '@/core/features/portal/ui/public-primitives'
 import { rememberReturn } from '@/core/features/auth/requester-return'
+import { postingOffWords, useCustomerSignIn } from '@/core/features/portal/ui/customer-sign-in'
 
 export function RequesterActions({slug,onChange,compact=false,commentsAllowed=true,showVoters=false,onSelected}:{slug:string;onChange?:()=>void;compact?:boolean;commentsAllowed?:boolean;showVoters?:boolean;onSelected?:(action:'vote'|'follow')=>void}) {
-  const [verification]=usePublicResource<{transport:string}>('/api/auth/capabilities')
-  const [social]=usePublicResource<{providers:string[]}>('/api/portal/oauth/providers')
-  const canVerify=verification.kind==='ready'&&verification.data.transport!=='unavailable'||social.kind==='ready'&&social.data.providers.length>0
+  const {signIn}=useCustomerSignIn()
+  const canVerify=signIn==='email'||signIn==='social'
   const [request]=usePublicResource<{board:{slug:string};status:string}>(`/api/public/requests/${slug}`)
   const [boards]=usePublicResource<PublicBoard[]>('/api/public/boards')
   const disclosure=boards.kind==='ready'&&request.kind==='ready'?boards.data.find(b=>b.slug===request.data.board.slug)?.subscriptionDisclosure:undefined
@@ -53,7 +53,8 @@ export function RequesterActions({slug,onChange,compact=false,commentsAllowed=tr
     }catch(e){setMessage(e instanceof Error?e.message:'Action failed.')}finally{setBusy(false)}
   }
   return <section className="mt-6 space-y-4" aria-label="Participate in feedback">
-    {!verified?<p className="text-sm text-penny-ink"><Link to="/portal/feedback/new" onClick={()=>rememberReturn(`/portal/feedback/${slug}`)} className={`${accentLinkClass} inline-flex min-h-11 items-center`}>Verify your email</Link> to vote, follow or comment.</p>:null}
+    {!verified&&!checkingIdentity&&signIn==='off'?<p className="text-sm leading-6 text-penny-ink">{postingOffWords}</p>
+      :!verified&&signIn!=='loading'?<p className="text-sm text-penny-ink"><Link to="/portal/feedback/new" onClick={()=>rememberReturn(`/portal/feedback/${slug}`)} className={`${accentLinkClass} inline-flex min-h-11 items-center`}>{signIn==='social'?'Sign in':'Verify your email'}</Link> to vote, follow or comment.</p>:null}
     {showVoters?<p className="text-sm text-penny-ink">Voter display names are listed publicly on this board. Anonymous boards display Anonymous.</p>:null}
     {declined?<p className="text-sm text-penny-ink">This request is declined. New votes and comments are closed; existing discussion stays visible.</p>:null}
     {votingClosed&&!declined?<p className="text-sm text-penny-ink">This request has shipped. New votes are closed.</p>:null}

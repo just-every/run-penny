@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { AppBindings } from '@/core/shared/bindings'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { issueNativeLink, consumeNativeLink, authenticateNativeRequester } from './native-service'
-import { mailTransport } from './mail'
+import { customerMail, mailTransport } from './mail'
 import { NativeError } from './native-tokens'
 import {requireRequesterIdentity,existingVerifiedHostIdentity} from './requester'
 import {mailReady} from './mail'
@@ -25,7 +25,7 @@ export function registerNativeAuthRoutes(app:Hono<Environment>):void {
     const person=await requireRequesterIdentity(runtime,c.req.raw,existing)
     return c.json({displayName:person.displayName,expiresAt:Date.parse(claims.issuedAt)+24*60*60*1000})
   })
-  app.get('/api/auth/capabilities',c=>c.json({transport:mailTransport(c.get('runtime')),testCustomers:testCustomersAvailable(c.get('runtime'))}))
+  app.get('/api/auth/capabilities',c=>c.json({transport:mailTransport(c.get('runtime')),customerMail:customerMail(c.get('runtime')),testCustomers:testCustomersAvailable(c.get('runtime'))}))
   app.post('/api/operator/dev/test-customer',async c=>{
     const runtime=c.get('runtime')
     if(!testCustomersAvailable(runtime))return c.json({error:'not_found'},404)

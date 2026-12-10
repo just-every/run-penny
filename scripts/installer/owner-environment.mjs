@@ -100,6 +100,9 @@ export async function ownerDeployment(root, env, environment, { declaration, rea
   prior = withoutSavedSender(prior, supplied)
   const given = { ...prior, ...supplied, ...retryDomainMail(prior, readOnly ? {} : supplied) }
   const domainMail = applyDomainMail(target.declaration, readOnly ? prior : given)
+  // The plain variable carries the hosted check's stand-in until a run names the owner. rer's sign-in preflight reads the
+  // owner's mailbox from this same declaration, so it must judge the real one against a scoped mail binding.
+  if (!readOnly && given.OPERATOR_EMAIL?.trim()) target.declaration.vars.OPERATOR_EMAIL = given.OPERATOR_EMAIL.trim().toLowerCase()
   return { ...target, saved, domainMail, effective: { ...given, ...domainMail } }
 }
 

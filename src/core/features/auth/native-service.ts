@@ -38,7 +38,7 @@ export async function issueNativeLink(runtime: PennyRuntime, purpose: 'requester
     // An unusable send is not a consumption. Its independent audit survives
     // removal of the credential, including an ambiguous provider effect.
     await db.prepare('DELETE FROM native_magic_links WHERE id=?').bind(id).run()
-    // The owner-only relay refusing a customer is permanent until the company has its own mail domain.
+    // The owner-only relay refusing a customer is permanent on that hosting: posting there is off (customerMail).
     throw new NativeError(ownerOnly ? 'customer_mail_unavailable' : 'mail_unavailable',503)
   }
 }
