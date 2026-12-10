@@ -3466,7 +3466,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "86126b488e66f0ac8878bcd1b71549949d3d44a0a3fb2aea836a0d79134b8bcd",
+      "sha256": "b39e5879633b51e6b0c39ca67965a24031e9c4116965cb11d490666df674ba23",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4238,7 +4238,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "bb5b3e0b027788651ee1778687e527e78b2ac738e28328d90cd327d85609c714",
+      "sha256": "0256b1363d909708018026ce5d0a9d27c758282d1bf1493acdd80be559016774",
       "executable": false
     },
     "packaging.json": {
@@ -4326,11 +4326,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b1764b0df79e922238bf4b682bebfbea49508600fdaeb081c535439bf9937aae",
+      "sha256": "01f4f98b293229ee104560fdb678155af0c7479c3e4b7ff04083e4fc25c0eb82",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "ccfee0796230faa8c5bd3221214b5adafea962a238fe5f657d8f8bd3dafa9844",
+      "sha256": "d63df0659248d365803b29380d6373fc6a5e9abd1e2273b5b2e6f82847ae293f",
       "executable": false
     },
     "rer-project.json": {
@@ -4834,7 +4834,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "d058dd047d868981b855aaa715419b0312200f3a9820eb40fb6a793a36298365",
+      "sha256": "2690de46d74569cbbc348dc7ee90e7e299efda8b07bd1d72c0ce149cc53eeb6a",
       "executable": false
     },
     "src/base-mail.ts": {
@@ -5166,7 +5166,7 @@
       "executable": false
     },
     "src/core/features/agent-door/definition.ts": {
-      "sha256": "771a9f92f9c6ebd8c472f8796202c604a3aa25509d0c60ce0fd7863c68c97a76",
+      "sha256": "ab2d06e6144bdc4ba87dcc99d2779c463445d4882e904e5835d6e12bf4a78457",
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
@@ -5178,7 +5178,7 @@
       "executable": false
     },
     "src/core/features/agent-door/read-tools.ts": {
-      "sha256": "013236de83e67f99b1c9f9445dbdefaddd8d544ab3277e90207d4ecae6c9486e",
+      "sha256": "73df67654dc76c6c521298f20a0fcd445f21c8c669ca7b28dbfda10c9ae7d853",
       "executable": false
     },
     "src/core/features/agent-door/resources.ts": {
@@ -8798,7 +8798,7 @@
       "executable": false
     },
     "tests/base/owner-claim-status.test.ts": {
-      "sha256": "217ab598c3fff578969b9981d5a67c3552fce2f1c997da450f9f473f10b37a4f",
+      "sha256": "3ff46656182a662b3cb0df039094888b60221149ad15a23d6da5c4700c008db2",
       "executable": false
     },
     "tests/base/owner-claim.test.ts": {
