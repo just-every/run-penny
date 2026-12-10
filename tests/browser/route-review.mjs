@@ -176,9 +176,9 @@ function cookieHeader(cookies) {
 
 async function checkOperatorRoutes(page, width) {
   const routes = [
-    { route: 'operator-app', path: '/app', contains: 'Make the next roadmap call defensible.' },
-    { route: 'operator-app-slash', path: '/app/', finalPath: '/app', contains: 'Make the next roadmap call defensible.' },
-    { route: 'operator-overview', path: '/app/overview', contains: 'Make the next roadmap call defensible.' },
+    { route: 'operator-app', path: '/app', contains: 'Customer feedback' },
+    { route: 'operator-app-slash', path: '/app/', finalPath: '/app', contains: 'Customer feedback' },
+    { route: 'operator-overview', path: '/app/overview', contains: 'Customer feedback' },
     { route: 'operator-ask', path: '/app/ask', contains: 'Ask Penny' },
     { route: 'operator-unknown-route', path: '/app/no-such-page', status: 404, contains: 'Check the address or return to your workspace overview.' },
     { route: 'operator-browser-capture', path: '/app/browser-capture', contains: 'Ready when you are' },
@@ -395,9 +395,9 @@ async function authenticateOperator(page, context, width) {
   await page.waitForURL((url) => ['/setup', '/app', '/app/'].includes(url.pathname))
   if (await finishFirstRun(page, async () => {})) installationName = firstRunCompanyName
   await page.waitForURL((url) => url.pathname === '/app' || url.pathname === '/app/')
-  assert.match(await page.locator('body').innerText(), /Make the next roadmap call defensible\./)
+  await page.getByRole('heading', { name: 'Customer feedback', exact: true }).waitFor()
   await capture(page, 'operator-confirmed', page.url(), 200, 'operator-session', width)
-  checks.push({ route: 'operator-confirmed', requestedUrl: safeUrl(page.url()), finalUrl: safeUrl(page.url()), status: 200, auth: 'operator-session', contains: 'Make the next roadmap call defensible.' })
+  checks.push({ route: 'operator-confirmed', requestedUrl: safeUrl(page.url()), finalUrl: safeUrl(page.url()), status: 200, auth: 'operator-session', contains: 'Customer feedback' })
   const cookies = await context.cookies(origin)
   assert.ok(cookies.some((cookie) => cookie.name.startsWith('operator_session')), 'Base confirmation did not create an operator session cookie.')
   return cookieHeader(cookies)

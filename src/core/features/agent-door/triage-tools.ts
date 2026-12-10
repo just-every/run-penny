@@ -11,6 +11,9 @@ import { CatalogWriteService } from '../catalog/write-service'
 import { evidenceRecord, requestRecord } from './read-tools'
 import { evidenceLink } from './resources'
 import { snoozeEvidence } from '../triage/snooze'
+import { publishStatusUpdate } from '../requests/status-publication'
+import { statusPublicationSchema } from '../requests/status-schema'
+import { statusLabel } from '../requests/status-sql'
 
 const now = () => new Date().toISOString()
 export const triageTools = [
@@ -39,6 +42,35 @@ export const triageTools = [
   nativeTool({ name: 'penny.requests.create', title: 'Create an unpublished request', description: 'Create a native held request, optionally linked to existing evidence. Publication is a separate action.', scope: 'requests:write', clauses: ['REQ-029','SURFACE-002'], input: z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: id, evidenceIds: z.array(id).max(100).default([]) }), output: { type: 'object', properties: { id: { type: 'string' }, slug: { type: 'string' } }, required: ['id','slug'] },
     summary: async input => ({ target: { name: input.title }, items: [input.boardSlug, input.description, ...input.evidenceIds] }),
     run: (input, { db, actor }) => createOperatorRequest({ binding: db }, input, actor) }),
+  nativeTool({
+    name: 'penny.requests.set_status',
+    title: 'Publish a request status update',
+    description: 'Set the status of an already published request, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. This does not send email.',
+    scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036'], classes: ['external'],
+    input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: okResult,
+    classify: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'public' } }],
+    target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
+    summary: async ({ slug, status, publicEta, body, pinned, internalStatusId }, { db }) => {
+      const request = await requestRecord(db, slug)
+      return {
+        target: { id: request.id, name: request.title },
+        items: [
+          `Public status: ${statusLabel(status)}`,
+          ...(publicEta === undefined ? [] : [`Public ETA: ${publicEta ?? 'clear'}`]),
+          ...(internalStatusId ? [`Internal status: ${internalStatusId}`] : []),
+          ...(body ? [body] : []),
+          ...(pinned ? ['Pin above comments'] : []),
+        ],
+      }
+    },
+    run: async ({ revision, ...status }, { db, actor }, context) => {
+      await publishStatusUpdate({ binding: db }, {
+        ...status, expectedRevision: revision, operatorId: actor, now: new Date(context.now()).toISOString(),
+        idempotencyKey: context.operationId,
+      })
+      return { ok: true }
+    },
+  }),
   nativeTool({ name: 'penny.notes.add', title: 'Add an internal note', description: 'Add a private note, reply and native operator mentions. Never sends customer mail.', scope: 'notes:write', clauses: ['REQ-032','TRIAGE-004','SURFACE-002'], input: z.object({ slug: id, body: text, parentNoteId: id.optional(), mentionOperatorIds: z.array(id).max(50).optional() }), output: idResult,
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
     summary: async (input, { db }) => ({ target: { id: (await requestRecord(db, input.slug)).id, name: input.slug }, items: [input.body, ...(input.mentionOperatorIds ?? [])] }),

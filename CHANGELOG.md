@@ -155,6 +155,11 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.16 — 2026-12-10
+
+- A new company opens Penny to customer feedback with a link to the board that setup already created. Requests waiting for review appear above the workspace reports. The overview omits empty reminders and mentions, and shows the postal-address notice when Penny can email subscribers.
+- An agent with `status:write` can publish a status update for an existing public request using `penny.requests.set_status`. It uses the native status, wording and ETA rules, checks the request revision, and follows the company policy for public actions. The call sends no email.
+
 ## 0.2.15 — 2026-12-10
 
 - A manager's agent can read the requests waiting for review. `penny.search` with `unreviewed: true` answered HTTP 500 for requests, the default list; it now returns the requests awaiting moderation, the same queue Overview shows. Evidence is unchanged.

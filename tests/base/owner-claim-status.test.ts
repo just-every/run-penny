@@ -78,24 +78,51 @@ it('[BASE-ACCESS-004] a Business-claimed owner is verified and their agent works
   env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('held-board','held','Held','internal',9,?,?)").bind(at0,at0),
   ...[['waiting','awaiting_review'],['done','approved']].map(([slug,moderation])=>env.DB.prepare("INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,created_at,updated_at) VALUES(?,?,'held-board',?,'Synthetic',?,'unpublished',?,?)").bind(slug,slug,slug,moderation,at0,at0)),
  ])
- const bearer=await accessToken(context)
- const search=async(args:Record<string,unknown>)=>{
-  const response=await door.handle(post('/mcp',{jsonrpc:'2.0',id:'search',method:'tools/call',params:{name:'penny.search',arguments:args}},
+ const reader=await accessToken(context)
+ const callTool=async(name:string,args:Record<string,unknown>,bearer=reader)=>{
+  const response=await door.handle(post('/mcp',{jsonrpc:'2.0',id:crypto.randomUUID(),method:'tools/call',params:{name,arguments:args}},
    {Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25',Authorization:`Bearer ${bearer}`}))
   const raw=await response!.text()
-  expect(response!.status,raw).toBe(200)
-  return {raw,result:JSON.parse(raw.startsWith('data:')?raw.split('\n').find(line=>line.startsWith('data:'))!.slice(5):raw).result}
+  return {raw,status:response!.status,result:JSON.parse(raw.startsWith('data:')?raw.split('\n').find(line=>line.startsWith('data:'))!.slice(5):raw).result}
  }
- const unreviewed=await search({unreviewed:true})
+ const unreviewed=await callTool('penny.search',{unreviewed:true})
+ expect(unreviewed.status,unreviewed.raw).toBe(200)
  expect(unreviewed.result?.isError,unreviewed.raw).not.toBe(true)
  expect(unreviewed.raw).toContain('waiting')
  expect(unreviewed.raw).not.toContain('done')
  // A filter the list does not have is refused with its reason, never a server error.
- const wrong=await search({status:'unreviewed'})
+ const wrong=await callTool('penny.search',{status:'unreviewed'})
+ expect(wrong.status,wrong.raw).toBe(200)
  expect(wrong.result?.isError,wrong.raw).toBe(true)
  expect(wrong.raw).toContain('invalid_arguments')
  const actor=await env.DB.prepare('SELECT actor_id FROM penny_agent_people WHERE native_operator_id=?').bind(ownerId).first<string>('actor_id')
  expect(actor).toBeTruthy()
+
+ // A scoped agent updates a published request through the same native workflow the board reads.
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO boards(id,slug,name,visibility,position,created_at,updated_at) VALUES('public-board','feedback','Feedback','public',0,?,?)").bind(at0,at0),
+  env.DB.prepare(`INSERT INTO requests(id,slug,board_id,title,description,moderation_state,public_state,public_title,public_description,published_at,created_at,updated_at)
+    VALUES('csv-export','csv-export','public-board','Export orders as CSV','Export filtered orders.','approved','open','Export orders as CSV','Export filtered orders.',?,?,?)`).bind(at0,at0,at0),
+ ])
+ const record=await callTool('penny.requests.get',{slug:'csv-export'})
+ const args={slug:'csv-export',revision:record.result.structuredContent.revision,status:'planned',
+  body:'CSV export is planned.',publicEta:'2027-Q1',idempotency_key:crypto.randomUUID()}
+ const change='penny.requests.set_status'
+ const denied=await callTool(change,args)
+ expect(denied.status).toBe(403)
+ expect(denied.raw).toContain('insufficient_scope')
+ const writer=await accessToken(context,{scope:'status:write'})
+ const updated=await callTool(change,args,writer)
+ expect(updated.status,updated.raw).toBe(200)
+ expect(updated.result.structuredContent).toEqual({ok:true})
+ expect(updated.result._meta['com.runeditrun/decision'].classes).toMatchObject([{class:'external',facts:{counterparty:'public',measure:1}}])
+ expect((await callTool(change,args,writer)).result.structuredContent).toEqual({ok:true})
+ const stale=await callTool(change,{...args,status:'in_progress',idempotency_key:crypto.randomUUID()},writer)
+ expect(stale.raw).toContain('revision_conflict')
+ const published=await call('/api/public/requests/csv-export')
+ expect(await published.json()).toMatchObject({status:'planned',publicEta:'2027-Q1',statusUpdates:[{body:args.body}]})
+ expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM request_status_updates WHERE request_id='csv-export'").first('n')).toBe(1)
+ expect(await env.DB.prepare("SELECT agent_id,actor_id FROM audit_entries WHERE action='request.status_changed'").first()).toEqual({agent_id:context.agentId,actor_id:actor})
 
  // The owner signs in later: the same product actor, not a second one.
  const cookie=await signIn(email)

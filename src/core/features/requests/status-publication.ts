@@ -7,7 +7,7 @@ import { requestStatusExpression } from './status-sql'
 export interface StatusPublication {
  readonly slug:string; readonly operatorId:string; readonly status:PublicRequestStatus
  readonly body:string; readonly pinned:boolean; readonly now:string; readonly appOrigin?:string
- readonly idempotencyKey?:string; readonly internalStatusId?:string|null; readonly publicEta?:string|null
+ readonly idempotencyKey?:string; readonly expectedRevision?:string; readonly internalStatusId?:string|null; readonly publicEta?:string|null
 }
 
 export async function publishStatusUpdate(connection:DatabaseConnection,input:StatusPublication):Promise<void> {
@@ -36,6 +36,7 @@ export async function publishStatusUpdate(connection:DatabaseConnection,input:St
    FROM requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
    WHERE r.id=? AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL
     AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL AND (author.id IS NULL OR author.blocked_at IS NULL)
+    AND (? IS NULL OR r.updated_at=?)
     AND (? IS NULL OR EXISTS(SELECT 1 FROM request_internal_statuses WHERE id=? AND public_status=?))
     AND NOT EXISTS(SELECT 1 FROM request_status_updates WHERE request_id=r.id AND action_key=?)
     AND (${requestStatusExpression}!=? OR r.internal_status_id IS NOT ? OR (?=1 AND r.public_eta IS NOT ?) OR
@@ -43,7 +44,7 @@ export async function publishStatusUpdate(connection:DatabaseConnection,input:St
        ORDER BY COALESCE(publication_version,0) DESC,published_at DESC,id DESC LIMIT 1) AND public_status=? AND body=? AND pinned=?)))
    RETURNING 1 AS affected`)
    .bind(id,input.status,input.status,input.body,input.pinned?1:0,input.operatorId,input.now,input.now,input.now,key,etaSupplied,input.publicEta??null,input.internalStatusId??null,
-    request.id,input.internalStatusId??null,input.internalStatusId??null,input.status,key,input.status,input.internalStatusId??null,etaSupplied,input.publicEta??null,input.body,input.status,input.body,input.pinned?1:0),
+    request.id,input.expectedRevision??null,input.expectedRevision??null,input.internalStatusId??null,input.internalStatusId??null,input.status,key,input.status,input.internalStatusId??null,etaSupplied,input.publicEta??null,input.body,input.status,input.body,input.pinned?1:0),
   db.prepare(`UPDATE requests SET public_state=?,internal_status_id=?,public_eta=(SELECT public_eta FROM request_status_updates WHERE id=?),
    latest_status_source='direct',direct_status_changed_at=?,declined_reason=CASE WHEN ?='declined' THEN ? ELSE NULL END,updated_at=?
    WHERE id=? AND EXISTS(SELECT 1 FROM request_status_updates WHERE id=?)`)
@@ -53,7 +54,7 @@ export async function publishStatusUpdate(connection:DatabaseConnection,input:St
    .bind(createRequestId(),input.operatorId,request.id,input.now,input.now,input.now,id),
   db.prepare(`SELECT public_status AS status,body,pinned,internal_status_id AS internalStatusId,public_eta AS publicEta FROM request_status_updates
    WHERE request_id=? AND action_key=?`).bind(request.id,key),
-  db.prepare(`SELECT ${requestStatusExpression} AS status,r.public_eta AS publicEta,r.internal_status_id AS internalStatusId
+  db.prepare(`SELECT ${requestStatusExpression} AS status,r.public_eta AS publicEta,r.internal_status_id AS internalStatusId,r.updated_at AS revision
    FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id=? AND b.visibility='public' AND r.moderation_state='approved'
     AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL`).bind(request.id),
  ])
@@ -63,7 +64,9 @@ export async function publishStatusUpdate(connection:DatabaseConnection,input:St
   if(replay.status===input.status&&replay.body===input.body&&replay.pinned===Number(input.pinned)&&replay.internalStatusId===(input.internalStatusId??null)&&(!etaSupplied||replay.publicEta===(input.publicEta??null)))return
   throw new RequestLifecycleError(409,'idempotency_conflict','This publication action was already used for a different update.')
  }
- const current=results[4].results[0] as {status:string;publicEta:string|null;internalStatusId:string|null}|undefined
+ const current=results[4].results[0] as {status:string;publicEta:string|null;internalStatusId:string|null;revision:string}|undefined
+ if(current&&input.expectedRevision!==undefined&&current.revision!==input.expectedRevision)
+  throw new RequestLifecycleError(409,'revision_conflict','Read the current request before publishing a status update.')
  if(current&&current.status===input.status&&current.internalStatusId===(input.internalStatusId??null)&&(!etaSupplied||current.publicEta===(input.publicEta??null)))return
  throw new RequestLifecycleError(404,'not_found','The published request changed before the update.')
 }

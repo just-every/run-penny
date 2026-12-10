@@ -1,11 +1,13 @@
 {
-  "version": "0.2.15",
-  "previousVersion": "0.2.14",
+  "version": "0.2.16",
+  "previousVersion": "0.2.15",
   "date": "2026-12-10",
-  "publicReleaseNotes": "A company's agent can read the requests waiting for review. penny.search with unreviewed: true failed with HTTP 500 for requests, its default list; it now returns the requests awaiting moderation, the same queue Overview shows. A filter, status or sort that a list does not have is now refused as invalid_arguments with the reason, instead of HTTP 500, and the tool's description lists what each list takes.",
-  "contractChanges": {},
+  "publicReleaseNotes": "Open Penny to the company’s feedback board and see requests waiting for review above the reports. An agent with status:write can publish a status update for an existing public request under the company’s external-action policy.",
+  "contractChanges": {
+    "OPS-003": "A company with a feedback board and no activity opens to that board’s link. Requests awaiting review appear above reports."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.15 over v0.2.14 and run rer install, then deploy as before. No migration or configuration change. Afterwards penny.search {\"unreviewed\": true} lists the requests awaiting review under a workspace:read grant. Put-back: deploy v0.2.14 again."
+  "agentUpdateInstructions": "Take v0.2.16 over v0.2.15, run rer install and deploy as before. To publish a request status update, obtain status:write, read penny.requests.get for its revision, then call penny.requests.set_status with the slug, revision, desired status and an idempotency_key. The company policy for public actions applies. Put-back: deploy v0.2.15 again."
 }

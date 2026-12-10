@@ -290,7 +290,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### OPS-003 — Overview
 
-**Requirement.** The operator home lists decisions that are ready or review due, evidence that is unreviewed, roadmap items that are Planned or In progress, and releases published in the last 30 days with their outcome totals.
+**Requirement.** A company with a feedback board and no activity starts with a link to that board. The operator home lists decisions that are ready or review due, evidence that is unreviewed, roadmap items that are Planned or In progress, and releases published in the last 30 days with their outcome totals.
 
 **Acceptance.**
 1. Every figure links to the records it counts, and a section with no records names what is absent and links to the action that creates one.

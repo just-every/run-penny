@@ -2,7 +2,7 @@
 
 Give a company agent this installation's URL and a Business-issued scoped credential. Penny serves one shared MCP door at `/mcp`, with discovery, signed policy reception, native person approvals and the audit/Pause controls at `/agents`. Both supported protocol eras use the same registry. An agent cannot approve for a person.
 
-The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, assign their native owners, add private notes and tags, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
+The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, assign their native owners, add private notes and tags, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. With status:write, penny.requests.set_status publishes status, ETA and optional public wording for an already published request, subject to the company’s external-action policy. Pass the revision from penny.requests.get; the call sends no email. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
 
 The door declares tools, policy, Pause, audit, idempotency and resources. Evidence capture and update return resource links using `penny://evidence/{id}`. Reading a link requires `evidence:read` and current native operator authority; it uses the same private evidence projection and wording history as the native reader, with an untrusted marker. A URI grants no access. Evidence update accepts snooze with a future ISO timestamp in until, or unsnooze to clear it. Both use evidence:write and compute only standard, with the same native triage state and activity as the operator route. Other record-resource families, events, specialist prompts and subscriptions remain incomplete or undeclared.
 
@@ -32,6 +32,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.requests.assign` | `triage:write` | Write | standard | REQ-034, TRIAGE-001 |
 | `penny.requests.create` | `requests:write` | Write | standard | REQ-029, SURFACE-002 |
 | `penny.requests.get` | `workspace:read` | Read | standard | REQ-026, REQ-035, SEG-007, REQ-016, SURFACE-002 |
+| `penny.requests.set_status` | `status:write` | Write | external | REQ-015, REQ-017, REQ-036 |
 | `penny.search` | `workspace:read` | Read | standard | OPS-004, REQ-028, SURFACE-002 |
 | `penny.tags.apply` | `tags:write` | Write | standard | EVID-009 |
 | `penny.tags.create` | `tags:write` | Write | standard | EVID-009 |

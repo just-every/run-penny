@@ -293,6 +293,19 @@
       ]
     },
     {
+      "name": "penny.requests.set_status",
+      "scope": "status:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "REQ-015",
+        "REQ-017",
+        "REQ-036"
+      ]
+    },
+    {
       "name": "penny.search",
       "scope": "workspace:read",
       "readOnly": true,
@@ -649,6 +662,49 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-published",
+      "tool": "penny.requests.get",
+      "args": {
+        "slug": {
+          "$fixture": "published",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "set-status",
+      "tool": "penny.requests.set_status",
+      "args": {
+        "slug": {
+          "$fixture": "published",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read-published",
+          "pointer": "/revision"
+        },
+        "status": "planned",
+        "body": "A clearer request history is planned."
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
           }
         }
       ]
