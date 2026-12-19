@@ -1,13 +1,11 @@
 {
-  "version": "0.2.16",
-  "previousVersion": "0.2.15",
-  "date": "2026-12-10",
-  "publicReleaseNotes": "Open Penny to the company’s feedback board and see requests waiting for review above the reports. An agent with status:write can publish a status update for an existing public request under the company’s external-action policy.",
-  "contractChanges": {
-    "OPS-003": "A company with a feedback board and no activity opens to that board’s link. Requests awaiting review appear above reports."
-  },
+  "version": "0.2.17",
+  "previousVersion": "0.2.16",
+  "date": "2026-12-19",
+  "publicReleaseNotes": "Agents can approve held requests with reviewed public wording and trace a shipped update through anonymous recipient outcomes. Publication counts eligible recipients for policy. The mail worker rechecks agent authority before sending.",
+  "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Take v0.2.16 over v0.2.15, run rer install and deploy as before. To publish a request status update, obtain status:write, read penny.requests.get for its revision, then call penny.requests.set_status with the slug, revision, desired status and an idempotency_key. The company policy for public actions applies. Put-back: deploy v0.2.15 again."
+  "agentUpdateInstructions": "No migration. Grant moderation:write for approval, status:write for publication and workspace:read for delivery reports. Before returning to v0.2.16, stop publication and reconcile pending digests. Preserve consent and delivery records. Never replay notices."
 }
