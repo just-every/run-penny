@@ -70,10 +70,14 @@ async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,cl
  }
  try {
   const recipient=await notificationContent(db,batch.id)
-  if(!recipient){await finish('suppressed','recipient_no_longer_eligible');return}
+  if(!recipient){
+   const muted=await db.prepare(`SELECT 1 FROM requester_notification_preferences WHERE requester_id=? AND muted_at IS NOT NULL
+    UNION ALL SELECT 1 FROM request_notification_mutes m JOIN request_canonical_roots root ON root.origin_id=m.request_id
+    WHERE m.requester_id=? AND root.canonical_id=?`).bind(batch.requesterId,batch.requesterId,batch.requestId).first()
+   await finish('suppressed',muted?'recipient_muted':'recipient_no_longer_eligible');return
+  }
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
-  const mailHeaders=identityHeaders(identity,runtime.configuration.mailFrom!)
   const footer=await requesterMailFooter(runtime,identity.postalAddress,batch.requesterId,batch.addressId,recipient.requestId)
   const requestLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},recipient.requestId)
   const globalLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},'all')
@@ -83,6 +87,8 @@ async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,cl
   // Final eligibility, payload and durable recipient snapshot commit together.
   // HTTP starts only for a successful admission; there is no later storage await.
   const admission=await admitDelivery(db,batch.id,claim,recipient.email),admitted=admission.recipient
+  if(admission.refusal){await finish('suppressed',admission.refusal);return}
+  const mailHeaders=identityHeaders(admission.sender?{...identity,senderName:admission.sender}:identity,runtime.configuration.mailFrom!)
   if(!admitted||admitted.requestId!==recipient.requestId){await finish('suppressed','eligibility_changed');return}
   const events=JSON.parse(admitted.events) as NotificationEvent[],origin=runtime.configuration.appOrigin
   if(!events.length){await finish('suppressed','no_public_events');return}

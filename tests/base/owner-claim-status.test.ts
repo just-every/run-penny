@@ -9,7 +9,8 @@ import {pennyAgentDoor} from '@/core/features/agent-door'
 import {pennyBusiness} from '@/core/features/agent-door/business'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws} from './agent-signing'
 import {signIn} from './audit-fixture'
-import {call,env,mockMail,origin} from './support'
+import {graph,body} from './subscription-fixture'
+import {call,env,mockMail,origin,finishFirstRun} from './support'
 import type {AppBindings} from '@/core/shared/bindings'
 
 beforeEach(async()=>{await reset();mockMail();await applyD1Migrations(env.DB,inject('migrations'))})
@@ -114,13 +115,13 @@ it('[BASE-ACCESS-004] a Business-claimed owner is verified and their agent works
  const writer=await accessToken(context,{scope:'status:write'})
  const updated=await callTool(change,args,writer)
  expect(updated.status,updated.raw).toBe(200)
- expect(updated.result.structuredContent).toEqual({ok:true})
+ expect(updated.result.structuredContent).toEqual({ok:true,updateId:expect.any(String)})
  expect(updated.result._meta['com.runeditrun/decision'].classes).toMatchObject([{class:'external',facts:{counterparty:'public',measure:1}}])
- expect((await callTool(change,args,writer)).result.structuredContent).toEqual({ok:true})
+ expect((await callTool(change,args,writer)).result.structuredContent).toEqual(updated.result.structuredContent)
  const stale=await callTool(change,{...args,status:'in_progress',idempotency_key:crypto.randomUUID()},writer)
  expect(stale.raw).toContain('revision_conflict')
  const published=await call('/api/public/requests/csv-export')
- expect(await published.json()).toMatchObject({status:'planned',publicEta:'2027-Q1',statusUpdates:[{body:args.body}]})
+ expect(await published.json()).toMatchObject({status:'planned',publicEta:'2027-Q1',statusUpdates:[{id:updated.result.structuredContent.updateId,body:args.body}]})
  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM request_status_updates WHERE request_id='csv-export'").first('n')).toBe(1)
  expect(await env.DB.prepare("SELECT agent_id,actor_id FROM audit_entries WHERE action='request.status_changed'").first()).toEqual({agent_id:context.agentId,actor_id:actor})
 
@@ -129,4 +130,34 @@ it('[BASE-ACCESS-004] a Business-claimed owner is verified and their agent works
  expect((await call('/api/operator/overview',undefined,cookie)).status).toBe(200)
  expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM operators').first('n')).toBe(1)
  expect(await env.DB.prepare('SELECT id FROM operators WHERE email=?').bind(email).first('id')).toBe(actor)
+
+ // [SURFACE-003 NOTIFY-005] Approve reviewed wording, ship and reopen the
+ // specific delivery outcomes. A late mute must win over the queued status.
+ expect((await finishFirstRun(cookie,'UTC')).status).toBe(303)
+ const g=await graph(cookie),slug=await g.submit(g.author,true)
+ const held=(await callTool('penny.requests.get',{slug})).result.structuredContent
+ const approve={slug,revision:held.revision,verdict:'approved',title:'CSV download',description:'Include every column.',idempotency_key:crypto.randomUUID()}
+ const decide='penny.moderation.decide',moderator=await accessToken(context,{scope:'moderation:write'})
+ expect((await callTool(decide,approve,writer)).status).toBe(403)
+ const approval=(await callTool(decide,approve,moderator)).result.structuredContent
+ expect(approval.moderationState).toBe('approved')
+ expect((await callTool(decide,approve,moderator)).result.structuredContent).toEqual(approval)
+ expect(await (await call('/api/public/requests/'+slug)).text()).not.toContain(held.description)
+ expect((await call('/api/public/requests/'+slug+'/follow',{},g.voter)).status).toBe(204)
+ const shipped={slug,revision:approval.revision,status:'shipped',body:'CSV exports now include the last column.',idempotency_key:crypto.randomUUID()}
+ const publishedStatus=(await callTool(change,shipped,writer)).result
+ expect(publishedStatus._meta['com.runeditrun/decision'].classes).toMatchObject([{class:'external',facts:{measure:2}}])
+ const updateId=publishedStatus.structuredContent.updateId
+ const outcomes=async()=> (await callTool('penny.requests.deliveries',{slug,updateId})).result.structuredContent
+ expect((await outcomes()).counts.queued).toBe(2)
+ expect((await call('/api/public/requester/notifications',{muted:true},g.voter,'PATCH')).status).toBe(200)
+ await g.flush()
+ expect((await callTool(change,shipped,writer)).result.structuredContent.updateId).toBe(updateId)
+ await g.flush()
+ expect(g.sent).toHaveLength(1)
+ expect(body(g.sent[0])).toContain(shipped.body)
+ expect(g.sent[0].from.name).toContain(' for ')
+ const report=await outcomes()
+ expect(report.recipients).toMatchObject([{role:'submitter',state:'accepted'},{role:'follower',state:'suppressed',reason:'recipient_muted'}])
+ expect(JSON.stringify(report)).not.toContain('@')
 })

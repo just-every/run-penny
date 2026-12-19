@@ -5,7 +5,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
 export interface Moderation {categoryId?:string|null;verdict:'approved'|'rejected';title?:string;description?:string;boardSlug?:string;displayName?:string;reason?:string;notifyAuthor?:boolean}
-export async function moderateNativeRequest(runtime:PennyRuntime,operatorId:string,slug:string,input:Moderation):Promise<void>{
+export async function moderateNativeRequest(runtime:Pick<PennyRuntime,'database'>,operatorId:string,slug:string,input:Moderation,expectedRevision?:string):Promise<string>{
   const db=runtime.database.binding,now=new Date().toISOString(),eventId=createUlid()
   const row=await db.prepare(`SELECT id,board_id AS boardId,category_id AS categoryId,author_requester_id AS authorId,${lastModeration('request','requests.id')} AS lastVerdict FROM requests WHERE slug=?`).bind(slug).first<{id:string;boardId:string;categoryId:string|null;authorId:string|null;lastVerdict:string|null}>()
   if(!row)throw new NativeError('not_found',404)
@@ -18,9 +18,10 @@ export async function moderateNativeRequest(runtime:PennyRuntime,operatorId:stri
     db.prepare(`INSERT INTO native_moderation_events(id,request_id,actor_id,verdict,reason,created_at,updated_at)
       SELECT ?,r.id,?,?,?,?,? FROM requests r
       WHERE r.id=? AND r.moderation_state='awaiting_review' AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL
+      AND (? IS NULL OR (r.updated_at=? AND r.board_id=? AND r.published_at IS NULL))
       AND r.board_id IS ? AND r.category_id IS ? AND r.author_requester_id IS ? AND ${lastModeration('request','r.id')} IS ? AND ${activeModerationAuthor('r.author_requester_id')}
       AND (?=0 OR EXISTS(SELECT 1 FROM boards WHERE id=? AND visibility='public' AND archived_at IS NULL)) RETURNING 1 AS affected`)
-      .bind(eventId,operatorId,input.verdict,input.reason??null,now,now,row.id,row.boardId,row.categoryId,row.authorId,row.lastVerdict,approved?1:0,board?.id??null),
+      .bind(eventId,operatorId,input.verdict,input.reason??null,now,now,row.id,expectedRevision??null,expectedRevision??null,board?.id??null,row.boardId,row.categoryId,row.authorId,row.lastVerdict,approved?1:0,board?.id??null),
     db.prepare(`UPDATE requests SET moderation_state=?,public_state=CASE WHEN ?='approved' AND public_state='unpublished' THEN 'open' ELSE public_state END,public_title=?,public_description=?,approved_author_name=?,public_author_display_name=?,board_id=COALESCE(?,board_id),category_id=?,published_at=?,updated_at=?
       WHERE id=? AND EXISTS(SELECT 1 FROM native_moderation_events WHERE id=?)`)
       .bind(input.verdict,input.verdict,approved?input.title!:null,approved?input.description!:null,approved?input.displayName!:null,approved?input.displayName!:null,board?.id??null,categoryId,approved?now:null,now,row.id,eventId),
@@ -30,5 +31,6 @@ export async function moderateNativeRequest(runtime:PennyRuntime,operatorId:stri
     db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at)
       SELECT ?,'operator',?,'request.moderated','request',?,?,?,? WHERE EXISTS(SELECT 1 FROM native_moderation_events WHERE id=?)`).bind(createUlid(),operatorId,row.id,now,now,now,eventId),
   ])
-  if(results[0].results.length!==1)throw new NativeError('moderation_conflict',409)
+  if(results[0].results.length!==1)throw new NativeError(expectedRevision?'revision_conflict':'moderation_conflict',409)
+  return now
 }

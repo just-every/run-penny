@@ -5,6 +5,7 @@ import { localCredential, currentScopes } from './credentials'
 import { pennyTrust } from './trust'
 import { planningTools } from './planning-tools'
 import { readTools } from './read-tools'
+import { requestTools } from './request-tools'
 import { triageTools } from './triage-tools'
 import { resources } from './resources'
 
@@ -23,6 +24,6 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
       return session
     } }),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
-    tools: [...readTools, ...triageTools, ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
+    tools: [...readTools, ...triageTools, ...requestTools, ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
   })
 }

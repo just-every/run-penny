@@ -229,6 +229,18 @@
       ]
     },
     {
+      "name": "penny.moderation.decide",
+      "scope": "moderation:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "REQ-005",
+        "SURFACE-003"
+      ]
+    },
+    {
       "name": "penny.notes.add",
       "scope": "notes:write",
       "readOnly": false,
@@ -278,6 +290,18 @@
       ]
     },
     {
+      "name": "penny.requests.deliveries",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-005",
+        "REL-006"
+      ]
+    },
+    {
       "name": "penny.requests.get",
       "scope": "workspace:read",
       "readOnly": true,
@@ -302,7 +326,8 @@
       "clauses": [
         "REQ-015",
         "REQ-017",
-        "REQ-036"
+        "REQ-036",
+        "SURFACE-003"
       ]
     },
     {
@@ -607,7 +632,7 @@
         "title": "Searchable feedback queue",
         "description": "Internal draft based on the captured source.",
         "boardSlug": {
-          "$fixture": "board",
+          "$fixture": "publicBoard",
           "pointer": "/slug"
         },
         "evidenceIds": [
@@ -667,6 +692,32 @@
       ]
     },
     {
+      "id": "approve",
+      "tool": "penny.moderation.decide",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read",
+          "pointer": "/revision"
+        },
+        "verdict": "approved",
+        "title": "Searchable requests",
+        "description": "Search across feedback requests."
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
       "id": "read-published",
       "tool": "penny.requests.get",
       "args": {
@@ -705,6 +756,28 @@
           "facts": {
             "measure": 1,
             "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "deliveries",
+      "tool": "penny.requests.deliveries",
+      "args": {
+        "slug": {
+          "$fixture": "published",
+          "pointer": "/slug"
+        },
+        "updateId": {
+          "$from": "set-status",
+          "pointer": "/updateId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

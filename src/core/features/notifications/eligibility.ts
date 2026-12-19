@@ -10,6 +10,12 @@ export const eligibleRecipient = `a.requester_id=n.requester_id AND a.verified_a
  AND NOT EXISTS(SELECT 1 FROM requester_notification_preferences p WHERE p.requester_id=n.requester_id AND p.muted_at IS NOT NULL)
  AND NOT EXISTS(SELECT 1 FROM request_notification_mutes m JOIN request_canonical_roots root ON root.origin_id=m.request_id WHERE m.requester_id=n.requester_id AND root.canonical_id=r.id)`
 
+// Use the same address-bound permission as final admission. A requester with
+// several eligible addresses gets one intent from the publication trigger.
+export const statusAudience = `SELECT COUNT(DISTINCT n.requester_id)
+ FROM request_follows n JOIN requester_addresses a ON a.requester_id=n.requester_id
+ WHERE n.request_id=r.id AND ${eligibleRecipient}`
+
 export const visibleEvent = `(e.kind='merge' AND EXISTS(SELECT 1 FROM request_merges merge_row
  JOIN penny_merge_notices notice ON notice.merge_id=merge_row.id AND notice.enabled=1
  JOIN penny_merge_notice_recipients recipient ON recipient.merge_id=notice.merge_id

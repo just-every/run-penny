@@ -13,6 +13,7 @@ import { evidenceLink } from './resources'
 import { snoozeEvidence } from '../triage/snooze'
 import { publishStatusUpdate } from '../requests/status-publication'
 import { statusPublicationSchema } from '../requests/status-schema'
+import { statusAudience } from '../notifications/eligibility'
 import { statusLabel } from '../requests/status-sql'
 
 const now = () => new Date().toISOString()
@@ -45,10 +46,16 @@ export const triageTools = [
   nativeTool({
     name: 'penny.requests.set_status',
     title: 'Publish a request status update',
-    description: 'Set the status of an already published request, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. This does not send email.',
-    scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036'], classes: ['external'],
-    input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: okResult,
-    classify: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'public' } }],
+    description: 'Set the status of an already published request, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. Queues email for eligible subscribers. Read penny.requests.deliveries with the returned updateId. A no-op returns null.',
+    scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036','SURFACE-003'], classes: ['external'],
+    input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: objectResult,
+    classify: async ({ slug }, { db }) => {
+      const recipients = await db.prepare(`SELECT (${statusAudience}) AS recipients FROM requests r
+        JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
+        WHERE r.slug=?`).bind(slug).first<number>('recipients')
+      if (recipients === null) throw new ToolRefusal('resource_unavailable')
+      return [{ class: 'external', facts: { measure: Math.max(1, recipients), counterparty: 'public' } }]
+    },
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
     summary: async ({ slug, status, publicEta, body, pinned, internalStatusId }, { db }) => {
       const request = await requestRecord(db, slug)
@@ -56,6 +63,7 @@ export const triageTools = [
         target: { id: request.id, name: request.title },
         items: [
           `Public status: ${statusLabel(status)}`,
+          'Email eligible subscribers',
           ...(publicEta === undefined ? [] : [`Public ETA: ${publicEta ?? 'clear'}`]),
           ...(internalStatusId ? [`Internal status: ${internalStatusId}`] : []),
           ...(body ? [body] : []),
@@ -64,11 +72,17 @@ export const triageTools = [
       }
     },
     run: async ({ revision, ...status }, { db, actor }, context) => {
+      const audienceMeasure = await db.prepare(`SELECT json_extract(row,'$.classes[0].facts.measure') AS measure
+        FROM agent_door_audit WHERE id=?`).bind(context.operationId).first<number>('measure')
+      if (audienceMeasure === null) throw new ToolRefusal('policy_unavailable')
       await publishStatusUpdate({ binding: db }, {
-        ...status, expectedRevision: revision, operatorId: actor, now: new Date(context.now()).toISOString(),
+        ...status, audienceMeasure, expectedRevision: revision, operatorId: actor, now: new Date(context.now()).toISOString(),
         idempotencyKey: context.operationId,
       })
-      return { ok: true }
+      const updateId = await db.prepare(`SELECT id FROM request_status_updates
+        WHERE request_id=(SELECT id FROM requests WHERE slug=?) AND action_key=?`)
+        .bind(status.slug, context.operationId).first<string>('id')
+      return { ok: true, updateId }
     },
   }),
   nativeTool({ name: 'penny.notes.add', title: 'Add an internal note', description: 'Add a private note, reply and native operator mentions. Never sends customer mail.', scope: 'notes:write', clauses: ['REQ-032','TRIAGE-004','SURFACE-002'], input: z.object({ slug: id, body: text, parentNoteId: id.optional(), mentionOperatorIds: z.array(id).max(50).optional() }), output: idResult,
