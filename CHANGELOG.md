@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Add an optional reported charge view to `penny.cases.list` for agents with both private read scopes. Open cases link back to evidence and show current reported amounts by currency. Queue totals count shared charges once across pages. No migration or configuration change is required.
-
 - Deploy with mail off. `MAIL_PROVIDER=none` (rer's mail-off route, accepted only because the installer now declares `mailOffSignIn: 'rer signin'`) needs no sender or key: `rer deploy --dry-run` passes without one, every notification, release and decision-review send fails as `mail_off`, and operator and requester email-link sign-in stay unavailable. The owner signs in with `rer signin`, which writes a one-time grant into `oa_owner_signins`; migration 0111 adds that table (Base's own file, recorded in `base-copies.json`; no data change) and the `/auth/owner-signin` route is mounted. Moves the pinned rer from 0.2.94 to 0.2.113 (mail-off needs 0.2.105 or later): the agent door and Business settings copies move to Base c2efb501 (migrations 0112 relay, retired references and relay privacy; 0113 `bs_retired`; `/api/rer/agent-decisions` is routed to the door), the portability migration replay uses rer's `appliedMigrations`, and four tests that pinned fixed November dates now use the current date, because sessions they created expired against the real clock.
 - Landing `sd-penny-c-f107`: merged current main `e4e52cc` into published candidate `1a239ac` without rewriting candidate history. Preserved both changelog histories, all 445 contract table rows and main’s changed clause rows; regenerated contract documents and the source lock. Validation: production build, typecheck, generated-contract and agent-doc checks, source-lock and Base-source checks; saved native owner segments, operator erasure and remote portability passed (3 files, 14 tests). Migration 0110 remains above main’s 0109 and needs no renumbering; no additional reconfiguration is required. Publication checks and exact-head Verify remain the guarded landing worker’s gates.
 
@@ -156,6 +154,14 @@
 - Redaction settings keep custom-pattern drafts when leaving the page, show save feedback beside the edited field, and offer a fresh preview for stale plans. Recoverable runs resume their saved cursor; the preview lists matching places first and groups unchanged text.
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
+
+## 0.2.21 — 2026-12-20
+
+Agents with both evidence:read and workspace:read can call penny.cases.list with reportedCharges set to true to find open cases with directly linked charge reports. The ordinary queue still needs only evidence:read.
+
+Use queueTotals for exact minor units by currency across all matching cases and pages. Each shared charge counts once. Current refund corrections apply, and fully refunded cases remain visible at zero net. Trace the reports with penny.evidence.by_case. These caller reports establish no payment, revenue, obligation or permission to contact anyone.
+
+Upgrading from v0.2.20 requires no migration, configuration change or new grant. To undo, pause writes, keep a current private export, original files and the latest erasure journal, then run v0.2.20 on the same stores. Omit reportedCharges. Preserve migrations 0115 through 0117, the ledger, case and billing history, tombstones, audit, approvals and replay records. Return on the same stores without replaying migrations, writes, decisions or effects.
 
 ## 0.2.20 — 2026-12-20
 

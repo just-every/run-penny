@@ -1,16 +1,11 @@
 {
-  "version": "0.2.20",
-  "previousVersion": "0.2.19",
+  "version": "0.2.21",
+  "previousVersion": "0.2.20",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Consented agents can find cases assigned to their sponsor with penny.cases.list. Reading private history, linked requests and reported charges with penny.evidence.by_case requires evidence:read and workspace:read. An explicit cases:write grant allows assignment, private responses, closing and reopening under current company policy. Responses stay in Penny. Charge and refund reports are testimony only. They never verify payment, move money or authorize contact. The root and mail dependency locks include updated Worker and build dependencies. The rer pin remains 0.2.223.",
+  "publicReleaseNotes": "Agents with both evidence:read and workspace:read can call penny.cases.list with reportedCharges set to true to find open cases with directly linked charge reports. The ordinary queue still needs only evidence:read. Use queueTotals for exact minor units by currency across all matching cases and pages. Each shared charge counts once. Current refund corrections apply, and fully refunded cases remain visible at zero net. Trace the reports with penny.evidence.by_case. These caller reports establish no payment, revenue, obligation or permission to contact anyone.",
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0117_case_events.sql",
-      "buyerSteps": "Back up the workspace, original files and latest erasure journal. Apply 0117_case_events.sql once after 0116 before serving the new Worker. Existing cases start open and unassigned at revision zero. Existing grants and pending decisions stay unchanged."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the workspace, original files and latest erasure journal. Apply 0117_case_events.sql once after 0116 before serving the new Worker. Existing cases start open and unassigned at revision zero. Existing grants and pending decisions stay unchanged. To undo, pause writes and retain a fresh private export and erasure journal. Run only the v0.2.19 application on the same stores for compatible reads. Keep migrations 0115 through 0117, the ledger, originals, billing and case records, event history, audit, erasure, approval and replay data. Use v0.2.20 for archive and erasure operations. Return to v0.2.20 or a compatible forward fix on those stores without replaying migrations, decisions or writes."
+  "agentUpdateInstructions": "Upgrading from v0.2.20 requires no migration, configuration change or new grant. To undo, pause writes, keep a current private export, original files and the latest erasure journal, then run v0.2.20 on the same stores. Omit reportedCharges. Preserve migrations 0115 through 0117, the ledger, case and billing history, tombstones, audit, approvals and replay records. Return on the same stores without replaying migrations, writes, decisions or effects."
 }
