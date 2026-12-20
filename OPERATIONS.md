@@ -397,6 +397,28 @@ A reply posts only when the operator chooses a linked published public request a
 
 Apply additive migrations `0096_discord_capture.sql` and `0097_discord_source_checks.sql` through `rer setup` or the existing hosted path. Configure the optional `PENNY_DISCORD` secret, enforcing GET service binding and owner-run Gateway relay only when enabling Discord. See [Discord capture](docs/DISCORD.md) for permissions, cursor recovery, source-removal policy and disconnect. Keep expanded schema on rollback. Restored capture stays disabled/held until deliberately reconfigured; never resume it under archived operator identity.
 
+## Billing evidence upgrade and rollback
+
+Back up the workspace and its current erasure journal before applying
+`0115_billing_evidence.sql` in order through the normal migration runner.
+Existing accounts and evidence remain unchanged. No billing settings, secrets
+or service bindings are required. Give a trusted recorder only the scopes in
+[the agent journey](docs/AGENTS.md#trace-a-billing-complaint).
+
+To reproduce locally, build with `pnpm run build`, set `PENNY_BROWSER_EXECUTABLE`
+to the local headless browser and run `node tests/agent-door/billing.mjs`.
+On the predecessor, MCP capture silently drops the native account ID. The new
+journey reads the same ID back, follows one charge through two complaints,
+checks partial and full refunds in private triage and verifies public isolation,
+scope ceilings, Pause, consent revocation and Stop.
+
+To roll back, pause agent writes, retain a private export and revert the
+application source. Keep migration 0115, its ledger entry and all replay and
+audit records. Older code cannot read these receipts and can refuse archives
+with unrecognized tables. Use matching upgraded code for archive operations.
+Reconcile any in-flight corrections against the authoritative billing source
+before resuming. A code rollback has no effect on actual payments.
+
 ## Native feedback-volume reports
 
 An active native operator session reads JSON from

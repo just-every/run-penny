@@ -2746,6 +2746,39 @@
       "updated_at"
     ]
   },
+  "penny_billing_accounts": {
+    "classification": "product",
+    "columns": [
+      "source",
+      "account_id",
+      "account_ref",
+      "created_at"
+    ]
+  },
+  "penny_billing_charges": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "source",
+      "account_id",
+      "charge_ref",
+      "currency",
+      "gross_minor",
+      "refunded_minor",
+      "revision",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "penny_billing_evidence": {
+    "classification": "product",
+    "columns": [
+      "charge_id",
+      "evidence_id",
+      "account_id",
+      "created_at"
+    ]
+  },
   "penny_board_owners": {
     "classification": "product",
     "columns": [

@@ -13,6 +13,31 @@ The current specialist supports internal feedback triage and decision work: find
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
 
+## Trace a billing complaint
+
+Use only a trusted caller that already has separate permission to check the billing source. Never put card data, credentials or financial details into public wording. Penny records a caller's report. It cannot verify payment, execute a refund, adjust priority or authorize contact.
+
+1. Establish the exact Penny account ID. For an existing mapping call `penny.billing.get` with `{"source":"ledger","accountRef":"acct_A"}` (`workspace:read`). For a first receipt, obtain an independently established native ID or create the intended account through `penny.accounts.update` (`accounts:write`). Stop if the mapping is uncertain. Names and addresses cannot identify a payer.
+2. Call `penny.evidence.capture` (`evidence:write`) with `{"sourceType":"support_conversation","sourceLabel":"Support case 42","wording":"Duplicate renewal on my invoice.","observedAt":"2026-12-18T10:00:00Z","accountId":"ACCOUNT_ID","idempotency_key":"case42-capture"}`. Replace example IDs and use fresh keys per write. For existing support evidence, read `penny.evidence.get` (`evidence:read`) and use `penny.evidence.update` with `{"id":"EVIDENCE_ID","operation":"account","previousAccountId":null,"accountId":"ACCOUNT_ID","idempotency_key":"case42-account"}`. Supply the prior ID instead of null if set. This preserves wording and refuses stale changes or reassignment after a receipt link.
+3. Link the affected request through `penny.evidence.update` with `{"id":"EVIDENCE_ID","operation":"link","target":"request","targetId":"REQUEST_ID","idempotency_key":"case42-link"}`. Use `penny.requests.get` for the ID from a slug. A receipt follows the current links, including later unlinks.
+4. Call `penny.billing.record` (`accounts:write`, standard) using the following arguments after checking the reported adjustment outside Penny.
+
+```json
+{
+  "source": "ledger", "accountRef": "acct_A", "chargeRef": "ch_primary",
+  "accountId": "ACCOUNT_ID", "evidenceId": "EVIDENCE_ID",
+  "currency": "USD", "grossMinor": 12345, "refundedMinor": 2346,
+  "expectedRevision": 0, "idempotency_key": "case42-receipt"
+}
+```
+
+5. Call `penny.billing.get` with `{"source":"ledger","accountRef":"acct_A","chargeRef":"ch_primary"}`. The first revision is 1. The charge reports a refund state of `none`, `partial` or `full`. USD net is 9999 minor units. For a confirmed full refund, repeat step 4 with `refundedMinor` 12345, the returned `charge.revision` as `expectedRevision` and a new key. Supply the cumulative refund, never a delta. For another evidence link use its ID with the current revision and amounts. Replay an uncertain write with the same key and identical arguments. On conflict reread and reconcile.
+6. Repeat step 5. Fully refunded charges still return affected requests. Follow `nextPage` as `page` for another 50 requests. Pass a request’s `sampleEvidenceId` to `penny.evidence.get` to inspect one matching source. Read a returned slug with `penny.requests.get` (`workspace:read`) to review private context. Hand off through `penny.notes.add` (`notes:write`) with `{"slug":"REQUEST_SLUG","body":"Review the invoice follow-up.","idempotency_key":"case42-note"}`. Choose any outreach separately through authorized routes that check current consent.
+
+A source names one billing namespace. Each external account maps one-to-one to a native account within that source. Charge and account references are case-sensitive. The first record fixes the association, currency and gross amount. Use a supported uppercase currency and safe integers in its minor units. Gross must be positive and the refund between zero and gross inclusive. Corrections replace the reported refund and increment its revision. Keep mismatched references or gross amounts for human reconciliation.
+
+Totals use exact decimal strings by currency. Account totals cover all matching charges once. Request context and the private Customer demand panel count each linked charge once per request, even across duplicate complaints. Do not sum across requests. No conversion or ARR change occurs. `sourceKind` is `caller_supplied` and `paymentVerified` is always false.
+
 ## Access and authority
 
 The door declares tools, policy, Pause, audit, idempotency and resources. Evidence capture and update return resource links using `penny://evidence/{id}`. Reading a link requires `evidence:read` and current native operator authority; it uses the same private evidence projection and wording history as the native reader, with an untrusted marker. A URI grants no access. Evidence update accepts snooze with a future ISO timestamp in until, or unsnooze to clear it. Both use evidence:write and compute only standard, with the same native triage state and activity as the operator route. Other record-resource families, events, specialist prompts and subscriptions remain incomplete or undeclared.
@@ -24,6 +49,8 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.accounts.update` | `accounts:write` | Write | standard | EVID-005, OPS-007 |
 | `penny.audit.list` | `audit:read` | Read | standard | ROLE-004, BASE-AGENT-009 |
 | `penny.bets.save` | `decisions:write` | Write | standard | DEC-002, DEC-003, AGENT-001 |
+| `penny.billing.get` | `workspace:read` | Read | standard | EVID-005, EVID-006 |
+| `penny.billing.record` | `accounts:write` | Write | standard | EVID-005, EVID-006 |
 | `penny.boards.create` | `boards:write` | Write | standard, live | REQ-019, SURFACE-005 |
 | `penny.decisions.commit` | `decisions:write` | Write | standard | DEC-004, DEC-005, DEC-006, DEC-007, LEARN-003 |
 | `penny.decisions.create` | `decisions:write` | Write | standard | DEC-001, DEC-002, AGENT-001 |
@@ -32,9 +59,9 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.decisions.review` | `decisions:write` | Write | standard | DEC-007, AGENT-005 |
 | `penny.decisions.update` | `decisions:write` | Write | standard | DEC-001, DEC-002, DEC-003 |
 | `penny.duplicates.suggest` | `workspace:read` | Read | standard | EVID-007, AI-001, SURFACE-002 |
-| `penny.evidence.capture` | `evidence:write` | Write | standard | EVID-001, EVID-002, EVID-008, CAP-001 |
+| `penny.evidence.capture` | `evidence:write` | Write | standard | EVID-001, EVID-002, EVID-008, CAP-001, EVID-005 |
 | `penny.evidence.get` | `evidence:read` | Read | standard | EVID-001, EVID-002, EVID-003, SURFACE-002 |
-| `penny.evidence.update` | `evidence:write` | Write | standard | EVID-003, EVID-004, EVID-010, TRIAGE-001, TRIAGE-002, SURFACE-002 |
+| `penny.evidence.update` | `evidence:write` | Write | standard | EVID-003, EVID-004, EVID-010, TRIAGE-001, TRIAGE-002, SURFACE-002, EVID-005 |
 | `penny.hierarchy.get` | `workspace:read` | Read | standard | PRIO-001 |
 | `penny.hierarchy.link` | `hierarchy:write` | Write | standard | PRIO-001 |
 | `penny.hierarchy.manage` | `hierarchy:write` | Write | standard | PRIO-001 |
@@ -44,7 +71,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.requests.assign` | `triage:write` | Write | standard | REQ-034, TRIAGE-001 |
 | `penny.requests.create` | `requests:write` | Write | standard | REQ-029, SURFACE-002 |
 | `penny.requests.deliveries` | `workspace:read` | Read | standard | NOTIFY-005, REL-006 |
-| `penny.requests.get` | `workspace:read` | Read | standard | REQ-026, REQ-035, SEG-007, REQ-016, SURFACE-002 |
+| `penny.requests.get` | `workspace:read` | Read | standard | REQ-026, REQ-035, SEG-007, REQ-016, SURFACE-002, EVID-005 |
 | `penny.requests.set_status` | `status:write` | Write | external | REQ-015, REQ-017, REQ-036, SURFACE-003 |
 | `penny.search` | `workspace:read` | Read | standard | OPS-004, REQ-028, SURFACE-002 |
 | `penny.tags.apply` | `tags:write` | Write | standard | EVID-009 |

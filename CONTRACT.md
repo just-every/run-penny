@@ -355,6 +355,8 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 **Acceptance.**
 1. Evidence recorded against an account appears on that account, and on every request and decision the same transaction linked it to, when that transaction commits.
+2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
+3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
 
 #### EVID-006 — Private commercial data
 
@@ -2931,6 +2933,8 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.search` | Global search and the request queue, with every filter and sort the sponsor's role can use | OPS-004, REQ-028, OPS-006 | standard | browser only |
 | `penny.requests.get` | One request with its history, demand, voters, importance and linked evidence | REQ-026, REQ-035, SEG-007, REQ-016 | standard | API `requests:read` |
 | `penny.duplicates.suggest` | Lexical and semantic duplicate suggestions for a title or an inbox item | EVID-007, AI-001 | standard | browser only |
+| `penny.billing.record` | Record a supplied charge against attributed evidence or correct its cumulative refund | EVID-005, EVID-006 | standard | MCP `accounts:write` |
+| `penny.billing.get` | Find affected requests and private totals by exact account and optional charge reference | EVID-005, EVID-006 | standard | MCP `workspace:read` |
 | `penny.people.get` | A person or account view: requests, votes, evidence, permissions, outcomes and value | OPS-007, EVID-005 | standard | browser only |
 | `penny.overview.get` | The operator home, loop health, connector and tracker health, aging and insight reports | OPS-003, MEAS-004, MEAS-005, MEAS-006, CAP-016, DELIV-008, TRIAGE-002 | standard | browser only |
 | `penny.audit.list` | Search and export the audit log | ROLE-004 | standard | new |
@@ -3288,8 +3292,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `EVID-002` | Provenance | published | done | `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs` |  |
 | `EVID-003` | Review lifecycle | published | done | `tests/browser/operator-evidence-flow.mjs`; `tests/browser/operator-pages.mjs` |  |
 | `EVID-004` | Non-destructive linking | published | done | `tests/base/decision-loop-commit.test.ts` |  |
-| `EVID-005` | Account context | published | done | `tests/base/penny-evidence.test.ts` |  |
-| `EVID-006` | Private commercial data | published | done | `tests/base/penny-evidence.test.ts` |  |
+| `EVID-005` | Account context | published | done | `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage |  |
+| `EVID-006` | Private commercial data | published | done | `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — private receipt reads, scoped refusals and populated public projections |  |
 | `EVID-007` | Duplicate suggestions | published | done | `tests/base/penny-evidence.test.ts` — "[EVID-007][REQ-004] deterministic published-only suggestions rank lexical overlap within 500ms without linking, merging or creating drafts" proves published-only results, lexical determinism without a model, unchanged link and merge graphs, and explicit vote and follow actions; `tests/runtime/duplicate-suggestions-scale.mjs` measures public and operator p95 for exact, partial, absent and Unicode queries at the declared request, board and requester limits (D-3). |  |
 | `EVID-008` | Evidence attachments | published | done | `tests/base/penny-evidence.test.ts` |  |
 | `EVID-009` | Tags | published | partial | `tests/base/board.test.ts` | Tags filtering every operator list, surviving a request merge and appearing in the export have no passing assertion; tag privacy is asserted. |

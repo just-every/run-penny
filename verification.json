@@ -285,6 +285,7 @@
       "commands": [
         "node scripts/agent-docs.mjs check",
         "pnpm run build",
+        "node tests/agent-door/billing.mjs",
         "pnpm run test:base tests/base/agent-snooze.test.ts"
       ]
     }

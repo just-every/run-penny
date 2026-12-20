@@ -17,6 +17,19 @@ saved Canny or UserVoice feedback in. No session file, copied cookie or command
 is needed there, including when something stops. The `data:*` commands below are
 the same operations for scripts and agents; they need an owner-only session file.
 
+## Supplied receipts
+
+Migration 0115 adds three private product tables. The account owns its source
+mapping and charges. A link joins a charge and an evidence item on that same
+account. Private archives include all three. Erasing an account includes its
+mappings, charges and links. Erasing one evidence item removes its links and
+leaves the account’s charges available for other complaints. Ordinary request
+unlinking changes the affected request list immediately.
+
+The existing agent custody hold still applies. After agent activity, native
+erasure and restore refuse with `agent_retained_evidence_requires_review`.
+Keep the archive, latest erasure journal, audit trail and replay records private.
+
 ## Confirmed work finishes on the server
 
 Once you confirm an erasure, a restore or a saved-feedback import, Penny finishes

@@ -3,6 +3,7 @@ import type { PennyRuntime } from '../../app/runtime'
 import { operatorAuth, authenticateOperator } from '../auth/operator'
 import { localCredential, currentScopes } from './credentials'
 import { pennyTrust } from './trust'
+import { billingTools } from './billing-tools'
 import { planningTools } from './planning-tools'
 import { readTools } from './read-tools'
 import { requestTools } from './request-tools'
@@ -24,6 +25,6 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
       return session
     } }),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
-    tools: [...readTools, ...triageTools, ...requestTools, ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
+    tools: [...billingTools, ...readTools, ...triageTools, ...requestTools, ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
   })
 }

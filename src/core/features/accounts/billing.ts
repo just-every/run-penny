@@ -1,0 +1,121 @@
+import { z } from 'zod'
+import { MutationError } from '@/core/app/operator-mutations'
+import { createUlid } from '@/core/shared/ulid'
+import { audit } from '../decisions/write-support'
+import { requestStatusExpression } from '../requests/status-sql'
+
+const reference = z.string().max(160).regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/)
+const identity = {
+  source: z.string().max(64).regex(/^[a-z0-9][a-z0-9_-]*$/),
+  accountRef: reference,
+  chargeRef: reference,
+}
+export const receiptInput = z.strictObject({
+  ...identity, accountId: reference, evidenceId: reference,
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  grossMinor: z.number().int().positive(),
+  refundedMinor: z.number().int().nonnegative(),
+  expectedRevision: z.number().int().nonnegative(),
+  // Undeclared MCP arguments are ignored. Explicitly reject a verification claim.
+  paymentVerified: z.literal(false).optional(),
+})
+export const receiptQuery = z.strictObject({
+  ...identity, chargeRef: reference.optional(), page: z.number().int().min(1).max(100000).default(1),
+})
+
+const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
+const provenance = { sourceKind: 'caller_supplied', paymentVerified: false } as const
+const conflict = () => new MutationError(409, 'Check the account, charge and current receipt revision.')
+type Amounts = { currency: string; grossMinor: number; refundedMinor: number }
+type Charge = Amounts & { id: string; revision: number; accountId: string }
+
+export async function receiptAccount(db: D1Database, evidenceId: string, accountId: string) {
+  const evidence = await db.prepare('SELECT account_id FROM evidence_items WHERE id=?').bind(evidenceId).first<{ account_id: string | null }>()
+  if (!evidence) throw new MutationError(404, 'Evidence unavailable.')
+  if (evidence.account_id !== accountId) throw conflict()
+  return evidence.account_id
+}
+
+export async function recordReceipt(db: D1Database, input: z.infer<typeof receiptInput>, actor: string, now: string) {
+  const { source, accountId, accountRef, chargeRef, evidenceId, currency, grossMinor, refundedMinor, expectedRevision } = input
+  if (refundedMinor > grossMinor || !supportedCurrencies.has(currency)) {
+    throw new MutationError(422, 'Use a supported currency and a cumulative refund at most equal to the gross receipt.')
+  }
+  await receiptAccount(db, evidenceId, accountId)
+
+  const current = await db.prepare(`SELECT id, account_id AS accountId, currency, gross_minor AS grossMinor,
+    refunded_minor AS refundedMinor, revision FROM penny_billing_charges WHERE source=? AND charge_ref=?`)
+    .bind(source, chargeRef).first<Charge>()
+  if ((current?.revision ?? 0) !== expectedRevision ||
+    (current && (current.accountId !== accountId || current.currency !== currency || current.grossMinor !== grossMinor))) throw conflict()
+
+  const id = current?.id ?? createUlid()
+  const revision = current?.refundedMinor === refundedMinor ? expectedRevision : expectedRevision + 1
+  // The unique keys refuse either direction of rebinding. A concurrent correction
+  // fails the revision CHECK, rolling the entire attribution and audit batch back.
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO penny_billing_accounts(source,account_id,account_ref,created_at)
+        SELECT ?,?,?,? WHERE NOT EXISTS (
+          SELECT 1 FROM penny_billing_accounts WHERE source=? AND account_id=? AND account_ref=?
+        )`).bind(source, accountId, accountRef, now, source, accountId, accountRef),
+      current
+        ? db.prepare(`UPDATE penny_billing_charges SET refunded_minor=?,
+            revision=CASE WHEN revision=? THEN ? ELSE 0 END, updated_at=? WHERE id=?`)
+          .bind(refundedMinor, expectedRevision, revision, now, id)
+        : db.prepare(`INSERT INTO penny_billing_charges
+            (id,source,account_id,charge_ref,currency,gross_minor,refunded_minor,revision,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(id, source, accountId, chargeRef, currency, grossMinor, refundedMinor, revision, now, now),
+      db.prepare(`INSERT INTO penny_billing_evidence(charge_id,evidence_id,account_id,created_at)
+        VALUES(?,?,?,?) ON CONFLICT(charge_id,evidence_id) DO NOTHING`).bind(id, evidenceId, accountId, now),
+      audit(db, actor, 'account', accountId, 'billing.receipt_recorded', now, { chargeId: id, evidenceId, revision }),
+    ])
+  } catch (error) {
+    if (/billing_revision|UNIQUE constraint failed: penny_billing_|FOREIGN KEY constraint failed/.test(String(error))) throw conflict()
+    throw error
+  }
+  return { id, revision, ...provenance }
+}
+
+// Aggregate distinct charge rows, never evidence rows or account ARR. Decimal
+// strings keep even a total above Number.MAX_SAFE_INTEGER exact on the wire.
+export function receiptTotals(rows: Amounts[]) {
+  const groups = new Map<string, { count: number; gross: bigint; refunded: bigint }>()
+  for (const row of rows) {
+    const group = groups.get(row.currency) ?? { count: 0, gross: 0n, refunded: 0n }
+    group.count++
+    group.gross += BigInt(row.grossMinor)
+    group.refunded += BigInt(row.refundedMinor)
+    groups.set(row.currency, group)
+  }
+  return [...groups.keys()].sort().map(currency => {
+    const { count, gross, refunded } = groups.get(currency)!
+    return { currency, chargeCount: count, grossMinor: String(gross), refundedMinor: String(refunded),
+      netMinor: String(gross - refunded), ...provenance }
+  })
+}
+
+export async function affectedRequests(db: D1Database, query: z.infer<typeof receiptQuery>) {
+  const { source, accountRef, chargeRef, page } = query
+  const matches = `FROM penny_billing_accounts a JOIN penny_billing_charges c
+    ON c.source=a.source AND c.account_id=a.account_id
+    WHERE a.source=? AND a.account_ref=? AND (? IS NULL OR c.charge_ref=?)`
+  const params = [source, accountRef, chargeRef ?? null, chargeRef ?? null]
+  const [charges, linked] = await db.batch([
+    db.prepare(`SELECT c.id, c.account_id AS accountId, c.currency, c.gross_minor AS grossMinor,
+      c.refunded_minor AS refundedMinor, c.revision ${matches}`).bind(...params),
+    db.prepare(`SELECT r.id, r.slug, r.title, ${requestStatusExpression} AS status,
+        count(DISTINCT l.evidence_id) AS evidenceCount, min(l.evidence_id) AS sampleEvidenceId
+      FROM requests r JOIN request_evidence_links l ON l.request_id=r.id
+      JOIN penny_billing_evidence e ON e.evidence_id=l.evidence_id
+      WHERE e.charge_id IN (SELECT c.id ${matches})
+      GROUP BY r.id ORDER BY r.id LIMIT 51 OFFSET ?`).bind(...params, (page - 1) * 50),
+  ])
+  const rows = charges.results as Charge[]
+  if (!rows.length) throw new MutationError(404, 'Receipt unavailable.')
+  const first = rows[0]
+  const refundState = first.refundedMinor === 0 ? 'none' : first.refundedMinor === first.grossMinor ? 'full' : 'partial'
+  return { ...provenance, source, accountRef, accountId: first.accountId,
+    ...(chargeRef ? { charge: { ...first, chargeRef, refundState } } : {}),
+    totals: receiptTotals(rows), requests: linked.results.slice(0, 50), nextPage: linked.results.length > 50 ? page + 1 : null }
+}

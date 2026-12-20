@@ -1,3 +1,4 @@
+import { receiptTotals } from '../accounts/billing'
 import { defaultImportanceLabels } from './vote-importance'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { MutationError } from '@/core/app/operator-mutations'
@@ -15,6 +16,7 @@ export type RequestContext = Record<RequestContextRowName, Record<string, unknow
   actions: RequestActions
   statusVersions: ReturnType<typeof requestVersionCounts>
   deliveryCounts: DeliveryCounts
+  receipts: ReturnType<typeof receiptTotals>
   demand: {voteCount:number;evidenceCount:number;accountCount:number}
 }
 
@@ -47,6 +49,10 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
     db.prepare(`SELECT r.id AS requestId,COUNT(DISTINCT l.evidence_id) AS evidenceCount
       FROM requests r LEFT JOIN request_evidence_links l ON l.request_id=r.id
       WHERE r.slug IN (${placeholders}) GROUP BY r.id`).bind(...selected),
+    db.prepare(`SELECT DISTINCT l.request_id AS requestId, c.id, c.currency,
+        c.gross_minor AS grossMinor, c.refunded_minor AS refundedMinor
+      FROM request_evidence_links l JOIN penny_billing_evidence e ON e.evidence_id=l.evidence_id
+      JOIN penny_billing_charges c ON c.id=e.charge_id WHERE l.request_id IN (${requestIdsSql})`).bind(...selected),
   ])
   const requests = results[0].results as unknown as RequestAvailabilityRow[]
   const contextsById = new Map<string, RequestContext>()
@@ -54,6 +60,7 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
     contextsById.set(request.id, {
       requestId: request.id,importanceLabels:importanceLabels.get(request.boardId)??defaultImportanceLabels,boardId:request.boardId,boardSlug:request.boardSlug,categoryId:request.categoryId, statusDetails:{status:request.status,statusSource:request.statusSource,publicEta:request.publicEta,internalStatusId:request.internalStatusId,internalStatusName:request.internalStatusName}, actions: requestActions(request),
       statusVersions: [], deliveryCounts: emptyCounts(),
+      receipts: [],
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
       voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],
       commentEdits: [], appeals: [], uploads: [], votesByAccount: [], tags: [],
@@ -69,7 +76,11 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
   const versions = groupByRequest(versionRows)
   const deliveries = groupByRequest(deliveryRows)
   const evidenceCounts=new Map(results[rowQueries.length+3].results.map(row=>[row.requestId as string,Number(row.evidenceCount)]))
+  const receipts = groupByRequest(results[rowQueries.length + 4].results as {
+    requestId: string; currency: string; grossMinor: number; refundedMinor: number
+  }[])
   for (const [id, context] of contextsById) {
+    context.receipts = receiptTotals(receipts.get(id) ?? [])
     context.demand={voteCount:new Set(context.voters.map(voter=>voter.id)).size,evidenceCount:evidenceCounts.get(id)??0,accountCount:context.accounts.length}
     context.statusVersions = requestVersionCounts(versions.get(id) ?? [])
     context.deliveryCounts = counts(deliveries.get(id) ?? [])

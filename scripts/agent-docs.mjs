@@ -17,6 +17,31 @@ The current specialist supports internal feedback triage and decision work: find
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
 
+## Trace a billing complaint
+
+Use only a trusted caller that already has separate permission to check the billing source. Never put card data, credentials or financial details into public wording. Penny records a caller's report. It cannot verify payment, execute a refund, adjust priority or authorize contact.
+
+1. Establish the exact Penny account ID. For an existing mapping call \`penny.billing.get\` with \`{"source":"ledger","accountRef":"acct_A"}\` (\`workspace:read\`). For a first receipt, obtain an independently established native ID or create the intended account through \`penny.accounts.update\` (\`accounts:write\`). Stop if the mapping is uncertain. Names and addresses cannot identify a payer.
+2. Call \`penny.evidence.capture\` (\`evidence:write\`) with \`{"sourceType":"support_conversation","sourceLabel":"Support case 42","wording":"Duplicate renewal on my invoice.","observedAt":"2026-12-18T10:00:00Z","accountId":"ACCOUNT_ID","idempotency_key":"case42-capture"}\`. Replace example IDs and use fresh keys per write. For existing support evidence, read \`penny.evidence.get\` (\`evidence:read\`) and use \`penny.evidence.update\` with \`{"id":"EVIDENCE_ID","operation":"account","previousAccountId":null,"accountId":"ACCOUNT_ID","idempotency_key":"case42-account"}\`. Supply the prior ID instead of null if set. This preserves wording and refuses stale changes or reassignment after a receipt link.
+3. Link the affected request through \`penny.evidence.update\` with \`{"id":"EVIDENCE_ID","operation":"link","target":"request","targetId":"REQUEST_ID","idempotency_key":"case42-link"}\`. Use \`penny.requests.get\` for the ID from a slug. A receipt follows the current links, including later unlinks.
+4. Call \`penny.billing.record\` (\`accounts:write\`, standard) using the following arguments after checking the reported adjustment outside Penny.
+
+\`\`\`json
+{
+  "source": "ledger", "accountRef": "acct_A", "chargeRef": "ch_primary",
+  "accountId": "ACCOUNT_ID", "evidenceId": "EVIDENCE_ID",
+  "currency": "USD", "grossMinor": 12345, "refundedMinor": 2346,
+  "expectedRevision": 0, "idempotency_key": "case42-receipt"
+}
+\`\`\`
+
+5. Call \`penny.billing.get\` with \`{"source":"ledger","accountRef":"acct_A","chargeRef":"ch_primary"}\`. The first revision is 1. The charge reports a refund state of \`none\`, \`partial\` or \`full\`. USD net is 9999 minor units. For a confirmed full refund, repeat step 4 with \`refundedMinor\` 12345, the returned \`charge.revision\` as \`expectedRevision\` and a new key. Supply the cumulative refund, never a delta. For another evidence link use its ID with the current revision and amounts. Replay an uncertain write with the same key and identical arguments. On conflict reread and reconcile.
+6. Repeat step 5. Fully refunded charges still return affected requests. Follow \`nextPage\` as \`page\` for another 50 requests. Pass a request’s \`sampleEvidenceId\` to \`penny.evidence.get\` to inspect one matching source. Read a returned slug with \`penny.requests.get\` (\`workspace:read\`) to review private context. Hand off through \`penny.notes.add\` (\`notes:write\`) with \`{"slug":"REQUEST_SLUG","body":"Review the invoice follow-up.","idempotency_key":"case42-note"}\`. Choose any outreach separately through authorized routes that check current consent.
+
+A source names one billing namespace. Each external account maps one-to-one to a native account within that source. Charge and account references are case-sensitive. The first record fixes the association, currency and gross amount. Use a supported uppercase currency and safe integers in its minor units. Gross must be positive and the refund between zero and gross inclusive. Corrections replace the reported refund and increment its revision. Keep mismatched references or gross amounts for human reconciliation.
+
+Totals use exact decimal strings by currency. Account totals cover all matching charges once. Request context and the private Customer demand panel count each linked charge once per request, even across duplicate complaints. Do not sum across requests. No conversion or ARR change occurs. \`sourceKind\` is \`caller_supplied\` and \`paymentVerified\` is always false.
+
 ## Access and authority
 
 The door declares tools, policy, Pause, audit, idempotency and resources. Evidence capture and update return resource links using \`penny://evidence/{id}\`. Reading a link requires \`evidence:read\` and current native operator authority; it uses the same private evidence projection and wording history as the native reader, with an untrusted marker. A URI grants no access. Evidence update accepts snooze with a future ISO timestamp in until, or unsnooze to clear it. Both use evidence:write and compute only standard, with the same native triage state and activity as the operator route. Other record-resource families, events, specialist prompts and subscriptions remain incomplete or undeclared.

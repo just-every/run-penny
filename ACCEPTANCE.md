@@ -218,8 +218,10 @@ Core · published · **done**
 
 **Acceptance.**
 1. Evidence recorded against an account appears on that account, and on every request and decision the same transaction linked it to, when that transaction commits.
+2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
+3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
 
-**Evidence.** `tests/base/penny-evidence.test.ts`
+**Evidence.** `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage
 **Gap.** None.
 
 #### EVID-006 — Private commercial data
@@ -231,7 +233,7 @@ Core · published · **done**
 **Acceptance.**
 1. None of them appears in a portal response, on a public page, in page metadata, in a sitemap, or in the subject or body of a requester notification.
 
-**Evidence.** `tests/base/penny-evidence.test.ts`
+**Evidence.** `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — private receipt reads, scoped refusals and populated public projections
 **Gap.** None.
 
 #### EVID-007 — Duplicate suggestions

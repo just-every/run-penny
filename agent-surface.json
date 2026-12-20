@@ -49,6 +49,30 @@
       ]
     },
     {
+      "name": "penny.billing.get",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EVID-005",
+        "EVID-006"
+      ]
+    },
+    {
+      "name": "penny.billing.record",
+      "scope": "accounts:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EVID-005",
+        "EVID-006"
+      ]
+    },
+    {
       "name": "penny.boards.create",
       "scope": "boards:write",
       "readOnly": false,
@@ -162,7 +186,8 @@
         "EVID-001",
         "EVID-002",
         "EVID-008",
-        "CAP-001"
+        "CAP-001",
+        "EVID-005"
       ]
     },
     {
@@ -192,7 +217,8 @@
         "EVID-010",
         "TRIAGE-001",
         "TRIAGE-002",
-        "SURFACE-002"
+        "SURFACE-002",
+        "EVID-005"
       ]
     },
     {
@@ -313,7 +339,8 @@
         "REQ-035",
         "SEG-007",
         "REQ-016",
-        "SURFACE-002"
+        "SURFACE-002",
+        "EVID-005"
       ]
     },
     {
@@ -1240,6 +1267,110 @@
           "pointer": "/id"
         },
         "target": "request"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "complaint",
+      "tool": "penny.evidence.capture",
+      "args": {
+        "accountId": {
+          "$from": "account",
+          "pointer": "/id"
+        },
+        "sourceType": "support_conversation",
+        "sourceLabel": "Synthetic invoice complaint",
+        "wording": "Invoice correction needed.",
+        "observedAt": "2026-10-29T12:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "complaint-link",
+      "tool": "penny.evidence.update",
+      "args": {
+        "id": {
+          "$from": "complaint",
+          "pointer": "/id"
+        },
+        "operation": "link",
+        "target": "request",
+        "targetId": {
+          "$from": "request",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "receipt",
+      "tool": "penny.billing.record",
+      "args": {
+        "source": "fixture",
+        "accountRef": {
+          "$from": "account",
+          "pointer": "/id"
+        },
+        "chargeRef": {
+          "$from": "request",
+          "pointer": "/id"
+        },
+        "accountId": {
+          "$from": "account",
+          "pointer": "/id"
+        },
+        "evidenceId": {
+          "$from": "complaint",
+          "pointer": "/id"
+        },
+        "currency": "USD",
+        "grossMinor": 2600,
+        "refundedMinor": 400,
+        "expectedRevision": 0
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "affected",
+      "tool": "penny.billing.get",
+      "args": {
+        "source": "fixture",
+        "accountRef": {
+          "$from": "account",
+          "pointer": "/id"
+        },
+        "chargeRef": {
+          "$from": "request",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {

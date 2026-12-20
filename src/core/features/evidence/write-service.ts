@@ -51,3 +51,19 @@ export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet
  statements.push(audit(db,actor,'evidence',id,unlink?'evidence.unlinked':'evidence.linked',now,{target,targetId,stance}))
  await db.batch(statements)
 }
+
+/** Only the supplied prior attribution may change. A receipt already linked to
+ * this evidence pins its account, including during a concurrent correction. */
+export async function attributeSupportEvidence(db: D1Database, id: string, previous: string | null, accountId: string, actor: string, now: string) {
+  await exists(db, 'accounts', accountId)
+  const [updated] = await db.batch([
+    db.prepare(`UPDATE evidence_items SET account_id=?,updated_at=?
+      WHERE id=? AND source_type='support_conversation' AND account_id IS ?
+        AND NOT EXISTS (SELECT 1 FROM penny_billing_evidence WHERE evidence_id=evidence_items.id)
+      RETURNING id`).bind(accountId, now, id, previous),
+    db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at)
+      SELECT ?,'operator',?,'evidence.account_changed','evidence',?,?,?,?,? WHERE changes()=1`)
+      .bind(createUlid(), actor, id, JSON.stringify({ previous, accountId }), now, now, now),
+  ])
+  if (!updated.results.length) throw new MutationError(409, 'Check the support evidence account and linked receipts.')
+}

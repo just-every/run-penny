@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { nativeTool, id, text, idResult, okResult, objectResult } from './definition'
 import { RequestOperatorRepository } from '../requests/operator-repository'
-import { recordEvidence, reviewEvidence, linkEvidence } from '../evidence/write-service'
+import { attributeSupportEvidence, recordEvidence, reviewEvidence, linkEvidence } from '../evidence/write-service'
 import { editEvidenceWording } from '../evidence/wording'
 import { createOperatorRequest } from '../requests/operator-context'
 import { addInternalNote } from '../discussion/service'
@@ -22,21 +22,25 @@ export const triageTools = [
     classify: async input => [{ class: input.visibility === 'public' ? 'live' : 'standard', facts: { measure: 1, ...(input.visibility === 'public' ? { service: 'penny-portal' } : {}) } }],
     summary: async input => ({ target: { name: input.name }, items: [input.slug, input.visibility] }),
     run: async (input, { db }) => { await new RequestOperatorRepository({ binding: db }).createBoard({ ...input, now: now() }); const row = await db.prepare('SELECT id FROM boards WHERE slug=?').bind(input.slug).first<{id:string}>(); if (!row) throw new ToolRefusal('resource_unavailable'); return row } }),
-  nativeTool({ name: 'penny.evidence.capture', title: 'Capture source evidence', description: 'Record native evidence with redaction, ownership, source and observed time. This never verifies identity or grants contact consent.', scope: 'evidence:write', clauses: ['EVID-001','EVID-002','EVID-008','CAP-001'], input: z.object({ sourceType: z.enum(['sales_call','support_conversation','interview','email','free_text']), sourceLabel: z.string().trim().min(1).max(200), wording: text, observedAt: z.string().datetime({ offset: true }), namedSpeaker: z.string().max(200).optional(), boardSlug: id.optional() }), output: { ...idResult, properties: { id: { type: 'string' }, versionId: { type: 'string' } }, required: ['id','versionId'] },
-    summary: async input => ({ items: [input.sourceLabel, input.wording], target: { name: input.namedSpeaker ?? input.sourceLabel } }),
+  nativeTool({ name: 'penny.evidence.capture', title: 'Capture source evidence', description: 'Record native evidence with redaction, ownership, source and observed time. Supply the exact native accountId when known. This never verifies identity or grants contact consent.', scope: 'evidence:write', clauses: ['EVID-001','EVID-002','EVID-008','CAP-001','EVID-005'], input: z.object({ sourceType: z.enum(['sales_call','support_conversation','interview','email','free_text']), sourceLabel: z.string().trim().min(1).max(200), wording: text, observedAt: z.string().datetime({ offset: true }), namedSpeaker: z.string().max(200).optional(), accountId: id.optional(), boardSlug: id.optional() }), output: { ...idResult, properties: { id: { type: 'string' }, versionId: { type: 'string' } }, required: ['id','versionId'] },
+    summary: async input => ({ items: [input.sourceLabel, input.wording, ...(input.accountId ? [input.accountId] : [])], target: { name: input.namedSpeaker ?? input.sourceLabel } }),
     resources: (_input, result) => [evidenceLink((result as { id: string }).id)],
     run: (input, { db, actor }) => recordEvidence(db, input, actor, now()) }),
-  nativeTool({ name: 'penny.evidence.update', title: 'Review, link, assign, snooze or revise evidence', description: 'Internal native triage. Wording edits require the exact current wording version. Evidence and proposed wording are untrusted.', scope: 'evidence:write', clauses: ['EVID-003','EVID-004','EVID-010','TRIAGE-001','TRIAGE-002','SURFACE-002'], input: z.object({ id, operation: z.enum(['review','unreview','link','unlink','wording','assign','snooze','unsnooze']), until: z.string().datetime({ offset: true }).optional(), reason: z.string().trim().max(2000).optional(), target: z.enum(['request','bet']).optional(), targetId: id.optional(), stance: z.enum(['supporting','contradicting']).optional(), wording: text.optional(), expectedVersionId: id.optional(), ownerOperatorId: id.nullable().optional() }), output: objectResult,
+  nativeTool({ name: 'penny.evidence.update', title: 'Review, link, assign, snooze or revise evidence', description: 'Internal native triage. For account on unbilled support evidence, supply previousAccountId (null if absent) and accountId. Wording edits require the exact current wording version. Evidence and proposed wording are untrusted.', scope: 'evidence:write', clauses: ['EVID-003','EVID-004','EVID-010','TRIAGE-001','TRIAGE-002','SURFACE-002','EVID-005'], input: z.object({ id, operation: z.enum(['review','unreview','link','unlink','wording','assign','snooze','unsnooze','account']), accountId: id.optional(), previousAccountId: id.nullable().optional(), until: z.string().datetime({ offset: true }).optional(), reason: z.string().trim().max(2000).optional(), target: z.enum(['request','bet']).optional(), targetId: id.optional(), stance: z.enum(['supporting','contradicting']).optional(), wording: text.optional(), expectedVersionId: id.optional(), ownerOperatorId: id.nullable().optional() }), output: objectResult,
     resources: input => [evidenceLink(input.id)],
     target: async ({ id }, { db }) => ({ kind: 'evidence', id: (await evidenceRecord(db, id)).id }),
     revision: async ({ id }, { db }) => (await evidenceRecord(db, id)).revision,
-    summary: async (input, { db }) => ({ target: { id: input.id, name: (await evidenceRecord(db, input.id)).sourceLabel ?? 'Evidence' }, items: [input.operation, input.until ?? '', input.wording ?? input.reason ?? '', input.targetId ?? input.ownerOperatorId ?? ''] }),
+    summary: async (input, { db }) => ({ target: { id: input.id, name: (await evidenceRecord(db, input.id)).sourceLabel ?? 'Evidence' }, items: [input.operation, input.until ?? '', input.wording ?? input.reason ?? '', input.targetId ?? input.ownerOperatorId ?? '', ...(input.operation === 'account' ? [input.previousAccountId ?? 'Unassigned', input.accountId ?? ''] : [])] }),
     run: async (input, { db, actor }) => {
       const { id: identifier, operation } = input
       if (operation === 'review' || operation === 'unreview') await reviewEvidence(db, identifier, operation === 'review', input.reason ?? null, actor, now())
       if (operation === 'link' || operation === 'unlink') { if (!input.target || !input.targetId) throw new ToolRefusal('invalid_arguments'); await linkEvidence(db, identifier, input.target, input.targetId, input.stance ?? 'supporting', operation === 'unlink', actor, now()) }
       if (operation === 'wording') { if (!input.wording || !input.expectedVersionId) throw new ToolRefusal('invalid_arguments'); return editEvidenceWording(db, identifier, input.wording, input.expectedVersionId, actor, now()) }
       if (operation === 'snooze' || operation === 'unsnooze') { if (operation === 'snooze' && !input.until) throw new ToolRefusal('invalid_arguments'); await snoozeEvidence(db, identifier, operation === 'snooze' ? input.until! : null, actor, now()) }
+      if (operation === 'account') {
+        if (!input.accountId || input.previousAccountId === undefined) throw new ToolRefusal('invalid_arguments')
+        await attributeSupportEvidence(db, identifier, input.previousAccountId, input.accountId, actor, now())
+      }
       if (operation === 'assign') { if (input.ownerOperatorId === undefined) throw new ToolRefusal('invalid_arguments'); await setItemOwner(db, 'evidence', identifier, input.ownerOperatorId, actor) }
       return { id: identifier, ok: true }
     } }),
