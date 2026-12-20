@@ -1,16 +1,16 @@
 {
-  "version": "0.2.18",
-  "previousVersion": "0.2.17",
+  "version": "0.2.19",
+  "previousVersion": "0.2.18",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Operators and scoped agents can trace support evidence to an exact account and find affected requests after a reported charge or refund. Private triage counts each charge once per request and currency. These reports do not verify payments, change ARR or authorize contact.",
+  "publicReleaseNotes": "Agents with both evidence:read and workspace:read can use penny.evidence.by_case to find retained evidence, current request links and directly linked charges and refund adjustments by exact support source and case reference. Each link identifies its evidence. Penny treats these records as caller reports. It never infers a payer, verifies payment, issues a refund or grants contact permission.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0115_billing_evidence.sql",
-      "buyerSteps": "Apply in order before serving the updated Worker. Keep the tables and ledger on rollback."
+      "id": "0116_support_cases.sql",
+      "buyerSteps": "Back up the workspace, original files and latest erasure journal. Apply 0116_support_cases.sql after 0115 before serving the new Worker. Existing evidence stays unchanged. No configuration change is required."
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the workspace and erasure journal before applying 0115_billing_evidence.sql. To undo, pause writes and retain a private export. Restore the 0.2.17 application code on the same stores. Keep 0115, the migration ledger, billing data, audit and replay records. Use upgraded code for archive operations and reconcile pending corrections before resuming."
+  "agentUpdateInstructions": "Back up the workspace, original files and latest erasure journal. Apply 0116_support_cases.sql after 0115 before serving the new Worker. Existing evidence stays unchanged. No configuration change is required. To roll back, pause writes and retain a private export. Restore only the v0.2.18 application code on the same stores. Keep 0116, the migration ledger, case and billing records, audit history and replay data. Use v0.2.19 for archive and erasure operations. Return to v0.2.19 on those stores without replaying migrations or writes."
 }
