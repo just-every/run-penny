@@ -4,6 +4,8 @@ import type { DatabaseConnection } from '@/core/platform/database'
 import { parseTagNamesJson } from '@/core/shared/tag-names'
 
 export interface EvidenceReadRow {
+  readonly caseSource: string | null
+  readonly caseRef: string | null
   readonly surveyJson: string | null
   readonly helpScoutJson: string | null
   readonly browserJson: string | null
@@ -28,6 +30,7 @@ export interface EvidenceReadRow {
 
 export const evidenceReadSelect = `
   SELECT
+    sc.source AS caseSource, sc.case_ref AS caseRef,
     e.id AS id, ev.wording AS wording, e.named_speaker AS namedSpeaker, e.admitted_sender AS admittedSender, e.source_type AS sourceType, e.source_label AS sourceLabel,
     (SELECT json_object('jumpUrl',d.jump_url,'capturer',COALESCE(d.capturer_name,d.capturer_id),'sourceState',d.source_state,'checkFailure',d.check_failure) FROM penny_discord_sources d WHERE d.evidence_id=e.id) AS discordJson,
     (SELECT json_object('responseUrl',s.response_url,'attributes',json(s.attributes_json),'sourceState',s.source_state) FROM penny_survey_sources s WHERE s.evidence_id=e.id) AS surveyJson,
@@ -61,6 +64,7 @@ export const evidenceReadSelect = `
     SELECT current_version.id FROM evidence_versions current_version
     WHERE current_version.evidence_id = e.id ORDER BY current_version.version_number DESC LIMIT 1
   )
+  LEFT JOIN penny_support_cases sc ON sc.evidence_id=e.id
   LEFT JOIN accounts a ON a.id = e.account_id
   LEFT JOIN requesters requester ON requester.id = e.requester_id
 `
@@ -68,6 +72,9 @@ export const evidenceReadSelect = `
 export function mapEvidenceRead(row: EvidenceReadRow): OperatorEvidenceCard {
   return {
     id: row.id,
+    ...(row.caseSource && row.caseRef ? {
+      supportCase: { source: row.caseSource, caseRef: row.caseRef, sourceKind: 'caller_supplied' as const },
+    } : {}),
     ...(row.surveyJson?{survey:JSON.parse(row.surveyJson)}:{}),
     ...(row.helpScoutJson?{helpScout:JSON.parse(row.helpScoutJson)}:{}),
     ...(row.browserJson?{browser:JSON.parse(row.browserJson)}:{}),

@@ -13,12 +13,31 @@ The current specialist supports internal feedback triage and decision work: find
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
 
+## Return to a support conversation
+
+Choose a stable namespace for the support installation or inbox. Capture each excerpt with its own idempotency key using `penny.evidence.capture` (`evidence:write`). For example, send these arguments.
+
+```json
+{
+  "sourceType": "support_conversation", "sourceLabel": "Renewal question",
+  "supportCase": { "source": "desk-east", "caseRef": "Case/0042" },
+  "wording": "Duplicate renewal on my invoice.",
+  "observedAt": "2026-12-18T10:00:00Z", "idempotency_key": "east-0042-first"
+}
+```
+
+Replay an uncertain capture with the same key and arguments. Only support conversations accept this optional pair. The source starts with an ASCII letter or digit and allows letters, digits, dots, colons, underscores and hyphens up to 64 characters. Keep the opaque case reference as supplied, up to 160 characters without whitespace or controls. Both fields are case-sensitive. Use identifiers free of personal details and secrets. Existing evidence without the pair stays unassigned to a case. Never reconstruct it from a label, name or address.
+
+Call `penny.evidence.by_case` with `{"source":"desk-east","caseRef":"Case/0042"}`. This private read requires **both** `evidence:read` and `workspace:read`. A different inbox can use the same case number. An unknown combination returns `resource_unavailable`. Follow `nextPage` as `page` until null, collecting up to 50 rows per list per page. Match each request and charge to its evidence by `evidenceId`. A request or charge can occur once per linked evidence item. Count a charge only once by its native ID. Unlinking a request leaves the evidence and its receipts intact.
+
+Use `penny.evidence.get` with the evidence ID for wording and versions. Read a request by slug with `penny.requests.get`. For a reported adjustment use the **charge row’s** billing source, accountRef and chargeRef with `penny.billing.get`. Case membership never identifies a payer. Check account attribution independently for each item. All references and amounts are caller-supplied. No payment verification, refund, contact or other action follows from a lookup.
+
 ## Trace a billing complaint
 
 Use only a trusted caller that already has separate permission to check the billing source. Never put card data, credentials or financial details into public wording. Penny records a caller's report. It cannot verify payment, execute a refund, adjust priority or authorize contact.
 
 1. Establish the exact Penny account ID. For an existing mapping call `penny.billing.get` with `{"source":"ledger","accountRef":"acct_A"}` (`workspace:read`). For a first receipt, obtain an independently established native ID or create the intended account through `penny.accounts.update` (`accounts:write`). Stop if the mapping is uncertain. Names and addresses cannot identify a payer.
-2. Call `penny.evidence.capture` (`evidence:write`) with `{"sourceType":"support_conversation","sourceLabel":"Support case 42","wording":"Duplicate renewal on my invoice.","observedAt":"2026-12-18T10:00:00Z","accountId":"ACCOUNT_ID","idempotency_key":"case42-capture"}`. Replace example IDs and use fresh keys per write. For existing support evidence, read `penny.evidence.get` (`evidence:read`) and use `penny.evidence.update` with `{"id":"EVIDENCE_ID","operation":"account","previousAccountId":null,"accountId":"ACCOUNT_ID","idempotency_key":"case42-account"}`. Supply the prior ID instead of null if set. This preserves wording and refuses stale changes or reassignment after a receipt link.
+2. Call `penny.evidence.capture` (`evidence:write`) with `{"sourceType":"support_conversation","sourceLabel":"Support case 42","supportCase":{"source":"desk-east","caseRef":"Case/0042"},"wording":"Duplicate renewal on my invoice.","observedAt":"2026-12-18T10:00:00Z","accountId":"ACCOUNT_ID","idempotency_key":"case42-capture"}`. Replace example IDs and use fresh keys per write. For existing support evidence, read `penny.evidence.get` (`evidence:read`) and use `penny.evidence.update` with `{"id":"EVIDENCE_ID","operation":"account","previousAccountId":null,"accountId":"ACCOUNT_ID","idempotency_key":"case42-account"}`. Supply the prior ID instead of null if set. This preserves wording and refuses stale changes or reassignment after a receipt link.
 3. Link the affected request through `penny.evidence.update` with `{"id":"EVIDENCE_ID","operation":"link","target":"request","targetId":"REQUEST_ID","idempotency_key":"case42-link"}`. Use `penny.requests.get` for the ID from a slug. A receipt follows the current links, including later unlinks.
 4. Call `penny.billing.record` (`accounts:write`, standard) using the following arguments after checking the reported adjustment outside Penny.
 
@@ -59,6 +78,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.decisions.review` | `decisions:write` | Write | standard | DEC-007, AGENT-005 |
 | `penny.decisions.update` | `decisions:write` | Write | standard | DEC-001, DEC-002, DEC-003 |
 | `penny.duplicates.suggest` | `workspace:read` | Read | standard | EVID-007, AI-001, SURFACE-002 |
+| `penny.evidence.by_case` | `evidence:read` and `workspace:read` | Read | standard | EVID-002, EVID-004, EVID-005, EVID-006 |
 | `penny.evidence.capture` | `evidence:write` | Write | standard | EVID-001, EVID-002, EVID-008, CAP-001, EVID-005 |
 | `penny.evidence.get` | `evidence:read` | Read | standard | EVID-001, EVID-002, EVID-003, SURFACE-002 |
 | `penny.evidence.update` | `evidence:write` | Write | standard | EVID-003, EVID-004, EVID-010, TRIAGE-001, TRIAGE-002, SURFACE-002, EVID-005 |

@@ -17,6 +17,22 @@ saved Canny or UserVoice feedback in. No session file, copied cookie or command
 is needed there, including when something stops. The `data:*` commands below are
 the same operations for scripts and agents; they need an owner-only session file.
 
+## Private support cases
+
+Migration 0116 adds `penny_support_cases`, keyed by the native evidence ID.
+A record stores only the supplied support source and opaque case reference.
+It travels with product archives and is erased with its evidence. No case
+record is created for older evidence. Request links and receipt links remain
+separate, so removing a request link preserves the original attribution.
+
+Before upgrading, back up the workspace, original files and latest erasure
+journal. Restore older archives into an empty installation at the matching
+schema before migrating. To undo the code change, pause writes, retain a
+private export and return to the prior application code on the same stores.
+Keep migration 0116, the ledger, case rows, agent audit and replay records.
+Use the matching upgraded code for archive and erasure operations. The
+existing agent custody hold below applies to support evidence too.
+
 ## Supplied receipts
 
 Migration 0115 adds three private product tables. The account owns its source

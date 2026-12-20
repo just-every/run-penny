@@ -181,8 +181,9 @@ Core · published · **done**
 
 **Acceptance.**
 1. The submitting requester or named speaker and the account are nullable, are set only from what the recorder supplies, and are never inferred.
+2. Support conversation evidence can carry a private, caller-supplied source namespace and opaque case reference. Both must match exactly to find the conversation. Each excerpt keeps its own evidence identity. Earlier records without a reference remain unchanged.
 
-**Evidence.** `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs`
+**Evidence.** `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs`; `tests/agent-door/billing.mjs`; `tests/base/hosted-export.test.ts`
 **Gap.** None.
 
 #### EVID-003 — Review lifecycle
@@ -220,8 +221,9 @@ Core · published · **done**
 1. Evidence recorded against an account appears on that account, and on every request and decision the same transaction linked it to, when that transaction commits.
 2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
 3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
+4. An agent with both evidence and workspace read grants can trace a support case to current request and reported charge links. Each result identifies the supporting evidence. Sharing an account, request or case grants no additional charge association or authority to act.
 
-**Evidence.** `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage
+**Evidence.** `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — exact support cases, same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage
 **Gap.** None.
 
 #### EVID-006 — Private commercial data

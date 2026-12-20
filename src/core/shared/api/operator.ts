@@ -13,6 +13,7 @@ export interface OperatorAccountReference {
 }
 
 export interface OperatorEvidenceCard {
+  readonly supportCase?: { source: string; caseRef: string; sourceKind: 'caller_supplied' }
   readonly survey?: {responseUrl:string;attributes:Record<string,string>;sourceState:string}
   readonly helpScout?: {sourceUrl:string;sourceState:string;conversationId:number}
   readonly browser?: {capturer:string|null;captureId:string;pageUrl:string;state:string;sourceState:string;failure:string|null}

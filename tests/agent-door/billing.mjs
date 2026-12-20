@@ -9,15 +9,15 @@ import { startBrowserRuntime } from '../browser/base-runtime.mjs'
 import owner from './owner.mjs'
 import fixtures from './fixtures.mjs'
 
-// EVID-005/006. Use the emitted Worker and the same signed protocol as conformance.
+// EVID-002/004/005/006. Use the emitted Worker and the same signed protocol as conformance.
 const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
-const setup = randomUUID()
-const runtime = await startBrowserRuntime({ bindings: { SETUP_TOKEN: setup } })
-try {
-  const { origin } = runtime
+async function ownerCookie(origin, setup) {
   const boot = await owner({ request: fetch, origin, claim: { path: '/auth/bootstrap', token: setup }, displayName: 'Synthetic owner', returnTo: '/app' })
-  const cookie = boot.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ')
-  const { values: { actor, published, board }, clients } = await fixtures({ phase: 'billing', request: fetch, origin, cookie })
+  return boot.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ')
+}
+
+async function authorize(runtime, cookie) {
+  const { origin } = runtime
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const signer = { issuer: 'https://synthetic.invalid', installationId: randomUUID(), kid: randomUUID(), privateKey: pair.privateKey }
   await runtime.configure({
@@ -26,7 +26,6 @@ try {
   })
   const person = { sub: randomUUID(), email: 'owner@penny.invalid', cookie }
   const c = createProtocol({ origin, fetch, signer, surface, person, business: randomUUID(), agentId: randomUUID(), consent: randomUUID(), revision: 0, seq: 0, points: [] })
-  c.clients.set('local', clients.local)
   const settings = await signJws(pair.privateKey, signer.kid, 'rer-business-settings+jwt', {
     v: 1, iss: signer.issuer, aud: origin, sub: signer.installationId, business: c.business,
     email: person.email, owner_id: person.sub, jti: randomUUID(), iat: seconds(), exp: seconds() + 300,
@@ -36,8 +35,40 @@ try {
   assert.equal(paired.status, 200)
   await paired.body.cancel()
   await c.adopt(autonomousPolicy())
+  return c
+}
+
+// Recover into a pristine installation before authorizing a new agent.
+// Agent authority and replay records must stay on the original installation.
+async function recoverCase(backup, supportCase, expected) {
+  const setup = randomUUID()
+  const target = await startBrowserRuntime({ bindings: { SETUP_TOKEN: setup } })
+  try {
+    const { origin } = target
+    const cookie = await ownerCookie(origin, setup)
+    const restored = await fetch(origin + '/api/operator/data/import', {
+      method: 'POST', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(backup),
+    })
+    assert.equal(restored.status, 200, (await restored.json()).error)
+    const reader = await authorize(target, cookie)
+    const result = await reader.tool('penny.evidence.by_case', supportCase)
+    assert.equal(errorCode(result), null)
+    assert.deepEqual(result.result.structuredContent, expected)
+    assert.equal(target.outbox.length, 0)
+  } finally { await target.close() }
+}
+
+const setup = randomUUID()
+const runtime = await startBrowserRuntime({ bindings: { SETUP_TOKEN: setup } })
+try {
+  const { origin } = runtime
+  const cookie = await ownerCookie(origin, setup)
+  const { values: { actor, published, board }, clients } = await fixtures({ phase: 'billing', request: fetch, origin, cookie })
+  const c = await authorize(runtime, cookie)
+  c.clients.set('local', clients.local)
   const tools = (await c.mcp('tools/list')).result.tools
-  for (const name of ['penny.billing.record', 'penny.billing.get']) {
+  for (const name of ['penny.billing.record', 'penny.billing.get', 'penny.evidence.by_case']) {
     const definition = tools.find(tool => tool.name === name)
     assert.equal(definition._meta['com.runeditrun/scope'], surface.tools.find(tool => tool.name === name).scope)
   }
@@ -51,11 +82,18 @@ try {
   const account = () => write('accounts.update', { name: 'Twin Works', internalOwnerId: actor.id, revenueCents: 890000 })
   const a = await account(), b = await account()
   assert.notEqual(a.id, b.id)
-  const capture = accountId => write('evidence.capture', {
+  // EVID-002/004. Same wording, label and case number across independent desks.
+  const east = { source: 'desk-east', caseRef: 'Case/0042' }
+  const west = { ...east, source: 'desk-west' }
+  const trace = (args = east, options) => call('evidence.by_case', args, options)
+  const complaint = {
     sourceType: 'support_conversation', sourceLabel: 'Private complaint', wording: 'Duplicate renewal on my invoice.',
-    observedAt: new Date().toISOString(), accountId,
-  })
-  const first = await capture(a.id)
+    observedAt: new Date().toISOString(), namedSpeaker: 'Synthetic reporter',
+  }
+  const capture = (accountId, supportCase) => write('evidence.capture', { ...complaint, accountId, supportCase })
+  const original = { ...complaint, supportCase: east, accountId: a.id, idempotency_key: randomUUID() }
+  const first = await write('evidence.capture', original)
+  assert.deepEqual(await write('evidence.capture', original), first)
   assert.equal((await call('evidence.get', { id: first.id })).account?.id, a.id, 'Capture must retain the exact native paying account')
   const denied = async (name, args, refusal, options) => {
     const answer = await c.tool('penny.' + name, args, options)
@@ -64,14 +102,32 @@ try {
     if (refusal === 'unauthenticated') assert.equal(answer.status, 401)
     if (refusal === 'insufficient_scope') assert.equal(answer.status, 403)
   }
-  const updated = await capture()
+  await denied('evidence.capture', { ...original, supportCase: west }, 'idempotency_conflict')
+  for (const patch of [{ sourceType: 'email' }, { supportCase: { source: east.source } },
+    { supportCase: { ...east, caseRef: ' ' } }, { supportCase: { ...east, source: ' desk-east' } },
+    { supportCase: { ...east, paymentVerified: true } }]) {
+    await denied('evidence.capture', { ...original, ...patch, idempotency_key: randomUUID() }, 'invalid_arguments')
+  }
+  for (const args of [{ ...east, caseRef: 'case/0042' }, { ...east, caseRef: 'Case/42' }, west]) {
+    await denied('evidence.by_case', args, 'resource_unavailable')
+  }
+  const legacy = await capture(a.id)
+  assert.equal((await call('evidence.get', { id: legacy.id })).supportCase, undefined)
+  const updated = await capture(undefined, east)
+  const unassigned = await trace()
+  assert.equal(unassigned.evidence.find(row => row.id === updated.id).accountId, null)
+  assert.deepEqual(unassigned.charges, [])
+  assert.deepEqual(unassigned.requests, [])
   const assign = { id: updated.id, operation: 'account', previousAccountId: null, accountId: a.id }
   await write('evidence.update', assign)
   await denied('evidence.update', { ...assign, accountId: b.id, idempotency_key: randomUUID() }, 'revision_conflict')
   const duplicate = await call('evidence.get', { id: updated.id })
   assert.equal(duplicate.account.id, a.id)
   assert.equal(duplicate.revision, updated.versionId)
-  const other = await capture(b.id)
+  assert.deepEqual(duplicate.supportCase, { ...east, sourceKind: 'caller_supplied' })
+  assert.equal(duplicate.wording, complaint.wording)
+  assert.equal(duplicate.namedSpeaker, complaint.namedSpeaker)
+  const other = await capture(b.id, west)
   const draft = evidenceIds => write('requests.create', { boardSlug: board.slug, title: 'Track invoice issue', description: 'Internal triage.', evidenceIds })
   const second = await draft([updated.id]), unrelated = await draft([other.id])
   const link = (id, operation = 'link') => write('evidence.update', { id, operation, target: 'request', targetId: published.id })
@@ -95,6 +151,7 @@ try {
   const one = await save({})
   assert.equal(one.revision, 1)
   assert.equal(one.paymentVerified, false)
+  assert.deepEqual((await trace()).charges.map(row => row.evidenceId), [first.id])
   await save({ evidenceId: updated.id, expectedRevision: 1 })
   await save({ evidenceId: updated.id, expectedRevision: 1 })
   const twin = { accountId: b.id, evidenceId: other.id }
@@ -113,6 +170,31 @@ try {
   assert.deepEqual(await save(partial), corrected)
   await refuseWrite({ ...partial, refundedMinor: 2347 }, 'idempotency_conflict')
   await refuseWrite({ expectedRevision: 1, refundedMinor: 2399 })
+  const both = { token: await accessToken(c, { scope: 'workspace:read evidence:read' }) }
+  const report = await trace(east, both)
+  assert.equal(report.paymentVerified, false)
+  assert.equal(report.sourceKind, 'caller_supplied')
+  assert.equal(report.nextPage, null)
+  assert.deepEqual(report.evidence.map(row => row.id).sort(), [first.id, updated.id].sort())
+  const links = report => report.requests.map(row => row.evidenceId + '/' + row.id).sort()
+  assert.deepEqual(links(report), [first.id + '/' + published.id, updated.id + '/' + published.id, updated.id + '/' + second.id].sort())
+  assert.deepEqual(report.charges.map(row => row.evidenceId).sort(), [first.id, updated.id].sort())
+  for (const charge of report.charges) {
+    assert.deepEqual(charge, { ...refs, id: one.id, evidenceId: charge.evidenceId, accountId: a.id,
+      sourceKind: 'caller_supplied', paymentVerified: false, revision: 2, currency: 'USD',
+      grossMinor: 12345, refundedMinor: 2346, netMinor: 9999, refundState: 'partial' })
+  }
+  const western = await trace(west)
+  assert.deepEqual(western.evidence.map(row => row.id), [other.id])
+  assert.deepEqual(links(western), [other.id + '/' + unrelated.id])
+  assert.deepEqual(western.charges.map(row => row.chargeRef), ['ch_other'])
+  // Even the same account and request give an independent complaint no receipt.
+  const separate = { ...east, caseRef: 'Case/0043' }
+  const nearby = await capture(a.id, separate)
+  await link(nearby.id)
+  assert.deepEqual((await trace(separate)).charges, [])
+  assert.deepEqual(await trace(), report)
+  await link(nearby.id, 'unlink')
   const result = await read()
   assert.equal(result.charge.revision, 2)
   assert.equal(result.charge.refundState, 'partial')
@@ -133,6 +215,10 @@ try {
   await save({ expectedRevision: 2, refundedMinor: receipt.grossMinor })
   assert.deepEqual(await save(partial), corrected)
   const full = await read()
+  const latest = await trace()
+  assert.deepEqual(latest.charges.filter(row => row.evidenceId === updated.id).map(row => row.refundState), ['full'])
+  assert.deepEqual(latest.charges.filter(row => row.evidenceId === first.id).map(row => row.chargeRef).sort(),
+    ['ch_jpy', 'ch_large', refs.chargeRef])
   assert.equal(full.charge.revision, 3)
   assert.equal(full.charge.refundState, 'full')
   assert.equal(full.totals[0].netMinor, '0')
@@ -151,7 +237,7 @@ try {
   assert.equal((await fetch(origin + '/api/operator/requests/' + slug + '/context')).status, 401)
   const publicOnly = text => {
     assert.ok(text.includes('Customer feedback fixture'))
-    for (const value of [a.id, 'Twin Works', 'Private refund', 'Private complaint', refs.accountRef, refs.chargeRef,
+    for (const value of [east.source, east.caseRef, first.id, updated.id, a.id, 'Twin Works', 'Private refund', 'Private complaint', refs.accountRef, refs.chargeRef,
       'grossMinor', 'refundedMinor', 'paymentVerified', '9007199254741336']) assert.ok(!text.includes(value), value)
   }
   const publicScope = { token: await accessToken(c, { scope: 'requests:read' }) }
@@ -164,6 +250,20 @@ try {
   }
   await denied('billing.get', refs, 'insufficient_scope', evidenceOnly)
   await denied('billing.get', refs, 'insufficient_scope', publicScope)
+  await denied('evidence.by_case', east, 'insufficient_scope', publicScope)
+  await denied('evidence.by_case', east, 'insufficient_scope', { token: await accessToken(c, { scope: 'workspace:read' }) })
+  // The door challenges the primary scope over HTTP. The tool refuses the second inside MCP.
+  for (const args of [east, { ...east, caseRef: 'absent' }]) {
+    const answer = await c.tool('penny.evidence.by_case', args, evidenceOnly)
+    assert.equal(errorCode(answer), 'insufficient_scope')
+    assert.equal(answer.result?.structuredContent, undefined)
+  }
+  const narrow = await call('evidence.get', { id: first.id }, evidenceOnly)
+  assert.deepEqual(narrow.supportCase, { ...east, sourceKind: 'caller_supplied' })
+  assert.ok(!JSON.stringify(narrow).includes(refs.chargeRef))
+  const resource = await c.mcp('resources/read', { uri: 'penny://evidence/' + first.id }, evidenceOnly)
+  assert.equal(errorCode(resource), null)
+  assert.deepEqual(JSON.parse(resource.result.contents[0].text), narrow)
   const browser = await chromium.launch(browserOptions())
   try {
     const page = await browser.newPage()
@@ -186,8 +286,13 @@ try {
     publicOnly(await page.content())
   } finally { await browser.close() }
   await link(first.id, 'unlink')
+  assert.deepEqual(links(await trace()), [updated.id + '/' + published.id, updated.id + '/' + second.id].sort())
   assert.deepEqual((await request()).context.receipts, full.totals)
   await link(updated.id, 'unlink')
+  const unlinked = await trace()
+  assert.deepEqual(links(unlinked), [updated.id + '/' + second.id])
+  assert.deepEqual(unlinked.charges, latest.charges)
+  assert.deepEqual(unlinked.evidence, latest.evidence)
   assert.deepEqual((await read()).requests.map(row => row.id), [second.id])
   assert.deepEqual((await request()).context.receipts, [])
   const audit = (await call('audit.list', {})).items.find(row => row.action === 'billing.receipt_recorded')
@@ -204,29 +309,40 @@ try {
   // The same opaque references in an independent namespace describe another payer.
   await save({ ...twin, source: 'second-ledger' })
   assert.equal((await read({ source: 'second-ledger' })).accountId, b.id)
-  const { archive } = await c.personJson('/api/operator/data/export')
+  const backup = await c.personJson('/api/operator/data/export')
+  const { archive } = backup
+  assert.deepEqual(archive.tables.penny_support_cases.filter(row => row.source === east.source && row.case_ref === east.caseRef)
+    .map(row => row.evidence_id).sort(), [first.id, updated.id].sort())
   assert.equal(archive.tables.penny_billing_accounts.length, 3)
   assert.equal(archive.tables.penny_billing_charges.length, 5)
   assert.equal(archive.tables.penny_billing_evidence.filter(row => row.charge_id === one.id).length, 2)
   assert.equal(archive.tables.penny_billing_charges.find(row => row.id === one.id).refunded_minor, receipt.grossMinor)
   const beforeStop = await read()
+  await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'all', class: '*', do: 'blocked' }] })
+  await denied('evidence.by_case', east, 'policy_blocked')
+  await denied('evidence.capture', original, 'policy_blocked')
   await c.adopt(autonomousPolicy(), { paused: true })
+  await denied('evidence.by_case', east, 'agents_paused')
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'agents_paused')
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } })
   // Revocation at admission is the shared door's HTTP 401 challenge.
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'unauthenticated')
   await denied('billing.get', refs, 'unauthenticated')
+  await denied('evidence.by_case', east, 'unauthenticated', both)
   await c.adopt(autonomousPolicy())
   assert.deepEqual(await read(), beforeStop)
+  assert.deepEqual(await trace(), unlinked)
   const stop = await c.personRequest('/agents/api/agents/' + c.agentId + '/revoke', { method: 'POST', body: '{}' })
   assert.equal(stop.status, 200)
   await stop.body.cancel()
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'unauthenticated')
   await denied('billing.get', refs, 'unauthenticated')
+  await denied('evidence.by_case', east, 'unauthenticated', both)
   assert.deepEqual((await c.personJson('/api/operator/requests/' + second.slug + '/context')).receipts, full.totals)
   assert.equal(runtime.outbox.length, 0)
   assert.ok(c.points.every(point => point.ok))
-  console.log('EVID-005/006 passed on the built Worker through MCP, operator and public routes.')
+  await recoverCase(backup, east, unlinked)
+  console.log('EVID-002/004/005/006 passed on the built Worker through MCP, operator and public routes.')
 } finally {
   await runtime.close()
 }

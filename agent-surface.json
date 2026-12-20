@@ -176,6 +176,20 @@
       ]
     },
     {
+      "name": "penny.evidence.by_case",
+      "scope": "evidence:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EVID-002",
+        "EVID-004",
+        "EVID-005",
+        "EVID-006"
+      ]
+    },
+    {
       "name": "penny.evidence.capture",
       "scope": "evidence:write",
       "readOnly": false,
@@ -1288,7 +1302,14 @@
         "sourceType": "support_conversation",
         "sourceLabel": "Synthetic invoice complaint",
         "wording": "Invoice correction needed.",
-        "observedAt": "2026-10-29T12:00:00Z"
+        "observedAt": "2026-10-29T12:00:00Z",
+        "supportCase": {
+          "source": "support-desk",
+          "caseRef": {
+            "$from": "request",
+            "pointer": "/id"
+          }
+        }
       },
       "expect": [
         {
@@ -1368,6 +1389,25 @@
           "pointer": "/id"
         },
         "chargeRef": {
+          "$from": "request",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "support-case",
+      "tool": "penny.evidence.by_case",
+      "args": {
+        "source": "support-desk",
+        "caseRef": {
           "$from": "request",
           "pointer": "/id"
         }

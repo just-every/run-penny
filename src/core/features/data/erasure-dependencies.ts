@@ -6,6 +6,7 @@ import { NativeError } from '@/core/features/auth/native-tokens'
 // history edges introduced/used by the clause work instead of relying on an
 // opaque-ID substring accidentally discovering those children.
 const edges = [
+ ['penny_support_cases','evidence_id','evidence_items'],
  ['penny_billing_evidence','evidence_id','evidence_items'],
  ['penny_billing_evidence','charge_id','penny_billing_charges'],
  ['penny_billing_charges','account_id','accounts'],

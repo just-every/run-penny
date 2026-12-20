@@ -2746,6 +2746,14 @@
       "updated_at"
     ]
   },
+  "penny_support_cases": {
+    "classification": "product",
+    "columns": [
+      "evidence_id",
+      "source",
+      "case_ref"
+    ]
+  },
   "penny_billing_accounts": {
     "classification": "product",
     "columns": [

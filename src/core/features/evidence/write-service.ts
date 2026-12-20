@@ -1,3 +1,4 @@
+import type { SupportCase } from './support-case'
 import {redactCaptured,redactionFence} from '../redaction/settings'
 import { MutationError } from '@/core/app/operator-mutations'
 import { capturedEvidenceOwner, captureOwnerFailure } from '../ownership/capture'
@@ -7,10 +8,12 @@ import { audit,exists,refreshReadiness,validObservedTime } from '../decisions/wr
 export interface RecordEvidence {
  sourceType:'browser_extension'|'survey'|'discord'|'sales_call'|'support_conversation'|'interview'|'email'|'free_text'
  sourceLabel?:string|null;wording:string;observedAt:string;namedSpeaker?:string|null;accountId?:string|null
+ supportCase?:SupportCase
  boardSlug?:string|null
  requestLinks?:{id:string;stance:'supporting'|'contradicting'}[];betLinks?:{id:string;stance:'supporting'|'contradicting'}[];releaseId?:string|null
 }
 export async function recordEvidence(db:D1Database,input:RecordEvidence,actor:string|null,now:string,messageDigest?:string,admittedSender?:string,custody?:{systemActor:string;statements:(id:string,versionId:string)=>D1PreparedStatement[]}) {
+ if(input.supportCase && input.sourceType!=='support_conversation')throw new MutationError(422,'A case reference requires support conversation evidence.')
  if(!validObservedTime(input.observedAt))throw new MutationError(422,'Observed time must include a valid date, time and timezone offset.')
  if(input.sourceType==='free_text'&&!input.sourceLabel?.trim())throw new MutationError(422,'Source label is required for free text.')
  await exists(db,'accounts',input.accountId)
@@ -22,6 +25,8 @@ export async function recordEvidence(db:D1Database,input:RecordEvidence,actor:st
  try { await db.batch([fence.before,fence.after,
   ...(messageDigest?[db.prepare('INSERT INTO penny_email_capture_messages(message_digest) VALUES(?)').bind(messageDigest)]:[]),
   db.prepare(`INSERT INTO evidence_items(id,source_type,source_label,named_speaker,account_id,requester_id,recorded_by_operator_id,observed_at,release_id,review_state,created_at,updated_at,admitted_sender) VALUES(?,?,?,?,?,NULL,?,?,?,'unreviewed',?,?,?)`).bind(id,input.sourceType,input.sourceLabel??null,input.namedSpeaker??null,input.accountId??null,actor,input.observedAt,input.releaseId??null,now,now,admittedSender??null),
+  ...(input.supportCase ? [db.prepare('INSERT INTO penny_support_cases(evidence_id,source,case_ref) VALUES(?,?,?)')
+    .bind(id,input.supportCase.source,input.supportCase.caseRef)] : []),
   ...capturedEvidenceOwner(db,id,input.boardSlug,now),
   db.prepare(`INSERT INTO evidence_versions(id,evidence_id,version_number,wording,edited_by_operator_id,created_at,updated_at) VALUES(?,?,1,?,?,?,?)`).bind(versionId,id,input.wording,actor,now,now),
   ...(custody?.statements(id,versionId)??[]),

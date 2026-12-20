@@ -259,3 +259,30 @@ it('[BASE-ACCESS-002 DATA-003] revocation during erasure file cleanup retains a 
  expect(await env.DB.prepare('SELECT count(*) n FROM data_tombstones').first('n')).toBeGreaterThan(0)
  expect((await call('/api/operator/data/operations/'+saved[0].id+'/resume',{},cookie)).status).toBe(401)
 })
+
+it('[EVID-002 DATA-001 DATA-003] private case provenance survives restore and follows evidence erasure', async () => {
+  const original = await owner()
+  const supportCase = { source: 'help-desk', caseRef: 'T/0042' }
+  const recorded = await call('/api/operator/evidence', {
+    sourceType: 'support_conversation', supportCase, wording: 'Please review this duplicate charge.',
+    observedAt: '2026-10-22T10:00:00Z',
+  }, original)
+  expect(recorded.status).toBe(201)
+  const { id } = await recorded.json() as { id: string }
+  const backup = await (await call('/api/operator/data/export', undefined, original)).json()
+  await reset()
+  await applyD1Migrations(env.DB, inject('migrations'))
+  const destination = await owner()
+  expect((await call('/api/operator/data/import', backup, destination)).status).toBe(200)
+  const list = await (await call('/api/operator/evidence', undefined, destination)).json() as { items: unknown[] }
+  expect(list.items).toMatchObject([{ id, supportCase: { ...supportCase, sourceKind: 'caller_supplied' }, account: null }])
+  const root = { table: 'evidence_items', id }
+  const preview = await call('/api/operator/data/erasure/preview', root, destination)
+  expect(preview.status).toBe(200)
+  const { planHash } = await preview.json() as { planHash: string }
+  expect((await call('/api/operator/data/erasure', { ...root, planHash }, destination)).status).toBe(200)
+  const after = await (await call('/api/operator/data/export', undefined, destination)).json() as Awaited<ReturnType<typeof exportArchive>>
+  expect(after.archive.tables.penny_support_cases).toEqual([])
+  expect(JSON.stringify(after)).not.toContain(supportCase.caseRef)
+  expect(after.journal.tombstones.some(row => row.table_name === 'penny_support_cases')).toBe(true)
+})

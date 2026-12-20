@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { MutationError } from '@/core/app/operator-mutations'
 import { createUlid } from '@/core/shared/ulid'
 import { audit } from '../decisions/write-support'
+import { supportCase } from '../evidence/support-case'
 import { requestStatusExpression } from '../requests/status-sql'
 
 const reference = z.string().max(160).regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/)
@@ -19,8 +20,10 @@ export const receiptInput = z.strictObject({
   // Undeclared MCP arguments are ignored. Explicitly reject a verification claim.
   paymentVerified: z.literal(false).optional(),
 })
+const pageNumber = z.number().int().min(1).max(100000).default(1)
+export const caseQuery = supportCase.extend({ page: pageNumber })
 export const receiptQuery = z.strictObject({
-  ...identity, chargeRef: reference.optional(), page: z.number().int().min(1).max(100000).default(1),
+  ...identity, chargeRef: reference.optional(), page: pageNumber,
 })
 
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
@@ -95,6 +98,10 @@ export function receiptTotals(rows: Amounts[]) {
   })
 }
 
+function refundState({ grossMinor, refundedMinor }: Amounts) {
+  return refundedMinor === 0 ? 'none' : refundedMinor === grossMinor ? 'full' : 'partial'
+}
+
 export async function affectedRequests(db: D1Database, query: z.infer<typeof receiptQuery>) {
   const { source, accountRef, chargeRef, page } = query
   const matches = `FROM penny_billing_accounts a JOIN penny_billing_charges c
@@ -114,8 +121,44 @@ export async function affectedRequests(db: D1Database, query: z.infer<typeof rec
   const rows = charges.results as Charge[]
   if (!rows.length) throw new MutationError(404, 'Receipt unavailable.')
   const first = rows[0]
-  const refundState = first.refundedMinor === 0 ? 'none' : first.refundedMinor === first.grossMinor ? 'full' : 'partial'
   return { ...provenance, source, accountRef, accountId: first.accountId,
-    ...(chargeRef ? { charge: { ...first, chargeRef, refundState } } : {}),
+    ...(chargeRef ? { charge: { ...first, chargeRef, refundState: refundState(first) } } : {}),
     totals: receiptTotals(rows), requests: linked.results.slice(0, 50), nextPage: linked.results.length > 50 ? page + 1 : null }
+}
+
+type CaseCharge = Charge & { evidenceId: string; source: string; accountRef: string; chargeRef: string }
+
+// Page each relationship separately in one snapshot. Joining requests to
+// charges via the case (or account) would invent links between complaints.
+export async function supportCaseReport(db: D1Database, { source, caseRef, page }: z.infer<typeof caseQuery>) {
+  const matches = `FROM penny_support_cases sc JOIN evidence_items e ON e.id=sc.evidence_id
+    WHERE e.source_type='support_conversation' AND sc.source=? AND sc.case_ref=?`
+  const params = [source, caseRef, (page - 1) * 50]
+  const [evidence, requests, charges] = await db.batch([
+    db.prepare(`SELECT e.id, e.account_id AS accountId, e.observed_at AS observedAt
+      ${matches} ORDER BY e.id LIMIT 51 OFFSET ?`).bind(...params),
+    db.prepare(`SELECT l.evidence_id AS evidenceId, r.id, r.slug, r.title, ${requestStatusExpression} AS status, l.stance
+      FROM request_evidence_links l JOIN requests r ON r.id=l.request_id
+      WHERE l.evidence_id IN (SELECT e.id ${matches})
+      ORDER BY l.evidence_id, r.id LIMIT 51 OFFSET ?`).bind(...params),
+    db.prepare(`SELECT b.evidence_id AS evidenceId, c.id, c.source, a.account_ref AS accountRef,
+        c.account_id AS accountId, c.charge_ref AS chargeRef, c.currency, c.revision,
+        c.gross_minor AS grossMinor, c.refunded_minor AS refundedMinor
+      FROM penny_billing_evidence b JOIN penny_billing_charges c ON c.id=b.charge_id AND c.account_id=b.account_id
+      JOIN penny_billing_accounts a ON a.source=c.source AND a.account_id=c.account_id
+      WHERE b.evidence_id IN (SELECT e.id ${matches})
+      ORDER BY b.evidence_id, c.id LIMIT 51 OFFSET ?`).bind(...params),
+  ])
+  const rows = charges.results as CaseCharge[]
+  const counts = [evidence, requests, charges].map(result => result.results.length)
+  if (!counts.some(Boolean)) throw new MutationError(404, 'Support case unavailable.')
+  return {
+    source, caseRef, ...provenance,
+    evidence: evidence.results.slice(0, 50),
+    requests: requests.results.slice(0, 50),
+    charges: rows.slice(0, 50).map(row => ({
+      ...row, ...provenance, refundState: refundState(row), netMinor: row.grossMinor - row.refundedMinor,
+    })),
+    nextPage: counts.some(count => count > 50) ? page + 1 : null,
+  }
 }

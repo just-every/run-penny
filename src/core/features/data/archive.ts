@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { portabilityErasureStatements, abortPortabilityActor } from '../../../../scripts/portability/cleanup.mjs'
 import { NativeError, digest } from '@/core/features/auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
+import { supportCase } from '../evidence/support-case'
 import inventory from './schema-inventory.json'
 import {hostErasureStatements} from '../auth/host-custody'
 import {admitFlatImportErasure} from '../imports/erasure-admission'
@@ -479,6 +480,10 @@ export async function abortInterruptedExport(db:D1Database,id:string,authority?:
 }
 
 export function validateNativeIdentity(data:Record<string,Row[]>):void{
+ const conversations=new Set(data.evidence_items.filter(row=>row.source_type==='support_conversation').map(row=>row.id))
+ for(const row of data.penny_support_cases){
+  if(!conversations.has(row.evidence_id)||!supportCase.safeParse({source:row.source,caseRef:row.case_ref}).success)fail('invalid_support_case',400)
+ }
  const nativeIds=new Set([...data.request_submission_keys.map(row=>row.request_id),...data.audit_entries.filter(row=>row.action==='request.submitted'&&row.entity_type==='request').map(row=>row.entity_id)])
  for(const request of data.requests)if(nativeIds.has(request.id)&&(!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(String(request.id))||request.slug!==`feedback-${String(request.id).toLowerCase()}`))fail('unsafe_native_public_identity',400)
 }

@@ -333,6 +333,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 **Acceptance.**
 1. The submitting requester or named speaker and the account are nullable, are set only from what the recorder supplies, and are never inferred.
+2. Support conversation evidence can carry a private, caller-supplied source namespace and opaque case reference. Both must match exactly to find the conversation. Each excerpt keeps its own evidence identity. Earlier records without a reference remain unchanged.
 
 #### EVID-003 — Review lifecycle
 
@@ -357,6 +358,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 1. Evidence recorded against an account appears on that account, and on every request and decision the same transaction linked it to, when that transaction commits.
 2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
 3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
+4. An agent with both evidence and workspace read grants can trace a support case to current request and reported charge links. Each result identifies the supporting evidence. Sharing an account, request or case grants no additional charge association or authority to act.
 
 #### EVID-006 — Private commercial data
 
@@ -3289,10 +3291,10 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `OPS-005` | First-run setup | published | partial | `tests/base/first-run.test.ts`; `tests/base/mail-identity.test.ts`; `tests/base/workspace-clock.test.ts`; `tests/browser/workspace-clock.mjs` | A signed-in operator who is not the owner never being sent to `/setup`, setup completion staying out of archives, an installation with an active owner being treated as finished, and local `rer dev` opening signed in as the owner with mail suppressed have no passing assertion. |
 | `OPS-004` | Global search | published | partial | `tests/browser/operator-completeness-requester.mjs` | Search across every other named field ships; product, component and feature names are not yet searched (`src/core/features/workspace/list-repository.ts`), and the 500 ms first page has no seeded run at the `seed.json` limits (D-3). |
 | `EVID-001` | Capture | published | done | `tests/base/penny-evidence.test.ts`; `tests/base/no-mail-identity.test.ts` |  |
-| `EVID-002` | Provenance | published | done | `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs` |  |
+| `EVID-002` | Provenance | published | done | `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs`; `tests/agent-door/billing.mjs`; `tests/base/hosted-export.test.ts` |  |
 | `EVID-003` | Review lifecycle | published | done | `tests/browser/operator-evidence-flow.mjs`; `tests/browser/operator-pages.mjs` |  |
 | `EVID-004` | Non-destructive linking | published | done | `tests/base/decision-loop-commit.test.ts` |  |
-| `EVID-005` | Account context | published | done | `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage |  |
+| `EVID-005` | Account context | published | done | `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — exact support cases, same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage |  |
 | `EVID-006` | Private commercial data | published | done | `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — private receipt reads, scoped refusals and populated public projections |  |
 | `EVID-007` | Duplicate suggestions | published | done | `tests/base/penny-evidence.test.ts` — "[EVID-007][REQ-004] deterministic published-only suggestions rank lexical overlap within 500ms without linking, merging or creating drafts" proves published-only results, lexical determinism without a model, unchanged link and merge graphs, and explicit vote and follow actions; `tests/runtime/duplicate-suggestions-scale.mjs` measures public and operator p95 for exact, partial, absent and Unicode queries at the declared request, board and requester limits (D-3). |  |
 | `EVID-008` | Evidence attachments | published | done | `tests/base/penny-evidence.test.ts` |  |
