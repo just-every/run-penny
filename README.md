@@ -38,9 +38,11 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). The latest release
-is 0.2.3, the annotated tag `v0.2.3` ([RELEASE.md](RELEASE.md); upgrading from 0.0.0 is
-[below](#upgrade-from-000)); `main` carries the newest source, which can be ahead of it.
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.23](RELEASE.md).
+Before upgrading from 0.2.22, back up the database, original files and erasure
+journal and apply migration 0118. See [Help Scout draft setup](docs/HELPSCOUT.md)
+and [rollback instructions](OPERATIONS.md#help-scout-draft-upgrade-and-reversal).
+For 0.0.0, start with the [earlier upgrade steps](#upgrade-from-000).
 0.2.3 documents hosted setup and lets a copy deployed with mail off turn on mail in a later deploy.
 0.2.2 keeps the feedback page readable on RER Managed while an export or backup runs, and adds email capture, requester Google and GitHub sign-in, sensitive-evidence rules, cited AI drafts, weekly requester summaries and request batches, some of them partial. 0.2.1 restores backups into installations whose database RER Platform migrated. 0.2.0 restores backups made by earlier versions, schedules releases and status updates, shows
 loop health on Overview and lets the owner set the AI model, budget and privacy. **If you are on 0.1.1 or earlier, upgrade now: erasing a person there also deleted other
@@ -49,7 +51,7 @@ was lost and how to recover it. Wider release obligations are in
 [ACCEPTANCE.md](ACCEPTANCE.md), and local checks do not establish hosted mail
 delivery.
 
-Deploying Penny for your company? Follow [the hosted setup guide](AGENTS.md#set-up-a-hosted-copy).
+Deploying Penny for your company? Follow [the hosted setup guide](AGENTS.md#set-up-for-a-company).
 
 ## Run it on your computer
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
-import { accessToken, autonomousPolicy } from '../../base/modules/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy, seconds, signJws } from '../../base/modules/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../../base/modules/agent-door/conformance/protocol.mjs'
 import { startBrowserRuntime } from '../browser/base-runtime.mjs'
 import { helpScoutEdge } from '../fixtures/helpscout/edge.mjs'
@@ -18,6 +18,8 @@ edge.worker.outboundService = async request => {
   const match = /^\/v2\/conversations\/(\d+)(\/reply|\/threads(?:\/(\d+))?)?$/.exec(url.pathname)
   const id = Number(match?.[1])
   if (request.method !== 'GET' && url.pathname !== '/v2/oauth2/token') {
+    assert.equal(request.headers.get('Authorization'), 'Bearer synthetic-helpscout-access-token')
+    assert.equal(request.headers.get('Content-Type'), 'application/json')
     const body = await request.json()
     writes.push({ path: url.pathname, method: request.method, body })
     if (url.origin !== 'https://api.helpscout.net' || ![101, 102].includes(id)) unexpected.push(url.pathname)
@@ -29,10 +31,6 @@ edge.worker.outboundService = async request => {
       if (loseResponse) return new Response(null, { status: 504 })
       return new Response(null, { status: 201, headers: { 'Resource-ID': String(threadId) } })
     }
-    if (request.method === 'PATCH' && Number(match?.[3]) === drafts.get(id)?.id && body.path === '/text' && body.op === 'replace') {
-      drafts.get(id).body = body.value
-      return new Response(null, { status: 204 })
-    }
     unexpected.push(url.pathname)
     return new Response(null, { status: 400 })
   }
@@ -40,7 +38,13 @@ edge.worker.outboundService = async request => {
   if (!match || !response.ok) return response
   const data = await response.json()
   if (!match[2]) return Response.json({ ...data, state: 'published', status: 'active' })
-  for (const thread of data._embedded.threads) thread.state = 'published'
+  for (const thread of data._embedded.threads) {
+    thread.state = 'published'
+    if (thread.type === 'customer') {
+      thread.customer.id = 501
+      thread.createdBy = { type: 'customer', id: edge.modes.get(id) === 'wrong-author' ? 502 : 501 }
+    }
+  }
   if (id === 104) {
     const source = data._embedded.threads.find(t => t.type === 'customer')
     source.body = 'Unique erased support excerpt'
@@ -193,8 +197,17 @@ try {
   assert.equal((await draft(revise)).outcome, 'handoff')
   assert.equal((await draft(verify)).outcome, 'handoff')
   mismatched = false
+  assert.equal((await draft(revise)).outcome, 'handoff')
+  assert.equal(drafts.get(101).body, saved.body)
+  // Simulate a native editor saving a different change first. Penny may only
+  // acknowledge the exact text now in Help Scout, never overwrite it.
   const remote = drafts.get(101)
+  remote.body = 'Concurrent change'
+  assert.equal((await draft(revise)).outcome, 'handoff')
+  assert.equal(remote.body, 'Concurrent change')
+  remote.body = body
   for (const patch of [{ state: 'published' }, { scheduled: { scheduledFor: '2030-01-01' } },
+      { to: ['other@example.test'] }, { cc: ['other@example.test'] }, { bcc: ['other@example.test'] },
       { customer: { id: 500 } }, { createdBy: { type: 'user', id: 43 } }]) {
     drafts.set(101, { ...remote, ...patch })
     assert.equal((await draft(revise)).outcome, 'handoff')
@@ -205,8 +218,7 @@ try {
   assert.equal(edited.outcome, 'verified', edited.reason)
   assert.equal(edited.draftRevision, 2)
   assert.equal(edited.threadId, saved.threadId)
-  assert.deepEqual(writes[1], { method: 'PATCH', path: '/v2/conversations/101/threads/' + saved.threadId,
-    body: { op: 'replace', path: '/text', value: body } })
+  assert.equal(writes.length, 1)
   assert.equal((await draft({ ...verify, revision: edited.revision })).body, body)
   await denied(revise, 'revision_conflict')
   assert.deepEqual(await draft(args), saved)
@@ -214,6 +226,8 @@ try {
   const side = await (await sidebar(101))({ action: 'view' })
   assert.equal(side.replies[0].state, 'held')
   assert.equal(side.replies[0].body, body)
+  edge.modes.set(102, 'wrong-author')
+  assert.equal((await draft(prepare(second))).outcome, 'handoff')
   edge.modes.set(102, 'changed')
   assert.equal((await draft(prepare(second))).outcome, 'handoff')
   edge.modes.delete(102)
@@ -226,7 +240,7 @@ try {
   assert.equal(other.outcome, 'verified', other.reason)
   assert.notEqual(other.threadId, saved.threadId)
   assert.equal(drafts.get(102).body, second.suggested)
-  assert.equal(writes.length, 3)
+  assert.equal(writes.length, 2)
   const third = itemFor(103)
   await link(third.evidenceId, selected.id, 'unlink')
   await denied(prepare(third), 'resource_unavailable')
@@ -254,21 +268,60 @@ try {
   assert.equal(refused.outcome, 'handoff')
   assert.match(refused.reason, /403/)
   assert.equal((await list()).find(t => t.evidenceId === first.evidenceId).lastReceipt.state, 'refused')
+  const protectedEvidence = await c.personRequest('/api/operator/data/erasure/preview', {
+    method: 'POST', body: JSON.stringify({ table: 'evidence_items', id: first.evidenceId }),
+  })
+  assert.equal(protectedEvidence.status, 409)
+  assert.equal((await protectedEvidence.json()).error, 'agent_retained_evidence_requires_review')
   const { archive } = await c.personJson('/api/operator/data/export')
   assert.equal(Object.hasOwn(archive.tables, 'penny_helpscout_secrets'), false)
   const receipts = archive.tables.penny_helpscout_replies.filter(row => row.draft_revision > 0)
   assert.equal(receipts.length, 4)
   assert.ok(receipts.every(row => row.state === 'held' && row.remote_state === 'restored'))
   assert.ok(receipts.some(row => row.remote_thread_id === edited.threadId && row.body === edited.body))
+  // A separate agent loses its native grant even with an unexpired token.
+  const peer = randomUUID()
+  const token = await accessToken(c, { act: { sub: peer, name: 'Peer', specialist: c.surface.specialist } })
+  await c.tool('penny.replies.list', { slug }, { token })
+  const revoke = await c.personRequest('/agents/api/agents/' + peer + '/revoke', { method: 'POST', body: '{}' })
+  assert.equal(revoke.status, 200)
+  await revoke.body.cancel()
+  await denied(prepare(firstChanged), 'unauthenticated', { token })
   await native(settings + '/control', { action: 'pause' })
   const paused = (await list()).find(t => t.evidenceId === first.evidenceId)
   assert.ok(paused.handoff)
   assert.equal((await draft(prepare(paused))).outcome, 'handoff')
-  const stop = await c.personRequest('/agents/api/agents/' + c.agentId + '/revoke', { method: 'POST', body: '{}' })
-  assert.equal(stop.status, 200)
-  await stop.body.cancel()
-  await denied(prepare(paused), 'unauthenticated')
-  assert.equal(writes.length, 5)
+  await native(settings + '/control', { action: 'resume' })
+  await link(third.evidenceId, selected.id)
+  const active = (await list()).find(t => t.evidenceId === third.evidenceId)
+  assert.equal(active.handoff, null)
+  // Stop the Business while Help Scout is still serving the source. The
+  // pending tool must not cross the next network boundary or claim a draft.
+  let stopped = false
+  edge.onRead = async id => {
+    if (id !== 103) return
+    const settings = await signJws(c.signer.privateKey, c.signer.kid, 'rer-business-settings+jwt', {
+      v: 1, iss: c.signer.issuer, aud: origin, sub: c.signer.installationId, business: c.business,
+      email: c.person.email, owner_id: c.person.sub, jti: randomUUID(), iat: seconds(), exp: seconds() + 300,
+      rev: 2, values: {}, logo: null, team: null, detached: true,
+    })
+    const stop = await c.request('/api/rer/business-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }) })
+    assert.equal(stop.status, 200)
+    await stop.body.cancel()
+    stopped = true
+  }
+  const reads = edge.calls.length
+  await denied(prepare(active), 'integration_authority_changed')
+  assert.equal(stopped, true)
+  assert.equal(edge.calls.length, reads + 1)
+  await runtime.restart()
+  const stoppedCall = await c.tool('penny.replies.draft', { ...prepare(active), idempotency_key: randomUUID() })
+  assert.equal(stoppedCall.status, 401)
+  assert.equal(errorCode(stoppedCall), -32001)
+  assert.equal(stoppedCall.result, undefined)
+  assert.equal(edge.calls.length, reads + 1)
+  assert.equal(writes.length, 4)
+  assert.ok(writes.every(w => w.method === 'POST' && w.body.draft === true))
   assert.deepEqual(unexpected, [])
   assert.equal(runtime.outbox.length, 0)
   assert.ok(c.points.every(p => p.ok))

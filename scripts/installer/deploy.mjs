@@ -31,7 +31,7 @@ export async function deployPenny(context) {
   const target = await ownerDeployment(context.root, settings, context.options.environment)
   requireOwnerRecipient(target.declaration, target.effective.OPERATOR_EMAIL)
   const absent = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(name => !process.env[name]?.trim())
-  if (absent.length && !(target.domainMail && context.options.dryRun)) throw missing(missingOwnerInputs(absent, deploymentCheckCommand(context.options)))
+  if (absent.length && !context.options.dryRun) throw missing(missingOwnerInputs(absent, deploymentCheckCommand(context.options)))
   const local = localOnlyBinding(target.declaration, context.localOnlyKeys)
   if (local) throw refuse(`deploy.json names the local-only key ${local} as a deploy binding or secret. Remove it; local dev keys never reach a deployment.`)
   if (!context.options.dryRun) ownerInputs(target.effective, target.domainMail)

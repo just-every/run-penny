@@ -42,8 +42,8 @@ export function replyTools(runtime: PennyRuntime) {
       run: (input, { db }, ctx) => replyTargets(runtime, db, ctx.person.id, input.slug, input.after),
     }),
     nativeTool({
-      name: 'penny.replies.draft', title: 'Prepare, revise or verify an unsent Help Scout reply',
-      description: 'Requires drafts:write, evidence:read, workspace:read and the connection owner as sponsor. From penny.replies.list pass slug, evidenceId and revision. Prepare with suggested as body. Revise with threadId and new body. Verify with threadId only. Use a new key for a fresh readback. Inspect unknown outcomes in Help Scout. Never sends.',
+      name: 'penny.replies.draft', title: 'Prepare or check an unsent Help Scout reply',
+      description: 'Requires drafts:write, evidence:read, workspace:read and the connection owner as sponsor. From penny.replies.list pass slug, evidenceId and revision. Prepare with suggested as body. Edit in Help Scout, then use revise with threadId and exact saved body to refresh the receipt. Penny never edits remote text. Verify with threadId only. Use a new key for a fresh readback. Inspect unknown outcomes in Help Scout. Never sends.',
       scope: 'drafts:write', additionalScopes: ['evidence:read', 'workspace:read'], clauses, classes: ['external'],
       classify: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
       input: z.strictObject({ slug: id, evidenceId: id, revision: id, operation: z.enum(['prepare', 'revise', 'verify']),
@@ -62,6 +62,7 @@ export function replyTools(runtime: PennyRuntime) {
       run: async (input, native, ctx) => {
         // Combine the door's native transaction guard with durable Business
         // Stop and policy expiry, including after every remote round trip.
+        if (!ctx.consent || ctx.door !== 'mcp') throw new ToolRefusal('insufficient_scope')
         const db = guardedDatabase(native.db, {
           sql: `EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)
             AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.exp')>unixepoch())`,

@@ -7,7 +7,7 @@ import {sourceId,provider,providerFailure,type Connection} from './configuration
 const customer=z.object({id:sourceId,email:z.email().max(254).nullable().optional(),firstName:z.string().max(160).optional(),lastName:z.string().max(160).optional()})
 export const conversation=z.object({id:sourceId,status:z.string().optional(),state:z.string().optional(),mailboxId:sourceId,tags:z.array(z.object({tag:z.string().max(100)})).max(100),primaryCustomer:customer})
 const threadPerson=z.object({id:sourceId,first:z.string().max(160).optional(),last:z.string().max(160).optional()})
-const thread=z.object({id:sourceId,type:z.string(),state:z.string().optional(),body:z.string().max(20000).optional(),createdAt:z.iso.datetime({offset:true}),customer:threadPerson.nullable().optional()})
+const thread=z.object({id:sourceId,type:z.string(),state:z.string().optional(),createdBy:z.object({type:z.string(),id:sourceId}).nullish(),body:z.string().max(20000).optional(),createdAt:z.iso.datetime({offset:true}),customer:threadPerson.nullable().optional()})
 const threadPage=z.object({_embedded:z.object({threads:z.array(thread).max(100)}),page:z.object({totalPages:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)})})
 const sourceUnavailable=(status:number)=>[301,302,303,307,308,403,404,410].includes(status)
 async function selectThread(runtime:PennyRuntime,c:Connection,id:number,check?:()=>Promise<void>){
@@ -38,7 +38,7 @@ export async function readSource(runtime:PennyRuntime,c:Connection,id:number,req
  // as HTML; attachments, private notes and surrounding threads are discarded.
  const wording=selected.body.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim()
  if(!wording)throw new NativeError('helpscout_excerpt_unavailable',503)
- return {source,wording,threadState:selected.state,author:selected.customer?[selected.customer.first,selected.customer.last].filter(Boolean).join(' ')||null:null,observedAt:selected.createdAt,hash:await digest(JSON.stringify({thread:selected.id,body:selected.body,createdAt:selected.createdAt,author:selected.customer??null}))}
+ return {source,wording,threadState:selected.state,threadCustomer:selected.customer?.id,createdBy:selected.createdBy,author:selected.customer?[selected.customer.first,selected.customer.last].filter(Boolean).join(' ')||null:null,observedAt:selected.createdAt,hash:await digest(JSON.stringify({thread:selected.id,body:selected.body,createdAt:selected.createdAt,author:selected.customer??null}))}
 }
 /** Identity mapping is attribution only: no verification, session or consent. */
 export async function mapCustomer(runtime:PennyRuntime,c:Connection,db:D1Database,person:z.infer<typeof customer>,now:string){

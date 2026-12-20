@@ -25,13 +25,21 @@ test('[BASE-OPS-001] the public deploy dry run takes the setup answers and build
    child.on('error',reject);child.on('close',(code,signal)=>done({code,signal,output}))
   })
   const before=await stat('dist/server/index.js').catch(()=>null)
-  // rer 0.2.91's owner dry run is a local build/plan. Target credentials,
+  // The owner dry run is a local build/plan. Target credentials,
   // permissions and remote readiness are checked only by a real deployment.
   // The company's setup answers reach the deploy hook (rer deploy --answers).
   const answers=join(directory,'answers.json')
   await writeFile(answers,JSON.stringify({OPERATOR_EMAIL:'owner@example.com',APP_ORIGIN:'https://feedback.example.com',WORKSPACE_TIMEZONE:'Australia/Brisbane'}),{mode:0o600})
-  const result=await invoke(['--answers',answers,'--environment',environment],{MAIL_PROVIDER:'later'})
+  const result=await invoke(['--answers',answers,'--environment',environment,'--json'],{MAIL_PROVIDER:'later'})
   assert.equal(result.code,0,result.output);assert.equal(result.signal,null)
+  // A generic plan can also exit successfully after a custom hook refuses.
+  // Require Penny's actual environment-specific resource and schedule plan.
+  const preview=JSON.parse(result.output.split('\n').find(line=>line.startsWith('{')&&line.includes('"event":"result"')))
+  assert.equal(preview.deployed,false)
+  assert.equal(preview.providerChecked,false)
+  assert.equal(preview.worker,'penny-'+environment)
+  for(const kind of ['d1','r2','queues'])assert.deepEqual(preview.resources[kind],preview.plan[kind].map(item=>item.name))
+  assert.deepEqual(preview.schedules,preview.plan.crons.map(cron=>({cron})))
   const built=await stat('dist/server/index.js')
   assert.ok(!before||built.mtimeMs>before.mtimeMs,'The public command builds the real Worker artifact')
   assert.equal(await readFile(requests,'utf8').catch(()=>''),'','Dry run makes no provider request, including reads')

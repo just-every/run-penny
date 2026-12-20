@@ -3062,10 +3062,10 @@ Core · target · **partial** · Rules D-2
 1. A shipped request drafts one reply per linked ticket.
 2. Nothing is sent until the draft is explicitly sent (D-2).
 
-**Help Scout acceptance.** Through signed MCP, list current support evidence for one approved request, including its exact case, account, public update and original Help Scout connection. Only the connection owner's sponsored agent with both reads and draft authority can prepare, revise and verify an unscheduled draft in the original conversation. One public status revision has at most one draft per capture. An acknowledged write needs matching thread readback. Replays return historical receipts. Missing identity or authority, stale links, private values and uncertain writes must prevent blind retries. No draft operation sends, establishes payment or grants consent.
+**Help Scout acceptance.** Through signed MCP, list current support evidence for one approved request, including its exact case, account, public update and original Help Scout connection. Only the connection owner's sponsored agent with both reads and draft authority can prepare and verify an unscheduled draft in the original conversation. Edits happen in Help Scout. Penny confirms matching saved text without replacing remote content. One public status revision has at most one draft per capture. An acknowledged write needs matching thread readback. Replays return historical receipts. Missing identity or authority, stale links, private values and uncertain writes must prevent blind retries. No draft operation sends, establishes payment or grants consent.
 
 **Evidence.** `tests/agent-door/replies.mjs`, `tests/base/upgrade.test.ts`
-**Gap.** Signed Help Scout preparation, revision and exact draft readback use synthetic transport. Live qualification, other destinations including Zendesk and Freshdesk, and atomic draft-only edits at the peer remain open.
+**Gap.** Signed Help Scout preparation, reconciliation of native edits and exact draft readback use synthetic transport. Live qualification, other destinations including Zendesk and Freshdesk, and atomic draft-only edits at the peer remain open.
 
 #### NOTIFY-008 — Vote subscriptions
 

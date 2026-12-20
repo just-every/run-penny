@@ -153,11 +153,14 @@ is the owner's responsibility.
 
 ```bash
 rer deploy --environment production --dry-run
+rer deploy --environment production --non-interactive --env-file /private/penny.env --dry-run
 rer deploy --environment preview --dry-run
 rer deploy --environment staging --dry-run
 npm run deploy:health -- --environment staging
 ```
 
+For a mail-off preview, supply `OPERATOR_EMAIL`, `WORKSPACE_TIMEZONE` and
+`MAIL_PROVIDER=none` in an owned mode-0600 file outside the checkout.
 Dry runs build and validate the actual declaration and artifact locally and
 print the target resource, binding and migration plan. They need no Cloudflare
 credentials and make no provider request, including reads. Target secrets,
@@ -491,7 +494,8 @@ Back up the database, original files and latest erasure journal. Apply
 current Help Scout captures gain case references from their connection and
 conversation IDs. Review the [Help Scout setup](docs/HELPSCOUT.md) before
 authorizing `drafts:write`. The enforcing transport must preserve Resource-ID
-and support the documented thread text PATCH. There is no send grant.
+on creation. Make edits in Help Scout. Use `revise` to confirm the saved
+wording without replacing it. There is no send grant.
 
 Build locally and run `node tests/agent-door/replies.mjs` with synthetic
 network fixtures. A lost creation response must remain on hold after restart.

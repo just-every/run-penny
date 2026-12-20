@@ -23,11 +23,12 @@ const message = z.object({
   type: z.literal('message'), state: z.literal('draft'), scheduled: z.null().optional(),
   createdBy: z.object({ type: z.literal('user'), id: sourceId }),
   customer: z.object({ id: sourceId }), body: z.string(),
+  to: z.array(z.email()).max(1).optional(), cc: z.array(z.string()).max(0).optional(), bcc: z.array(z.string()).max(0).optional(),
 })
 
 // List Threads is conversation-scoped. Never chase Location, pick the newest
 // message, accept a published copy or return a different author's draft.
-async function matchingDraft(runtime: PennyRuntime, c: Connection, row: Target['row'], id: number, text: string, check: Check) {
+async function matchingDraft(runtime: PennyRuntime, c: Connection, row: Target['row'], id: number, text: string, email: string, check: Check) {
   let pages = 1
   for (let page = 1; page <= pages; page++) {
     const path = `/conversations/${row.conversationId}/threads` + (page === 1 ? '' : '?page=' + page)
@@ -38,7 +39,8 @@ async function matchingDraft(runtime: PennyRuntime, c: Connection, row: Target['
     if (thread) {
       const parsed = message.safeParse(thread)
       return parsed.success && parsed.data.createdBy.id === c.sidebar_user_id &&
-        parsed.data.customer.id === row.customerId && parsed.data.body === escapeText(text)
+        parsed.data.customer.id === row.customerId &&
+        (!parsed.data.to?.length || parsed.data.to[0].toLowerCase() === email) && parsed.data.body === escapeText(text)
     }
     pages = data.page.totalPages
   }
@@ -48,16 +50,19 @@ async function matchingDraft(runtime: PennyRuntime, c: Connection, row: Target['
 async function currentCustomer(runtime: PennyRuntime, db: D1Database, c: Connection, row: Target['row'], check: Check) {
   const source = await readSource(runtime, c, row.conversationId, row.triggerKind === 'tag', check)
   if (!source || source.threadState !== 'published' || source.hash !== row.sourceHash || source.source.primaryCustomer.id !== row.customerId ||
+      source.threadCustomer !== row.customerId || source.createdBy?.type !== 'customer' || source.createdBy.id !== row.customerId ||
       source.source.status !== 'active' || source.source.state !== 'published') return false
   const response = await provider(runtime, c, `/customers/${row.customerId}`, 'GET', '', check)
   if (response.status !== 200) return false
   const customer = profile.safeParse(JSON.parse(response.body))
   if (!customer.success || customer.data.id !== row.customerId) return false
-  const email = source.source.primaryCustomer.email ?? customer.data._embedded?.emails?.[0]?.value
-  return Boolean(email && await db.prepare(`SELECT 1 FROM penny_helpscout_companies m
+  const emails = customer.data._embedded?.emails?.map(entry => entry.value.toLowerCase()) ?? []
+  const email = source.source.primaryCustomer.email?.toLowerCase() ?? emails[0]
+  if (!email || !emails.includes(email)) return false
+  return await db.prepare(`SELECT 1 FROM penny_helpscout_companies m
     WHERE m.connection_id=? AND m.organization_id=? AND m.account_id=?
     AND EXISTS(SELECT 1 FROM requester_addresses WHERE requester_id=? AND lower(email)=?)`)
-    .bind(c.id, customer.data.organizationId, row.accountId, row.requesterId, email.toLowerCase()).first())
+    .bind(c.id, customer.data.organizationId, row.accountId, row.requesterId, email).first() ? email : false
 }
 
 // Claim the existing sidebar slot (or create it already held) before the first
@@ -108,18 +113,11 @@ export async function remoteDraft(runtime: PennyRuntime, db: D1Database, actor: 
   const unknown = () => ({ outcome: 'unknown', destination: item.destination, threadId,
     reason: 'Inspect the exact draft in Help Scout before any further work. No automatic retry.' })
   try {
-    if (!await currentCustomer(runtime, db, c, row, check))
-      return handoff('Check the original active conversation, excerpt, customer and organization in Help Scout.')
-    if (!create && !await matchingDraft(runtime, c, row, threadId!, row.storedBody!, check))
-      return handoff('The exact unscheduled draft could not be matched. Check its editor, customer, state and wording in Help Scout.')
-    if (!verify) {
-      const path = `/conversations/${row.conversationId}`
-      const mutation = create
-        ? { path: path + '/reply', method: 'POST' as const,
-          value: { customer: { id: row.customerId }, text: escapeText(body), user: c.sidebar_user_id, draft: true } }
-        : { path: path + '/threads/' + threadId, method: 'PATCH' as const,
-          value: { op: 'replace', path: '/text', value: escapeText(body) } }
-      const response = await provider(runtime, c, mutation.path, mutation.method, JSON.stringify(mutation.value), async method => {
+    const email = await currentCustomer(runtime, db, c, row, check)
+    if (!email) return handoff('Check the original active conversation, excerpt, customer and organization in Help Scout.')
+    if (create) {
+      const value = { customer: { id: row.customerId }, text: escapeText(body), user: c.sidebar_user_id, draft: true }
+      const response = await provider(runtime, c, `/conversations/${row.conversationId}/reply`, 'POST', JSON.stringify(value), async method => {
         await privacy()
         await check()
         if (method !== 'oauth') {
@@ -132,22 +130,31 @@ export async function remoteDraft(runtime: PennyRuntime, db: D1Database, actor: 
           .bind(claimed, revision).run()
         return handoff('Help Scout refused this draft operation (HTTP ' + response.status + '). Check thread permissions and reconcile in Help Scout.')
       }
-      if (create) {
-        const resource = new Headers(response.headers).get('Resource-ID')
-        if (response.status !== 201 || !resource || !/^[1-9][0-9]*$/.test(resource) || !Number.isSafeInteger(Number(resource))) return unknown()
-        threadId = Number(resource)
-        await db.prepare("UPDATE penny_helpscout_replies SET remote_thread_id=? WHERE id=? AND remote_state='unknown' AND draft_revision=?")
-          .bind(threadId, claimed, revision).run()
-      } else if (response.status !== 204) return unknown()
-      if (!await matchingDraft(runtime, c, row, threadId!, body, check)) return unknown()
+      const resource = new Headers(response.headers).get('Resource-ID')
+      if (response.status !== 201 || !resource || !/^[1-9][0-9]*$/.test(resource) || !Number.isSafeInteger(Number(resource))) return unknown()
+      threadId = Number(resource)
+      await db.prepare("UPDATE penny_helpscout_replies SET remote_thread_id=? WHERE id=? AND remote_state='unknown' AND draft_revision=?")
+        .bind(threadId, claimed, revision).run()
+      if (await currentCustomer(runtime, db, c, row, check) !== email) return unknown()
+    }
+    // Help Scout has no conditional draft-only update. Reconcile an edit made
+    // in Help Scout by reading it, never by replacing a possibly newer thread.
+    if (!await matchingDraft(runtime, c, row, threadId!, body, email, check)) {
+      if (create) return unknown()
+      return handoff('Review the exact unscheduled draft, author, customer and wording in Help Scout. Make any edits there, then use revise with the exact saved text. Penny did not change the thread.')
     }
     await privacy()
     await check()
-    if (!verify) {
+    if (create) {
       const result = await db.prepare(`UPDATE penny_helpscout_replies SET remote_state='verified',updated_at=?
         WHERE id=? AND remote_state='unknown' AND remote_thread_id=? AND draft_revision=? AND body=? RETURNING id`)
         .bind(new Date().toISOString(), claimed, threadId, revision, body).all()
       if (!result.results.length) return unknown()
+    } else if (!verify) {
+      const result = await db.prepare(`UPDATE penny_helpscout_replies SET body=?,actor_id=?,updated_at=?,draft_revision=draft_revision+1
+        WHERE id=? AND state='held' AND remote_state='verified' AND remote_thread_id=? AND draft_revision=? AND body=? AND draft_source=? RETURNING id`)
+        .bind(body, actor, new Date().toISOString(), row.replyId, threadId, row.draftRevision, row.storedBody, stamp).all()
+      if (!result.results.length) throw new NativeError('revision_conflict', 409)
     }
     const latest = await read()
     if (latest.stamp !== stamp || latest.row.threadId !== threadId || latest.row.draftRevision !== revision ||

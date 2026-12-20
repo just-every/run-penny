@@ -1,11 +1,16 @@
 {
-  "version": "0.2.22",
-  "previousVersion": "0.2.21",
+  "version": "0.2.23",
+  "previousVersion": "0.2.22",
   "date": "2026-12-20",
-  "publicReleaseNotes": "New generic Managed copies of Penny use a delivery workflow that the current controller accepts. A local import with simulated network services reached broker preparation. Existing copies keep their workflow. Hosted builds and deployment remain unverified.",
+  "publicReleaseNotes": "A sponsored agent can prepare an unsent reply on the original Help Scout conversation and check the saved draft by thread ID. Edit in Help Scout, then confirm the exact new text through Penny. The agent cannot publish or send. Uncertain creations stay held for reconciliation. Verification used synthetic transport only. The deployment preview now builds Penny’s local plan without Cloudflare credentials.",
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0118_helpscout_drafts.sql",
+      "buyerSteps": "Back up D1, original files and the latest erasure journal. Apply 0118_helpscout_drafts.sql once after 0117 before serving the new Worker. This links current Help Scout captures to cases and adds draft receipts. To enable drafts, preserve Resource-ID at the enforcing transport and explicitly grant drafts:write, evidence:read and workspace:read to an agent sponsored by the connection owner."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "No migration, new grant or setup change is required. To undo, pause writes, retain a private backup of the database and files with the latest erasure journal, and serve v0.2.21 on the same stores. Preserve native credentials, the migration ledger, case and billing history, tombstones, audit, approvals and replay records. Reconcile held work without replaying migrations, writes or effects. The earlier caller cannot prepare a new Managed build on the current controller."
+  "agentUpdateInstructions": "Back up D1, original files and the latest erasure journal. Apply 0118_helpscout_drafts.sql once after 0117 before serving the new Worker. This links current Help Scout captures to cases and adds draft receipts. To enable drafts, preserve Resource-ID at the enforcing transport and explicitly grant drafts:write, evidence:read and workspace:read to an agent sponsored by the connection owner. To roll back, pause writes, agents and the connector. Retain a fresh private backup and serve v0.2.22 for compatible reads on the same stores. Keep 0118, the ledger, case links, receipts, holds, audit history, approvals, erasure and replay records. Use upgraded code for archives and erasure. Reconcile remote drafts before resuming. Never replay migrations, decisions or uncertain writes."
 }

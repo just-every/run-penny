@@ -8,9 +8,9 @@ The README's fresh-clone owner path uses npx setup and dev, with no implicit
 install before setup. `tests/installer/readme.test.mjs` exercises that path and
 first-run admission at 1440; its runtime helper first refuses an external local
 data path without creating settings, then continues with the normal checkout.
-`tests/installer/deploy-dry-run.test.mjs` refuses missing Cloudflare inputs
-before building or making provider requests, then retains the real artifact
-and read-only provider-edge journey. `tests/browser/requester-blocking.mjs`
+`tests/installer/deploy-dry-run.test.mjs` builds the real artifact and checks
+the local plan and domain-mail restrictions without Cloudflare credentials or
+provider requests. A real deployment still requires account credentials. `tests/browser/requester-blocking.mjs`
 extends the existing access journey with a blocked customer's mounted action
 and an operator session that ends after confirmation opens. Both refusals name
 the next step instead of showing an API code. These are bounded improvements;
