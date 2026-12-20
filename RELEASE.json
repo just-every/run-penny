@@ -1,11 +1,11 @@
 {
-  "version": "0.2.21",
-  "previousVersion": "0.2.20",
+  "version": "0.2.22",
+  "previousVersion": "0.2.21",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Agents with both evidence:read and workspace:read can call penny.cases.list with reportedCharges set to true to find open cases with directly linked charge reports. The ordinary queue still needs only evidence:read. Use queueTotals for exact minor units by currency across all matching cases and pages. Each shared charge counts once. Current refund corrections apply, and fully refunded cases remain visible at zero net. Trace the reports with penny.evidence.by_case. These caller reports establish no payment, revenue, obligation or permission to contact anyone.",
+  "publicReleaseNotes": "New generic Managed copies of Penny use a delivery workflow that the current controller accepts. A local import with simulated network services reached broker preparation. Existing copies keep their workflow. Hosted builds and deployment remain unverified.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Upgrading from v0.2.20 requires no migration, configuration change or new grant. To undo, pause writes, keep a current private export, original files and the latest erasure journal, then run v0.2.20 on the same stores. Omit reportedCharges. Preserve migrations 0115 through 0117, the ledger, case and billing history, tombstones, audit, approvals and replay records. Return on the same stores without replaying migrations, writes, decisions or effects."
+  "agentUpdateInstructions": "No migration, new grant or setup change is required. To undo, pause writes, retain a private backup of the database and files with the latest erasure journal, and serve v0.2.21 on the same stores. Preserve native credentials, the migration ledger, case and billing history, tombstones, audit, approvals and replay records. Reconcile held work without replaying migrations, writes or effects. The earlier caller cannot prepare a new Managed build on the current controller."
 }

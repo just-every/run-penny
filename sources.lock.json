@@ -626,7 +626,7 @@
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
-      "sha256": "dbcecaa1659c72af5af839663188d8a691ce8c42d0cd658933454a0376215ecc",
+      "sha256": "363cf8d574c8dc627f9199eea50de62f74857db5dd297684d18e127943028568",
       "executable": false
     },
     ".github/workflows/run-demo.yml": {
@@ -3466,7 +3466,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6c01d64657513717a6768234c8f5dd683f450e9fca3b4da9bb567b6bdc2f52d7",
+      "sha256": "b7221f372820d06e22ed25541db03475d48436272a73b416ac77a9f5609d7f33",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4250,11 +4250,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "81f8cf970bfa45e4e5d70900ef01519f5439161a902d855336bb99284e3dec24",
+      "sha256": "641703b346cab557f14f7bc779645239bc937f8be8e87d35799eeb8d9bd0c476",
       "executable": false
     },
     "packaging.json": {
-      "sha256": "346b52850aa317ba29b4212ad37a060b0efa76fd9bd856eeb8c69f6c3291822c",
+      "sha256": "36037e1241141c52ca16f350b44a8b9c54d786501f88b507d1725ac85e38302f",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4338,11 +4338,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8ce06ab9a200adc9d11783cf5444e5c8d3dd63bcb86b5dacb571f0dfd235e6d3",
+      "sha256": "d479de1dafa76a5bd60429e39a6f4cf3b593b658ca4f828d96725e176170d937",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "2a14391d51695d25e3bdc603350ffcee566683b6250e87f662b88bdb2c481c8a",
+      "sha256": "c474de60210f79ea020c20f90d96009373d7c9e80f9637333cf9ce586428082b",
       "executable": false
     },
     "rer-project.json": {
@@ -4846,7 +4846,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c55dbe1086bcae7d5b64ab5eb46ebf0270a5e5e2d3ce2efc47bbe6d55f937dd",
+      "sha256": "67e4dc02c8709b21b91a9f186eed5a2b61fd1bbdde2c4874b3801883cf4df81a",
       "executable": false
     },
     "src/base-mail.ts": {

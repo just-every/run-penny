@@ -155,6 +155,12 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.22 — 2026-12-20
+
+New generic Managed copies of Penny use a delivery workflow that the current controller accepts. A local import with simulated network services reached broker preparation. Existing copies keep their workflow. Hosted builds and deployment remain unverified.
+
+No migration, new grant or setup change is required. To undo, pause writes, retain a private backup of the database and files with the latest erasure journal, and serve v0.2.21 on the same stores. Preserve native credentials, the migration ledger, case and billing history, tombstones, audit, approvals and replay records. Reconcile held work without replaying migrations, writes or effects. The earlier caller cannot prepare a new Managed build on the current controller.
+
 ## 0.2.21 — 2026-12-20
 
 Agents with both evidence:read and workspace:read can call penny.cases.list with reportedCharges set to true to find open cases with directly linked charge reports. The ordinary queue still needs only evidence:read.
