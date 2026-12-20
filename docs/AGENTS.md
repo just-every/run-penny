@@ -32,6 +32,14 @@ Call `penny.evidence.by_case` with `{"source":"desk-east","caseRef":"Case/0042"}
 
 Use `penny.evidence.get` with the evidence ID for wording and versions. Read a request by slug with `penny.requests.get`. For a reported adjustment use the **charge row’s** billing source, accountRef and chargeRef with `penny.billing.get`. Case membership never identifies a payer. Check account attribution independently for each item. All references and amounts are caller-supplied. No payment verification, refund, contact or other action follows from a lookup.
 
+## Prioritize open cases with reported charges
+
+Call `penny.cases.list` with `{"reportedCharges":true,"limit":25}`. This option requires both `evidence:read` and `workspace:read`. No account lookup is needed. It selects open cases with a direct link from an excerpt to a reported charge, including cases reporting full refunds. You can narrow by support `source` or `assignment` (`mine` or `unassigned`). A closed status conflicts with this option. Omit the option for the ordinary case list.
+
+- Compare each case’s `totals` within a currency. Gross, cumulative refund and net (gross less refund) are exact decimal strings in minor units. A full refund leaves zero net and the case can still need work. These are caller reports. They establish no payment, revenue, debt, refund obligation or permission to contact anyone. Choose priorities yourself.
+- Use `caseCount` and `queueTotals` for the entire filtered queue. Each charge counts once per linked case and once overall. Never add case totals or page totals. Pass `next` as `after` with the same filters until null. Each call reads current data, so start again after changes. Closing a case removes its links from the open queue. A shared charge remains while any matching case is open. Reopening restores the case with current corrections.
+- Read a case total’s `sampleEvidenceId` with `penny.evidence.get`. For every link, pass the case’s exact `source` and `caseRef` to `penny.evidence.by_case` and follow all pages. Match `evidenceId` and deduplicate by charge ID across excerpts, cases and pages. Use the charge’s own billing namespace and references for `penny.billing.get`.
+
 ## Resolve an assigned private case
 
 1. Use `penny.operators.list` (`workspace:read`) for active operator IDs and your sponsor’s `currentOperatorId`. Follow `nextPage` as `page`. Use this ID for internal account ownership or assignment. For assigned requests, comments and excerpts use `penny.triage.queue` with the same scope. Advance page until all three totals are covered. Read an excerpt’s `supportCase` with `penny.evidence.get`.
@@ -88,7 +96,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.billing.get` | `workspace:read` | Read | standard | EVID-005, EVID-006 |
 | `penny.billing.record` | `accounts:write` | Write | standard | EVID-005, EVID-006 |
 | `penny.boards.create` | `boards:write` | Write | standard, live | REQ-019, SURFACE-005 |
-| `penny.cases.list` | `evidence:read` | Read | standard | EVID-002, TRIAGE-001 |
+| `penny.cases.list` | `evidence:read` plus `workspace:read` for `reportedCharges=true` | Read | standard | EVID-002, EVID-005, EVID-006, TRIAGE-001 |
 | `penny.cases.update` | `cases:write` | Write | standard | EVID-002, TRIAGE-001 |
 | `penny.decisions.commit` | `decisions:write` | Write | standard | DEC-004, DEC-005, DEC-006, DEC-007, LEARN-003 |
 | `penny.decisions.create` | `decisions:write` | Write | standard | DEC-001, DEC-002, AGENT-001 |

@@ -94,6 +94,8 @@
       ],
       "clauses": [
         "EVID-002",
+        "EVID-005",
+        "EVID-006",
         "TRIAGE-001"
       ]
     },

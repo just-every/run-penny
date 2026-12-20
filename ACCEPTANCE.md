@@ -223,6 +223,7 @@ Core · published · **done**
 2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
 3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
 4. An agent with both evidence and workspace read grants can trace a support case to current request and reported charge links. Each result identifies the supporting evidence. Sharing an account, request or case grants no additional charge association or authority to act.
+5. With both read grants an agent can list open cases with directly reported charges without account references. Each case and the entire filtered queue count each distinct charge once per currency at its current revision, including zero net. The queue totals span all pages. A closed case drops out until reopened. Each case total leads back to its evidence.
 
 **Evidence.** `tests/base/penny-evidence.test.ts` and `tests/agent-door/billing.mjs` — exact support cases, same-name accounts, duplicate evidence, exact receipts, partial and full refund corrections and native triage
 **Gap.** None.

@@ -360,6 +360,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 2. Private receipt evidence binds an explicit native account to a stable external account reference within a source. A charge belongs to one such account. A second complaint about the charge adds evidence without duplicating the receipt.
 3. Scoped triage can correct a supplied cumulative refund at the current revision and find the requests linked to that charge even at zero net. Gross, refunded and net amounts stay separate by currency and independent of ARR, consent and priority. Penny marks these amounts as supplied and never verifies or moves money.
 4. An agent with both evidence and workspace read grants can trace a support case to current request and reported charge links. Each result identifies the supporting evidence. Sharing an account, request or case grants no additional charge association or authority to act.
+5. With both read grants an agent can list open cases with directly reported charges without account references. Each case and the entire filtered queue count each distinct charge once per currency at its current revision, including zero net. The queue totals span all pages. A closed case drops out until reopened. Each case total leads back to its evidence.
 
 #### EVID-006 — Private commercial data
 
@@ -2938,7 +2939,7 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.duplicates.suggest` | Lexical and semantic duplicate suggestions for a title or an inbox item | EVID-007, AI-001 | standard | browser only |
 | `penny.operators.list` | Find active native operator IDs and the sponsor's own ID for assignment | TRIAGE-001 | standard | MCP `workspace:read` |
 | `penny.triage.queue` | Page through the sponsor's own pending requests, evidence and comments | TRIAGE-001 | standard | MCP `workspace:read` |
-| `penny.cases.list` | Find private support cases by assignment, source and state | EVID-002, TRIAGE-001 | standard | MCP `evidence:read` |
+| `penny.cases.list` | Find private support cases by assignment, source and state, optionally with open case and queue receipt totals | EVID-002, EVID-005, EVID-006, TRIAGE-001 | standard | MCP `evidence:read` plus `workspace:read` for reported charges |
 | `penny.evidence.by_case` | Read exact case history, excerpts, linked requests and reported charges | EVID-002, EVID-004, EVID-005, EVID-006 | standard | MCP `evidence:read` and `workspace:read` |
 | `penny.cases.update` | Assign, record a private response, close or reopen a case | EVID-002, TRIAGE-001 | standard | MCP `cases:write` |
 | `penny.billing.record` | Record a supplied charge against attributed evidence or correct its cumulative refund | EVID-005, EVID-006 | standard | MCP `accounts:write` |

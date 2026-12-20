@@ -27,19 +27,28 @@ const stateColumns = `sc.source, sc.case_ref AS caseRef, COALESCE(ev.status,'ope
 const currentEvent = `LEFT JOIN penny_case_events ev ON ev.id=(
   SELECT id FROM penny_case_events WHERE source=sc.source AND case_ref=sc.case_ref
   ORDER BY revision DESC LIMIT 1)`
-type State = SupportCase & { status: 'open' | 'closed'; ownerOperatorId: string | null; revision: number }
+export type CaseState = SupportCase & { status: 'open' | 'closed'; ownerOperatorId: string | null; revision: number }
 
-export async function listCases(db: D1Database, actor: string, query: z.infer<typeof caseList>) {
-  const { status, assignment, source, after, limit } = query
-  const rows = (await db.prepare(`SELECT ${stateColumns} FROM (
+export function caseSelection(actor: string, { status, assignment, source, after }: z.infer<typeof caseList>) {
+  const sql = `SELECT ${stateColumns} FROM (
       SELECT DISTINCT source,case_ref FROM penny_support_cases
       WHERE (source,case_ref)>(?,?) AND (? IS NULL OR source=?)
     ) sc ${currentEvent}
     WHERE (? IS NULL OR COALESCE(ev.status,'open')=?)
-      AND (? IS NULL OR ev.owner_id IS ?)
-    ORDER BY sc.source,sc.case_ref LIMIT ?`)
-    .bind(after?.source ?? '', after?.caseRef ?? '', source ?? null, source ?? null, status ?? null,
-      status ?? null, assignment ?? null, assignment === 'mine' ? actor : null, limit + 1).all<State>()).results
+      AND (? IS NULL OR ev.owner_id IS ?)`
+  const params = [after?.source ?? '', after?.caseRef ?? '', source ?? null, source ?? null, status ?? null,
+    status ?? null, assignment ?? null, assignment === 'mine' ? actor : null]
+  return { sql, params }
+}
+
+export async function listCases(db: D1Database, actor: string, query: z.infer<typeof caseList>) {
+  const { sql, params } = caseSelection(actor, query)
+  const rows = (await db.prepare(`${sql} ORDER BY sc.source,sc.case_ref LIMIT ?`)
+    .bind(...params, query.limit + 1).all<CaseState>()).results
+  return casePage(rows, query.limit)
+}
+
+export function casePage<T extends SupportCase>(rows: T[], limit: number) {
   const items = rows.slice(0, limit)
   const last = items.at(-1)
   return { items, next: rows.length > limit && last ? { source: last.source, caseRef: last.caseRef } : null }
@@ -55,7 +64,7 @@ export async function changeCase(db: D1Database, input: z.infer<typeof caseChang
   if ((operation === 'assign') !== (ownerOperatorId !== undefined) || (operation === 'respond') !== (body !== undefined)) {
     throw new MutationError(422, 'Assign requires an owner or null. Only respond takes a body.')
   }
-  const previous = await currentCase(db, input).first<State>()
+  const previous = await currentCase(db, input).first<CaseState>()
   if (!previous) throw new MutationError(404, 'Support case unavailable.')
   const conflict = () => new MutationError(409, 'Refresh the support case and check the operation and owner.')
   const status = nextCaseStatus(previous.status, operation)

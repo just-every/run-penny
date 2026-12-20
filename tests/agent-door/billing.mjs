@@ -10,6 +10,11 @@ import owner from './owner.mjs'
 import fixtures from './fixtures.mjs'
 
 // EVID-002/004/005/006. Use the emitted Worker and the same signed protocol as conformance.
+const reported = { reportedCharges: true }
+const supplied = { sourceKind: 'caller_supplied', paymentVerified: false }
+const usd = (chargeCount, grossMinor, refundedMinor, netMinor) => ({
+  ...supplied, currency: 'USD', chargeCount, grossMinor, refundedMinor, netMinor,
+})
 const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
 async function ownerCookie(origin, setup) {
   const boot = await owner({ request: fetch, origin, claim: { path: '/auth/bootstrap', token: setup }, displayName: 'Synthetic owner', returnTo: '/app' })
@@ -40,7 +45,7 @@ async function authorize(runtime, cookie) {
 
 // Recover into a pristine installation before authorizing a new agent.
 // Agent authority and replay records must stay on the original installation.
-async function recoverCase(backup, supportCase, expected) {
+async function recoverCase(backup, supportCase, expected, eraseId, remaining) {
   const setup = randomUUID()
   const target = await startBrowserRuntime({ bindings: { SETUP_TOKEN: setup } })
   try {
@@ -51,7 +56,26 @@ async function recoverCase(backup, supportCase, expected) {
       body: JSON.stringify(backup),
     })
     assert.equal(restored.status, 200, (await restored.json()).error)
+    // Erase the only charged excerpt in a second case before admitting an agent.
+    // Its shared receipt and the closed case's independent evidence must survive.
+    const erase = async (path, args) => {
+      const response = await fetch(origin + '/api/operator/data/erasure' + path, {
+        method: 'POST', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(args),
+      })
+      const result = await response.json()
+      assert.equal(response.status, 200, result.error)
+      return result
+    }
+    const root = { table: 'evidence_items', id: eraseId }
+    const plan = await erase('/preview', root)
+    assert.equal(plan.counts.penny_billing_evidence, 1)
+    await erase('', { ...root, planHash: plan.planHash })
     const reader = await authorize(target, cookie)
+    const queue = await reader.tool('penny.cases.list', reported)
+    assert.equal(errorCode(queue), null)
+    assert.deepEqual(queue.result.structuredContent, remaining)
+    assert.equal(errorCode(await reader.tool('penny.evidence.get', { id: eraseId })), 'resource_unavailable')
     const result = await reader.tool('penny.evidence.by_case', supportCase)
     assert.equal(errorCode(result), null)
     assert.deepEqual(result.result.structuredContent, expected)
@@ -177,6 +201,7 @@ try {
   await refuseWrite({ ...partial, refundedMinor: 2347 }, 'idempotency_conflict')
   await refuseWrite({ expectedRevision: 1, refundedMinor: 2399 })
   const both = { token: await accessToken(c, { scope: 'workspace:read evidence:read' }) }
+  const charges = (filters = {}) => call('cases.list', { ...reported, ...filters }, both)
   const report = await trace(east, both)
   assert.equal(report.paymentVerified, false)
   assert.equal(report.sourceKind, 'caller_supplied')
@@ -200,7 +225,39 @@ try {
   await link(nearby.id)
   assert.deepEqual((await trace(separate)).charges, [])
   assert.deepEqual(await trace(), report)
+  // Account and request coincidences do not bring a case into the queue.
+  const initial = await charges()
+  assert.equal(initial.caseCount, 2)
+  assert.deepEqual(initial.items.map(({ source, caseRef }) => ({ source, caseRef })), [east, west])
+  assert.deepEqual(initial.queueTotals, [usd(2, '24690', '2346', '22344')])
   await link(nearby.id, 'unlink')
+  const shared = await write('evidence.capture', {
+    sourceType: 'support_conversation', sourceLabel: 'Separate renewal report', supportCase: separate, accountId: a.id,
+    wording: 'Second report of this renewal.', observedAt: complaint.observedAt,
+  })
+  await save({ evidenceId: shared.id, expectedRevision: 2, refundedMinor: 2346 })
+  const pageOne = await charges({ limit: 1 })
+  assert.deepEqual(pageOne.next, east)
+  assert.equal(pageOne.caseCount, 3)
+  assert.equal(pageOne.sourceKind, 'caller_supplied')
+  assert.equal(pageOne.paymentVerified, false)
+  assert.deepEqual(pageOne.queueTotals, initial.queueTotals)
+  assert.deepEqual(pageOne.items[0].totals, [{
+    ...usd(1, '12345', '2346', '9999'), sampleEvidenceId: [first.id, updated.id].sort()[0],
+  }])
+  const pageTwo = await charges({ limit: 1, after: pageOne.next })
+  assert.deepEqual(pageTwo.queueTotals, pageOne.queueTotals)
+  assert.deepEqual(pageTwo.next, separate)
+  assert.deepEqual(pageTwo.items[0].totals, [{ ...pageOne.items[0].totals[0], sampleEvidenceId: shared.id }])
+  const fromQueue = await trace(pageTwo.next, both)
+  assert.deepEqual(fromQueue.charges.map(row => [row.id, row.evidenceId]), [[one.id, shared.id]])
+  assert.equal((await call('evidence.get', { id: pageTwo.items[0].totals[0].sampleEvidenceId }, both)).wording, 'Second report of this renewal.')
+  const lastPage = await charges({ limit: 1, after: pageTwo.next })
+  assert.deepEqual(lastPage, { ...pageOne, items: [initial.items[1]], next: null })
+  assert.deepEqual(await charges({ after: west }), { ...pageOne, items: [], next: null })
+  assert.deepEqual((await charges({ source: east.source })).queueTotals, [usd(1, '12345', '2346', '9999')])
+  await denied('cases.list', { ...reported, status: 'closed' }, 'invalid_arguments')
+  await denied('cases.list', { reportedCharges: 'true' }, 'invalid_arguments')
   const result = await read()
   assert.equal(result.charge.revision, 2)
   assert.equal(result.charge.refundState, 'partial')
@@ -253,6 +310,16 @@ try {
   const mine = () => call('cases.list', { assignment: 'mine', status: 'open' })
   const assigned = (await mine()).items
   assert.deepEqual(assigned, [{ ...east, status: 'open', ownerOperatorId: currentOperatorId, revision: 1 }])
+  const myCharges = await charges({ status: 'open', assignment: 'mine' })
+  assert.equal(myCharges.caseCount, 1)
+  assert.deepEqual(myCharges.queueTotals, accountReport.totals)
+  assert.deepEqual(myCharges.items, [{ ...assigned[0], totals: [
+    { ...accountReport.totals[0], sampleEvidenceId: first.id },
+    { ...full.totals[0], sampleEvidenceId: [first.id, updated.id].sort()[0] },
+  ] }])
+  const unowned = await charges({ assignment: 'unassigned' })
+  assert.deepEqual(unowned.queueTotals, [usd(2, '24690', '12345', '12345')])
+  assert.deepEqual(unowned.items[0].totals, [{ ...full.totals[0], sampleEvidenceId: shared.id }])
   const assignedReport = await trace({ source: assigned[0].source, caseRef: assigned[0].caseRef }, both)
   assert.deepEqual(assignedReport.charges, latest.charges)
   const body = 'Private response about the reported renewal. No payment verification.'
@@ -268,6 +335,8 @@ try {
   const closed = competing.find(answer => !errorCode(answer)).result.structuredContent
   assert.equal(closed.status, 'closed')
   assert.deepEqual((await mine()).items, [])
+  assert.deepEqual(await charges(), unowned)
+  assert.deepEqual(await charges({ assignment: 'mine' }), { ...supplied, caseCount: 0, items: [], queueTotals: [], next: null })
   assert.deepEqual((await call('cases.list', { status: 'open', after: page.next })).items.map(row => row.caseRef),
     [separate.caseRef, west.caseRef])
   await denied('cases.update', change('respond', closed.revision, { body }), 'revision_conflict')
@@ -275,6 +344,9 @@ try {
   const reopened = await c.tool('penny.cases.update', change('reopen', closed.revision))
   assert.equal(reopened.decision.disposition, 'review')
   assert.equal(reopened.result.structuredContent.status, 'open')
+  const reopenedQueue = await charges()
+  assert.deepEqual(reopenedQueue.queueTotals, [accountReport.totals[0], ...unowned.queueTotals])
+  assert.equal(reopenedQueue.items[0].revision, reopened.result.structuredContent.revision)
   assert.ok((await c.personJson('/agents/api/reviews')).reviews.some(row => row.decision_id === reopened.decision.id && row.state === 'open'))
   await c.adopt(autonomousPolicy())
   const resolved = await write('cases.update', change('close', (await mine()).items[0].revision))
@@ -294,7 +366,7 @@ try {
   const publicOnly = text => {
     assert.ok(text.includes('Customer feedback fixture'))
     for (const value of [body, east.source, east.caseRef, first.id, updated.id, a.id, 'Twin Works', 'Private refund', 'Private complaint', refs.accountRef, refs.chargeRef,
-      'grossMinor', 'refundedMinor', 'paymentVerified', '9007199254741336']) assert.ok(!text.includes(value), value)
+      shared.id, 'queueTotals', 'grossMinor', 'refundedMinor', 'paymentVerified', '9007199254741336']) assert.ok(!text.includes(value), value)
   }
   const publicScope = { token: await accessToken(c, { scope: 'requests:read' }) }
   publicOnly(JSON.stringify(await call('portal.requests.get', { slug }, publicScope)))
@@ -308,6 +380,23 @@ try {
   await denied('billing.get', refs, 'insufficient_scope', publicScope)
   await denied('evidence.by_case', east, 'insufficient_scope', publicScope)
   await denied('evidence.by_case', east, 'insufficient_scope', { token: await accessToken(c, { scope: 'workspace:read' }) })
+  // A different Business is rejected by the transport before any tool decision.
+  const foreign = await c.tool('penny.cases.list', reported, { token: await accessToken(c, { business: randomUUID() }) })
+  assert.equal(foreign.status, 401)
+  assert.equal(errorCode(foreign), -32001)
+  assert.equal(foreign.result, undefined)
+  assert.equal(foreign.headers.get('www-authenticate'), `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`)
+  await denied('cases.list', reported, 'insufficient_scope', publicScope)
+  await denied('cases.list', reported, 'insufficient_scope', { client: 'local' })
+  await denied('cases.list', reported, 'insufficient_scope', { token: await accessToken(c, { scope: 'workspace:read' }) })
+  assert.deepEqual(await call('cases.list', { status: 'open' }, evidenceOnly), {
+    items: [separate, west].map(pair => ({ ...pair, status: 'open', ownerOperatorId: null, revision: 0 })), next: null,
+  })
+  for (const args of [reported, { ...reported, source: 'missing' }, { ...reported, after: east }]) {
+    const answer = await c.tool('penny.cases.list', args, evidenceOnly)
+    assert.equal(errorCode(answer), 'insufficient_scope')
+    assert.equal(answer.result?.structuredContent, undefined)
+  }
   // The door challenges the primary scope over HTTP. The tool refuses the second inside MCP.
   for (const args of [east, { ...east, caseRef: 'absent' }]) {
     const answer = await c.tool('penny.evidence.by_case', args, evidenceOnly)
@@ -363,35 +452,81 @@ try {
   assert.deepEqual(concurrent.map(errorCode).sort(), [null, 'revision_conflict'])
   const winner = concurrent.findIndex(answer => answer.result?.structuredContent?.revision === 2)
   assert.ok(winner >= 0)
-  assert.equal((await read({ accountRef: 'acct_B', chargeRef: 'ch_other' })).charge.refundedMinor, 501 + winner)
+  const currentRefund = 501 + winner
+  assert.equal((await read({ accountRef: 'acct_B', chargeRef: 'ch_other' })).charge.refundedMinor, currentRefund)
   // The same opaque references in an independent namespace describe another payer.
-  await save({ ...twin, source: 'second-ledger' })
-  assert.equal((await read({ source: 'second-ledger' })).accountId, b.id)
+  const independent = { ...twin, source: 'second-ledger' }
+  await save({ ...independent, refundedMinor: receipt.grossMinor })
+  assert.equal((await read({ source: independent.source })).accountId, b.id)
+  assert.deepEqual((await charges()).queueTotals,
+    [usd(3, '37035', String(24690 + currentRefund), String(12345 - currentRefund))])
+  // A correction can reduce the cumulative refund. The other ledger stays fully refunded.
+  const correction = await save({ ...independent, expectedRevision: 1, refundedMinor: 0 })
+  const remaining = await charges({ source: west.source })
+  assert.deepEqual(remaining.queueTotals, [usd(2, '24690', String(currentRefund), String(24690 - currentRefund))])
+  const correctedQueue = await charges()
+  assert.deepEqual(correctedQueue.queueTotals,
+    [usd(3, '37035', String(12345 + currentRefund), String(24690 - currentRefund))])
+  assert.deepEqual(correctedQueue.items[0].totals, unowned.items[0].totals)
+  const blocked = await c.personRequest('/api/operator/data/erasure/preview', {
+    method: 'POST', body: JSON.stringify({ table: 'evidence_items', id: shared.id }),
+  })
+  assert.equal(blocked.status, 409)
+  assert.equal((await blocked.json()).error, 'agent_retained_evidence_requires_review')
   const backup = await c.personJson('/api/operator/data/export')
   const { archive } = backup
   assert.deepEqual(archive.tables.penny_support_cases.filter(row => row.source === east.source && row.case_ref === east.caseRef)
     .map(row => row.evidence_id).sort(), [first.id, updated.id].sort())
   assert.equal(archive.tables.penny_billing_accounts.length, 3)
   assert.equal(archive.tables.penny_billing_charges.length, 5)
-  assert.equal(archive.tables.penny_billing_evidence.filter(row => row.charge_id === one.id).length, 2)
+  assert.deepEqual(archive.tables.penny_billing_evidence.filter(row => row.charge_id === one.id)
+    .map(row => row.evidence_id).sort(), [first.id, updated.id, shared.id].sort())
   assert.equal(archive.tables.penny_billing_charges.find(row => row.id === one.id).refunded_minor, receipt.grossMinor)
+  await save({ evidenceId: legacy.id, chargeRef: 'no-case', currency: 'EUR' })
+  assert.deepEqual(await charges(), correctedQueue)
+  // A second link to the same charge lands on the next page of the trace.
+  for (let i = 0; i < 48; i++) {
+    await save({ ...twin, accountRef: 'acct_B', chargeRef: 'large_' + i, currency: 'JPY',
+      grossMinor: Number.MAX_SAFE_INTEGER, refundedMinor: Number.MAX_SAFE_INTEGER - 1 })
+  }
+  const repeated = await capture(b.id, west)
+  await save({ ...independent, evidenceId: repeated.id, expectedRevision: correction.revision })
+  const beforeRestart = await charges()
+  assert.deepEqual(beforeRestart.queueTotals[0], {
+    ...supplied, currency: 'JPY', chargeCount: 48, grossMinor: String(48n * 9007199254740991n),
+    refundedMinor: String(48n * 9007199254740990n), netMinor: '48',
+  })
+  assert.deepEqual(beforeRestart.queueTotals.slice(1), correctedQueue.queueTotals)
+  assert.deepEqual(beforeRestart.items[1].totals, [
+    { ...beforeRestart.queueTotals[0], sampleEvidenceId: other.id }, ...remaining.items[0].totals,
+  ])
   const beforeStop = await read()
   const reopen = change('reopen', unlinked.revision)
   await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'all', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }] })
   const pending = await c.tool('penny.cases.update', reopen)
   assert.equal(pending.result.resultType, 'input_required')
+  await runtime.restart()
   await c.adopt(autonomousPolicy())
   const stillPending = await c.tool('penny.cases.update', reopen)
   assert.equal(stillPending.result.resultType, 'input_required')
   assert.equal(stillPending.result.requestState, pending.result.requestState)
   assert.deepEqual(await c.personJson(casePath), unlinked)
+  assert.deepEqual(await charges(), beforeRestart)
+  const westFirst = await trace(west)
+  assert.equal(westFirst.nextPage, 2)
+  const westLast = await trace({ ...west, page: westFirst.nextPage })
+  assert.equal(westLast.nextPage, null)
+  assert.deepEqual(westLast.charges.map(row => row.evidenceId), [repeated.id])
+  assert.ok(westFirst.charges.some(row => row.id === westLast.charges[0].id && row.evidenceId === other.id))
   await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'all', class: '*', do: 'blocked' }] })
   await denied('cases.update', change('reopen', unlinked.revision), 'policy_blocked')
   await denied('evidence.by_case', east, 'policy_blocked')
+  await denied('cases.list', reported, 'policy_blocked', both)
   await denied('evidence.capture', original, 'policy_blocked')
   await c.adopt(autonomousPolicy(), { paused: true })
   await denied('cases.update', reopen, 'agents_paused')
   await denied('evidence.by_case', east, 'agents_paused')
+  await denied('cases.list', reported, 'agents_paused', both)
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'agents_paused')
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } })
   // Revocation at admission is the shared door's HTTP 401 challenge.
@@ -399,6 +534,7 @@ try {
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'unauthenticated')
   await denied('billing.get', refs, 'unauthenticated')
   await denied('evidence.by_case', east, 'unauthenticated', both)
+  await denied('cases.list', reported, 'unauthenticated', both)
   await c.adopt(autonomousPolicy())
   await denied('cases.update', reopen, 'approval_expired')
   assert.deepEqual(await read(), beforeStop)
@@ -410,11 +546,12 @@ try {
   await refuseWrite({ refundedMinor: 0, expectedRevision: 3 }, 'unauthenticated')
   await denied('billing.get', refs, 'unauthenticated')
   await denied('evidence.by_case', east, 'unauthenticated', both)
+  await denied('cases.list', reported, 'unauthenticated', both)
   assert.deepEqual((await c.personJson('/api/operator/requests/' + second.slug + '/context')).receipts, full.totals)
   assert.equal(runtime.outbox.length, 0)
   assert.ok(c.points.every(point => point.ok))
   assert.deepEqual(await c.personJson(casePath), unlinked)
-  await recoverCase(backup, east, unlinked)
+  await recoverCase(backup, east, unlinked, shared.id, remaining)
   console.log('EVID-002/004/005/006 and TRIAGE-001 passed on the built Worker through MCP, operator and public routes.')
 } finally {
   await runtime.close()

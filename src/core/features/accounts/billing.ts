@@ -29,7 +29,7 @@ export const receiptQuery = z.strictObject({
 })
 
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
-const provenance = { sourceKind: 'caller_supplied', paymentVerified: false } as const
+export const provenance = { sourceKind: 'caller_supplied', paymentVerified: false } as const
 const conflict = () => new MutationError(409, 'Check the account, charge and current receipt revision.')
 type Amounts = { currency: string; grossMinor: number; refundedMinor: number }
 type Charge = Amounts & { id: string; revision: number; accountId: string }
@@ -95,9 +95,13 @@ export function receiptTotals(rows: Amounts[]) {
   }
   return [...groups.keys()].sort().map(currency => {
     const { count, gross, refunded } = groups.get(currency)!
-    return { currency, chargeCount: count, grossMinor: String(gross), refundedMinor: String(refunded),
-      netMinor: String(gross - refunded), ...provenance }
+    return receiptTotal(currency, count, gross, refunded)
   })
+}
+
+export function receiptTotal(currency: string, chargeCount: number, gross: bigint, refunded: bigint) {
+  return { currency, chargeCount, grossMinor: String(gross), refundedMinor: String(refunded),
+    netMinor: String(gross - refunded), ...provenance }
 }
 
 function refundState({ grossMinor, refundedMinor }: Amounts) {

@@ -1,8 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 const surface = JSON.parse(await readFile(new URL('../agent-surface.json', import.meta.url), 'utf8'));
 const path = new URL('../docs/AGENTS.md', import.meta.url);
-const toolScopes = tool => tool.name === 'penny.evidence.by_case' ? [tool.scope, 'workspace:read'] : [tool.scope]
-const tools = surface.tools.map(tool => `| \`${tool.name}\` | \`${toolScopes(tool).join('` and `')}\` | ${tool.readOnly ? 'Read' : 'Write'} | ${tool.classes.join(', ')} | ${tool.clauses.join(', ')} |`).join('\n');
+function scopeLabel(tool) {
+  const scope = '`' + tool.scope + '`'
+  if (tool.name === 'penny.evidence.by_case') return scope + ' and `workspace:read`'
+  if (tool.name === 'penny.cases.list') return scope + ' plus `workspace:read` for `reportedCharges=true`'
+  return scope
+}
+const tools = surface.tools.map(tool => `| \`${tool.name}\` | ${scopeLabel(tool)} | ${tool.readOnly ? 'Read' : 'Write'} | ${tool.classes.join(', ')} | ${tool.clauses.join(', ')} |`).join('\n');
 const text = `# Company agents in Penny
 
 Give a company agent this installation's URL and a Business-issued scoped credential. Penny serves one shared MCP door at \`/mcp\`, with discovery, signed policy reception, native person approvals and the audit/Pause controls at \`/agents\`. Both supported protocol eras use the same registry. An agent cannot approve for a person.
@@ -36,6 +41,14 @@ Replay an uncertain capture with the same key and arguments. Only support conver
 Call \`penny.evidence.by_case\` with \`{"source":"desk-east","caseRef":"Case/0042"}\`. This private read requires **both** \`evidence:read\` and \`workspace:read\`. A different inbox can use the same case number. An unknown combination returns \`resource_unavailable\`. Follow \`nextPage\` as \`page\` until null, collecting up to 50 rows per list per page. Match each request and charge to its evidence by \`evidenceId\`. A request or charge can occur once per linked evidence item. Count a charge only once by its native ID. Unlinking a request leaves the evidence and its receipts intact.
 
 Use \`penny.evidence.get\` with the evidence ID for wording and versions. Read a request by slug with \`penny.requests.get\`. For a reported adjustment use the **charge row’s** billing source, accountRef and chargeRef with \`penny.billing.get\`. Case membership never identifies a payer. Check account attribution independently for each item. All references and amounts are caller-supplied. No payment verification, refund, contact or other action follows from a lookup.
+
+## Prioritize open cases with reported charges
+
+Call \`penny.cases.list\` with \`{"reportedCharges":true,"limit":25}\`. This option requires both \`evidence:read\` and \`workspace:read\`. No account lookup is needed. It selects open cases with a direct link from an excerpt to a reported charge, including cases reporting full refunds. You can narrow by support \`source\` or \`assignment\` (\`mine\` or \`unassigned\`). A closed status conflicts with this option. Omit the option for the ordinary case list.
+
+- Compare each case’s \`totals\` within a currency. Gross, cumulative refund and net (gross less refund) are exact decimal strings in minor units. A full refund leaves zero net and the case can still need work. These are caller reports. They establish no payment, revenue, debt, refund obligation or permission to contact anyone. Choose priorities yourself.
+- Use \`caseCount\` and \`queueTotals\` for the entire filtered queue. Each charge counts once per linked case and once overall. Never add case totals or page totals. Pass \`next\` as \`after\` with the same filters until null. Each call reads current data, so start again after changes. Closing a case removes its links from the open queue. A shared charge remains while any matching case is open. Reopening restores the case with current corrections.
+- Read a case total’s \`sampleEvidenceId\` with \`penny.evidence.get\`. For every link, pass the case’s exact \`source\` and \`caseRef\` to \`penny.evidence.by_case\` and follow all pages. Match \`evidenceId\` and deduplicate by charge ID across excerpts, cases and pages. Use the charge’s own billing namespace and references for \`penny.billing.get\`.
 
 ## Resolve an assigned private case
 

@@ -1,6 +1,7 @@
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { affectedRequests, caseQuery, supportCaseReport, receiptAccount, receiptInput, receiptQuery, recordReceipt } from '../accounts/billing'
-import { caseChange, caseList, changeCase, listCases } from '../evidence/case-service'
+import { caseQueue, reportedCases } from '../accounts/reported-cases'
+import { caseChange, changeCase, listCases } from '../evidence/case-service'
 import { nativeTool } from './definition'
 
 const supplied = { sourceKind: { const: 'caller_supplied' }, paymentVerified: { const: false } }
@@ -15,13 +16,16 @@ const chargeFields = {
   grossMinor: integer, refundedMinor: integer, refundState: { enum: ['none', 'partial', 'full'] },
 }
 const nextPage = { anyOf: [integer, { type: 'null' }] }
+const totalFields = { ...supplied, currency: string, chargeCount: integer, grossMinor: string, refundedMinor: string, netMinor: string }
+const totals = { type: 'array', items: { type: 'object', properties: totalFields, required: Object.keys(totalFields) } }
+const caseTotals = { type: 'array', items: { type: 'object', properties: { ...totalFields, sampleEvidenceId: string },
+  required: [...Object.keys(totalFields), 'sampleEvidenceId'] } }
 const reportResult = {
   type: 'object',
   properties: {
     ...supplied, source: string, accountRef: string, accountId: string,
     charge: { type: 'object', properties: chargeFields },
-    totals: { type: 'array', items: { type: 'object', properties: { ...supplied, currency: string,
-      chargeCount: integer, grossMinor: string, refundedMinor: string, netMinor: string } } },
+    totals,
     requests: { type: 'array', items: { type: 'object', properties: { id: string, slug: string, title: string,
       status: string, evidenceCount: integer, sampleEvidenceId: string } } },
     nextPage,
@@ -59,14 +63,19 @@ const caseResult = {
 export const billingTools = [
   nativeTool({
     name: 'penny.cases.list', title: 'List private support cases',
-    description: 'Filter by source, status or assignment (mine means my native sponsor, unassigned means no case owner). Omit filters for all. Pass next as after until null. Use penny.evidence.by_case for history and reported charges.',
-    scope: 'evidence:read', readOnly: true, clauses: ['EVID-002', 'TRIAGE-001'], input: caseList,
+    description: 'Filter by source, status or assignment (mine means my native sponsor, unassigned means no case owner). Pass next as after until null. Set reportedCharges=true with evidence:read and workspace:read for open cases with reported charges, including full refunds. Per-currency minor units are unverified testimony. Use queueTotals across all matches, never add cases or pages. Trace source and caseRef with penny.evidence.by_case.',
+    scope: 'evidence:read', readOnly: true, clauses: ['EVID-002', 'EVID-005', 'EVID-006', 'TRIAGE-001'], input: caseQueue,
     output: { type: 'object', properties: {
-      items: { type: 'array', items: { type: 'object', properties: { ...identity, ...state },
+      ...supplied, caseCount: integer, queueTotals: totals,
+      items: { type: 'array', items: { type: 'object', properties: { ...identity, ...state, totals: caseTotals },
         required: ['source', 'caseRef', 'revision', 'ownerOperatorId', 'status'] } },
       next: { anyOf: [{ type: 'object', properties: identity, required: ['source', 'caseRef'] }, { type: 'null' }] },
     }, required: ['items', 'next'] },
-    run: (query, { db, actor }) => listCases(db, actor, query),
+    run: (query, { db, actor }, ctx) => {
+      if (!query.reportedCharges) return listCases(db, actor, query)
+      if (!ctx.scopes.includes('workspace:read')) throw new ToolRefusal('insufficient_scope')
+      return reportedCases(db, actor, query)
+    },
   }),
   nativeTool({
     name: 'penny.cases.update', title: 'Assign, respond to, close or reopen a private case',
