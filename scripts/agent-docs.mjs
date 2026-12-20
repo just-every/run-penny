@@ -3,7 +3,8 @@ const surface = JSON.parse(await readFile(new URL('../agent-surface.json', impor
 const path = new URL('../docs/AGENTS.md', import.meta.url);
 function scopeLabel(tool) {
   const scope = '`' + tool.scope + '`'
-  if (tool.name === 'penny.evidence.by_case') return scope + ' and `workspace:read`'
+  if (tool.name === 'penny.replies.draft') return scope + ' and `evidence:read` and `workspace:read`'
+  if (tool.name === 'penny.evidence.by_case' || tool.name === 'penny.replies.list') return scope + ' and `workspace:read`'
   if (tool.name === 'penny.cases.list') return scope + ' plus `workspace:read` for `reportedCharges=true`'
   return scope
 }
@@ -22,6 +23,14 @@ The current specialist supports internal feedback triage and decision work: find
 4. Call \`penny.requests.deliveries\` (workspace:read) with slug and updateId, or omit updateId for the latest direct update. Totals cover the full audience. Pass nextPage as page for the next 50 results. Recipient numbers apply only within an update. A submitter marked not_queued had no intent. Each row counts batch attempts, including suppressed attempts that made no network call.
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
+
+## Prepare a Help Scout reply after shipping
+
+1. Use \`penny.replies.list\` with \`{"slug":"REQUEST_SLUG"}\` and both \`workspace:read\` and \`evidence:read\`. Pass \`next\` as \`after\` until null. Each row names one linked excerpt, its case and account, the approved request and status update, the original conversation and the last recorded draft receipt. Verify the link and customer before using \`suggested\`. A case number or reported charge alone gives no identity, consent or destination authority.
+2. Follow any \`handoff\` in the result. A missing connection needs the owner’s [Help Scout setup](HELPSCOUT.md). For a manually recorded case, capture and link the original conversation through the connector. A matching label cannot establish a link. For a missing account or requester, resolve the customer and organization in Help Scout. If the evidence no longer matches, review it with the owner. Never guess a thread or redirect a reply.
+3. With \`drafts:write\` in addition to both reads, sponsored by the native owner of that connection, use \`penny.replies.draft\`. Pass the exact \`slug\`, \`evidenceId\` and \`revision\` for one row, \`operation\` set to \`prepare\` and \`body\` equal to its suggested text. Supply a fresh \`idempotency_key\`. This crosses the connector boundary under external policy for one known conversation. Follow the door’s human approval process when required. No send permission is included.
+4. On \`verified\`, check the destination URL, \`threadId\`, \`body\`, \`draftRevision\` and new \`revision\`. To edit, use the same slug and evidence ID, that thread ID and latest revision, \`operation\` set to \`revise\` and the exact new plain-text body (up to 4,000 characters). To check the remote copy, use \`verify\` with the same identifiers and latest revision and omit body. Use a fresh key each time. An old key returns its original receipt even after a later edit.
+5. A \`handoff\` gives the next human step. On \`revision_conflict\` reread the list and check the source. On \`unknown\` inspect the original conversation and leave the attempt held. A lost response may mean a draft already exists. Never retry under a new key to bypass a hold. Check every ticket separately. A verified draft is unsent. Human delivery, consent and a fresh privacy review remain separate.
 
 ## Return to a support conversation
 
@@ -106,7 +115,7 @@ For older native activity, pass nextPage from penny.audit.list as page until nul
 
 Expected refusals include unauthenticated, insufficient_scope, policy_unset, policy_unavailable, agents_paused, approval_required, consent_revoked, idempotency_conflict, revision_conflict, resource_unavailable and capability_not_declared. Missing and inaccessible record reads share resource_unavailable. Use the refusal metadata and the same-origin human approval handle; retrying cannot grant authority or approve a call.
 
-No provider cost or spend is registered (spend.none). Declared tool executions make no payment, LLM, mail, tracker, connector or webhook call. Decision review dates still feed Penny's existing system reminder workflow; agent attribution and policy/Pause fencing of that later mail family are not declared. Release publication, direct outreach, destructive erasure/redaction, key/operator administration, connector management and embedded learning workflows are not yet exposed through this registry. They remain gaps in CONTRACT.md; the target surface table is broader than this declared subset.
+No provider cost or spend is registered (spend.none). The Help Scout draft tool uses the owner’s existing connector. Declared tools make no payment, LLM, mail, tracker or webhook call. Decision review dates still feed Penny's existing system reminder workflow; agent attribution and policy/Pause fencing of that later mail family are not declared. Release publication, direct outreach, destructive erasure/redaction, key/operator administration, connector management and embedded learning workflows are not yet exposed through this registry. They remain gaps in CONTRACT.md; the target surface table is broader than this declared subset.
 
 Base retains exact outcome, approval and audit evidence. Client-scoped erasure of those stores is not yet supported. Native erasure and archive restore therefore refuse with agent_retained_evidence_requires_review once agent evidence exists, before deleting product data or displacing a bound actor. A pristine installation may restore its archive before any agent is admitted. Do not remove retained evidence or replay receipts manually. Business policy/audit/replay stores and native person bindings are installation data and stay out of portable archives.
 

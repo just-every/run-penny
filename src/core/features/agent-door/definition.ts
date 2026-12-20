@@ -19,13 +19,14 @@ type Native = Awaited<ReturnType<typeof nativeContext>>
 interface Definition<T extends z.ZodObject> {
   name: string; title: string; description: string; scope: string; clauses: string[]; input: T
   classes?: ClassId[]
+  additionalScopes?: string[]
   classify?(input: z.output<T>, native: Native): Promise<ClassAndFacts[]>
   output: ToolDefinition['outputSchema']; readOnly?: boolean
   resources?(input: z.output<T>, result: unknown): Array<{ uri: string; name: string }>
   run(input: z.output<T>, native: Native, ctx: ToolContext): Promise<unknown>
   target?(input: z.output<T>, native: Native): Promise<{ kind: string; id: string } | null>
   revision?(input: z.output<T>, native: Native): Promise<string | number | null>
-  summary?(input: z.output<T>, native: Native): Promise<{ target?: { id?: string; name?: string }; items?: string[] }>
+  summary?(input: z.output<T>, native: Native, ctx: ToolContext): Promise<{ target?: { id?: string; name?: string }; items?: string[] }>
 }
 export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): ToolDefinition {
   const parse = (args: Record<string, unknown>) => {
@@ -44,13 +45,22 @@ export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): To
       throw error
     }
   }
+  const requireScopes = (ctx: ToolContext) => {
+    if (definition.additionalScopes?.some(scope => !ctx.scopes.includes(scope))) throw new ToolRefusal('insufficient_scope')
+  }
   const tool: ToolDefinition = {
     name: definition.name, title: definition.title, description: definition.description, scope: definition.scope,
     readOnly: definition.readOnly ?? false, clauses: definition.clauses, classes: definition.classes ?? ['standard'], untrusted: true,
     inputSchema: inputSchema(definition.input), outputSchema: definition.output,
-    classify: (args, ctx, completed) => protect(async () => { const native = await nativeContext(ctx); return completed ? [...completed] : definition.classify ? definition.classify(parse(args), native) : standard() }),
-    summary: (args, ctx) => protect(async () => definition.summary ? definition.summary(parse(args), await nativeContext(ctx)) : { items: [definition.title] }),
+    classify: (args, ctx, completed) => protect(async () => {
+      // A completed write can return the original receipt without running again.
+      requireScopes(ctx)
+      const native = await nativeContext(ctx)
+      return completed ? [...completed] : definition.classify ? definition.classify(parse(args), native) : standard()
+    }),
+    summary: (args, ctx) => protect(async () => definition.summary ? definition.summary(parse(args), await nativeContext(ctx), ctx) : { items: [definition.title] }),
     run: (args, ctx) => protect(async () => {
+      requireScopes(ctx)
       const input = parse(args), native = await nativeContext(ctx, !definition.readOnly)
       const result = await definition.run(input, native, ctx)
       if (!definition.readOnly) await nativeAudit(ctx, definition.name, result && typeof result === 'object' && 'id' in result ? String(result.id) : null)

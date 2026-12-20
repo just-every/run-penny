@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 109 | 70 | 258 |
+| Core | 79 | 110 | 69 | 258 |
 | Agent surface | 0 | 16 | 5 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 125 | 77 | 281 |
+| Full target | 79 | 126 | 76 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -3054,7 +3054,7 @@ Core · target · **partial**
 
 #### NOTIFY-007 — Close the loop through the original channel
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** When a request linked to a ticket or conversation changes public status or ships, Penny drafts a reply on that Zendesk, Freshdesk, Intercom, Help Scout or HappyToHelp thread (or a note to the CRM owner for sales-captured feedback), ready for the support team to send. Email to requesters still requires NOTIFY-001's consent.
 
@@ -3062,8 +3062,10 @@ Core · target · **missing** · Rules D-2
 1. A shipped request drafts one reply per linked ticket.
 2. Nothing is sent until the draft is explicitly sent (D-2).
 
-**Evidence.** None.
-**Gap.** Zendesk and Freshdesk fixtures: a shipped request drafts one reply per linked ticket; nothing is sent until it is explicitly sent (D-2).
+**Help Scout acceptance.** Through signed MCP, list current support evidence for one approved request, including its exact case, account, public update and original Help Scout connection. Only the connection owner's sponsored agent with both reads and draft authority can prepare, revise and verify an unscheduled draft in the original conversation. One public status revision has at most one draft per capture. An acknowledged write needs matching thread readback. Replays return historical receipts. Missing identity or authority, stale links, private values and uncertain writes must prevent blind retries. No draft operation sends, establishes payment or grants consent.
+
+**Evidence.** `tests/agent-door/replies.mjs`, `tests/base/upgrade.test.ts`
+**Gap.** Signed Help Scout preparation, revision and exact draft readback use synthetic transport. Live qualification, other destinations including Zendesk and Freshdesk, and atomic draft-only edits at the peer remain open.
 
 #### NOTIFY-008 — Vote subscriptions
 

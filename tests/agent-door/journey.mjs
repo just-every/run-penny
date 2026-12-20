@@ -6,6 +6,9 @@ const code = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? a
 const assert = (ok, message) => { if (!ok) { console.error('Native journey assertion: ' + message); throw Error(message); } };
 export default async function () { console.log('Native journey: conflict, stale version, original key ceiling, native attribution and retained-evidence erasure/restore refusals checked.'); }
 export async function afterStep({ phase, step, args, result, tool, request, origin, cookie, database }) {
+ if (step.id === 'reply-handoff') {
+  assert(result.outcome === 'handoff' && !result.destination && result.reason, 'An unconnected case must give guidance without claiming a draft')
+ }
  if (step.id === 'snooze' || step.id === 'unsnooze') {
   const db = await database('DB');
   const peers = (await db.prepare('SELECT id FROM evidence_items WHERE source_label=? ORDER BY id').bind('Synthetic triage ' + phase).all()).results;

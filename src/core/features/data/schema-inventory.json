@@ -3487,7 +3487,11 @@
       "state",
       "actor_id",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "remote_state",
+      "remote_thread_id",
+      "draft_revision",
+      "draft_source"
     ]
   },
   "penny_browser_captures": {

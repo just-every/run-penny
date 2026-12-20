@@ -11,7 +11,7 @@ Platform. A live Help Scout account is needed to install it.
 1. Deploy a method-aware enforcing RPC service as `PENNY_HELPSCOUT_EGRESS`.
    Its `send({url,method,headers,body})` response is
    `{status,headers,body}`. It must pin public DNS/IP at connection time, verify
-   TLS, refuse redirects, preserve GET/POST exactly, and enforce request/response
+   TLS, refuse redirects, preserve GET and POST exactly, and enforce request/response
    byte and time limits. Only `https://api.helpscout.net/v2` is used. The older
    POST-only `PENNY_EGRESS` service cannot substitute for this port. Missing
    transport visibly refuses connection; there is no ordinary-fetch fallback.
@@ -79,6 +79,18 @@ when a newer public status prepares another draft. Inspect
 the actual Help Scout thread and reconcile there. Penny does not offer a
 blind resend, and restored drafts are held.
 
+## Prepare an unsent draft through the agent door
+
+After migration 0118, use [the agent guide](AGENTS.md#prepare-a-help-scout-reply-after-shipping) to prepare one draft at a time. The owner must sponsor the agent and explicitly authorize the draft scope. Penny uses the saved OAuth connection and its selected Help Scout user. The sidebar capability and Penny API keys cannot substitute for this authority. Connect only a user who may edit threads. Help Scout requires administrator or thread-editing rights for edits.
+
+The enforcing `PENNY_HELPSCOUT_EGRESS` service must also pass through the response `Resource-ID` header and allow PATCH only for `/v2/conversations/{conversationId}/threads/{threadId}`. Preserve the exact method and JSON body. Never retry writes. These operations follow the published Inbox API contracts.
+
+- [Create Reply Thread](https://developer.helpscout.com/mailbox-api/endpoints/conversations/threads/reply/) uses `POST /v2/conversations/{conversationId}/reply` with `draft: true`. Penny restricts this path to active, published conversations because adding a reply thread can reopen a conversation.
+- [List Threads](https://developer.helpscout.com/mailbox-api/endpoints/conversations/threads/list/) verifies the specific ID, unscheduled draft state, message type, user, customer and escaped wording. A 201 without a usable ID, failed readback or uncertain transport leaves a hold. Check the conversation by its original URL. A cached receipt describes a past check.
+- [Update Thread](https://developer.helpscout.com/mailbox-api/endpoints/conversations/threads/update/) replaces only `/text` on that same thread. Penny checks the last verified wording immediately before editing and reads it again after 204. The peer documents no atomic “replace only if still this draft at this revision” operation. Avoid concurrent edits or publication in Help Scout. Changed, scheduled or published threads require human review.
+
+Every attempt checks the live supporting link, approved status, mailbox, source excerpt, customer and account. Only the selected request supplies wording. A remote attempt holds the corresponding sidebar send action. The agent cannot send, publish, schedule or add a private note. Review any actual send separately with current consent and a fresh private-value check. Use the [reversal procedure](../OPERATIONS.md#help-scout-draft-upgrade-and-reversal) to retain receipts across a code rollback.
+
 ## Pause, recovery and removal
 
 Settings show the last success, capture states, attempt counts and failures with
@@ -110,6 +122,8 @@ erasure graph. Independent source digests prevent erased conversations from
 being captured again.
 
 ## Verification boundary
+
+`tests/agent-door/replies.mjs` checks signed MCP calls against a synthetic Help Scout network edge, including exact readback and uncertain creation across restart.
 
 `tests/browser/helpscout-capture.mjs` is one sanity journey through the emitted
 Worker's HTTP routes and browser UI, with synthetic Help Scout OAuth, API and

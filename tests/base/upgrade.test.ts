@@ -155,3 +155,36 @@ it('[EVID-002 DATA-001] an existing support conversation survives the case histo
   expect(await result.json()).toMatchObject({...supportCase,status:'open',revision:0,ownerOperatorId:null,history:[],evidence:[{id}]})
  }
 })
+
+it('[NOTIFY-007 DATA-001] predecessor sidebar replies retain delivery state across upgrade and repeat', async () => {
+ const { reset } = await import('cloudflare:test')
+ const { owner } = await import('./support')
+ const { good } = await import('./ownership-fixture')
+ await reset()
+ const migrations = inject('migrations') as D1Migration[]
+ await applyD1Migrations(env.DB, migrations.filter(m => m.name < '0118'))
+ const operator = await owner()
+ await good('/api/operator/boards', { slug: 'follow-up', name: 'Follow up', visibility: 'public' }, operator, 'POST', 201)
+ const now = new Date().toISOString()
+ const request = await good('/api/operator/requests', { title: 'Legacy feature', description: 'Existing', boardSlug: 'follow-up' }, operator, 'POST', 201)
+ const evidence = await good('/api/operator/evidence', { sourceType: 'support_conversation', wording: 'Existing ticket', observedAt: now }, operator, 'POST', 201)
+ const actor = await env.DB.prepare('SELECT id FROM operators LIMIT 1').first<string>('id')
+ await env.DB.batch([
+  env.DB.prepare(`INSERT INTO penny_helpscout_connection(id,mailbox_id,tag,sidebar_user_id,owner_id,owner_version,actor_id,revision,enabled,purge_days,created_at,updated_at)
+    VALUES('prior',1,'feedback',2,?,1,?,1,0,7,?,?)`).bind(actor,actor,now,now),
+  env.DB.prepare(`INSERT INTO penny_helpscout_captures(connection_id,conversation_id,revision,trigger_kind,mailbox_id,capture_tag,state,evidence_id,request_id,created_at,updated_at)
+    VALUES('prior',101,1,'tag',1,'feedback','done',?,?,?,?)`).bind(evidence.id,request.id,now,now),
+ ])
+ const states = ['draft', 'unknown', 'sent', 'held']
+ await env.DB.batch(states.map(state => env.DB.prepare(`INSERT INTO penny_helpscout_replies
+   (id,evidence_id,request_id,status_id,body,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`)
+   .bind(crypto.randomUUID(), evidence.id, request.id, crypto.randomUUID(), 'Retained ' + state, state, now, now)))
+ const rows = async () => (await env.DB.prepare('SELECT * FROM penny_helpscout_replies ORDER BY id').all()).results
+ const expected = (await rows()).map(row => ({ ...row, remote_state: 'none', remote_thread_id: null, draft_revision: 0, draft_source: null }))
+ for (let pass = 0; pass < 2; pass++) {
+  await applyD1Migrations(env.DB, migrations)
+  expect(await rows()).toEqual(expected)
+  expect((await env.DB.prepare('SELECT * FROM penny_support_cases').all()).results)
+    .toEqual([{ evidence_id: evidence.id, source: 'helpscout:prior', case_ref: '101' }])
+ }
+})

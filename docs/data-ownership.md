@@ -42,6 +42,12 @@ Keep migrations 0116 and 0117, the ledger, case rows, agent audit and replay rec
 Use the matching upgraded code for archive and erasure operations. The
 existing agent custody hold below applies to support evidence too.
 
+### Original conversation drafts
+
+Migration 0118 adds the remote state, thread ID, local draft revision and source digest to `penny_helpscout_replies`. It adds case pairs for current Help Scout captures with retained evidence and no case. Existing sidebar history stays in place. A draft attempt holds the sidebar slot before the network write. Its body may be proposed wording only. Use a fresh agent verification to confirm the provider copy.
+
+The same product archive, evidence and request erasure edges apply. Restored remote receipts stay held. No credentials travel. Native erasure still refuses while Base retains agent evidence. Purging a removed source clears the draft text and remote reference. Penny cannot erase a copy already in Help Scout. The owner must review it there and apply that system’s retention and erasure process separately.
+
 ## Supplied receipts
 
 Migration 0115 adds three private product tables. The account owns its source

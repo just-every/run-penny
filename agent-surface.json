@@ -343,6 +343,32 @@
       ]
     },
     {
+      "name": "penny.replies.draft",
+      "scope": "drafts:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "NOTIFY-007",
+        "CAP-006",
+        "EVID-006"
+      ]
+    },
+    {
+      "name": "penny.replies.list",
+      "scope": "evidence:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-007",
+        "CAP-006",
+        "EVID-006"
+      ]
+    },
+    {
       "name": "penny.requests.assign",
       "scope": "triage:write",
       "readOnly": false,
@@ -1478,6 +1504,56 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reply-threads",
+      "tool": "penny.replies.list",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reply-handoff",
+      "tool": "penny.replies.draft",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        },
+        "evidenceId": {
+          "$from": "complaint",
+          "pointer": "/id"
+        },
+        "revision": {
+          "$from": "reply-threads",
+          "pointer": "/items/0/revision"
+        },
+        "operation": "prepare",
+        "body": {
+          "$from": "reply-threads",
+          "pointer": "/items/0/suggested"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
           }
         }
       ]

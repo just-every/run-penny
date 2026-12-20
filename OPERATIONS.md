@@ -483,3 +483,22 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Help Scout draft upgrade and reversal
+
+Back up the database, original files and latest erasure journal. Apply
+`0118_helpscout_drafts.sql` after 0117 through the normal runner. Existing
+current Help Scout captures gain case references from their connection and
+conversation IDs. Review the [Help Scout setup](docs/HELPSCOUT.md) before
+authorizing `drafts:write`. The enforcing transport must preserve Resource-ID
+and support the documented thread text PATCH. There is no send grant.
+
+Build locally and run `node tests/agent-door/replies.mjs` with synthetic
+network fixtures. A lost creation response must remain on hold after restart.
+
+To reverse, pause agents and the connector, save another private backup with
+the current journal and return to the prior code on the same stores. Retain
+0118, its ledger entry, case links, held replies, approvals, replay outcomes
+and audit. Use matching upgraded code for archive, restore and erasure. Check
+Help Scout for each affected draft before resuming. Rolling back Penny leaves
+remote drafts in place. Do not replay uncertain writes or clear holds.

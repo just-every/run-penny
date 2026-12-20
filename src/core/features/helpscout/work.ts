@@ -25,7 +25,7 @@ export async function drainHelpScout(runtime:PennyRuntime,clock=Date.now()){
   purgeDb.prepare("UPDATE evidence_versions SET wording='[Source removed]',updated_at=? WHERE evidence_id=?").bind(now,row.evidence_id),
   purgeDb.prepare("UPDATE evidence_items SET named_speaker=NULL,updated_at=? WHERE id=?").bind(now,row.evidence_id),
   purgeDb.prepare("UPDATE penny_helpscout_captures SET source_state='purged',updated_at=? WHERE evidence_id=? AND source_state='removed'").bind(now,row.evidence_id),
-  purgeDb.prepare("UPDATE penny_helpscout_replies SET body='[Source removed]',edited_body=NULL,state='held',updated_at=? WHERE evidence_id=?").bind(now,row.evidence_id),
+  purgeDb.prepare("UPDATE penny_helpscout_replies SET body='[Source removed]',edited_body=NULL,state='held',remote_state='none',draft_source=NULL,remote_thread_id=NULL,draft_revision=0,updated_at=? WHERE evidence_id=?").bind(now,row.evidence_id),
  ])
  await purgeDb.prepare("UPDATE penny_helpscout_replies SET state='unknown' WHERE state='sending' AND updated_at<?").bind(new Date(clock-300000).toISOString()).run()
  if(!c.enabled)return
@@ -47,7 +47,7 @@ export async function drainHelpScout(runtime:PennyRuntime,clock=Date.now()){
    }
    if(!row.evidence_id){
     const person=await mapCustomer(runtime,c,commit,value.source.primaryCustomer,now),awaitDigest=await sourceDigest(c,row.conversation_id),speaker=await redactCaptured(commit,{name:value.author},['name']),speakerFence=redactionFence(commit,speaker.revision)
-    await recordEvidence(commit,{sourceType:'support_conversation',sourceLabel:'Help Scout conversation '+row.conversation_id,wording:value.wording,namedSpeaker:speaker.input.name,observedAt:value.observedAt,accountId:person.accountId},c.actor_id,now,undefined,undefined,{systemActor:'helpscout-capture',statements:id=>[
+    await recordEvidence(commit,{sourceType:'support_conversation',supportCase:{source:'helpscout:'+c.id,caseRef:String(row.conversation_id)},sourceLabel:'Help Scout conversation '+row.conversation_id,wording:value.wording,namedSpeaker:speaker.input.name,observedAt:value.observedAt,accountId:person.accountId},c.actor_id,now,undefined,undefined,{systemActor:'helpscout-capture',statements:id=>[
      speakerFence.before,speakerFence.after,
      commit.prepare('UPDATE evidence_items SET requester_id=? WHERE id=?').bind(person.requesterId,id),
      commit.prepare('INSERT INTO penny_helpscout_receipts(source_digest) VALUES(?)').bind(awaitDigest),

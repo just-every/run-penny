@@ -111,6 +111,7 @@ export const normalize=(name:string,row:Row):Row=>{
  if(name==='penny_discord_jobs'&&['pending','running','failed'].includes(String(row.state)))return {...row,state:'held',claim:null,failure:'restored_capture_review_required'}
  if(name==='penny_helpscout_connection')return {...row,enabled:0}
  if(name==='penny_helpscout_captures')return {...row,state:row.evidence_id===null?'held':'done',claim:null,started_at:null,failure:'restored_capture_review_required'}
+ if(name==='penny_helpscout_replies'&&row.remote_state!=='none')return {...row,state:'held',remote_state:'restored'}
  if(name==='penny_helpscout_replies'&&['draft','sending'].includes(String(row.state)))return {...row,state:'held'}
  if(name==='penny_request_batches')return {...row,held:1}
  if(name==='penny_weekly_publications')return {...row,held:1}

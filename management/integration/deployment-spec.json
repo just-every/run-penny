@@ -686,6 +686,12 @@
       "name": "0117_case_events.sql",
       "sha256": "aa448e517c2b2a53329ae98ab1e154aae40eedaa92dbdf8db9af0a9a2c033d62",
       "sql": "-- One private timeline per exact support namespace and reference. Existing\n-- conversations start open and unassigned without inventing a historical actor.\nCREATE TABLE penny_case_events (\n id TEXT PRIMARY KEY NOT NULL,\n source TEXT NOT NULL,\n case_ref TEXT NOT NULL,\n revision INTEGER NOT NULL CHECK(revision > 0),\n operation TEXT NOT NULL CHECK(operation IN ('assign','respond','close','reopen')),\n status TEXT NOT NULL CHECK(status IN ('open','closed')),\n owner_id TEXT REFERENCES operators(id),\n body TEXT,\n actor_id TEXT NOT NULL REFERENCES operators(id),\n occurred_at TEXT NOT NULL,\n CHECK((operation='respond' AND body IS NOT NULL AND length(body)>0)\n    OR (operation!='respond' AND body IS NULL)),\n UNIQUE(source,case_ref,revision)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0118_helpscout_drafts.sql",
+      "sha256": "ea66cd0d2137c8301aa8394352eb0e76aaa4fb15da3653cc2e2b44092d7890d8",
+      "sql": "-- Local sidebar delivery stays held once a remote draft might exist.\n-- A receipt belongs to the same evidence, public revision and erasure graph.\nALTER TABLE penny_helpscout_replies ADD COLUMN remote_state TEXT NOT NULL DEFAULT 'none'\n CHECK(remote_state IN ('none','unknown','verified','refused','restored'));\nALTER TABLE penny_helpscout_replies ADD COLUMN remote_thread_id INTEGER CHECK(remote_thread_id>0);\nALTER TABLE penny_helpscout_replies ADD COLUMN draft_revision INTEGER NOT NULL DEFAULT 0 CHECK(draft_revision>=0);\nALTER TABLE penny_helpscout_replies ADD COLUMN draft_source TEXT;\n\n-- Only the existing connector custody row establishes an original ticket.\nINSERT INTO penny_support_cases(evidence_id,source,case_ref)\n SELECT h.evidence_id,'helpscout:'||h.connection_id,CAST(h.conversation_id AS TEXT)\n FROM penny_helpscout_captures h JOIN evidence_items e ON e.id=h.evidence_id\n WHERE e.source_type='support_conversation' AND h.source_state='current'\n AND NOT EXISTS(SELECT 1 FROM penny_support_cases k WHERE k.evidence_id=h.evidence_id);\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

@@ -5,17 +5,17 @@ import {redactCaptured,redactionFence} from '../redaction/settings'
 import {createUlid} from '@/core/shared/ulid'
 import {sourceId,provider,providerFailure,type Connection} from './configuration'
 const customer=z.object({id:sourceId,email:z.email().max(254).nullable().optional(),firstName:z.string().max(160).optional(),lastName:z.string().max(160).optional()})
-export const conversation=z.object({id:sourceId,mailboxId:sourceId,tags:z.array(z.object({tag:z.string().max(100)})).max(100),primaryCustomer:customer})
+export const conversation=z.object({id:sourceId,status:z.string().optional(),state:z.string().optional(),mailboxId:sourceId,tags:z.array(z.object({tag:z.string().max(100)})).max(100),primaryCustomer:customer})
 const threadPerson=z.object({id:sourceId,first:z.string().max(160).optional(),last:z.string().max(160).optional()})
-const thread=z.object({id:sourceId,type:z.string(),body:z.string().max(20000).optional(),createdAt:z.iso.datetime({offset:true}),customer:threadPerson.nullable().optional()})
+const thread=z.object({id:sourceId,type:z.string(),state:z.string().optional(),body:z.string().max(20000).optional(),createdAt:z.iso.datetime({offset:true}),customer:threadPerson.nullable().optional()})
 const threadPage=z.object({_embedded:z.object({threads:z.array(thread).max(100)}),page:z.object({totalPages:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)})})
 const sourceUnavailable=(status:number)=>[301,302,303,307,308,403,404,410].includes(status)
-async function selectThread(runtime:PennyRuntime,c:Connection,id:number){
+async function selectThread(runtime:PennyRuntime,c:Connection,id:number,check?:()=>Promise<void>){
  // Help Scout returns newest threads first. Notes may fill whole pages; use
  // only locally constructed page paths, never provider links or redirects.
  let totalPages=1
  for(let page=1;page<=Math.min(totalPages,100);page++){
-  const response=await provider(runtime,c,`/conversations/${id}/threads${page===1?'':'?page='+page}`)
+  const response=await provider(runtime,c,`/conversations/${id}/threads${page===1?'':'?page='+page}`,'GET','',check)
   if(sourceUnavailable(response.status))return null
   if(response.status!==200)providerFailure(response.status)
   const parsed=threadPage.parse(JSON.parse(response.body))
@@ -25,20 +25,20 @@ async function selectThread(runtime:PennyRuntime,c:Connection,id:number){
  }
  throw new NativeError(totalPages>100?'helpscout_thread_limit_exceeded':'helpscout_excerpt_unavailable',503)
 }
-export async function readSource(runtime:PennyRuntime,c:Connection,id:number,requireTag=true){
- const r=await provider(runtime,c,`/conversations/${id}`)
+export async function readSource(runtime:PennyRuntime,c:Connection,id:number,requireTag=true,check?:()=>Promise<void>){
+ const r=await provider(runtime,c,`/conversations/${id}`,'GET','',check)
  if(sourceUnavailable(r.status))return null
  if(r.status!==200)providerFailure(r.status)
  const source=conversation.parse(JSON.parse(r.body))
  if(source.id!==id||source.mailboxId!==c.mailbox_id||(requireTag&&!source.tags.some(t=>t.tag===c.tag)))return null
- const selected=await selectThread(runtime,c,id)
+ const selected=await selectThread(runtime,c,id,check)
  if(!selected)return null
  if(!selected.body)throw new NativeError('helpscout_excerpt_unavailable',503)
  // Store only one customer excerpt. Markup is inert plain text, never rendered
  // as HTML; attachments, private notes and surrounding threads are discarded.
  const wording=selected.body.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi,'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim()
  if(!wording)throw new NativeError('helpscout_excerpt_unavailable',503)
- return {source,wording,author:selected.customer?[selected.customer.first,selected.customer.last].filter(Boolean).join(' ')||null:null,observedAt:selected.createdAt,hash:await digest(JSON.stringify({thread:selected.id,body:selected.body,createdAt:selected.createdAt,author:selected.customer??null}))}
+ return {source,wording,threadState:selected.state,author:selected.customer?[selected.customer.first,selected.customer.last].filter(Boolean).join(' ')||null:null,observedAt:selected.createdAt,hash:await digest(JSON.stringify({thread:selected.id,body:selected.body,createdAt:selected.createdAt,author:selected.customer??null}))}
 }
 /** Identity mapping is attribution only: no verification, session or consent. */
 export async function mapCustomer(runtime:PennyRuntime,c:Connection,db:D1Database,person:z.infer<typeof customer>,now:string){
