@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Find assigned private support cases through MCP, inspect reported charges and history, and record private responses, closes and reopens under company policy. Apply 0117 after 0116. See [case history and rollback](OPERATIONS.md#private-case-history-upgrade-and-rollback).
-
 - Deploy with mail off. `MAIL_PROVIDER=none` (rer's mail-off route, accepted only because the installer now declares `mailOffSignIn: 'rer signin'`) needs no sender or key: `rer deploy --dry-run` passes without one, every notification, release and decision-review send fails as `mail_off`, and operator and requester email-link sign-in stay unavailable. The owner signs in with `rer signin`, which writes a one-time grant into `oa_owner_signins`; migration 0111 adds that table (Base's own file, recorded in `base-copies.json`; no data change) and the `/auth/owner-signin` route is mounted. Moves the pinned rer from 0.2.94 to 0.2.113 (mail-off needs 0.2.105 or later): the agent door and Business settings copies move to Base c2efb501 (migrations 0112 relay, retired references and relay privacy; 0113 `bs_retired`; `/api/rer/agent-decisions` is routed to the door), the portability migration replay uses rer's `appliedMigrations`, and four tests that pinned fixed November dates now use the current date, because sessions they created expired against the real clock.
 - Landing `sd-penny-c-f107`: merged current main `e4e52cc` into published candidate `1a239ac` without rewriting candidate history. Preserved both changelog histories, all 445 contract table rows and main’s changed clause rows; regenerated contract documents and the source lock. Validation: production build, typecheck, generated-contract and agent-doc checks, source-lock and Base-source checks; saved native owner segments, operator erasure and remote portability passed (3 files, 14 tests). Migration 0110 remains above main’s 0109 and needs no renumbering; no additional reconfiguration is required. Publication checks and exact-head Verify remain the guarded landing worker’s gates.
 
@@ -156,6 +154,16 @@
 - Redaction settings keep custom-pattern drafts when leaving the page, show save feedback beside the edited field, and offer a fresh preview for stale plans. Recoverable runs resume their saved cursor; the preview lists matching places first and groups unchanged text.
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
+
+## 0.2.20 — 2026-12-20
+
+Consented agents can find cases assigned to their sponsor with penny.cases.list. Reading private history, linked requests and reported charges with penny.evidence.by_case requires evidence:read and workspace:read. An explicit cases:write grant allows assignment, private responses, closing and reopening under current company policy. Responses stay in Penny. Charge and refund reports are testimony only. They never verify payment, move money or authorize contact.
+
+The root and mail dependency locks include updated Worker and build dependencies. The rer pin remains 0.2.223.
+
+Back up the workspace, original files and latest erasure journal. Apply 0117_case_events.sql once after 0116 before serving the new Worker. Existing cases start open and unassigned at revision zero. Existing grants and pending decisions stay unchanged.
+
+To undo, pause writes and retain a fresh private export and erasure journal. Run only the v0.2.19 application on the same stores for compatible reads. Keep migrations 0115 through 0117, the ledger, originals, billing and case records, event history, audit, erasure, approval and replay data. Use v0.2.20 for archive and erasure operations. Return to v0.2.20 or a compatible forward fix on those stores without replaying migrations, decisions or writes.
 
 ## 0.2.19 — 2026-12-20
 

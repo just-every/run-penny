@@ -680,6 +680,12 @@
       "name": "0116_support_cases.sql",
       "sha256": "28e67fd7e8d0a42fda705ec1b7722eed86d093ed2f3b3aa6aab199702ef9dda6",
       "sql": "-- One optional caller-supplied provenance record per evidence item.\n-- Separate comments may belong to the same conversation.\nCREATE TABLE penny_support_cases (\n evidence_id TEXT PRIMARY KEY NOT NULL REFERENCES evidence_items(id),\n source TEXT NOT NULL CHECK(length(source) BETWEEN 1 AND 64),\n case_ref TEXT NOT NULL CHECK(length(case_ref) BETWEEN 1 AND 160)\n);\nCREATE INDEX penny_support_case_lookup ON penny_support_cases(source, case_ref, evidence_id);\nCREATE INDEX penny_requests_by_evidence ON request_evidence_links(evidence_id, request_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0117_case_events.sql",
+      "sha256": "aa448e517c2b2a53329ae98ab1e154aae40eedaa92dbdf8db9af0a9a2c033d62",
+      "sql": "-- One private timeline per exact support namespace and reference. Existing\n-- conversations start open and unassigned without inventing a historical actor.\nCREATE TABLE penny_case_events (\n id TEXT PRIMARY KEY NOT NULL,\n source TEXT NOT NULL,\n case_ref TEXT NOT NULL,\n revision INTEGER NOT NULL CHECK(revision > 0),\n operation TEXT NOT NULL CHECK(operation IN ('assign','respond','close','reopen')),\n status TEXT NOT NULL CHECK(status IN ('open','closed')),\n owner_id TEXT REFERENCES operators(id),\n body TEXT,\n actor_id TEXT NOT NULL REFERENCES operators(id),\n occurred_at TEXT NOT NULL,\n CHECK((operation='respond' AND body IS NOT NULL AND length(body)>0)\n    OR (operation!='respond' AND body IS NULL)),\n UNIQUE(source,case_ref,revision)\n);\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

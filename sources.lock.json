@@ -3466,7 +3466,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "803653990bd9ef985dc881737721d86e1a8f024181d71cdd18bea0ea367d651c",
+      "sha256": "eb2cfb476723e7cd114161169a8771e097276c29d9f592b11da207d003ba9439",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3786,7 +3786,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "360fdda55d085a61e43a36a59a308ae9e93116ca743411d880a5303dfe872e01",
+      "sha256": "b413494d360013229b2de37361800d95294fe959b6463a706dd24032994a7276",
       "executable": false
     },
     "migrations/core/0001_initial_data_foundation.sql": {
@@ -4250,7 +4250,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5e2aae3e72598a0ccc3633ec5c240122170b3830ff5f3489ce98eb81f3753767",
+      "sha256": "edc7c558fa11d22ea3f04cbdd0bff6154c44f8f06300f17a21b85d6cb4295cf3",
       "executable": false
     },
     "packaging.json": {
@@ -4338,11 +4338,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fda04f93479aca7e260cd6aa96d136cc0ce39b4898e5c8baa4226de28ce6acf3",
+      "sha256": "b5ce2df6333326c9523990b02fe8a2a30179e386043ab9e9ea1294d02dd3e3c4",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "267cc5403de37f916b53d00b257a863518b715942bf91270f1251b3a2eef3591",
+      "sha256": "34eeaa7ac096dc5f40fb8dbb7a5b4238642edc2a5646650e95f22081e0cf506f",
       "executable": false
     },
     "rer-project.json": {
@@ -4846,7 +4846,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a908f9fcaca0efc5258a67efd26c887f219e5582f577f8cc126a2a696337ba43",
+      "sha256": "16dda513ef8680b8073aea653ed127104d393e99aa921d6c58aad646648b3fad",
       "executable": false
     },
     "src/base-mail.ts": {
