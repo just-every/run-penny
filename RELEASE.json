@@ -1,11 +1,16 @@
 {
-  "version": "0.2.17",
-  "previousVersion": "0.2.16",
-  "date": "2026-12-19",
-  "publicReleaseNotes": "Agents can approve held requests with reviewed public wording and trace a shipped update through anonymous recipient outcomes. Publication counts eligible recipients for policy. The mail worker rechecks agent authority before sending.",
+  "version": "0.2.18",
+  "previousVersion": "0.2.17",
+  "date": "2026-12-20",
+  "publicReleaseNotes": "Operators and scoped agents can trace support evidence to an exact account and find affected requests after a reported charge or refund. Private triage counts each charge once per request and currency. These reports do not verify payments, change ARR or authorize contact.",
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0115_billing_evidence.sql",
+      "buyerSteps": "Apply in order before serving the updated Worker. Keep the tables and ledger on rollback."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "No migration. Grant moderation:write for approval, status:write for publication and workspace:read for delivery reports. Before returning to v0.2.16, stop publication and reconcile pending digests. Preserve consent and delivery records. Never replay notices."
+  "agentUpdateInstructions": "Back up the workspace and erasure journal before applying 0115_billing_evidence.sql. To undo, pause writes and retain a private export. Restore the 0.2.17 application code on the same stores. Keep 0115, the migration ledger, billing data, audit and replay records. Use upgraded code for archive operations and reconcile pending corrections before resuming."
 }
