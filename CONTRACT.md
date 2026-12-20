@@ -334,6 +334,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 **Acceptance.**
 1. The submitting requester or named speaker and the account are nullable, are set only from what the recorder supplies, and are never inferred.
 2. Support conversation evidence can carry a private, caller-supplied source namespace and opaque case reference. Both must match exactly to find the conversation. Each excerpt keeps its own evidence identity. Earlier records without a reference remain unchanged.
+3. An operator can find assigned private cases, read their history and linked reported charges, record a private response, close a case and reopen it. Changes require the current case revision and retain actor and time. Case assignment grants no access. No transition contacts a customer, changes a linked request or verifies a payment.
 
 #### EVID-003 — Review lifecycle
 
@@ -2935,11 +2936,16 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.search` | Global search and the request queue, with every filter and sort the sponsor's role can use | OPS-004, REQ-028, OPS-006 | standard | browser only |
 | `penny.requests.get` | One request with its history, demand, voters, importance and linked evidence | REQ-026, REQ-035, SEG-007, REQ-016 | standard | API `requests:read` |
 | `penny.duplicates.suggest` | Lexical and semantic duplicate suggestions for a title or an inbox item | EVID-007, AI-001 | standard | browser only |
+| `penny.operators.list` | Find active native operator IDs and the sponsor's own ID for assignment | TRIAGE-001 | standard | MCP `workspace:read` |
+| `penny.triage.queue` | Page through the sponsor's own pending requests, evidence and comments | TRIAGE-001 | standard | MCP `workspace:read` |
+| `penny.cases.list` | Find private support cases by assignment, source and state | EVID-002, TRIAGE-001 | standard | MCP `evidence:read` |
+| `penny.evidence.by_case` | Read exact case history, excerpts, linked requests and reported charges | EVID-002, EVID-004, EVID-005, EVID-006 | standard | MCP `evidence:read` and `workspace:read` |
+| `penny.cases.update` | Assign, record a private response, close or reopen a case | EVID-002, TRIAGE-001 | standard | MCP `cases:write` |
 | `penny.billing.record` | Record a supplied charge against attributed evidence or correct its cumulative refund | EVID-005, EVID-006 | standard | MCP `accounts:write` |
 | `penny.billing.get` | Find affected requests and private totals by exact account and optional charge reference | EVID-005, EVID-006 | standard | MCP `workspace:read` |
 | `penny.people.get` | A person or account view: requests, votes, evidence, permissions, outcomes and value | OPS-007, EVID-005 | standard | browser only |
 | `penny.overview.get` | The operator home, loop health, connector and tracker health, aging and insight reports | OPS-003, MEAS-004, MEAS-005, MEAS-006, CAP-016, DELIV-008, TRIAGE-002 | standard | browser only |
-| `penny.audit.list` | Search and export the audit log | ROLE-004 | standard | new |
+| `penny.audit.list` | Search and export the audit log | ROLE-004 | standard | paged MCP activity via `audit:read` |
 | `penny.ask` | Cited answers over the sponsor's records; provider cost counts against the company's spend cap | AI-009 | standard | new |
 | `penny.events.list` | Change feed with a cursor, with the same ids as signed webhooks | DATA-006, INT-001 | standard | signed webhooks only |
 | `penny.evidence.capture` | Record an evidence item with its source, excerpt, observed time and attachments | EVID-001, EVID-002, EVID-008, CAP-001 | standard | browser only |
@@ -3467,7 +3473,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `REQ-039` | Social sign-in for requesters | target | done | `tests/base/auth.test.ts`; `tests/browser/operator-pages.mjs` |  |
 | `REQ-040` | Board participation and display settings | target | done | `tests/base/board-categories.test.ts`; `tests/base/import-board-policy.test.ts`; `tests/browser/import-board-policy.mjs`; `visual/board-categories/REQ-040/` |  |
 | `REQ-043` | Canny board settings in migration | target | done | `tests/base/board-categories.test.ts`; `tests/base/import-board-policy.test.ts`; `tests/browser/import-board-policy.mjs`; `visual/board-categories/REQ-040/` |  |
-| `TRIAGE-001` | Request owner | target | done | `tests/base/ownership.test.ts`; `tests/browser/ownership-journey.mjs` |  |
+| `TRIAGE-001` | Request owner | target | done | `tests/base/ownership.test.ts`; `tests/browser/ownership-journey.mjs`; `tests/agent-door/billing.mjs` |  |
 | `TRIAGE-002` | Aging and reminders | target | done | `tests/base/triage-aging.test.ts`; `tests/browser/triage-aging.mjs` |  |
 | `TRIAGE-003` | Automation rules | target | missing |  | A rule dry-runs against a fixture inbox, then applies once per item with one audit entry each; a hold rule keeps a matching auto-publish submission in moderation with the rule as its reason; the rule editor offers no publication, vote, customer-notification or commitment action. |
 | `TRIAGE-004` | Mentions and internal discussion | target | done | `tests/base/internal-discussion.test.ts`; `tests/browser/internal-discussion.mjs` |  |

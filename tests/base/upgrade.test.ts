@@ -137,3 +137,21 @@ it('[BASE-OPS-002 DATA-001 REL-014 AI-010 AI-008] populated previous-head data a
  expect((await env.DB.prepare('SELECT * FROM penny_support_cases').all()).results).toEqual([])
  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 })
+
+it('[EVID-002 DATA-001] an existing support conversation survives the case history upgrade and repeat',async()=>{
+ const {reset}=await import('cloudflare:test');await reset()
+ const {call,owner}=await import('./support')
+ const migrations=inject('migrations') as D1Migration[]
+ await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0117'))
+ const operator=await owner()
+ const supportCase={source:'desk',caseRef:'Existing/42'}
+ const capture=await call('/api/operator/evidence',{sourceType:'support_conversation',supportCase,
+  wording:'Existing excerpt',observedAt:'2026-12-18T10:00:00Z'},operator)
+ expect(capture.status).toBe(201)
+ const {id}=await capture.json() as {id:string}
+ for(let pass=0;pass<2;pass++){
+  await applyD1Migrations(env.DB,migrations)
+  const result=await call('/api/operator/support-case?'+new URLSearchParams(supportCase),undefined,operator)
+  expect(await result.json()).toMatchObject({...supportCase,status:'open',revision:0,ownerOperatorId:null,history:[],evidence:[{id}]})
+ }
+})

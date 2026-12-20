@@ -419,6 +419,31 @@ with unrecognized tables. Use matching upgraded code for archive operations.
 Reconcile any in-flight corrections against the authoritative billing source
 before resuming. A code rollback has no effect on actual payments.
 
+## Private case history upgrade and rollback
+
+Before applying `0117_case_events.sql` after 0116, back up the workspace,
+original files and latest erasure journal. See [case custody](docs/data-ownership.md#private-support-cases).
+Existing case references start open at revision zero. The private operator API
+reads `GET /api/operator/support-case?source=desk-east&caseRef=Case%2F0042`.
+POST to the same path with the case arguments from
+[the agent guide](docs/AGENTS.md#resolve-an-assigned-private-case) and the
+current revision. Native writes require a current operator session and Origin.
+MCP also requires a fresh idempotency key for each distinct write and the
+company's scoped authorization. Only authorize `cases:write` for agents
+that should change cases. Review, approval and Stop use the existing door.
+
+Build and run the billing journey above. On the predecessor, discovery cannot
+list cases or record a response. Check that two competing closes produce one
+transition, a reviewed reopen appears in history, revocation expires a pending
+approval and restore preserves the closed state. Both synthetic installations
+must have empty mail outboxes.
+
+To undo the application change, pause writes, save another private export and
+journal, and return to the previous application code on the same stores. Keep
+0117, its ledger entry, case history, audit records and replay outcomes. Use
+matching upgraded code for archive and erasure operations. For a single case
+mistakenly closed, reopen it at its current revision to retain the history.
+
 ## Native feedback-volume reports
 
 An active native operator session reads JSON from

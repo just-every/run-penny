@@ -1,3 +1,4 @@
+import { lastSafePage } from '../workspace/list-query'
 import { z } from 'zod'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { id, nativeTool, objectResult } from './definition'
@@ -43,7 +44,7 @@ export const requestTools = [
     title: 'Read status update deliveries',
     description: 'Read the latest direct status update or pass its updateId. Returns totals and a page of 50 anonymous recipient outcomes including the submitter. Accepted means transport acceptance. Delivered requires provider confirmation. Unknown is held without automatic retry.',
     scope: 'workspace:read', readOnly: true, clauses: ['NOTIFY-005','REL-006'],
-    input: z.object({ slug: id, updateId: id.optional(), page: z.number().int().min(1).max(100000).default(1) }),
+    input: z.object({ slug: id, updateId: id.optional(), page: z.number().int().min(1).max(lastSafePage(50)).default(1) }),
     output: objectResult,
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await subject(db, slug)).id }),
     run: async ({ slug, updateId, page }, { db }) => {

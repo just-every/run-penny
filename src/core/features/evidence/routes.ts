@@ -1,6 +1,8 @@
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import { parseMutationBody,type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
+import { caseChange, changeCase } from './case-service'
+import { caseQuery, supportCaseReport } from '../accounts/billing'
 import { supportCase } from './support-case'
 import { evidenceMutation } from './admission'
 import { registerEvidenceDetailRoutes } from './detail-routes'
@@ -11,6 +13,17 @@ import { createOperatorRequest } from '../requests/operator-context'
 export function registerEvidenceRoutes(app:Hono<OperatorMutationEnvironment>){
  registerEvidenceDetailRoutes(app)
  registerAccountMutationRoutes(app)
+ app.get('/api/operator/support-case',c=>evidenceMutation(c,async(_actor,_now,db)=>{
+  const params=c.req.query()
+  const query=caseQuery.safeParse({...params,page:Number(params.page??1)})
+  if(!query.success)return c.json({error:'validation_failed'},400)
+  return c.json(await supportCaseReport(db,query.data))
+ }))
+ app.post('/api/operator/support-case',c=>evidenceMutation(c,async(actor,now,db)=>{
+  const input=await parseMutationBody(c,caseChange)
+  if(!input)return c.json({error:'validation_failed'},400)
+  return c.json(await changeCase(db,input,actor,now),201)
+ }))
  app.post('/api/operator/evidence',c=>evidenceMutation(c,async(actor,now,db)=>{
  const input=await parseMutationBody(c,z.object({supportCase:supportCase.optional(),sourceType:z.enum(['sales_call','support_conversation','interview','email','free_text']),boardSlug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(128).nullable().optional(),sourceLabel:z.string().max(200).refine(s=>s.trim().length>0).nullable().optional(),wording:z.string().min(1).max(20000).refine(s=>s.trim().length>0),observedAt:z.string().min(1),namedSpeaker:z.string().max(200).refine(s=>s.trim().length>0).nullable().optional(),accountId:z.string().nullable().optional(),releaseId:z.string().min(1).nullable().optional(),requestLinks:z.array(z.object({id:z.string().min(1),stance:z.enum(['supporting','contradicting']).default('supporting')}).strict()).max(100).refine(rows=>new Set(rows.map(r=>r.id)).size===rows.length).optional(),betLinks:z.array(z.object({id:z.string().min(1),stance:z.enum(['supporting','contradicting']).default('supporting')}).strict()).max(100).refine(rows=>new Set(rows.map(r=>r.id)).size===rows.length).optional()}).strict())
  if(!input)return c.json({error:'validation_failed'},400)

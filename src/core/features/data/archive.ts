@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { portabilityErasureStatements, abortPortabilityActor } from '../../../../scripts/portability/cleanup.mjs'
 import { NativeError, digest } from '@/core/features/auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
-import { supportCase } from '../evidence/support-case'
+import { nextCaseStatus, supportCase } from '../evidence/support-case'
 import inventory from './schema-inventory.json'
 import {hostErasureStatements} from '../auth/host-custody'
 import {admitFlatImportErasure} from '../imports/erasure-admission'
@@ -481,8 +481,21 @@ export async function abortInterruptedExport(db:D1Database,id:string,authority?:
 
 export function validateNativeIdentity(data:Record<string,Row[]>):void{
  const conversations=new Set(data.evidence_items.filter(row=>row.source_type==='support_conversation').map(row=>row.id))
+ const caseKey=(row:Row)=>JSON.stringify([row.source,row.case_ref])
+ const cases=new Map<string,Row|null>()
  for(const row of data.penny_support_cases){
+  cases.set(caseKey(row),null)
   if(!conversations.has(row.evidence_id)||!supportCase.safeParse({source:row.source,caseRef:row.case_ref}).success)fail('invalid_support_case',400)
+ }
+ // Matching an excerpt is mandatory. Replay the transition rules in revision
+ // order so a restored history cannot silently change status or assignment.
+ for(const event of [...data.penny_case_events].sort((a,b)=>Number(a.revision)-Number(b.revision))){
+  const key=caseKey(event),previous=cases.get(key)
+  const status=nextCaseStatus(previous?.status??'open',event.operation)
+  if(previous===undefined||!status||event.status!==status||event.revision!==Number(previous?.revision??0)+1||
+   (event.operation!=='assign'&&event.owner_id!==(previous?.owner_id??null))||
+   (event.operation==='respond'&&(typeof event.body!=='string'||!event.body.trim())))fail('invalid_support_case_history',400)
+  cases.set(key,event)
  }
  const nativeIds=new Set([...data.request_submission_keys.map(row=>row.request_id),...data.audit_entries.filter(row=>row.action==='request.submitted'&&row.entity_type==='request').map(row=>row.entity_id)])
  for(const request of data.requests)if(nativeIds.has(request.id)&&(!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(String(request.id))||request.slug!==`feedback-${String(request.id).toLowerCase()}`))fail('unsafe_native_public_identity',400)

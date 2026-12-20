@@ -182,6 +182,7 @@ Core · published · **done**
 **Acceptance.**
 1. The submitting requester or named speaker and the account are nullable, are set only from what the recorder supplies, and are never inferred.
 2. Support conversation evidence can carry a private, caller-supplied source namespace and opaque case reference. Both must match exactly to find the conversation. Each excerpt keeps its own evidence identity. Earlier records without a reference remain unchanged.
+3. An operator can find assigned private cases, read their history and linked reported charges, record a private response, close a case and reopen it. Changes require the current case revision and retain actor and time. Case assignment grants no access. No transition contacts a customer, changes a linked request or verifies a payment.
 
 **Evidence.** `tests/base/penny-evidence.test.ts`; `tests/browser/operator-pages-decisions.mjs`; `tests/agent-door/billing.mjs`; `tests/base/hosted-export.test.ts`
 **Gap.** None.
@@ -2583,7 +2584,7 @@ Core · target · **done**
 2. Reassignment moves it between queues.
 3. A queue lists only the operator's own items.
 
-**Evidence.** `tests/base/ownership.test.ts`; `tests/browser/ownership-journey.mjs`
+**Evidence.** `tests/base/ownership.test.ts`; `tests/browser/ownership-journey.mjs`; `tests/agent-door/billing.mjs`
 **Gap.** None.
 
 #### TRIAGE-002 — Aging and reminders

@@ -1,3 +1,4 @@
+import { lastSafePage } from '../workspace/list-query'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import { parseMutationBody, type OperatorMutationEnvironment } from '@/core/app/operator-mutations'
@@ -11,7 +12,7 @@ const assignment = z.object({ operatorId: z.string().min(1).max(160).nullable() 
 export function registerOwnershipRoutes(app: Hono<OperatorMutationEnvironment>) {
  app.get('/api/operator/ownership/catalog', c => admitted(c, async db => c.json(await ownershipCatalog(db))))
  app.get('/api/operator/ownership/queue', c => admitted(c, async (db, actor) => {
-  const page = z.coerce.number().int().min(1).max(10000).safeParse(c.req.query('page') ?? 1)
+  const page = z.coerce.number().int().min(1).max(lastSafePage(25)).safeParse(c.req.query('page') ?? 1)
   if (!page.success) return c.json({ error: 'validation_failed' }, 400)
   return c.json(await ownQueue(db, actor, page.data))
  }))

@@ -19,6 +19,7 @@ export const notTools = [
 ] as const
 export function pennyAgentDoor(runtime: PennyRuntime) {
   return createAgentDoor({ seed: 'penny', name: 'Penny', specialist: 'feedback-triager', version: '0.2.2', db: runtime.database.binding, origin: runtime.configuration.appOrigin!, trust: pennyTrust(runtime), capabilities, resources,
+    instructions: 'Use penny.triage.queue for assigned work and penny.cases.list for private cases. Read history and reported charges with penny.evidence.by_case. A report never proves payment. Responses in penny.cases.update stay private.',
     people: operatorAuthPeople({ db: runtime.database.binding, session: async request => {
       const session = await operatorAuth(runtime).getSession(request)
       if (session) await authenticateOperator(runtime, request)

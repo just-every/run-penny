@@ -1,5 +1,6 @@
 export class ListQueryError extends Error {}
 export const PAGE_SIZE = 25
+export const lastSafePage = (size: number) => Math.floor(Number.MAX_SAFE_INTEGER / size)
 export type ListEntity = 'requests' | 'evidence' | 'decisions' | 'roadmap' | 'releases' | 'accounts' | 'requesters' | 'products' | 'components' | 'features'
 export interface ListQuery { updatesQ?:string; updatesTag?:string; updatesSort?:string; updatesPage?:number; entity?: ListEntity; directory?: 'requesters'; q?: string; tag?: string; sort?: string; page?: number; moderation?: string; board?: string; status?: string; decision?: string; account?: string; item?: string; unreviewed?: true; attention?: true; active?: true }
 export interface OperatorPage<T> { items: readonly T[]; total: number; page: number; pageSize: number }
@@ -18,7 +19,7 @@ export function validateListSearch(input: Record<string, unknown>): ListQuery {
   if(typeof value !== 'string' || value.length > (key === 'q' ? 200 : 160) || (enums[key] && !enums[key].includes(value))) throw new ListQueryError(`Invalid ${key} filter`)
   result[key] = value.trim()
  }
- if(input.page !== undefined) { const page = Number(input.page); if(!Number.isSafeInteger(page) || page < 1 || page > 10000) throw new ListQueryError('Invalid page'); result.page=page }
+ if(input.page !== undefined) { const page = Number(input.page); if(!Number.isSafeInteger(page) || page < 1 || page > lastSafePage(PAGE_SIZE)) throw new ListQueryError('Invalid page'); result.page=page }
  for(const key of ['unreviewed','attention','active']) if(input[key] === true || input[key] === 'true') result[key]=true
  return result as ListQuery
 }

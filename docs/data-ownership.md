@@ -25,11 +25,20 @@ It travels with product archives and is erased with its evidence. No case
 record is created for older evidence. Request links and receipt links remain
 separate, so removing a request link preserves the original attribution.
 
+Migration 0117 adds `penny_case_events`. Apply it after 0116. Each exact
+source and reference starts open and unassigned. Private changes store
+revision, operation, resulting owner and status, response text when applicable,
+actor and time. Archives include this history. Restore checks the sequence
+against the original conversations. Because a response can quote any excerpt,
+erasing a member also erases the shared history for that exact pair. Surviving
+excerpts keep their own links and start again open and unassigned. Review the
+erasure preview first.
+
 Before upgrading, back up the workspace, original files and latest erasure
 journal. Restore older archives into an empty installation at the matching
 schema before migrating. To undo the code change, pause writes, retain a
 private export and return to the prior application code on the same stores.
-Keep migration 0116, the ledger, case rows, agent audit and replay records.
+Keep migrations 0116 and 0117, the ledger, case rows, agent audit and replay records.
 Use the matching upgraded code for archive and erasure operations. The
 existing agent custody hold below applies to support evidence too.
 

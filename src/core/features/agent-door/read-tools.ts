@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { nativeTool, id, objectResult, arrayResult } from './definition'
-import { validateListSearch } from '../workspace/list-query'
+import { ownQueue } from '../ownership/queue'
+import { listOperators } from '../ownership/repository'
+import { lastSafePage, PAGE_SIZE, validateListSearch } from '../workspace/list-query'
 import { currentModerationRequest } from '../requests/moderation-claim'
 import { searchRecords } from '../workspace/search-repository'
 import { pagedList } from '../workspace/paged-service'
@@ -12,7 +14,7 @@ import { evidenceVersions } from '../evidence/wording'
 import { portalReadService } from '../portal/service'
 import { requestSuggestions } from '../requests/suggestions'
 
-export const queryInput = z.object({ q: z.string().max(200).optional(), entity: z.enum(['requests','evidence','decisions','roadmap','releases','accounts','requesters']).optional(), page: z.number().int().min(1).max(10000).optional(), tag: id.optional(), sort: id.optional(), moderation: id.optional(), board: id.optional(), status: id.optional(), account: id.optional(), item: id.optional(), unreviewed: z.boolean().optional(), attention: z.boolean().optional(), active: z.boolean().optional() })
+export const queryInput = z.object({ q: z.string().max(200).optional(), entity: z.enum(['requests','evidence','decisions','roadmap','releases','accounts','requesters']).optional(), page: z.number().int().min(1).max(lastSafePage(PAGE_SIZE)).optional(), tag: id.optional(), sort: id.optional(), moderation: id.optional(), board: id.optional(), status: id.optional(), account: id.optional(), item: id.optional(), unreviewed: z.boolean().optional(), attention: z.boolean().optional(), active: z.boolean().optional() })
 /** For requests, "unreviewed" is the queue Overview shows as awaiting moderation; evidence keeps its own review state. */
 async function searchOrList(db: D1Database, input: z.output<typeof queryInput>) {
   const query = validateListSearch(input), entity = query.entity ?? 'requests'
@@ -35,9 +37,41 @@ export async function evidenceRecord(db: D1Database, identifier: string) {
   const versions = await evidenceVersions(db, identifier)
   return { ...record, versions, revision: String(versions[0]?.id) }
 }
+const nextPage = { anyOf: [{ type: 'integer' }, { type: 'null' }] }
+const pageInput = (size: number) => z.object({ page: z.number().int().min(1).max(lastSafePage(size)).default(1) })
 export const readTools = [
-  nativeTool({ name: 'penny.audit.list', title: 'Read native activity', description: 'Read the newest native activity with agent preparer, sponsor and named approvers. No credential values are returned.', scope: 'audit:read', readOnly: true, clauses: ['ROLE-004','BASE-AGENT-009'], input: z.object({}), output: { type: 'object', properties: { items: { type: 'array', items: { type: 'object' } }, total: { type: 'integer' } }, required: ['items','total'] },
-    run: async (_input, { db }) => ({ items: (await db.prepare('SELECT id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,agent_id,agent_name,sponsor_native_id,prepared_by,approvers_json,door_operation_id FROM audit_entries ORDER BY occurred_at DESC,id DESC LIMIT 200').all()).results, total: await db.prepare('SELECT COUNT(*) AS n FROM audit_entries').first<number>('n') }) }),
+  nativeTool({
+    name: 'penny.operators.list', title: 'Find active operators for assignment',
+    description: 'Returns currentOperatorId for my native sponsor and active operator IDs and display names. Follow nextPage as page. Assignment grants no authority.',
+    scope: 'workspace:read', readOnly: true, clauses: ['TRIAGE-001'], input: pageInput(50),
+    output: { type: 'object', properties: { currentOperatorId: { type: 'string' }, nextPage,
+      items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, displayName: { type: 'string' } },
+        required: ['id', 'displayName'] } } }, required: ['items', 'currentOperatorId', 'nextPage'] },
+    run: ({ page }, { db, actor }) => listOperators(db, actor, page),
+  }),
+  nativeTool({
+    name: 'penny.triage.queue', title: 'Read my assigned native work',
+    description: 'Open requests, evidence and comments awaiting my native sponsor. Advance page until all totals are covered. For evidence use penny.evidence.get to find its supportCase. For case assignments use penny.cases.list.',
+    scope: 'workspace:read', readOnly: true, clauses: ['TRIAGE-001'], input: pageInput(25), output: objectResult,
+    run: ({ page }, { db, actor }) => ownQueue(db, actor, page),
+  }),
+  nativeTool({
+    name: 'penny.audit.list', title: 'Read native activity',
+    description: 'Read the newest native activity with agent preparer, sponsor and named approvers. Follow nextPage as page. No credential values are returned.',
+    scope: 'audit:read', readOnly: true, clauses: ['ROLE-004','BASE-AGENT-009'], input: pageInput(200),
+    output: { type: 'object', properties: { items: { type: 'array', items: { type: 'object' } },
+      total: { type: 'integer' }, nextPage }, required: ['items','total','nextPage'] },
+    run: async ({ page }, { db }) => {
+      const [items, count] = await db.batch<Record<string, unknown>>([
+        db.prepare(`SELECT id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,agent_id,agent_name,
+          sponsor_native_id,prepared_by,approvers_json,door_operation_id FROM audit_entries
+          ORDER BY occurred_at DESC,id DESC LIMIT 200 OFFSET ?`).bind((page - 1) * 200),
+        db.prepare('SELECT COUNT(*) AS n FROM audit_entries'),
+      ])
+      const total = Number(count.results[0].n)
+      return { items: items.results, total, nextPage: page * 200 < total ? page + 1 : null }
+    },
+  }),
   nativeTool({ name: 'penny.portal.requests.get', title: 'Read a public request', description: 'The existing scoped API projection: only published customer-safe records, never private operator context.', scope: 'requests:read', readOnly: true, clauses: ['REQ-026','API-001'], input: z.object({ slug: id }), output: objectResult,
     run: async ({ slug }, { db }) => { const result = await portalReadService({ binding: db }).getRequest(slug); if (result.kind !== 'found') throw new ToolRefusal('resource_unavailable'); return result } }),
   nativeTool({ name: 'penny.search', title: 'Search and filter Penny records', description: searchWords, scope: 'workspace:read', readOnly: true, clauses: ['OPS-004','REQ-028','SURFACE-002'], input: queryInput, output: objectResult,

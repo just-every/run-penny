@@ -22,6 +22,8 @@ export async function readErasureFrontier(db:D1Database,tables:Table[],data:Reco
   // into JSON just to parse its cells again makes large boards quadratic in bytes.
   const copied=(field:string)=>`EXISTS(SELECT 1 FROM json_each((SELECT ${field} FROM frontier)) atom WHERE ${table.columns.map(column=>`(typeof(n.${quote(column.name)})='text' AND instr(n.${quote(column.name)},atom.value)>0)`).join(' OR ')})`
   const extra:string[]=[]
+  if(table.name==='penny_case_events')extra.push(`EXISTS(SELECT 1 FROM ${parents} p WHERE json_extract(p.value,'$.table') IN ('penny_support_cases','penny_case_events')
+    AND n.source=json_extract(p.value,'$.row.source') AND n.case_ref=json_extract(p.value,'$.row.case_ref'))`)
   if(table.name==='operators')extra.push('1')
   if(table.name==='releases')extra.push(`n.id IN (SELECT json_extract(p.value,'$.row.release_id') FROM ${parents} p WHERE json_extract(p.value,'$.table')='candidate_release_versions')`)
   // Outcomes belong to a recipient snapshot or release target by composite

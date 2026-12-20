@@ -1,7 +1,9 @@
+import { lastSafePage } from '../workspace/list-query'
 import { z } from 'zod'
 import { MutationError } from '@/core/app/operator-mutations'
 import { createUlid } from '@/core/shared/ulid'
 import { audit } from '../decisions/write-support'
+import { currentCase } from '../evidence/case-service'
 import { supportCase } from '../evidence/support-case'
 import { requestStatusExpression } from '../requests/status-sql'
 
@@ -20,7 +22,7 @@ export const receiptInput = z.strictObject({
   // Undeclared MCP arguments are ignored. Explicitly reject a verification claim.
   paymentVerified: z.literal(false).optional(),
 })
-const pageNumber = z.number().int().min(1).max(100000).default(1)
+const pageNumber = z.number().int().min(1).max(lastSafePage(50)).default(1)
 export const caseQuery = supportCase.extend({ page: pageNumber })
 export const receiptQuery = z.strictObject({
   ...identity, chargeRef: reference.optional(), page: pageNumber,
@@ -134,7 +136,11 @@ export async function supportCaseReport(db: D1Database, { source, caseRef, page 
   const matches = `FROM penny_support_cases sc JOIN evidence_items e ON e.id=sc.evidence_id
     WHERE e.source_type='support_conversation' AND sc.source=? AND sc.case_ref=?`
   const params = [source, caseRef, (page - 1) * 50]
-  const [evidence, requests, charges] = await db.batch([
+  const [state, history, evidence, requests, charges] = await db.batch<Record<string, unknown>>([
+    currentCase(db, { source, caseRef }),
+    db.prepare(`SELECT id,revision,operation,status,owner_id AS ownerOperatorId,body,
+        actor_id AS actorId,occurred_at AS occurredAt FROM penny_case_events
+      WHERE source=? AND case_ref=? ORDER BY revision LIMIT 51 OFFSET ?`).bind(...params),
     db.prepare(`SELECT e.id, e.account_id AS accountId, e.observed_at AS observedAt
       ${matches} ORDER BY e.id LIMIT 51 OFFSET ?`).bind(...params),
     db.prepare(`SELECT l.evidence_id AS evidenceId, r.id, r.slug, r.title, ${requestStatusExpression} AS status, l.stance
@@ -150,10 +156,10 @@ export async function supportCaseReport(db: D1Database, { source, caseRef, page 
       ORDER BY b.evidence_id, c.id LIMIT 51 OFFSET ?`).bind(...params),
   ])
   const rows = charges.results as CaseCharge[]
-  const counts = [evidence, requests, charges].map(result => result.results.length)
-  if (!counts.some(Boolean)) throw new MutationError(404, 'Support case unavailable.')
+  const counts = [history, evidence, requests, charges].map(result => result.results.length)
+  if (!state.results.length || !counts.some(Boolean)) throw new MutationError(404, 'Support case unavailable.')
   return {
-    source, caseRef, ...provenance,
+    ...state.results[0], ...provenance, history: history.results.slice(0, 50),
     evidence: evidence.results.slice(0, 50),
     requests: requests.results.slice(0, 50),
     charges: rows.slice(0, 50).map(row => ({

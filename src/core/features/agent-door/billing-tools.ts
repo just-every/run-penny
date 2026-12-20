@@ -1,5 +1,6 @@
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { affectedRequests, caseQuery, supportCaseReport, receiptAccount, receiptInput, receiptQuery, recordReceipt } from '../accounts/billing'
+import { caseChange, caseList, changeCase, listCases } from '../evidence/case-service'
 import { nativeTool } from './definition'
 
 const supplied = { sourceKind: { const: 'caller_supplied' }, paymentVerified: { const: false } }
@@ -28,10 +29,17 @@ const reportResult = {
   required: ['sourceKind', 'paymentVerified', 'accountId', 'source', 'accountRef', 'totals', 'requests', 'nextPage'],
 }
 
+const nullableString = { anyOf: [string, { type: 'null' }] }
+const state = { status: { enum: ['open', 'closed'] }, ownerOperatorId: nullableString, revision: integer }
+const identity = { source: string, caseRef: string }
 const caseResult = {
   type: 'object',
   properties: {
-    ...supplied, source: string, caseRef: string,
+    ...supplied, ...identity, ...state,
+    history: { type: 'array', items: { type: 'object', properties: {
+      ...state, id: string, operation: { enum: ['assign', 'respond', 'close', 'reopen'] },
+      actorId: string, occurredAt: string, body: nullableString,
+    }, required: ['id', 'revision', 'operation', 'status', 'ownerOperatorId', 'actorId', 'occurredAt', 'body'] } },
     evidence: { type: 'array', items: { type: 'object',
       properties: { id: string, observedAt: string, accountId: { anyOf: [string, { type: 'null' }] } },
       required: ['id', 'observedAt', 'accountId'] } },
@@ -45,13 +53,35 @@ const caseResult = {
         'grossMinor', 'refundedMinor', 'netMinor', 'refundState', 'sourceKind', 'paymentVerified'] } },
     nextPage,
   },
-  required: ['source', 'caseRef', 'sourceKind', 'paymentVerified', 'evidence', 'requests', 'charges', 'nextPage'],
+  required: ['source', 'caseRef', 'status', 'ownerOperatorId', 'revision', 'history', 'sourceKind', 'paymentVerified', 'evidence', 'requests', 'charges', 'nextPage'],
 }
 
 export const billingTools = [
   nativeTool({
+    name: 'penny.cases.list', title: 'List private support cases',
+    description: 'Filter by source, status or assignment (mine means my native sponsor, unassigned means no case owner). Omit filters for all. Pass next as after until null. Use penny.evidence.by_case for history and reported charges.',
+    scope: 'evidence:read', readOnly: true, clauses: ['EVID-002', 'TRIAGE-001'], input: caseList,
+    output: { type: 'object', properties: {
+      items: { type: 'array', items: { type: 'object', properties: { ...identity, ...state },
+        required: ['source', 'caseRef', 'revision', 'ownerOperatorId', 'status'] } },
+      next: { anyOf: [{ type: 'object', properties: identity, required: ['source', 'caseRef'] }, { type: 'null' }] },
+    }, required: ['items', 'next'] },
+    run: (query, { db, actor }) => listCases(db, actor, query),
+  }),
+  nativeTool({
+    name: 'penny.cases.update', title: 'Assign, respond to, close or reopen a private case',
+    description: 'Use source, caseRef and expectedRevision from penny.cases.list or penny.evidence.by_case. For open cases assign ownerOperatorId from penny.operators.list (null clears), respond with a private body, or close. Only reopen a closed case. Never sends, verifies payment or changes linked records.',
+    scope: 'cases:write', clauses: ['EVID-002', 'TRIAGE-001'], input: caseChange,
+    output: { type: 'object', properties: { id: string, revision: integer, status: state.status }, required: ['id', 'revision', 'status'] },
+    summary: async input => ({ target: { name: input.caseRef },
+      items: [input.source, input.operation, `Revision ${input.expectedRevision}`,
+        ...(input.operation === 'assign' ? [input.ownerOperatorId ?? 'Unassigned'] : []),
+        ...(input.body ? ['Private response only', input.body] : [])] }),
+    run: (input, { db, actor }, ctx) => changeCase(db, input, actor, new Date(ctx.now()).toISOString()),
+  }),
+  nativeTool({
     name: 'penny.evidence.by_case', title: 'Trace a private support conversation',
-    description: 'Requires evidence:read and workspace:read. Supply the exact support source and caseRef. Follow nextPage as page. Each request or reported charge link names its evidenceId. Read wording with penny.evidence.get. A case never proves payment, account identity or consent.',
+    description: 'Requires evidence:read and workspace:read. Use source and caseRef from penny.cases.list. Returns state, revision and private history in revision order. Follow nextPage as page. Each request or reported charge link names its evidenceId. Read wording with penny.evidence.get. A case never proves payment, account identity or consent.',
     scope: 'evidence:read', readOnly: true, clauses: ['EVID-002', 'EVID-004', 'EVID-005', 'EVID-006'],
     input: caseQuery, output: caseResult,
     run: (query, { db }, ctx) => {

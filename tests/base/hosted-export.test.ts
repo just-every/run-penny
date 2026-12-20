@@ -269,6 +269,13 @@ it('[EVID-002 DATA-001 DATA-003] private case provenance survives restore and fo
   }, original)
   expect(recorded.status).toBe(201)
   const { id } = await recorded.json() as { id: string }
+  const body = 'Private resolution for the duplicate renewal.'
+  const path = '/api/operator/support-case'
+  const read = path + '?' + new URLSearchParams(supportCase)
+  const reply = { ...supportCase, operation: 'respond', expectedRevision: 0, body }
+  expect((await call(path, reply)).status).toBe(401)
+  expect((await call(path, reply, original)).status).toBe(201)
+  expect((await call(path, { ...supportCase, operation: 'close', expectedRevision: 1 }, original)).status).toBe(201)
   const backup = await (await call('/api/operator/data/export', undefined, original)).json()
   await reset()
   await applyD1Migrations(env.DB, inject('migrations'))
@@ -276,12 +283,18 @@ it('[EVID-002 DATA-001 DATA-003] private case provenance survives restore and fo
   expect((await call('/api/operator/data/import', backup, destination)).status).toBe(200)
   const list = await (await call('/api/operator/evidence', undefined, destination)).json() as { items: unknown[] }
   expect(list.items).toMatchObject([{ id, supportCase: { ...supportCase, sourceKind: 'caller_supplied' }, account: null }])
+  expect(await (await call(read, undefined, destination)).json()).toMatchObject({
+    status: 'closed', history: [{ operation: 'respond', body }, { operation: 'close' }],
+  })
   const root = { table: 'evidence_items', id }
   const preview = await call('/api/operator/data/erasure/preview', root, destination)
   expect(preview.status).toBe(200)
   const { planHash } = await preview.json() as { planHash: string }
   expect((await call('/api/operator/data/erasure', { ...root, planHash }, destination)).status).toBe(200)
   const after = await (await call('/api/operator/data/export', undefined, destination)).json() as Awaited<ReturnType<typeof exportArchive>>
+  expect(after.archive.tables.penny_case_events).toEqual([])
+  expect(JSON.stringify(after)).not.toContain(body)
+  expect(after.journal.tombstones.some(row => row.table_name === 'penny_case_events')).toBe(true)
   expect(after.archive.tables.penny_support_cases).toEqual([])
   expect(JSON.stringify(after)).not.toContain(supportCase.caseRef)
   expect(after.journal.tombstones.some(row => row.table_name === 'penny_support_cases')).toBe(true)

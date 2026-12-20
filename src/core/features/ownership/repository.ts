@@ -11,6 +11,11 @@ export const activeOwner = `EXISTS(SELECT 1 FROM operators p JOIN oa_operators n
 const ownerColumns = `p.id,p.display_name AS displayName,EXISTS(SELECT 1 FROM oa_operators n WHERE n.email=p.email AND n.status='active') AS active`
 const selectableOwners = "SELECT p.id,p.display_name AS displayName FROM operators p JOIN oa_operators n ON n.email=p.email WHERE n.status='active' ORDER BY p.display_name,p.id"
 
+export async function listOperators(db: D1Database, actor: string, page: number) {
+ const { results } = await db.prepare(selectableOwners + ' LIMIT 51 OFFSET ?').bind((page - 1) * 50).all<OwnershipOperator>()
+ return { currentOperatorId: actor, items: results.slice(0, 50), nextPage: results.length > 50 ? page + 1 : null }
+}
+
 export async function ownershipCatalog(db: D1Database): Promise<OwnershipCatalog> {
  const [operators, boards] = await db.batch([
   db.prepare(selectableOwners),

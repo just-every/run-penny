@@ -124,6 +124,14 @@ export function expandClauseErasure(data:Record<string,Row[]>,selected:Record<st
    selected[child].push(row);changed=true
   }
  }
+ // A private response can quote any excerpt. Erase the shared timeline
+ // with any member, leaving other evidence and its own links intact.
+ const cases=new Set([...selected.penny_support_cases,...selected.penny_case_events].map(row=>JSON.stringify([row.source,row.case_ref])))
+ for(const event of data.penny_case_events){
+  if(cases.has(JSON.stringify([event.source,event.case_ref]))&&!selected.penny_case_events.includes(event)){
+   selected.penny_case_events.push(event);changed=true
+  }
+ }
  // Outcomes own an exact recipient and release-level target, not each personal
  // request mapping. If either owning record really is erased, erase all answer
  // revisions too; retaining an independent target or recipient leaves them intact.

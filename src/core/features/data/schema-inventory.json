@@ -2746,6 +2746,21 @@
       "updated_at"
     ]
   },
+  "penny_case_events": {
+    "classification": "product",
+    "columns": [
+      "id",
+      "source",
+      "case_ref",
+      "revision",
+      "operation",
+      "status",
+      "owner_id",
+      "body",
+      "actor_id",
+      "occurred_at"
+    ]
+  },
   "penny_support_cases": {
     "classification": "product",
     "columns": [

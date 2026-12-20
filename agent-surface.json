@@ -86,6 +86,30 @@
       ]
     },
     {
+      "name": "penny.cases.list",
+      "scope": "evidence:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EVID-002",
+        "TRIAGE-001"
+      ]
+    },
+    {
+      "name": "penny.cases.update",
+      "scope": "cases:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "EVID-002",
+        "TRIAGE-001"
+      ]
+    },
+    {
       "name": "penny.decisions.commit",
       "scope": "decisions:write",
       "readOnly": false,
@@ -294,6 +318,17 @@
       ]
     },
     {
+      "name": "penny.operators.list",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TRIAGE-001"
+      ]
+    },
+    {
       "name": "penny.portal.requests.get",
       "scope": "requests:read",
       "readOnly": true,
@@ -404,6 +439,17 @@
       ],
       "clauses": [
         "EVID-009"
+      ]
+    },
+    {
+      "name": "penny.triage.queue",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TRIAGE-001"
       ]
     },
     {
@@ -907,6 +953,19 @@
       }
     },
     {
+      "id": "operators",
+      "tool": "penny.operators.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "assign",
       "tool": "penny.requests.assign",
       "args": {
@@ -915,8 +974,8 @@
           "pointer": "/slug"
         },
         "ownerOperatorId": {
-          "$fixture": "actor",
-          "pointer": "/id"
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
         }
       },
       "expect": [
@@ -952,8 +1011,8 @@
       "args": {
         "question": "Which searchable feedback experience should we build?",
         "ownerOperatorId": {
-          "$fixture": "actor",
-          "pointer": "/id"
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
         }
       },
       "expect": [
@@ -975,8 +1034,8 @@
         },
         "question": "Which searchable feedback experience should we build first?",
         "ownerOperatorId": {
-          "$fixture": "actor",
-          "pointer": "/id"
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
         }
       },
       "expect": [
@@ -1046,8 +1105,8 @@
         },
         "rationale": "The captured support evidence supports this bounded bet.",
         "ownerOperatorId": {
-          "$fixture": "actor",
-          "pointer": "/id"
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
         },
         "confidence": "medium",
         "reviewAt": "2027-01-15",
@@ -1253,8 +1312,8 @@
       "args": {
         "name": "Synthetic customer account",
         "internalOwnerId": {
-          "$fixture": "actor",
-          "pointer": "/id"
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
         },
         "revenueCents": 10000,
         "health": "Needs better triage"
@@ -1404,6 +1463,131 @@
     },
     {
       "id": "support-case",
+      "tool": "penny.evidence.by_case",
+      "args": {
+        "source": "support-desk",
+        "caseRef": {
+          "$from": "request",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "assigned-work",
+      "tool": "penny.triage.queue",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "assign-case",
+      "tool": "penny.cases.update",
+      "args": {
+        "source": "support-desk",
+        "caseRef": {
+          "$from": "request",
+          "pointer": "/id"
+        },
+        "operation": "assign",
+        "expectedRevision": {
+          "$from": "support-case",
+          "pointer": "/revision"
+        },
+        "ownerOperatorId": {
+          "$from": "operators",
+          "pointer": "/currentOperatorId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "case-queue",
+      "tool": "penny.cases.list",
+      "args": {
+        "assignment": "mine",
+        "status": "open"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "private-response",
+      "tool": "penny.cases.update",
+      "args": {
+        "source": "support-desk",
+        "caseRef": {
+          "$from": "request",
+          "pointer": "/id"
+        },
+        "operation": "respond",
+        "expectedRevision": {
+          "$from": "assign-case",
+          "pointer": "/revision"
+        },
+        "body": "The reported adjustment needs independent verification."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "close-case",
+      "tool": "penny.cases.update",
+      "args": {
+        "source": "support-desk",
+        "caseRef": {
+          "$from": "request",
+          "pointer": "/id"
+        },
+        "operation": "close",
+        "expectedRevision": {
+          "$from": "private-response",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "case-history",
       "tool": "penny.evidence.by_case",
       "args": {
         "source": "support-desk",
