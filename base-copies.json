@@ -1527,7 +1527,21 @@
         "modules/mail/src/sendgrid-email/index.d.mts",
         "modules/mail/src/sendgrid-email/index.mjs",
         "modules/mail/src/unsubscribe/index.mjs"
-      ]
+      ],
+      "adapted": {
+        "base/modules/mail/package.json": "c28aba052eea9c2f4cd340b7b107d606e87c323d",
+        "base/modules/mail/pnpm-lock.yaml": "c28aba052eea9c2f4cd340b7b107d606e87c323d"
+      },
+      "acknowledged": {
+        "base/modules/mail/package.json": {
+          "sha256": "887d3c7dbbeba0a38c924a17b396966245140642602d047e309cec29645c089f",
+          "mode": "100644"
+        },
+        "base/modules/mail/pnpm-lock.yaml": {
+          "sha256": "65eea51d3f37f0ee7a4fadbda7c9d6d177fd6bfa1df844aa50a5afacfcf872a5",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "base/modules/operator-auth",

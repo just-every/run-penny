@@ -686,7 +686,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "44b5ea3156c377f8b9605025486ce87cb0f2d9ec4807a0151554a82dce66914d",
+      "sha256": "165283cf5c9e838cc1de9479fb476b78125a5d66875faeb1f8992d488e576dc2",
       "executable": false
     },
     "base/foundation/runtime/icon-head.ts": {
@@ -2694,11 +2694,11 @@
       "executable": false
     },
     "base/modules/mail/package.json": {
-      "sha256": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30",
+      "sha256": "887d3c7dbbeba0a38c924a17b396966245140642602d047e309cec29645c089f",
       "executable": false
     },
     "base/modules/mail/pnpm-lock.yaml": {
-      "sha256": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6",
+      "sha256": "65eea51d3f37f0ee7a4fadbda7c9d6d177fd6bfa1df844aa50a5afacfcf872a5",
       "executable": false
     },
     "base/modules/mail/README.md": {
@@ -4246,7 +4246,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "fff077b0850c79b6df0b146e8f658cc75baa06dd09bce6b0c54b5b396954b79b",
+      "sha256": "5e2aae3e72598a0ccc3633ec5c240122170b3830ff5f3489ce98eb81f3753767",
       "executable": false
     },
     "packaging.json": {
@@ -4254,7 +4254,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "13dbfa1ee5fda7a52bc73969b4a99b2bf9bedf4d5a937c883bea1fa6bdc61392",
+      "sha256": "18a27585926fdcc273696410d403b7f648c724f7ec4587a2dd5bba33a916b059",
       "executable": false
     },
     "public/brand/band.svg": {
