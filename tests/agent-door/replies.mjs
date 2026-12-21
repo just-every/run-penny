@@ -260,7 +260,8 @@ try {
   await publish(selected, 'in_progress', 'New work has started. ' + 'More context. '.repeat(300) + 'Only owners have access.')
   await denied(uncertain, 'revision_conflict')
   const changed = (await list()).find(t => t.evidenceId === second.evidenceId)
-  assert.ok(changed.shortening && changed.suggested.includes('Only owners have access.'))
+  assert.ok(changed.shortening && changed.request.wording.includes('Only owners have access.'))
+  assert.ok(!changed.suggested.includes('New work'))
   const lost = { ...prepare(changed), idempotency_key: randomUUID() }
   assert.equal((await draft(lost)).outcome, 'unknown')
   await runtime.restart()
@@ -311,6 +312,10 @@ try {
   const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   await publish(selected, 'shipped', prefix + suffix)
   const sample = await preview()
+  const compact = await preview([])
+  assert.ok(compact.suggested.length < sample.suggested.length)
+  assert.equal(compact.request.wording, sample.request.wording)
+  await denied(prepare(compact), 'revision_conflict')
   const room = 4000 - escaped(sample.suggested).length
   const exact = prefix + 'x'.repeat(room - 1) + '.' + suffix
   await publish(selected, 'shipped', exact)
@@ -328,22 +333,26 @@ try {
   const over = await preview()
   assert.equal(over.shortening.originalEscapedLength, 4001)
   assert.ok(over.shortening.originalLength < 4000)
-  assert.ok(over.suggested.includes(suffix.trim()))
-  assert.ok(over.suggested.includes(prefix.trim()))
+  assert.ok(over.request.wording.includes(suffix.trim()) && over.request.wording.includes(prefix.trim()))
+  assert.ok(!over.suggested.includes(prefix.trim()))
+  assert.equal((await preview([1])).suggested, null)
   assert.ok(over.shortening.escapedLength <= 4000)
   await publish(selected, 'shipped', 'Only owners may export ' + '🌍'.repeat(2200) + '.')
   const indivisible = await preview()
-  assert.ok(indivisible.handoff)
-  assert.equal(indivisible.suggested, null)
+  assert.equal(indivisible.handoff, null)
+  assert.equal(indivisible.suggested, compact.suggested)
+  assert.equal(indivisible.shortening.parts[0].text, indivisible.request.wording)
+  assert.equal((await preview([1])).suggested, null)
 
   const detail = 'Columns follow the visible report order.'
   const restriction = 'Scheduled exports are not included.'
   const closing = 'Choose Download to save the file.'
   const update = (size, extra = detail) => {
-    const start = prefix + extra + ' ' + restriction + ' '
-    const end = suffix + ' ' + closing
-    return start + 'Background information. '.repeat(Math.floor((size - start.length - end.length) / 24))
-      .padEnd(size - start.length - end.length, ' ') + end
+    const start = [prefix.trim(), extra, restriction, ''].join('\n\n')
+    const end = ['', suffix.trim(), closing].join('\n\n')
+    const context = Array.from({ length: 250 }, (_, i) =>
+      `Report ${i + 1} will use the saved view when an administrator enables exports for the workspace.`).join(' ')
+    return start + context.slice(0, size - start.length - end.length - 1).trimEnd().padEnd(size - start.length - end.length - 1, '.') + '.' + end
   }
   // Even a private literal wholly inside an omitted statement blocks the
   // preview. Capture prose and arbitrary edits cannot become approved facts.
@@ -364,9 +373,11 @@ try {
   await publish(selected, 'shipped', update(20000))
   const maximum = await preview()
   assert.equal(maximum.request.wording.length, 20000)
-  assert.ok(maximum.suggested.includes(restriction))
-  assert.ok(maximum.suggested.includes(suffix.trim()))
-  assert.ok(maximum.suggested.includes(closing))
+  assert.equal(maximum.suggested, compact.suggested)
+  const qualifications = await preview([3, 5, 6])
+  assert.ok(qualifications.suggested.includes(restriction))
+  assert.ok(qualifications.suggested.includes(suffix.trim()))
+  assert.ok(qualifications.suggested.includes(closing))
   assert.equal(maximum.handoff, null)
   await c.adopt(reviewPolicy)
   const stale = await c.tool('penny.replies.draft', { ...prepare(maximum), idempotency_key: randomUUID() })
@@ -383,12 +394,12 @@ try {
   assert.equal(concise.suggested, maximum.suggested)
   assert.ok(concise.shortening.originalLength > 4000)
   assert.ok(!concise.suggested.includes(detail))
-  const include = [concise.shortening.parts.find(p => p.text === detail).number]
+  const include = concise.shortening.parts.filter(p => p.number !== 4).map(p => p.number).reverse()
   const choice = await preview(include)
   const selectedArgs = { ...prepare(choice), include, idempotency_key: randomUUID() }
   assert.notEqual(choice.revision, concise.revision)
   const expected = ['Update on “Public CSV exports”: shipped.',
-    [prefix.trim(), detail, restriction, suffix.trim(), closing].join('\n'), choice.request.url].join('\n\n')
+    prefix.trim(), detail, restriction, suffix.trim(), closing, choice.request.url].join('\n\n')
   assert.equal(choice.suggested, expected)
   assert.equal(choice.shortening.escapedLength, escaped(expected).length)
   for (const body of [expected.replace('not ', ''), expected + ' Extra promise.', 'Do not copy private source.', concise.suggested])

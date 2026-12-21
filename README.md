@@ -38,7 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.23](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.24](RELEASE.md).
+From 0.2.23, keep migration 0118 in place. Refresh pending draft previews
+and review the full public update before choosing a concise reply.
 Before upgrading from 0.2.22, back up the database, original files and erasure
 journal and apply migration 0118. See [Help Scout draft setup](docs/HELPSCOUT.md)
 and [rollback instructions](OPERATIONS.md#help-scout-draft-upgrade-and-reversal).

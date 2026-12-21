@@ -110,8 +110,8 @@ async function describe(runtime: PennyRuntime, sponsor: string, row: Row, propos
   let handoff = blocked(row, sponsor, Boolean(runtime.bindings.PENNY_HELPSCOUT_EGRESS))
   if (draftSource && draftSource !== stamp) handoff = 'The source changed. Reconcile the existing draft in Help Scout.'
   if (!suggested && !draftRevision) handoff ??= shortening?.include.length
-    ? 'Request fewer optional statements and review the shorter preview.'
-    : 'The required wording cannot be shortened safely. Review the complete update with the owner.'
+    ? 'Select fewer paragraphs or list with include set to [] for just the public status and link.'
+    : 'No shorter preview fits. List without include for the full version or review the update with the owner.'
   if (unsafe) handoff = 'Review private values in the public wording before preparing any reply.'
   const revision = await digest(JSON.stringify([binding, replyId, state, remote, threadId, draftRevision, storedBody,
     unsafe, suggested, shortening?.include]))

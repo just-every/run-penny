@@ -24,7 +24,7 @@ const entry = {
   shortening: { type: ['object', 'null'], properties: {
     limit: integer, length: integer, escapedLength: integer, originalLength: integer, originalEscapedLength: integer,
     include: { type: 'array', items: integer },
-    parts: { type: 'array', items: { type: 'object', properties: { number: integer, text: string, required: { type: 'boolean' } } } },
+    parts: { type: 'array', items: { type: 'object', properties: { number: integer, text: string } } },
   } },
   supportCase: { type: ['object', 'null'], properties: { source: string, caseRef: string } },
   request: { type: 'object', properties: {
@@ -40,7 +40,7 @@ export function replyTools(runtime: PennyRuntime) {
   return [
     nativeTool({
       name: 'penny.replies.list', title: 'Find original support threads for a public request',
-      description: 'Requires evidence:read and workspace:read. List current support evidence, case and account IDs, approved wording, Help Scout connection and last draft receipt. Use next as after. Overlong suggestions use complete statements. Review shortening.parts against request.wording. To preview extra details, list again with include set to optional statement numbers. Use [] to request concise wording even when the full text fits. Follow handoff if blocked. Only penny.replies.draft verify checks the current remote draft. No consent or payment is inferred.',
+      description: 'Requires evidence:read and workspace:read. List current support evidence, case and account IDs, approved wording, Help Scout connection and last draft receipt. Use next as after. Long updates default to public title, status, applicable estimate and link. Read request.wording for qualifications. To add whole paragraphs, list again with include set to their numbers from shortening.parts. Use [] for a concise preview even when the full text fits. If the result would mislead, stop. Follow handoff if blocked. Only penny.replies.draft verify checks the current remote draft. No consent or payment is inferred.',
       scope: 'evidence:read', additionalScopes: ['workspace:read'], readOnly: true, clauses,
       input: z.strictObject({ slug: id, after: id.optional(), include }),
       output: { type: 'object', properties: {

@@ -1,16 +1,11 @@
 {
-  "version": "0.2.23",
-  "previousVersion": "0.2.22",
-  "date": "2026-12-20",
-  "publicReleaseNotes": "A sponsored agent can prepare an unsent reply on the original Help Scout conversation and check the saved draft by thread ID. Edit in Help Scout, then confirm the exact new text through Penny. The agent cannot publish or send. Uncertain creations stay held for reconciliation. Verification used synthetic transport only. The deployment preview now builds Penny’s local plan without Cloudflare credentials.",
+  "version": "0.2.24",
+  "previousVersion": "0.2.23",
+  "date": "2026-12-21",
+  "publicReleaseNotes": "An authorized manager can now prepare a shorter unsent Help Scout draft even when the approved update is one long paragraph. Review the full update and the exact proposed reply. Use the public status and link alone or add whole paragraphs in source order. Penny checks the original conversation, recipient and saved text. No remote edit or send. Provider checks used synthetic transport.",
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0118_helpscout_drafts.sql",
-      "buyerSteps": "Back up D1, original files and the latest erasure journal. Apply 0118_helpscout_drafts.sql once after 0117 before serving the new Worker. This links current Help Scout captures to cases and adds draft receipts. To enable drafts, preserve Resource-ID at the enforcing transport and explicitly grant drafts:write, evidence:read and workspace:read to an agent sponsored by the connection owner."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, original files and the latest erasure journal. Apply 0118_helpscout_drafts.sql once after 0117 before serving the new Worker. This links current Help Scout captures to cases and adds draft receipts. To enable drafts, preserve Resource-ID at the enforcing transport and explicitly grant drafts:write, evidence:read and workspace:read to an agent sponsored by the connection owner. To roll back, pause writes, agents and the connector. Retain a fresh private backup and serve v0.2.22 for compatible reads on the same stores. Keep 0118, the ledger, case links, receipts, holds, audit history, approvals, erasure and replay records. Use upgraded code for archives and erasure. Reconcile remote drafts before resuming. Never replay migrations, decisions or uncertain writes."
+  "agentUpdateInstructions": "From 0.2.23, retain migration 0118. No new schema, scope or configuration is required. Refresh previews and review pending decisions before resuming. To reverse, pause agents, writes and the connector. Back up D1, original files, configuration and the latest erasure journal. Run v0.2.23 on the same stores. Keep the ledger, approvals, receipts, audit, holds and replay records. Reconcile drafts in Help Scout. Never replay uncertain writes."
 }

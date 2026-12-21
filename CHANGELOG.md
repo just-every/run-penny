@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- 2026-12-21T01:19:35Z — Help Scout managers can preview a shorter unsent reply and include additional statements from the approved update through signed tools. Penny checks the source, exact text, escaped size and original destination again before creation. Existing drafts, holds and the short path remain in place. No migration or setup change is needed after 0118.
-
 - Deploy with mail off. `MAIL_PROVIDER=none` (rer's mail-off route, accepted only because the installer now declares `mailOffSignIn: 'rer signin'`) needs no sender or key: `rer deploy --dry-run` passes without one, every notification, release and decision-review send fails as `mail_off`, and operator and requester email-link sign-in stay unavailable. The owner signs in with `rer signin`, which writes a one-time grant into `oa_owner_signins`; migration 0111 adds that table (Base's own file, recorded in `base-copies.json`; no data change) and the `/auth/owner-signin` route is mounted. Moves the pinned rer from 0.2.94 to 0.2.113 (mail-off needs 0.2.105 or later): the agent door and Business settings copies move to Base c2efb501 (migrations 0112 relay, retired references and relay privacy; 0113 `bs_retired`; `/api/rer/agent-decisions` is routed to the door), the portability migration replay uses rer's `appliedMigrations`, and four tests that pinned fixed November dates now use the current date, because sessions they created expired against the real clock.
 - Landing `sd-penny-c-f107`: merged current main `e4e52cc` into published candidate `1a239ac` without rewriting candidate history. Preserved both changelog histories, all 445 contract table rows and main’s changed clause rows; regenerated contract documents and the source lock. Validation: production build, typecheck, generated-contract and agent-doc checks, source-lock and Base-source checks; saved native owner segments, operator erasure and remote portability passed (3 files, 14 tests). Migration 0110 remains above main’s 0109 and needs no renumbering; no additional reconfiguration is required. Publication checks and exact-head Verify remain the guarded landing worker’s gates.
 
@@ -156,6 +154,14 @@
 - Redaction settings keep custom-pattern drafts when leaving the page, show save feedback beside the edited field, and offer a fresh preview for stale plans. Recoverable runs resume their saved cursor; the preview lists matching places first and groups unchanged text.
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
+
+## 0.2.24 — 2026-12-21
+
+An authorized manager can now prepare a shorter unsent Help Scout draft even when the approved update is one long paragraph. Review the full update and the exact proposed reply. Use the public status and link alone or add whole paragraphs in source order. Penny checks the original conversation, recipient and saved text. No remote edit or send. Provider checks used synthetic transport.
+
+From 0.2.23, retain migration 0118. No new schema, scope or configuration is required. Refresh previews and review pending decisions before resuming.
+
+To reverse, pause agents, writes and the connector. Back up D1, original files, configuration and the latest erasure journal. Run v0.2.23 on the same stores. Keep the ledger, approvals, receipts, audit, holds and replay records. Reconcile drafts in Help Scout. Never replay uncertain writes.
 
 ## 0.2.23 — 2026-12-20
 
