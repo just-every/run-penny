@@ -11,7 +11,7 @@ import { authorize, ownerCookie } from './company.mjs'
 const config = { mailboxId: 12, tag: 'feedback', sidebarUserId: 42, purgeDays: 0,
   clientId: randomUUID(), clientSecret: randomUUID(), appSecret: randomUUID(), webhookSecret: randomUUID() }
 const edge = helpScoutEdge(config), original = edge.worker.outboundService
-const drafts = new Map(), writes = [], unexpected = []
+const drafts = new Map(), writes = [], unexpected = [], holds = []
 let loseResponse = false, mismatched = false, refuseDraft = false
 edge.worker.outboundService = async request => {
   const url = new URL(request.url)
@@ -24,6 +24,10 @@ edge.worker.outboundService = async request => {
     writes.push({ path: url.pathname, method: request.method, body })
     if (url.origin !== 'https://api.helpscout.net' || ![101, 102].includes(id)) unexpected.push(url.pathname)
     if (request.method === 'POST' && match?.[2] === '/reply' && body.draft === true) {
+      // Observe D1 at the intercepted POST, before acknowledging any effect.
+      holds.push(await runtime.db.prepare(`SELECT d.body FROM penny_helpscout_replies d
+        JOIN penny_helpscout_captures h ON h.evidence_id=d.evidence_id WHERE h.conversation_id=?
+        AND d.state='held' AND d.remote_state='unknown' AND d.remote_thread_id IS NULL`).bind(id).first('body'))
       if (refuseDraft) return new Response(null, { status: 403 })
       const threadId = 7000 + writes.length
       drafts.set(id, { id: threadId, type: 'message', state: 'draft', createdBy: { type: 'user', id: config.sidebarUserId },
@@ -37,6 +41,7 @@ edge.worker.outboundService = async request => {
   const response = await original(request)
   if (!match || !response.ok) return response
   const data = await response.json()
+  if (!match[2] && edge.modes.get(id) === 'wrong-recipient') data.primaryCustomer.id = 502
   if (!match[2]) return Response.json({ ...data, state: 'published', status: 'active' })
   for (const thread of data._embedded.threads) {
     thread.state = 'published'
@@ -118,9 +123,9 @@ try {
     assert.equal(errorCode(answer), code)
     assert.equal(answer.result?.structuredContent, undefined)
   }
-  const publish = async (request, status, body) => {
+  const publish = async (request, status, body, publicEta) => {
     const { revision } = await call('requests.get', { slug: request.slug })
-    return write('requests.set_status', { slug: request.slug, revision, status, body })
+    return write('requests.set_status', { slug: request.slug, revision, status, body, publicEta })
   }
   const wording = 'Choose Export CSV on the reports page.'
   await publish(selected, 'shipped', wording)
@@ -159,10 +164,11 @@ try {
   }
   assert.equal(edge.calls.length, before)
   assert.equal(writes.length, 0)
-  await c.adopt({ ...autonomousPolicy(), rules: [
+  const reviewPolicy = { ...autonomousPolicy(), rules: [
     { id: 'review-drafts', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' },
     { id: 'rest', class: '*', do: 'autonomous' },
-  ] })
+  ] }
+  await c.adopt(reviewPolicy)
   const pending = await c.tool('penny.replies.draft', args)
   assert.equal(pending.result.resultType, 'input_required')
   assert.equal(edge.calls.length, before)
@@ -251,9 +257,10 @@ try {
   await denied(uncertain, 'unauthenticated')
   await c.adopt(autonomousPolicy())
   loseResponse = true
-  await publish(selected, 'in_progress', 'New work has started.')
+  await publish(selected, 'in_progress', 'New work has started. ' + 'More context. '.repeat(300) + 'Only owners have access.')
   await denied(uncertain, 'revision_conflict')
   const changed = (await list()).find(t => t.evidenceId === second.evidenceId)
+  assert.ok(changed.shortening && changed.suggested.includes('Only owners have access.'))
   const lost = { ...prepare(changed), idempotency_key: randomUUID() }
   assert.equal((await draft(lost)).outcome, 'unknown')
   await runtime.restart()
@@ -293,7 +300,157 @@ try {
   assert.equal((await draft(prepare(paused))).outcome, 'handoff')
   await native(settings + '/control', { action: 'resume' })
   await link(third.evidenceId, selected.id)
+  assert.equal(writes.length, 4)
+  refuseDraft = false
+  const preview = async include => (await call('replies.list', { slug, include })).items.find(t => t.evidenceId === first.evidenceId)
+  const noAccess = edge.calls.length
+  // Measure the actual title, status and local origin. Budget plain UTF-16
+  // and the entity-escaped Help Scout text separately.
+  const prefix = 'Export 🌍 <CSV> & reports. '
+  const suffix = ' Only team owners can export.'
+  const escaped = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  await publish(selected, 'shipped', prefix + suffix)
+  const sample = await preview()
+  const room = 4000 - escaped(sample.suggested).length
+  const exact = prefix + 'x'.repeat(room - 1) + '.' + suffix
+  await publish(selected, 'shipped', exact)
+  const boundary = await preview()
+  assert.equal(boundary.shortening, null)
+  assert.equal(escaped(boundary.suggested).length, 4000)
+  assert.ok(boundary.suggested.includes(exact))
+  await denied({ ...prepare(boundary), body: boundary.suggested + 'x' }, 'invalid_arguments')
+  await denied({ ...prepare(boundary), body: '🌍'.repeat(2001) }, 'invalid_arguments')
+  assert.equal(edge.calls.length, noAccess)
+  assert.equal((await draft(prepare(boundary))).outcome, 'verified')
+  assert.equal(writes.at(-1).body.text, escaped(boundary.suggested))
+  const noMoreReads = edge.calls.length
+  await publish(selected, 'shipped', prefix + 'X'.repeat(room) + '.' + suffix)
+  const over = await preview()
+  assert.equal(over.shortening.originalEscapedLength, 4001)
+  assert.ok(over.shortening.originalLength < 4000)
+  assert.ok(over.suggested.includes(suffix.trim()))
+  assert.ok(over.suggested.includes(prefix.trim()))
+  assert.ok(over.shortening.escapedLength <= 4000)
+  await publish(selected, 'shipped', 'Only owners may export ' + '🌍'.repeat(2200) + '.')
+  const indivisible = await preview()
+  assert.ok(indivisible.handoff)
+  assert.equal(indivisible.suggested, null)
+
+  const detail = 'Columns follow the visible report order.'
+  const restriction = 'Scheduled exports are not included.'
+  const closing = 'Choose Download to save the file.'
+  const update = (size, extra = detail) => {
+    const start = prefix + extra + ' ' + restriction + ' '
+    const end = suffix + ' ' + closing
+    return start + 'Background information. '.repeat(Math.floor((size - start.length - end.length) / 24))
+      .padEnd(size - start.length - end.length, ' ') + end
+  }
+  // Even a private literal wholly inside an omitted statement blocks the
+  // preview. Capture prose and arbitrary edits cannot become approved facts.
+  await publish(selected, 'shipped', update(3990, 'Harbor customer company.'))
+  const unsafe = await preview()
+  assert.ok(unsafe.handoff)
+  assert.equal(unsafe.shortening, null)
+  assert.equal(unsafe.suggested, null)
+  assert.ok(!JSON.stringify(unsafe).includes('Harbor customer company'))
+  // A new private note matching even omitted wording invalidates a preview.
+  const background = 'Reports use the dashboard sorting order.'
+  await publish(selected, 'shipped', update(3990, background))
+  const reviewed = await preview()
+  assert.ok(reviewed.suggested && !reviewed.suggested.includes(background))
+  await write('notes.add', { slug, body: background })
+  await denied(prepare(reviewed), 'revision_conflict')
+  assert.ok(!JSON.stringify(await preview()).includes(background))
+  await publish(selected, 'shipped', update(20000))
+  const maximum = await preview()
+  assert.equal(maximum.request.wording.length, 20000)
+  assert.ok(maximum.suggested.includes(restriction))
+  assert.ok(maximum.suggested.includes(suffix.trim()))
+  assert.ok(maximum.suggested.includes(closing))
+  assert.equal(maximum.handoff, null)
+  await c.adopt(reviewPolicy)
+  const stale = await c.tool('penny.replies.draft', { ...prepare(maximum), idempotency_key: randomUUID() })
+  assert.equal(stale.result.resultType, 'input_required')
+  // Change only omitted detail while the sponsor is deciding.
+  const replacement = await c.tool('penny.requests.set_status', { slug, revision: (await call('requests.get', { slug })).revision,
+    status: 'shipped', body: update(3990), idempotency_key: randomUUID() })
+  assert.equal((await c.decideApproval(replacement)).body.approval.state, 'executed')
+  assert.equal((await c.decideApproval(stale)).body.approval.state, 'refused')
+  await c.adopt(autonomousPolicy())
+  await denied(prepare(maximum), 'revision_conflict')
+  const concise = await preview()
+  assert.equal(concise.request.wording.length, 3990)
+  assert.equal(concise.suggested, maximum.suggested)
+  assert.ok(concise.shortening.originalLength > 4000)
+  assert.ok(!concise.suggested.includes(detail))
+  const include = [concise.shortening.parts.find(p => p.text === detail).number]
+  const choice = await preview(include)
+  const selectedArgs = { ...prepare(choice), include, idempotency_key: randomUUID() }
+  assert.notEqual(choice.revision, concise.revision)
+  const expected = ['Update on “Public CSV exports”: shipped.',
+    [prefix.trim(), detail, restriction, suffix.trim(), closing].join('\n'), choice.request.url].join('\n\n')
+  assert.equal(choice.suggested, expected)
+  assert.equal(choice.shortening.escapedLength, escaped(expected).length)
+  for (const body of [expected.replace('not ', ''), expected + ' Extra promise.', 'Do not copy private source.', concise.suggested])
+    await denied({ ...prepare(choice), include, body }, 'revision_conflict')
+  await denied(prepare(choice), 'revision_conflict')
+  await denied({ ...prepare(choice), include: [9999] }, 'invalid_arguments')
+  await denied({ ...prepare(choice), include: [...include, ...include] }, 'invalid_arguments')
+  await denied({ ...prepare(choice), include, evidenceId: third.evidenceId }, 'revision_conflict')
+  await denied({ ...prepare(choice), include }, 'unauthenticated', { token })
+  await denied({ ...prepare(choice), include }, 'insufficient_scope', { token: await accessToken(c, { scope: 'drafts:write evidence:read' }) })
+  assert.equal(edge.calls.length, noMoreReads)
+  assert.equal(writes.length, 5)
+  // Revoke consent while the provider is serving the first GET. There
+  // must be no further read, let alone a write, on that admission.
+  edge.onRead = async () => c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } })
+  await denied({ ...prepare(choice), include }, 'integration_authority_changed')
+  assert.equal(edge.calls.length, noMoreReads + 1)
+  edge.onRead = async () => {}
+  await c.adopt(autonomousPolicy())
+  for (const mode of ['changed', 'wrong-recipient']) {
+    edge.modes.set(101, mode)
+    assert.equal((await draft({ ...prepare(choice), include })).outcome, 'handoff')
+  }
+  edge.modes.delete(101)
+  await c.adopt(reviewPolicy)
+  const approval = await c.tool('penny.replies.draft', selectedArgs)
+  assert.equal(approval.result.resultType, 'input_required')
+  const { summary } = (await c.personJson('/agents/api/approvals/' + approval.result._meta['com.runeditrun/approval'].id)).approval
+  assert.ok(summary.items.includes(expected) && summary.items.includes(choice.request.wording))
+  assert.equal(writes.length, 5)
+  assert.equal((await c.decideApproval(approval)).body.approval.state, 'executed')
+  const shorter = await draft(selectedArgs)
+  assert.equal(shorter.outcome, 'verified', shorter.reason)
+  assert.equal(shorter.body, expected)
+  assert.equal(shorter.threadId, drafts.get(101).id)
+  assert.deepEqual(writes.at(-1), { method: 'POST', path: '/v2/conversations/101/reply',
+    body: { customer: { id: 501 }, user: 42, draft: true, text: escaped(expected) } })
+  await c.adopt(autonomousPolicy())
+  await runtime.restart()
+  assert.deepEqual(await draft(selectedArgs), shorter)
+  assert.equal((await draft({ ...verify, threadId: shorter.threadId, revision: shorter.revision })).body, expected)
+  await denied({ ...selectedArgs, body: concise.suggested }, 'idempotency_conflict')
+  assert.equal(writes.length, 6)
+  const eta = '2030-Q2'
+  const planned = await publish(selected, 'planned', update(20000, 'Rows follow the visible report order.'), eta)
+  const estimate = await preview()
+  assert.equal(estimate.request.updateId, planned.updateId)
+  assert.ok(estimate.suggested.includes(eta))
+  assert.equal(estimate.request.wording.length, 20000)
+  assert.equal((await draft(prepare(estimate))).outcome, 'verified')
+  assert.equal(writes.at(-1).body.text, escaped(estimate.suggested))
+  await publish(selected, 'shipped', update(3990, 'Rows follow the visible report order.'), null)
+  mismatched = true
+  const mismatch = { ...prepare(await preview()), idempotency_key: randomUUID() }
+  assert.equal((await draft(mismatch)).outcome, 'unknown')
+  mismatched = false
+  await runtime.restart()
+  assert.equal((await draft(mismatch)).outcome, 'unknown')
+  assert.equal((await draft(prepare(await preview()))).outcome, 'handoff')
+  assert.equal(writes.length, 8)
   const active = (await list()).find(t => t.evidenceId === third.evidenceId)
+  assert.ok(active.shortening)
   assert.equal(active.handoff, null)
   // Stop the Business while Help Scout is still serving the source. The
   // pending tool must not cross the next network boundary or claim a draft.
@@ -320,10 +477,11 @@ try {
   assert.equal(errorCode(stoppedCall), -32001)
   assert.equal(stoppedCall.result, undefined)
   assert.equal(edge.calls.length, reads + 1)
-  assert.equal(writes.length, 4)
+  assert.equal(writes.length, 8)
   assert.ok(writes.every(w => w.method === 'POST' && w.body.draft === true))
+  assert.deepEqual(holds.map(escaped), writes.map(w => w.body.text))
   assert.deepEqual(unexpected, [])
   assert.equal(runtime.outbox.length, 0)
   assert.ok(c.points.every(p => p.ok))
-  console.log('NOTIFY-007 verified two distinct original Help Scout drafts, revision, readback, holds and authority through signed MCP.')
+  console.log('NOTIFY-007 verified original and shortened Help Scout drafts, exact approval, readback, holds and authority through signed MCP.')
 } finally { await runtime.close() }

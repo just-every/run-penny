@@ -6,11 +6,15 @@ import { publicationFlags } from '../ai/drafts'
 import { provider, readConnection, sourceId, type Connection } from './configuration'
 import { readSource } from './source'
 import { replyTarget } from './reply-targets'
+import { escapeText, fitsReply } from './reply-wording'
 
 type Target = Awaited<ReturnType<typeof replyTarget>>
 type Check = () => Promise<void>
-type Edit = { operation: 'prepare' | 'revise' | 'verify'; body?: string; threadId?: number }
-const escapeText = (body: string) => body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+type Edit = {
+  slug: string; evidenceId: string; revision: string; operation: 'prepare' | 'revise' | 'verify'
+  body?: string; threadId?: number; include?: number[]
+}
+
 const profile = z.object({
   id: sourceId, organizationId: sourceId,
   _embedded: z.object({ emails: z.array(z.object({ value: z.email() })).max(50).optional() }).optional(),
@@ -84,30 +88,45 @@ async function claim(db: D1Database, target: Target, actor: string, body: string
   return id
 }
 
-export async function remoteDraft(runtime: PennyRuntime, db: D1Database, actor: string, sponsor: string, target: Target, input: Edit) {
-  const { row, item, stamp } = target
+// Approval display and execution both reconstruct the preview from current
+// public records. No caller-supplied prose can stand in for a prepare preview.
+export async function draftTarget(runtime: PennyRuntime, db: D1Database, sponsor: string, input: Edit) {
+  const target = await replyTarget(runtime, db, sponsor, input.slug, input.evidenceId, input.include)
+  const { row, item } = target
+  if (item.revision !== input.revision) throw new NativeError('revision_conflict', 409)
+  const create = input.operation === 'prepare', verify = input.operation === 'verify'
+  if ((!create && input.include) || (input.body !== undefined && !fitsReply(input.body)) ||
+      (verify && input.body !== undefined) || (!verify && !input.body && !item.handoff))
+    throw new NativeError('invalid_arguments', 400)
+  if (create && (input.body ?? null) !== item.suggested) throw new NativeError('revision_conflict', 409)
+  if (input.body && (await publicationFlags(db, input.body)).length) throw new NativeError('helpscout_reply_private', 422)
+  if (!item.handoff && (create ? (input.threadId !== undefined || row.threadId || row.draftRevision) :
+      (!row.threadId || input.threadId !== row.threadId || row.remote !== 'verified')))
+    throw new NativeError('revision_conflict', 409)
+  return target
+}
+
+export async function remoteDraft(runtime: PennyRuntime, db: D1Database, actor: string, sponsor: string, input: Edit) {
+  const target = await draftTarget(runtime, db, sponsor, input)
+  const { row, item, stamp, binding } = target
   const handoff = (reason: string) => ({ outcome: 'handoff', destination: item.destination, reason })
   if (item.handoff) return handoff(item.handoff)
   const c = await readConnection(db)
   if (!c || c.id !== row.connectionId || c.revision !== row.connectionRevision) throw new NativeError('revision_conflict', 409)
   const create = input.operation === 'prepare', verify = input.operation === 'verify'
-  if (create ? (input.threadId !== undefined || row.threadId || row.draftRevision) :
-      (!row.threadId || input.threadId !== row.threadId || row.remote !== 'verified'))
-    throw new NativeError('revision_conflict', 409)
-  if ((verify && input.body !== undefined) || (!verify && !input.body)) throw new NativeError('invalid_arguments', 400)
-  if (create && input.body !== item.suggested) throw new NativeError('revision_conflict', 409)
   const body = verify ? row.storedBody! : input.body!
   const privacy = async () => {
     if ((await publicationFlags(db, body)).length) throw new NativeError('helpscout_reply_private', 422)
   }
   await privacy()
-  const read = () => replyTarget(runtime, db, sponsor, row.slug, row.evidenceId)
+  const read = (include?: number[]) => replyTarget(runtime, db, sponsor, row.slug, row.evidenceId, include)
   let claimed: string | null = null, threadId = row.threadId
   const revision = (row.draftRevision ?? 0) + (verify ? 0 : 1)
   const check = async () => {
-    const fresh = await read()
-    if (fresh.stamp !== stamp || (claimed
-      ? fresh.row.replyId !== claimed || fresh.row.remote !== 'unknown' || fresh.row.draftRevision !== revision || fresh.row.storedBody !== body
+    const fresh = await read(input.include)
+    if (fresh.binding !== binding || fresh.unsafe || (claimed
+      ? fresh.row.replyId !== claimed || fresh.row.state !== 'held' || fresh.row.draftSource !== stamp ||
+        fresh.row.remote !== 'unknown' || fresh.row.threadId !== threadId || fresh.row.draftRevision !== revision || fresh.row.storedBody !== body
       : fresh.item.revision !== item.revision || fresh.item.handoff)) throw new NativeError('revision_conflict', 409)
   }
   const unknown = () => ({ outcome: 'unknown', destination: item.destination, threadId,
@@ -157,8 +176,8 @@ export async function remoteDraft(runtime: PennyRuntime, db: D1Database, actor: 
       if (!result.results.length) throw new NativeError('revision_conflict', 409)
     }
     const latest = await read()
-    if (latest.stamp !== stamp || latest.row.threadId !== threadId || latest.row.draftRevision !== revision ||
-        latest.row.remote !== 'verified' || latest.item.handoff) throw new NativeError('revision_conflict', 409)
+    if (latest.binding !== binding || latest.row.threadId !== threadId || latest.row.draftRevision !== revision ||
+        latest.row.remote !== 'verified' || latest.row.storedBody !== body || latest.item.handoff) throw new NativeError('revision_conflict', 409)
     return { outcome: 'verified', id: latest.row.replyId, destination: item.destination, threadId, body,
       draftRevision: revision, revision: latest.item.revision }
   } catch (error) {

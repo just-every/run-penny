@@ -500,7 +500,15 @@ wording without replacing it. There is no send grant.
 Build locally and run `node tests/agent-door/replies.mjs` with synthetic
 network fixtures. A lost creation response must remain on hold after restart.
 
-To reverse, pause agents and the connector, save another private backup with
+Shorter drafts need no new migration, configuration or scope after 0118.
+For this change alone, pause agents and the connector and back up the same
+stores and journal. Return to v0.2.23 on those stores. Its list can show the
+receipt but hands long updates back to the owner. Discard pending previews,
+review pending approvals and reconcile any remote work before resuming.
+List again for a fresh revision when returning to the new Worker. Keep
+receipts and holds in place. No local rollback removes a Help Scout draft.
+
+To reverse the original 0118 upgrade, pause agents and the connector, save another private backup with
 the current journal and return to the prior code on the same stores. Retain
 0118, its ledger entry, case links, held replies, approvals, replay outcomes
 and audit. Use matching upgraded code for archive, restore and erasure. Check

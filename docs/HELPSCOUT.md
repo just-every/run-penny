@@ -83,6 +83,10 @@ blind resend, and restored drafts are held.
 
 After migration 0118, use [the agent guide](AGENTS.md#prepare-a-help-scout-reply-after-shipping) to prepare one draft at a time. The owner must sponsor the agent and explicitly authorize the draft scope. Penny uses the saved OAuth connection and its selected Help Scout user. The sidebar capability and Penny API keys cannot substitute for this authority. Choose a user authorized for the inbox. The current customer thread must belong to the primary customer. Penny checks the customer profile, requester address and organization again before creating a draft.
 
+For long updates, compare the exact `suggested` text with the complete approved wording in `penny.replies.list`. Penny preserves the public title, status, request link and any public estimate in shortened replies. It keeps the opening and closing statements and uses English cues to retain conditions, timing and actions. The manager can include more detail by number. Review the original for qualifications that depend on context or another language. If the meaning is unclear or the required text cannot fit, leave the draft unprepared and consult the owner.
+
+The plain and HTML-escaped bodies must each fit 4,000 UTF-16 code units. An emoji can use two units, and an ampersand becomes five in the escaped text. Copy the plain preview exactly. Penny validates the selection again at approval and before creation. It never uses a customer excerpt, private note or account field to supply wording. Private-value matches anywhere in the source withhold the preview.
+
 The enforcing `PENNY_HELPSCOUT_EGRESS` service must also pass through the response `Resource-ID` header. Preserve the exact method and JSON body. Never retry writes. These operations follow the published Inbox API contracts.
 
 - [Create Reply Thread](https://developer.helpscout.com/mailbox-api/endpoints/conversations/threads/reply/) uses `POST /v2/conversations/{conversationId}/reply` with `draft: true`. Penny restricts this path to active, published conversations because adding a reply thread can reopen a conversation.

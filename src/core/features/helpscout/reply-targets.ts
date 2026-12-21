@@ -1,6 +1,7 @@
 import type { PennyRuntime } from '@/core/app/runtime'
 import { digest, NativeError } from '../auth/native-tokens'
 import { publicationFlags } from '../ai/drafts'
+import { replyWording } from './reply-wording'
 import { approvedSql } from './replies'
 import { sourceUrl } from './configuration'
 
@@ -9,18 +10,23 @@ import { sourceUrl } from './configuration'
 const targets = `WITH approved AS (${approvedSql} AND r.slug=?)
  SELECT p.id,p.slug,p.title,p.status,p.statusId,s.source AS statusSource,
  CASE WHEN s.source='direct' THEN (
-   SELECT u.body FROM request_status_updates u WHERE u.request_id=p.id
+   SELECT json_object('id',u.id,'body',u.body) FROM request_status_updates u WHERE u.request_id=p.id
     AND u.public_status=s.status AND u.published_at=s.changed_at
    ORDER BY u.publication_version DESC,u.id DESC LIMIT 1)
  ELSE (
-   SELECT v.body FROM roadmap_update_histories rh JOIN roadmap_update_versions v ON v.id=rh.version_id
+   SELECT json_object('id',rh.id,'body',v.body) FROM roadmap_update_histories rh JOIN roadmap_update_versions v ON v.id=rh.version_id
    JOIN roadmap_request_mappings m ON m.request_id=rh.request_id AND m.roadmap_item_id=v.roadmap_item_id
    JOIN roadmap_publications rp ON rp.id=v.approval_id AND rp.roadmap_item_id=m.roadmap_item_id
    WHERE rh.request_id=p.id AND v.public_status=s.status AND v.published_at IS NOT NULL
     AND v.created_at>=s.changed_at AND v.discarded_at IS NULL AND m.withdrawn_at IS NULL AND m.approved_at IS NOT NULL
     AND rp.approved_at IS NOT NULL AND rp.withdrawn_at IS NULL
     AND (rp.board_id IS NULL OR EXISTS(SELECT 1 FROM boards b WHERE b.id=rp.board_id AND b.visibility='public' AND b.archived_at IS NULL))
-   ORDER BY v.version_number DESC LIMIT 1) END AS wording,
+   ORDER BY v.version_number DESC LIMIT 1) END AS publication,
+ r.public_eta AS publicEta,
+ json_array(w.origin,w.epoch,r.board_id,r.published_at,s.public_label,
+   (SELECT json_group_array(email) FROM (SELECT lower(email) email FROM requester_addresses WHERE requester_id=e.requester_id ORDER BY id)),
+   (SELECT json_group_array(organization_id) FROM (SELECT organization_id FROM penny_helpscout_companies
+    WHERE connection_id=h.connection_id AND account_id=e.account_id ORDER BY organization_id))) AS custody,
  e.id AS evidenceId,e.account_id AS accountId,e.requester_id AS requesterId,l.created_at AS linkedAt,l.stance,
  (SELECT id FROM evidence_versions WHERE evidence_id=e.id ORDER BY version_number DESC LIMIT 1) AS versionId,
  k.source,k.case_ref AS caseRef,h.connection_id AS connectionId,h.mailbox_id AS mailboxId,
@@ -38,7 +44,8 @@ const targets = `WITH approved AS (${approvedSql} AND r.slug=?)
  d.draft_revision AS draftRevision,d.draft_source AS draftSource,d.body AS storedBody,
  EXISTS(SELECT 1 FROM penny_helpscout_replies prior WHERE prior.evidence_id=e.id
    AND prior.status_id<>p.statusId AND (prior.remote_state IN ('unknown','restored') OR prior.state IN ('sending','unknown'))) AS uncertain
- FROM approved p JOIN penny_request_status s ON s.request_id=p.id
+ FROM approved p JOIN requests r ON r.id=p.id JOIN data_state w ON w.singleton=1
+ JOIN penny_request_status s ON s.request_id=p.id
  JOIN request_evidence_links l ON l.request_id=p.id
  JOIN evidence_items e ON e.id=l.evidence_id AND e.source_type='support_conversation'
  LEFT JOIN penny_support_cases k ON k.evidence_id=e.id
@@ -47,7 +54,8 @@ const targets = `WITH approved AS (${approvedSql} AND r.slug=?)
  LEFT JOIN penny_helpscout_replies d ON d.evidence_id=e.id AND d.status_id=p.statusId AND d.request_id=p.id`
 
 interface Row {
-  id: string; slug: string; title: string; status: string; statusId: string; wording: string | null
+  id: string; slug: string; title: string; status: string; statusId: string; statusSource: string
+  publication: string | null; publicEta: string | null; custody: string
   evidenceId: string; accountId: string | null; requesterId: string | null; stance: string
   source: string | null; caseRef: string | null; connectionId: string | null; mailboxId: number
   conversationId: number; customerId: number; sourceHash: string; sourceState: string; triggerKind: string
@@ -75,40 +83,64 @@ function blocked(row: Row, sponsor: string, transport: boolean) {
   return null
 }
 
-async function describe(runtime: PennyRuntime, db: D1Database, sponsor: string, row: Row) {
-  const { replyId, state, remote, threadId, draftRevision, draftSource, storedBody, ...source } = row
-  const stamp = await digest(JSON.stringify(source, Object.keys(source).sort()))
-  const revision = await digest(JSON.stringify([stamp, replyId, state, remote, threadId, draftRevision, storedBody]))
+// Every capture on a page belongs to one public request in the same SQL
+// snapshot. Resolve the source and segment up to 20,000 units just once.
+async function preview(runtime: PennyRuntime, db: D1Database, row: Row, include?: number[]) {
+  const update: { id: string; body: string } | null = row.publication && JSON.parse(row.publication)
+  const wording = update?.body ?? null
   const url = runtime.configuration.appOrigin + '/portal/feedback/' + row.slug
-  const suggested = [`Update on “${row.title}”: ${row.status.replaceAll('_', ' ')}.`, row.wording, url].filter(Boolean).join('\n\n')
+  // A private value anywhere in the update (even in omitted material)
+  // withholds the source, options and body. Check the composed text too.
+  const source = [row.title, wording, row.publicEta, url].join('\n')
+  const withheld = { unsafe: true, updateId: update?.id, url, wording, suggested: null, shortening: null }
+  if ((await publicationFlags(db, source)).length) return withheld
+  const { full, suggested, shortening } = replyWording({ ...row, wording }, url, include)
+  if ((await publicationFlags(db, [full, suggested].join('\n'))).length) return withheld
+  return { unsafe: false, updateId: update?.id, url, wording, suggested, shortening }
+}
+
+async function describe(runtime: PennyRuntime, sponsor: string, row: Row, proposed: Awaited<ReturnType<typeof preview>>) {
+  const { replyId, state, remote, threadId, draftRevision, draftSource, storedBody, publication: _publication, publicEta, custody, ...source } = row
+  const { unsafe, updateId, url, wording, suggested, shortening } = proposed
+  // Keep the 0118 stored source digest readable across a same-store rollback.
+  // The tool revision additionally binds workspace, recipient and exact preview.
+  const original = { ...source, wording }
+  const stamp = await digest(JSON.stringify(original, Object.keys(original).sort()))
+  const binding = await digest(JSON.stringify([stamp, custody, sponsor, url, updateId, publicEta]))
   let handoff = blocked(row, sponsor, Boolean(runtime.bindings.PENNY_HELPSCOUT_EGRESS))
   if (draftSource && draftSource !== stamp) handoff = 'The source changed. Reconcile the existing draft in Help Scout.'
-  if (suggested.length > 4000) handoff = 'Review this long public update manually in the original conversation.'
-  const unsafe = (await publicationFlags(db, suggested)).length > 0
+  if (!suggested && !draftRevision) handoff ??= shortening?.include.length
+    ? 'Request fewer optional statements and review the shorter preview.'
+    : 'The required wording cannot be shortened safely. Review the complete update with the owner.'
   if (unsafe) handoff = 'Review private values in the public wording before preparing any reply.'
+  const revision = await digest(JSON.stringify([binding, replyId, state, remote, threadId, draftRevision, storedBody,
+    unsafe, suggested, shortening?.include]))
   const item = {
     evidenceId: row.evidenceId, accountId: row.accountId,
     supportCase: row.source ? { source: row.source, caseRef: row.caseRef } : null,
     request: { id: row.id, slug: row.slug, status: row.status, statusId: row.statusId, url,
-      title: unsafe ? null : row.title, wording: unsafe ? null : row.wording },
+      source: row.statusSource, updateId: updateId ?? null, publicEta: unsafe ? null : publicEta,
+      title: unsafe ? null : row.title, wording: unsafe ? null : wording },
     destination: row.connectionId ? { provider: 'helpscout', connectionId: row.connectionId, mailboxId: row.mailboxId,
       conversationId: row.conversationId, url: sourceUrl(row.conversationId), sourceState: row.sourceState } : null,
-    revision, suggested: unsafe ? null : suggested,
+    revision, suggested, shortening,
     lastReceipt: remote && remote !== 'none' ? { threadId, state: remote, revision: draftRevision } : null,
     handoff: handoff ?? (remote === 'unknown' ? 'Inspect this conversation in Help Scout. Do not retry an uncertain write.' : null),
   }
-  return { row, stamp, item }
+  return { row, stamp, binding, item, unsafe }
 }
 
-export async function replyTargets(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, after = '') {
+export async function replyTargets(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, after = '', include?: number[]) {
   const rows = (await db.prepare(targets + ' WHERE e.id>? ORDER BY e.id LIMIT 11').bind(slug, after).all<Row>()).results
+  if (!rows.length) return { items: [], next: null }
+  const proposed = await preview(runtime, db, rows[0], include)
   const items = []
-  for (const row of rows.slice(0, 10)) items.push((await describe(runtime, db, sponsor, row)).item)
+  for (const row of rows.slice(0, 10)) items.push((await describe(runtime, sponsor, row, proposed)).item)
   return { items, next: rows.length > 10 ? items[9].evidenceId : null }
 }
 
-export async function replyTarget(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, evidenceId: string) {
+export async function replyTarget(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, evidenceId: string, include?: number[]) {
   const row = await db.prepare(targets + ' WHERE e.id=?').bind(slug, evidenceId).first<Row>()
   if (!row) throw new NativeError('not_found', 404)
-  return describe(runtime, db, sponsor, row)
+  return describe(runtime, sponsor, row, await preview(runtime, db, row, include))
 }
