@@ -487,6 +487,24 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo a move from another product
+
+From 0.2.26 there is no migration, no new grant and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then publish imported posts in bulk, and one with workspace:read can list the imported people waiting. Publishing is external, so check that the company policy covers external actions first.
+
+Undo of an import works only until publishing starts. After that, or after other
+work on the imported records, it refuses and changes nothing.
+
+Going back to v0.2.26 on the same stores:
+
+1. Read `penny.requests.waiting` for every update that imported people still have
+   to hear about, tell them, and add the note. v0.2.26 does not have this list.
+2. Back up the stores and the latest erasure journal. Serve v0.2.26.
+
+The import stays, with its published posts and dates, and private boards stay
+private. v0.2.26 finishes an import that is still running, shows its receipt
+without the vote comparison, and can undo it if nothing was published. It cannot
+preview those saved files again if they use `publicEta` or more than 30 files.
+
 ## Undo questions and take-downs
 
 From 0.2.25 there is no migration and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then also take public posts down. The owner grants questions:write to an agent that should ask questions. A question, a take-down and a restoration are external, so check that the company policy covers external actions first.

@@ -1,30 +1,36 @@
 {
-  "version": "0.2.26",
-  "previousVersion": "0.2.25",
+  "version": "0.2.27",
+  "previousVersion": "0.2.26",
   "date": "2026-12-22",
-  "publicReleaseNotes": "An agent can now take the feedback board from a visitor's post to \"shipped\", say beforehand who will be told, and ask the visitor for a missing detail. Before it approves, publishes a status or merges, penny.requests.get names who would be emailed, who took part but gets nothing, and whether customer mail can leave at all. penny.moderation.decide can also reject a held post, take a public one down and restore it, under the moderation:write grant it already used. The visitor can always read the reason in Your feedback. penny.notes.search finds private notes, for grants that can already read them. The agent guide now covers the visitor's side, including the return link a visitor must keep. When a visitor withdraws a post, its unreviewed private evidence counts as reviewed. penny.requests.ask emails one private question to the person who posted a request. It needs the new grant questions:write, which no existing agent has until the owner grants it. Company policy, consent, quiet hours, Pause and unsubscribe apply, and are checked again when the mail leaves. A question is refused with the reason when the person gave no address, did not agree to email or opted out. Mail replies are not read. The visitor answers by editing the request. Only the visitor can edit or withdraw their post. Only a signed-in person can moderate comments, files and edits to public text, answer an appeal, block someone or erase their data.",
+  "publicReleaseNotes": "An agent can now move a full Canny account into Penny and see who still has to hear when something ships. It checks the saved Canny pages offline with feedback:import check, which names every refused record, missing reference and vote total that differs. A signed-in owner still previews and applies the import on the Data page. Up to 400 files import at once. Gaps that Canny leaves itself, such as posts without details or author, picture-only comments and repeated vote rows, now go through and are counted. The receipt compares each post's votes with Canny and gives a reason for every difference. Estimated dates come across when the owner confirms that customers could see them. penny.moderation.publish_imported then puts back up to 50 public posts per call, with their wording and status. Private boards stay private and nobody is emailed. If customers of a request joined to a post would be emailed, that post is left for penny.moderation.decide. After a status update, penny.requests.waiting lists the imported voters and authors Penny did not email, the addresses it did, and any note of who was already told. An import gives no permission to email anyone. Penny never emails imported people, so the company tells those it may still contact from its own tool. Not carried over from Canny: changelog entries, status history and closing reasons, categories, companies, the names of staff who voted for customers, and old post links. Images stay on Canny, so save them before closing the account. Imported comments stay hidden until a person reviews them. Undo of an import works only until publishing starts. After that, or after other work on the imported records, it refuses and changes nothing. Accept the receipt before publishing.",
   "contractChanges": {
-    "REQ-021": {
+    "IMP-001": {
       "change": "changed",
-      "summary": "Withdrawing a post settles its private evidence.",
-      "was": "The evidence of a withdrawn post was marked withdrawn and could stay unreviewed.",
-      "now": "The evidence is marked withdrawn, and an unreviewed item counts as reviewed."
+      "summary": "A merged post that the source keeps only as a summary is imported.",
+      "was": "A merge imported only when both complete posts were supplied.",
+      "now": "A summary without its complete post becomes evidence on the surviving request, with exact wording and date and an unknown author."
     },
-    "REQ-030": {
+    "IMP-002": {
       "change": "changed",
-      "summary": "An operator or an agent can ask a request's author for a missing detail.",
-      "was": "The only private message to an author was the reason for a rejection.",
-      "now": "One private question can be emailed to the author under the same consent rules. The author answers by editing the request."
+      "summary": "Documented blanks import, and public posts can be published in lists.",
+      "was": "A post without details or author, or a comment with only images, was refused, and imported requests were published one at a time.",
+      "now": "Those records are kept and named on the receipt. Estimated dates import when the owner confirms customers saw them. One decision can publish up to 50 unchanged requests on public boards without sending mail."
     },
-    "REQ-032": {
+    "IMP-003": {
       "change": "changed",
-      "summary": "Internal notes can be searched, and a question to an author is kept as one.",
-      "was": "Notes were read on one request at a time and never appeared in a notification.",
-      "now": "Operators, and agents that may read requests, can search notes. The one note a customer receives is a question addressed to them."
+      "summary": "Imported people whom Penny did not email can be listed.",
+      "was": "Nothing said which imported voters had not heard about an update.",
+      "now": "After a status update, an operator or agent can list them, without gaining permission to email them."
+    },
+    "IMP-007": {
+      "change": "changed",
+      "summary": "The receipt compares vote totals.",
+      "was": "The receipt counted votes but did not compare them with the source totals.",
+      "now": "For saved API posts, each source total is compared with the votes that arrived, with a reason for each difference."
     }
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "From 0.2.25 there is no migration and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then also take public posts down. The owner grants questions:write to an agent that should ask questions. A question, a take-down and a restoration are external, so check that the company policy covers external actions first. To undo, return to v0.2.25 on the same stores. That version never sends a question still queued, and does not list it, but its private note stays on the request. A rejection notice still waiting from an agent is sent there without checking Pause or the agent's authority again. So first pause agents on 0.2.26 and let one mail run finish outside quiet hours, which cancels both for good. Without that, a queued question can still leave after a later return to 0.2.26. A post an agent took down stays down. On v0.2.25 a signed-in person can restore it, and an agent cannot."
+  "agentUpdateInstructions": "From 0.2.26 there is no migration, no new grant and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then publish imported posts in bulk, and one with workspace:read can list the imported people waiting. Publishing is external, so check that the company policy covers external actions first. To undo, return to v0.2.26 on the same stores. An import made by 0.2.27 stays: its posts, votes, people and dates remain, published posts stay public and private boards stay private. v0.2.26 finishes an import that is still running, shows its receipt without the vote comparison, and can undo it if nothing was published. It cannot preview those saved files again if they use publicEta or more than 30 files. It has neither new tool, so before going back read penny.requests.waiting for every update that people still have to hear about."
 }

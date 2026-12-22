@@ -155,6 +155,24 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.27 — 2026-12-22
+
+An agent can now move a full Canny account into Penny and see who still has to hear when something ships.
+
+It checks the saved Canny pages offline with feedback:import check, which names every refused record, missing reference and vote total that differs. A signed-in owner still previews and applies the import on the Data page. Up to 400 files import at once. Gaps that Canny leaves itself, such as posts without details or author, picture-only comments and repeated vote rows, now go through and are counted. The receipt compares each post's votes with Canny and gives a reason for every difference. Estimated dates come across when the owner confirms that customers could see them.
+
+penny.moderation.publish_imported then puts back up to 50 public posts per call, with their wording and status. Private boards stay private and nobody is emailed. If customers of a request joined to a post would be emailed, that post is left for penny.moderation.decide. After a status update, penny.requests.waiting lists the imported voters and authors Penny did not email, the addresses it did, and any note of who was already told.
+
+An import gives no permission to email anyone. Penny never emails imported people, so the company tells those it may still contact from its own tool.
+
+Not carried over from Canny: changelog entries, status history and closing reasons, categories, companies, the names of staff who voted for customers, and old post links. Images stay on Canny, so save them before closing the account. Imported comments stay hidden until a person reviews them.
+
+Undo of an import works only until publishing starts. After that, or after other work on the imported records, it refuses and changes nothing. Accept the receipt before publishing.
+
+From 0.2.26 there is no migration, no new grant and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then publish imported posts in bulk, and one with workspace:read can list the imported people waiting. Publishing is external, so check that the company policy covers external actions first.
+
+To undo, return to v0.2.26 on the same stores. An import made by 0.2.27 stays: its posts, votes, people and dates remain, published posts stay public and private boards stay private. v0.2.26 finishes an import that is still running, shows its receipt without the vote comparison, and can undo it if nothing was published. It cannot preview those saved files again if they use publicEta or more than 30 files. It has neither new tool, so before going back read penny.requests.waiting for every update that people still have to hear about.
+
 ## 0.2.26 — 2026-12-22
 
 An agent can now take the feedback board from a visitor's post to "shipped", say beforehand who will be told, and ask the visitor for a missing detail.
