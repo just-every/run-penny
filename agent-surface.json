@@ -309,6 +309,19 @@
       ]
     },
     {
+      "name": "penny.moderation.publish_imported",
+      "scope": "moderation:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "IMP-002",
+        "REQ-005",
+        "SURFACE-003"
+      ]
+    },
+    {
       "name": "penny.notes.add",
       "scope": "notes:write",
       "readOnly": false,
@@ -476,6 +489,19 @@
         "REQ-017",
         "REQ-036",
         "SURFACE-003"
+      ]
+    },
+    {
+      "name": "penny.requests.waiting",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-005",
+        "IMP-001",
+        "SURFACE-002"
       ]
     },
     {
@@ -1013,6 +1039,45 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "waiting",
+      "tool": "penny.requests.waiting",
+      "args": {
+        "slug": {
+          "$fixture": "published",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "publish-imported",
+      "tool": "penny.moderation.publish_imported",
+      "args": {
+        "slugs": [
+          {
+            "$fixture": "published",
+            "pointer": "/slug"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
           }
         }
       ]

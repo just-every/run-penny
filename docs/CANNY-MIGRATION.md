@@ -6,6 +6,49 @@ No Canny login, token, trial or live API call is part of this importer. Support 
 `seed.json.replaces` stays empty. The seed-local registry is not global admission
 or evidence that the intended public source repository has been published.
 
+## Let an agent do the move
+
+An agent can do everything here except the steps marked for the owner. Keep Canny
+running until the last step.
+
+1. **Ask the owner once for four things.** A folder with the saved API responses
+   (boards, tags, posts, users, votes, comments, and `status_changes`, `entries`,
+   `categories` and `companies` for reference), 100 records per page. The five
+   participation settings of each board, the public roadmap's columns and whether customers
+   could see estimated dates, read off the Canny screens, because no export carries them.
+   The list of people who unsubscribed from Canny mail. Any promises kept outside Canny.
+2. **Write `source.json`** as [MOVE-IN](MOVE-IN.md#files-and-explicit-mapping) shows, one entry per
+   saved page, with `statuses`, `internalStatuses`, `boardPolicies` and `roadmap`. Add
+   `"publicEta": true` only if Canny showed customers the estimated dates.
+3. **Run `check`** and resolve everything it refuses. Read `voteTotals`, `notes` and
+   `heldValues`, and tell the owner what will not come across.
+4. **Run `prepare`** and give the owner `prepared.json`. *Owner:* open **Data**, choose
+   **A bundle prepared with the command line**, read the preview and apply. An import can
+   add thousands of people and records, so this one decision stays with a signed-in owner.
+5. **Compare the receipt** with the file counts. Repeating the same files changes nothing.
+   *Owner:* undo from **Data** works only until step 6. Publishing, or any other work on the
+   records, makes undo refuse, so ask the owner to accept the receipt first.
+6. **Publish what was public** with `penny.moderation.publish_imported`, up to 50 requests per
+   call, listed with `penny.search` and `{"moderation":"awaiting_review"}`. Requests on
+   internal boards stay private. Imported comments stay held until a person reviews them.
+7. **Record promises** kept outside Canny with `penny.notes.add` on each request. Do not publish
+   an old date or status again to copy it over: `penny.requests.set_status` is news to customers.
+8. **When something ships**, publish the status. Penny emails only people who subscribed
+   in Penny. Read `penny.requests.waiting` for the imported voters and authors and find each
+   address by `userId` in the saved users file. Leave out `emailedByPenny` and everyone who
+   unsubscribed, tell the rest from the company's own tool, and note who was told with the
+   `updateId`. Penny cannot know what Canny already told them, so it reports nothing about
+   statuses set before the move.
+
+*Owner, before customers arrive:* sending domain and postal address ([email](EMAIL.md)), whether voting
+subscribes people on each board, and the link on the company's site.
+
+**Switch Canny off** when the receipt matches, the public requests are visible, open promises
+are noted, and the images customers added are saved: Penny keeps their Canny links, not the files.
+Turn off Canny's own status email before the first status update in Penny, so nobody hears twice.
+Not carried: changelog entries, status history and closing reasons, categories, companies,
+proxy-voter names and old post links. Keep the saved responses for those.
+
 ## Which Canny export do I have?
 
 | Saved source | What Penny can carry | What it cannot reconstruct |
@@ -62,14 +105,16 @@ Penny refuses it rather than inventing a key from title, position or count.
 
 **Saved API JSON:** supply boards/posts/tags v1, and users/votes/comments v2.
 The collection fields are `boards`, `posts`, `tags`, `users`, and `items` for both
-votes and comments. Root arrays also work. Save all pages; a response declaring
-more pages produces a partial-history warning. Remove credential/share-token
+votes and comments. Root arrays also work. Save all pages; a kind whose last page is
+missing produces a partial-history warning. Remove credential/share-token
 fields in a safe copy before import; Penny retains that copy exactly.
 
-A post's `mergeHistory` supplies entries with `created` and `post.id`. Penny
-imports each as a merge into the containing post only when both complete post
-records exist. An embedded prior-post summary alone cannot supply its missing
-board, author or status. Missing posts, repeated merge sources, cycles and
+A post's `mergeHistory` supplies entries with `created` and a `post` summary. Penny
+imports each as a merge into the containing post when both complete post
+records exist. [After a merge only the kept post remains](https://help.canny.io/en/articles/5776649-merging-and-unmerging-posts)
+and it already holds the moved votes and comments. The summary's exact wording and date then
+become evidence on the kept request, with an unknown author. Its board and status are not
+invented. A missing post with no summary, repeated merge sources, cycles and
 cross-privacy merges refuse. Do not also supply the same relationship in a
 sidecar. There is no inferred duplicate discovery.
 

@@ -4,6 +4,7 @@ import { sha256 } from '../../../../base/modules/import-kit/src/d1/index'
 import { expandCompressedPlan } from '../../../../base/modules/import-kit/src/d1/compressed-plan'
 import { planFingerprint } from '../../../../base/modules/import-kit/src/plan/index'
 import { receiptAccumulator } from './receipt'
+import { detailsAccumulator } from './receipt-details'
 
 export async function* jobPlans(id:string,db:KitDatabase,stream:boolean,after=-1,limit=Number.MAX_SAFE_INTEGER):AsyncGenerator<{ordinal:number;jobId:string;plan:ImportPlan}>{
  let cursor=after,remaining=limit
@@ -30,8 +31,8 @@ export async function jobReceipt(id:string,context:D1ImportContext,stream:boolea
  const phase=scan?'preflighting':stream?(parent.state==='undoing'?(children.results.every(row=>['undone','rolled_back'].includes(row.state))?'undone':'undoing'):(children.results.every(row=>row.state==='completed')?'completed':'applying')):parent.state
  const {results}=await db.prepare(`SELECT e.source_identity,e.owner_job_id=e.job_id owned,COALESCE(MIN(p.reversed),0) reversed FROM ik_d1_entries e LEFT JOIN ik_provenance p ON p.job_id=e.job_id AND p.source_identity=e.source_identity WHERE e.job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=? UNION SELECT ?) GROUP BY e.job_id,e.source_identity,e.owner_job_id`).bind(id,id).all<{source_identity:string;owned:number;reversed:number}>()
  const committed=new Map(results.map(row=>[row.source_identity,{owned:Boolean(row.owned),reversed:Boolean(row.reversed)}]))
- const accumulator=receiptAccumulator(phase,committed);let withdrawn=false
- for await(const {plan} of jobPlans(id,db,stream)){accumulator.add(plan);withdrawn ||= Boolean(plan.erasure?.originalPolicy)}
+ const accumulator=receiptAccumulator(phase,committed),details=detailsAccumulator(committed);let withdrawn=false
+ for await(const {plan} of jobPlans(id,db,stream)){accumulator.add(plan);details.add(plan);withdrawn ||= Boolean(plan.erasure?.originalPolicy)}
  const receipt=accumulator.finish()
  // Base preserves provenance on reversal. These counts are ownership receipts,
  // never current totals from unrelated work in the installation.
@@ -40,5 +41,5 @@ export async function jobReceipt(id:string,context:D1ImportContext,stream:boolea
  if(stream){const bundle=await db.prepare('SELECT originals_state FROM feedback_import_bundles WHERE id=?').bind(id).first<{originals_state:string}>();receipt.originalsRetained&&=bundle?.originals_state==='retained'}else receipt.originalsRetained&&=!withdrawn
  const notes=await db.prepare('SELECT kind,source_id,reason FROM feedback_import_receipt_notes WHERE job_id=?').bind(id).all<{kind:string;source_id:string;reason:string}>();receipt.conflicts=notes.results.map(row=>({kind:row.kind,sourceId:row.source_id,reason:row.reason}))
  await readAtomic(context,[guard(sql(`(SELECT COUNT(*) FROM ik_d1_custody_states WHERE job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=? UNION SELECT ?))=? AND NOT EXISTS(SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS(SELECT 1 FROM ik_d1_custody_states current WHERE current.job_id=json_extract(expected.value,'$.job_id') AND current.revision=json_extract(expected.value,'$.revision')))`,id,id,snapshot.length,JSON.stringify(snapshot)))])
- return receipt
+ return {...receipt,...details.finish()}
 }

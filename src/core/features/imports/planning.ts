@@ -9,7 +9,9 @@ import { feedbackMapping } from './mapping'
 import { withoutLabelNamespace } from './mapping-support'
 import { readSavedFeedback } from './source'
 import { importBounds,type SavedFeedbackInput } from './types'
-import { feedbackReceipt } from './receipt'
+import { receiptAccumulator } from './receipt'
+import { detailsAccumulator,distinctRecords } from './receipt-details'
+import { FeedbackSourceError } from './ideas'
 import { planIterable } from './bundle'
 import { erasedPlanRecords } from './erasure-preview'
 import { NativeError } from '../auth/native-tokens'
@@ -41,6 +43,8 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  // source object, including unknown properties, so construct its public shape.
  const retainedSource={records:source.records,artifacts:source.artifacts,diagnostics:source.diagnostics}
  const artifacts=source.artifacts,diagnostics=[...source.diagnostics]
+ const distinct=distinctRecords(source.records)
+ if(distinct.differing.length)throw new FeedbackSourceError(`Saved history holds two different versions of ${distinct.differing.length} ${distinct.differing.length===1?'record':'records'}: the source changed while its pages were being saved. Save these again and keep one version of each. No history was applied.`,distinct.differing.map(item=>`${item.kind} ${item.sourceId}`))
  if(source.records.length<=200){
   ordinary=await planD1Import(retainedSource,mapping,context)
   if(!policy.enabled)legacyFingerprint=planFingerprint({...ordinary,source:{...ordinary.source,options:input} as typeof ordinary.source})
@@ -49,16 +53,20 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
   if(canonicalSize(ordinary)>512*1024)ordinary=undefined
  }
  if(!ordinary){
-  stream=await planD1ImportStream({...retainedSource,diagnostics:[],artifacts:artifacts.map(artifact=>({...artifact,original:{status:'unavailable' as const,reason:'not-supplied' as const}}))},mapping,context)
+  // A paged plan takes each record once. An identical row repeated by an overlapping page is that same record.
+  stream=await planD1ImportStream({...retainedSource,records:distinct.records,diagnostics:[],artifacts:artifacts.map(artifact=>({...artifact,original:{status:'unavailable' as const,reason:'not-supplied' as const}}))},mapping,context)
   if(stream.pages.some(page=>Number(JSON.parse(page).expandedSize??JSON.parse(page).size)>importBounds.planBytes))throw new NativeError(`Normalized import plan exceeds the ${importBounds.planBytes}-byte page limit. No history was applied.`,413)
  }
- const plans=ordinary?[ordinary]:planIterable(stream!.pages),receipt=feedbackReceipt(plans)
+ const accumulator=receiptAccumulator(),detail=detailsAccumulator()
+ for(const plan of ordinary?[ordinary]:planIterable(stream!.pages)){accumulator.add(plan);detail.add(plan)}
+ const receipt=accumulator.finish(),details={...detail.finish(),...(distinct.duplicates.length?{duplicates:distinct.duplicates}:{})}
  if(stream)receipt.unresolved.push(...diagnostics.filter(d=>d.code==='UNRESOLVED_REFERENCE').map(d=>({kind:d.kind!,sourceId:d.sourceId!,field:d.field!,target:d.message})))
- const rows=[]
- for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){if(rows.length<100)rows.push({kind:entry.source.kind,sourceId:entry.source.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})}
+ // Every kind of refusal has to be seen to be fixed, wherever in the source it is.
+ const rows=[];let refusedRows=0
+ for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){if(entry.rejection?refusedRows++<200:rows.length<100)rows.push({kind:entry.source.kind,sourceId:entry.source.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})}
  const metadata=ordinary??stream!.header
  const erasedRecords=await erasedPlanRecords(context.storage.database as unknown as D1Database,context.destination,ordinary?[ordinary]:planIterable(stream!.pages))
- return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,ordinary,stream,artifacts,legacyFingerprint}
+ return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,details,ordinary,stream,artifacts,legacyFingerprint}
 }
 export type PreparedFeedback=Awaited<ReturnType<typeof prepareFeedback>>
-export function previewResponse(value:PreparedFeedback){const {ordinary,stream,artifacts,legacyFingerprint,...response}=value;void ordinary;void stream;void artifacts;void legacyFingerprint;return response}
+export function previewResponse(value:PreparedFeedback){const {ordinary,stream,artifacts,legacyFingerprint,details,...response}=value;void ordinary;void stream;void artifacts;void legacyFingerprint;return {...response,receipt:{...response.receipt,...details}}}

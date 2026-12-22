@@ -1294,13 +1294,13 @@ Core · published · **done** · Register R-10
 
 Core · published · **done** · Register R-9
 
-**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags.
+**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags. A mergeHistory summary whose complete post the source no longer lists becomes evidence on the surviving request, with exact wording and date and an unknown author.
 
 **Acceptance.**
 1. Every mapped request receives one exact-provenance evidence item.
 2. Historical contributors have a non-authorizing provenance representation; imports cannot grant verified identity, consent, authority, an outreach audience or commercial context.
 
-**Evidence.** `tests/base/feedback-import.test.ts`
+**Evidence.** `tests/base/feedback-import.test.ts`; `tests/agent-door/canny-move.mjs`
 **Gap.** None.
 
 #### IMP-002 — Review and mapping
@@ -1311,10 +1311,10 @@ Core · published · **done**
 
 **Acceptance.**
 1. Unsupported fields, missing references and aggregate-only data are named before apply.
-2. Rejected mapping prevents application; no row is silently dropped or guessed.
-3. Publication/moderation remains a distinct native decision.
+2. Rejected mapping prevents application; no row is silently dropped or guessed. A blank the source documents (empty detail, deleted author, image-only comment) keeps its record and is named on the receipt. A post's ETA is imported only when the owner's reviewed mapping says customers could see it.
+3. Publication/moderation remains a distinct native decision. One decision can name up to 50 requests that are unchanged since import and belong to public boards; each keeps its own moderation record, and none sends mail.
 
-**Evidence.** `tests/base/feedback-import.test.ts`
+**Evidence.** `tests/base/feedback-import.test.ts`; `tests/agent-door/canny-move.mjs`
 **Gap.** None.
 
 #### IMP-003 — Durable custody
@@ -1326,7 +1326,7 @@ Core · published · **done**
 **Acceptance.**
 1. Identical sources repeat without duplication; changed identities conflict.
 2. Restart resumes the persisted plan rather than acquiring the source again.
-3. Imports never send or enqueue external effects.
+3. Imports never send or enqueue external effects. After a later native status update, an operator or agent can list the imported voters and authors Penny did not email, without gaining permission to email them.
 
 **Evidence.** `tests/base/feedback-import-custody.test.ts`
 **Gap.** None.
@@ -1375,13 +1375,13 @@ Core · published · **done**
 
 Core · published · **done**
 
-**Requirement.** Preview, apply and reversal expose a private operator receipt with per-kind source/read/applied/skipped counts and reasons, destination counts, named omissions and unresolved relationships, non-authorizing identity treatment, and job-created mail and notification counts (zero).
+**Requirement.** Preview, apply and reversal expose a private operator receipt with per-kind source/read/applied/skipped counts and reasons, destination counts, named omissions and unresolved relationships, non-authorizing identity treatment, and job-created mail and notification counts (zero). For saved API posts it compares every source vote total with the votes that arrived and gives a reason for each difference.
 
 **Acceptance.**
 1. Reversal names removed effects and conflicts preserving later native work, and reports retained originals.
 2. Receipt contents, attribution and commercial/source fields remain outside public projections.
 
-**Evidence.** `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts`
+**Evidence.** `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts`; `tests/agent-door/canny-move.mjs`
 **Gap.** None.
 
 #### IMP-008 — UserVoice saved source
@@ -3313,7 +3313,7 @@ Core · target · **partial** · From MIG-001 · Rules D-5
 5. Status-change history lands as published status updates with Canny's dates and comments.
 
 **Evidence.** `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts`
-**Gap.** Saved Canny custom statuses import with owner-approved public mappings (PRIO-002). Remaining: live API acquisition of posts, closed-post decline reasons, ETAs, status-change history and custom post fields, and their complete-fixture acceptance.
+**Gap.** Saved Canny custom statuses import with owner-approved public mappings (PRIO-002). Month-and-year ETAs of saved posts import when the owner confirms that customers saw them. Remaining: live API acquisition of posts, closed-post decline reasons, status-change history and custom post fields, and their complete-fixture acceptance.
 
 #### MIG-009 — Canny votes, comments and merges
 

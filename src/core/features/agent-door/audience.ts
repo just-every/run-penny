@@ -2,7 +2,7 @@ import type { PennyRuntime } from '../../app/runtime'
 import { customerMail, mailMissingReason } from '../auth/mail'
 import { eligibleRecipient } from '../notifications/eligibility'
 import { authorNoticeTypes, authorReachSql, type RejectionContext } from '../notifications/rejection-admission'
-import { mergeNoticeAudienceSql } from '../requests/merge-notices'
+import { mergeNoticeAudienceSql, pendingMergePeople } from '../requests/merge-notices'
 import { postalAddressConfigured } from '../settings/mail-identity'
 
 const shown = 50
@@ -17,10 +17,6 @@ const statusPeople = `SELECT n.requester_id FROM request_follows n JOIN requests
 /** Whoever took part, whether or not Penny may email them. */
 const takingPart = `SELECT requester_id FROM request_follows WHERE request_id=?1 UNION SELECT requester_id FROM request_votes WHERE request_id=?1
  UNION SELECT author_requester_id FROM requests WHERE id=?1 AND author_requester_id IS NOT NULL`
-/** Customers told about a merge into this request once it is public. */
-const heldMergePeople = `SELECT held.requester_id FROM penny_merge_notice_recipients held JOIN penny_merge_notices notice ON notice.merge_id=held.merge_id
- JOIN request_merges merged ON merged.id=notice.merge_id JOIN request_canonical_roots root ON root.origin_id=merged.target_request_id
- WHERE root.canonical_id=?1 AND notice.enabled=1 AND notice.queued_at IS NULL AND notice.restoration_hold_at IS NULL AND merged.unmerged_at IS NULL`
 
 export type MailState = 'ready' | 'owner_only' | 'postal_address_missing' | 'mail_off' | 'mail_configuration_missing'
 /** Whether customer mail can leave this installation at all. */
@@ -42,7 +38,7 @@ export async function approvalAudience(db: D1Database, request: { id: string; sl
   return audience(await db.prepare(named(`SELECT p.requester_id FROM requester_update_permissions p JOIN requests r ON r.id=p.request_id
       WHERE ?2=1 AND r.id=?1 AND r.published_at IS NULL AND p.requester_id=r.author_requester_id AND p.source='submission' AND p.revoked_at IS NULL AND p.suppressed_at IS NULL
       AND EXISTS(SELECT 1 FROM request_follows f WHERE f.request_id=r.id AND f.requester_id=p.requester_id AND f.muted_at IS NULL)
-      UNION ${heldMergePeople}`)).bind(request.id, author?.reachable ? 1 : 0).all<Person>())
+      UNION ${pendingMergePeople('?1')}`)).bind(request.id, author?.reachable ? 1 : 0).all<Person>())
 }
 /** Who an action on this request would email, read before anyone acts. */
 export async function requestAudience(runtime: PennyRuntime, db: D1Database, request: { id: string; slug: string }, targetId?: string) {

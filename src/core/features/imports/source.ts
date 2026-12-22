@@ -15,7 +15,9 @@ import { feedbackBoardPolicySchema } from './board-policy'
 const object = (value: Json): Record<string,Json> => { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('SOURCE_OBJECT'); return value }
 export async function readSavedFeedback(input: SavedFeedbackInput): Promise<FeedbackSource> {
  const bundle: SourceBundle = { records: [], artifacts: [], diagnostics: [] }; let bytes = 0
- if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(input.namespace) || !input.files.length || input.files.length > 30) throw new NativeError('feedback_source_invalid',400)
+ if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(input.namespace) || !input.files.length) throw new NativeError('feedback_source_invalid',400)
+ if (input.files.length > importBounds.files) throw new FeedbackSourceError(`Saved source has ${input.files.length} files; the limit is ${importBounds.files}. Ask the source for 100 records per page. No history was applied.`,[])
+ const openPages = new Map<string,string>(), closedPages = new Set<string>()
  const names = new Set<string>()
  for (const file of input.files) {
   if (!feedbackKinds.includes(file.kind) || names.has(file.name) || !/^[a-zA-Z0-9_. -]{1,100}$/.test(file.name)) throw new NativeError('feedback_file_invalid',400)
@@ -47,7 +49,8 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
    if (value && typeof value === 'object' && !Array.isArray(value) && Array.isArray(value[collection])) {
     content = Buffer.from(JSON.stringify(value[collection])); collectionPointer = '/'+collection
     for (const field of Object.keys(value).filter(key=>key!==collection)) bundle.diagnostics.push({severity:'warning',code:'SOURCE_ENVELOPE_OMISSION',message:'Saved response envelope field is retained without product effects.',kind:file.kind,field,location:{artifact:file.name,pointer:'/'+field}})
-    if (value.hasMore === true || value.hasNextPage === true) bundle.diagnostics.push({severity:'warning',code:'PARTIAL_HISTORY',message:'This response declares more history. Save the remaining pages before applying a complete-history import.',kind:file.kind,location:{artifact:file.name}})
+    if (value.hasMore === true || value.hasNextPage === true) { if (!openPages.has(file.kind)) openPages.set(file.kind,file.name) }
+    else closedPages.add(file.kind)
    }
   }
   const parse = (value: Json): ParsedRecord[] => {
@@ -78,6 +81,8 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
   }
   bundle.records.push(...part.records); bundle.artifacts.push(...part.artifacts); bundle.diagnostics.push(...part.diagnostics)
  }
+ // Every page but the last declares more. A kind with no last page is incomplete.
+ for (const [kind,name] of openPages) if (!closedPages.has(kind)) bundle.diagnostics.push({severity:'warning',code:'PARTIAL_HISTORY',message:`No saved ${kind} response is the last page: each one declares more history. Save the remaining pages before applying a complete-history import.`,kind,location:{artifact:name}})
  if (input.boards?.length) {
   const metadata = Buffer.from(JSON.stringify(input.boards))
   const part = await readFileSource({namespace:input.namespace,name:'owner-board-mapping.json',bytes:metadata,format:'json',parse:value=>({kind:'boards',sourceId:String(object(value).id),payload:value})})
@@ -91,7 +96,7 @@ export async function readSavedFeedback(input: SavedFeedbackInput): Promise<Feed
  bundle.records.push(...internalStatusRecords(input,bundle.records))
  // Mapping choices are source custody too: replay cannot silently change status
  // or board policy while retaining the same source IDs.
- const mappingChoices = {statuses:input.statuses,...(input.roadmap?{roadmap:input.roadmap}:{}),...(input.internalStatuses?{internalStatuses:input.internalStatuses}:{}),...(input.boardPolicies?{boardPolicies:input.boardPolicies}:{}),...(input.files.some(file=>file.uservoice)?{uservoice:input.files.filter(file=>file.uservoice).map(file=>({name:file.name,options:file.uservoice!}))}:{}),...(input.files.some(file=>file.ideas)?{ideasMappings:input.files.filter(file=>file.ideas).map(file=>({name:file.name,columns:file.ideas!}))}:{}),...(input.files.some(file=>file.tagMapping)?{tagMappings:input.files.filter(file=>file.tagMapping).map(file=>({name:file.name,tags:file.tagMapping!}))}:{})}
+ const mappingChoices = {statuses:input.statuses,...(input.roadmap?{roadmap:input.roadmap}:{}),...(input.publicEta?{publicEta:true}:{}),...(input.internalStatuses?{internalStatuses:input.internalStatuses}:{}),...(input.boardPolicies?{boardPolicies:input.boardPolicies}:{}),...(input.files.some(file=>file.uservoice)?{uservoice:input.files.filter(file=>file.uservoice).map(file=>({name:file.name,options:file.uservoice!}))}:{}),...(input.files.some(file=>file.ideas)?{ideasMappings:input.files.filter(file=>file.ideas).map(file=>({name:file.name,columns:file.ideas!}))}:{}),...(input.files.some(file=>file.tagMapping)?{tagMappings:input.files.filter(file=>file.tagMapping).map(file=>({name:file.name,tags:file.tagMapping!}))}:{})}
  safeValue(mappingChoices)
  const choices = Buffer.from(JSON.stringify(mappingChoices))
  bundle.artifacts.push({name:'penny-mapping.json',sha256:sha256(choices),size:choices.byteLength,original:{status:'available',base64:choices.toString('base64')}})

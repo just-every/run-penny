@@ -17,6 +17,7 @@ import { portalReadService } from '../portal/service'
 import { requestSuggestions } from '../requests/suggestions'
 import { requestBusiness } from '../requests/business'
 import { searchNotes } from '../discussion/search'
+import { importedOrigin } from '../imports/waiting'
 
 export const queryInput = z.object({ q: z.string().max(200).optional(), entity: z.enum(['requests','evidence','decisions','roadmap','releases','accounts','requesters']).optional(), page: z.number().int().min(1).max(lastSafePage(PAGE_SIZE)).optional(), tag: id.optional(), sort: id.optional(), moderation: id.optional(), board: id.optional(), status: id.optional(), account: id.optional(), item: id.optional(), unreviewed: z.boolean().optional(), attention: z.boolean().optional(), active: z.boolean().optional() })
 /** For requests, "unreviewed" is the queue Overview shows as awaiting moderation; evidence keeps its own review state. */
@@ -36,7 +37,8 @@ export async function requestRecord(db: D1Database, slug: string) {
   const record = (await new RequestsReadRepository({ binding: db }).list([row.id]))[0]
   if (!record) throw new ToolRefusal('resource_unavailable')
   const linked = await db.prepare('SELECT evidence_id AS id FROM request_evidence_links WHERE request_id=? ORDER BY created_at DESC,evidence_id LIMIT 100').bind(row.id).all<{ id: string }>()
-  return { ...record, ...(await requestBusiness(db, [row.id])).get(row.id), revision: row.revision, evidenceIds: linked.results.map(item => item.id), context: await requestContext({ binding: db }, slug) }
+  const imported = await importedOrigin(db, row.id)
+  return { ...record, ...(imported ? { imported } : {}), ...(await requestBusiness(db, [row.id])).get(row.id), revision: row.revision, evidenceIds: linked.results.map(item => item.id), context: await requestContext({ binding: db }, slug) }
 }
 export async function evidenceRecord(db: D1Database, identifier: string) {
   const record = (await new EvidenceReadRepository({ binding: db }).list(undefined, undefined, [identifier]))[0]
@@ -83,7 +85,7 @@ export const readTools = (runtime: PennyRuntime) => [
     run: async ({ slug }, { db }) => { const result = await portalReadService({ binding: db }).getRequest(slug); if (result.kind !== 'found') throw new ToolRefusal('resource_unavailable'); return result } }),
   nativeTool({ name: 'penny.search', title: 'Search and filter Penny records', description: searchWords, scope: 'workspace:read', readOnly: true, clauses: ['OPS-004','REQ-028','SURFACE-002'], input: queryInput, output: objectResult,
     run: (input, { db }) => searchOrList(db, input) }),
-  nativeTool({ name: 'penny.requests.get', title: 'Read a request', description: 'Read the native operator request, history and demand, with accountCount and revenueCents for the accounts behind it. evidenceIds lists its newest 100 linked excerpts for penny.evidence.get or a bet. mergedInto names the request to use instead of a duplicate. wouldEmail says who each act would email, before you act: approve (null while it is public), status (null until public, with notEmailed for those who took part but get nothing), author (reachable, or the reason a rejection notice or question cannot reach them) and, with targetSlug, merge. mail says whether customer mail can leave at all. authorMessages lists earlier private messages and their outcome.', scope: 'workspace:read', readOnly: true, clauses: ['REQ-026','REQ-035','SEG-007','REQ-016','SURFACE-002','EVID-005'], input: z.object({ slug: id, targetSlug: id.optional() }), output: objectResult,
+  nativeTool({ name: 'penny.requests.get', title: 'Read a request', description: 'Read the native operator request, history and demand, with accountCount and revenueCents for the accounts behind it. evidenceIds lists its newest 100 linked excerpts for penny.evidence.get or a bet. mergedInto names the request to use instead of a duplicate. imported names the old product’s record it came from. wouldEmail says who each act would email, before you act: approve (null while it is public), status (null until public, with notEmailed for those who took part but get nothing), author (reachable, or the reason a rejection notice or question cannot reach them) and, with targetSlug, merge. mail says whether customer mail can leave at all. authorMessages lists earlier private messages and their outcome.', scope: 'workspace:read', readOnly: true, clauses: ['REQ-026','REQ-035','SEG-007','REQ-016','SURFACE-002','EVID-005'], input: z.object({ slug: id, targetSlug: id.optional() }), output: objectResult,
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }), run: async ({ slug, targetSlug }, { db }) => {
       const record = await requestRecord(db, slug)
       const target = targetSlug ? await db.prepare('SELECT root.canonical_id AS id FROM requests r JOIN request_canonical_roots root ON root.origin_id=r.id WHERE r.slug=?').bind(targetSlug).first<string>('id') : undefined

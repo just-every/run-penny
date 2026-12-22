@@ -64,6 +64,7 @@
     { "source": "docs/start-migration.md", "reason": "Runtime conversion and source reconciliation record, for maintainers" },
     { "source": "docs/status-release-acceptance.md", "reason": "Acceptance record for status updates and releases, for maintainers" },
     { "source": "docs/user-journeys.md", "reason": "Proposed future experience, not current capability" },
+    { "source": "tests/fixtures/canny-move/README.md", "reason": "How the invented Canny account for the move-in test is made and which Canny page each file rests on, for maintainers" },
     { "source": "visual/README.md", "reason": "Index of recorded UI screenshots used as visual evidence, for maintainers" },
     { "source": "docs/TRIAL.md", "reason": "Reversible local Canny saved-export trial with a private operator comparison worksheet" },
     { "source": "docs/USERVOICE-TRIAL.md", "reason": "Reversible local UserVoice saved-export trial, identical to OWNER-STEPS.md, with a private operator comparison worksheet" },

@@ -1021,7 +1021,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### IMP-001 — Saved records
 
-**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags.
+**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags. A mergeHistory summary whose complete post the source no longer lists becomes evidence on the surviving request, with exact wording and date and an unknown author.
 
 **Acceptance.**
 1. Every mapped request receives one exact-provenance evidence item.
@@ -1033,8 +1033,8 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 **Acceptance.**
 1. Unsupported fields, missing references and aggregate-only data are named before apply.
-2. Rejected mapping prevents application; no row is silently dropped or guessed.
-3. Publication/moderation remains a distinct native decision.
+2. Rejected mapping prevents application; no row is silently dropped or guessed. A blank the source documents (empty detail, deleted author, image-only comment) keeps its record and is named on the receipt. A post's ETA is imported only when the owner's reviewed mapping says customers could see it.
+3. Publication/moderation remains a distinct native decision. One decision can name up to 50 requests that are unchanged since import and belong to public boards; each keeps its own moderation record, and none sends mail.
 
 #### IMP-003 — Durable custody
 
@@ -1043,7 +1043,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 **Acceptance.**
 1. Identical sources repeat without duplication; changed identities conflict.
 2. Restart resumes the persisted plan rather than acquiring the source again.
-3. Imports never send or enqueue external effects.
+3. Imports never send or enqueue external effects. After a later native status update, an operator or agent can list the imported voters and authors Penny did not email, without gaining permission to email them.
 
 #### IMP-004 — Safe reversal
 
@@ -1072,7 +1072,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### IMP-007 — Move-in receipt
 
-**Requirement.** Preview, apply and reversal expose a private operator receipt with per-kind source/read/applied/skipped counts and reasons, destination counts, named omissions and unresolved relationships, non-authorizing identity treatment, and job-created mail and notification counts (zero).
+**Requirement.** Preview, apply and reversal expose a private operator receipt with per-kind source/read/applied/skipped counts and reasons, destination counts, named omissions and unresolved relationships, non-authorizing identity treatment, and job-created mail and notification counts (zero). For saved API posts it compares every source vote total with the votes that arrived and gives a reason for each difference.
 
 **Acceptance.**
 1. Reversal names removed effects and conflicts preserving later native work, and reports retained originals.
@@ -3389,13 +3389,13 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `LEARN-004` | Bounded recurring work | published | partial | `tests/base/learning-stage3.test.ts` | Expiry, budget, correction-version and erasure-epoch checks before external work and in the result transaction, the absence of any implicit contact, production or publication effect, and interrupted or ambiguous calls keeping their uncertainty and reserved budget without retry have no passing assertion in this clause's evidence; durable runs, unchanged-input deduplication, in-flight pause and revoke, and pause, resume, revoke and disconnect are asserted. |
 | `LEARN-005` | Privacy closure | published | partial | `tests/base/learning-stage3.test.ts` | Running claims becoming uncertain after a restore has no passing assertion: no run is in flight at export and nothing reads an uncertain claim after the restore; same-source erasure across duplicate connections, hash fences under a fresh connection, revocation purging copies and derived work, and a restore that leaves no investigation active and refuses a restored run with `learning_scope_changed` are asserted. |
 | `LEARN-006` | Configuration and proof boundary | published | done | `tests/base/upgrade.test.ts`; `tests/base/learning-stage2.test.ts` |  |
-| `IMP-001` | Saved records | published | done | `tests/base/feedback-import.test.ts` |  |
-| `IMP-002` | Review and mapping | published | done | `tests/base/feedback-import.test.ts` |  |
+| `IMP-001` | Saved records | published | done | `tests/base/feedback-import.test.ts`; `tests/agent-door/canny-move.mjs` |  |
+| `IMP-002` | Review and mapping | published | done | `tests/base/feedback-import.test.ts`; `tests/agent-door/canny-move.mjs` |  |
 | `IMP-003` | Durable custody | published | done | `tests/base/feedback-import-custody.test.ts` |  |
 | `IMP-004` | Safe reversal | published | done | `tests/base/feedback-import-custody.test.ts` |  |
 | `IMP-005` | Privacy precedence | published | done | `tests/base/feedback-import-custody.test.ts` |  |
 | `IMP-006` | Ideas aggregates | published | done | `tests/base/feedback-import.test.ts` |  |
-| `IMP-007` | Move-in receipt | published | done | `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts` |  |
+| `IMP-007` | Move-in receipt | published | done | `tests/base/feedback-import.test.ts`; `tests/base/feedback-import-uservoice.test.ts`; `tests/agent-door/canny-move.mjs` |  |
 | `IMP-008` | UserVoice saved source | published | done | `tests/base/feedback-import-uservoice.test.ts` |  |
 | `OWN-001` | Signed first owner | published | done | `tests/base/owner-claim.test.ts` |  |
 | `EDIT-001` | Owner editor | published | partial | `tests/base/editor-admission.test.ts` | Compiled data-only edits applying after the destination hydrates with native navigation and privacy preserved, and the management service's own admission of its owner and frame origin, have no passing assertion; the short owner-only lease and the refusal of other operators and foreign origins are asserted. |
@@ -3532,7 +3532,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `DATA-005` | CSV exports | target | partial | `tests/base/proxy-votes.test.ts` — records inbox-sourced customer demand once, without verification or consent, and collapses with the customer’s later own vote; `tests/base/proxy-votes.test.ts` — refuses stale or invalid authority and rolls back every effect if auditing fails; requester erasure removes proxy custody; `tests/base/csv-vote-reconciliation.ts` — reconcileVoteCsv; `tests/base/board-categories.test.ts` — upgrades populated boards and supports category browsing, ranking, canonical merges and board participation and privacy through routes; `src/core/features/data/archive.ts`; `tests/base/hosted-export.test.ts` | Native request vote totals and individual-voter CSV rows reconcile zero, direct, mixed and proxy-only demand with public participation, authenticated context and fixture record counts, including an entirely zero-vote fixture with a header-only voter file, direct-vote removal and replay and erased-proxy refusal, without multiplying people across addresses or accounts; unauthenticated callers, requesters and revoked operators cannot read the exports or their request and voter identities. The complete JSON archive (DATA-001) remains the full backup. Gap: CSV exports for evidence and notes, features and hierarchy, accounts and requesters with attributes, roadmap items and releases; exports from saved views; and ROLE-001 field restrictions remain unproved. Existing provider, device, account, cross-seed and Base holds and release requirements remain open. |
 | `DATA-006` | Complete API and webhooks | target | partial | `src/core/features/integrations/api-routes.ts`; `tests/base/integration-api.test.ts` | Requests, comments, status and releases are covered today, as are proxy-vote customer lookup and recording under `votes:write`; the remaining record types, full pagination/filter coverage and OpenAPI acceptance remain required. OpenAPI contract tests exercise every resource through the public API; each webhook's signature verifies and replays are rejected. |
 | `MIG-001` | Canny | target | partial | `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts` | Saved Canny CSV and API-response files import today (IMP-001, IMP-006), including reviewed board participation and display settings (REQ-043), with stale-preview refusal, before/after custody, replay and conflict-safe undo. Remaining: live API acquisition; categories; and the complete-fixture acceptance of the board structure, preview approval, receipt, delta run and zero deliveries. |
-| `MIG-008` | Canny posts and statuses | target | partial | `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts` | Saved Canny custom statuses import with owner-approved public mappings (PRIO-002). Remaining: live API acquisition of posts, closed-post decline reasons, ETAs, status-change history and custom post fields, and their complete-fixture acceptance. |
+| `MIG-008` | Canny posts and statuses | target | partial | `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts` | Saved Canny custom statuses import with owner-approved public mappings (PRIO-002). Month-and-year ETAs of saved posts import when the owner confirms that customers saw them. Remaining: live API acquisition of posts, closed-post decline reasons, status-change history and custom post fields, and their complete-fixture acceptance. |
 | `MIG-009` | Canny votes, comments and merges | target | partial | `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts` | Saved Canny votes, comments and merge chains import (IMP-001), with `votePriority` mapped to importance. Remaining: live API acquisition, proxy votes from teammates, reply and image migration, internal comments as notes, and their complete-fixture acceptance. |
 | `MIG-010` | Canny users, companies, insights and opportunities | target | missing |  | Live API acquisition, insights/Autopilot evidence, custom user and company fields and opportunity links are not built. |
 | `MIG-011` | Canny subscribers, changelog and roadmap | target | partial | `src/core/features/imports/bundle.ts`; `tests/base/feedback-import.test.ts`; `tests/base/import-vote-importance.test.ts` | Saved-Canny status-roadmap reconstruction ships (ROAD-014). Remaining: live API acquisition, subscriber carry-over under MIG-007, and changelog migration with original dates and request targets. |

@@ -41,6 +41,11 @@ export function captureMergeNotice(db:D1Database,mergeId:string,sourceId:string,
  ]
 }
 
+/** Customers of a joined duplicate who are told once this canonical request is public. */
+export const pendingMergePeople=(canonical:string)=>`SELECT held.requester_id FROM penny_merge_notice_recipients held JOIN penny_merge_notices notice ON notice.merge_id=held.merge_id
+ JOIN request_merges merged ON merged.id=notice.merge_id JOIN request_canonical_roots root ON root.origin_id=merged.target_request_id
+ WHERE root.canonical_id=${canonical} AND notice.enabled=1 AND notice.queued_at IS NULL AND notice.restoration_hold_at IS NULL AND merged.unmerged_at IS NULL`
+
 /** A private canonical request keeps its captured audience pending. The first
  * notification wakeup after public approval activates it; restored intent stays held. */
 export function activateMergeNoticeStatements(db:D1Database,now:string){

@@ -34,6 +34,7 @@ export function feedbackGraph(source: FeedbackSource) {
  const missing=(record:SourceRecord,field:string,target:string)=>{unresolved.push({kind:record.kind,sourceId:record.sourceId,field,target})}
  for (const merge of merges.values()) {
   const p=asObject(merge.payload), from=reference(p.sourcePostId),to=reference(p.targetPostId)
+  if(p.summary)continue
   if(!posts.has(from))missing(merge,'sourcePostId',from)
   if(!posts.has(to))missing(merge,'targetPostId',to)
   if(!posts.has(from)||!posts.has(to))continue

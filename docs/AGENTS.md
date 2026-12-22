@@ -4,6 +4,14 @@ Give a company agent this installation's URL and a Business-issued scoped creden
 
 The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, merge duplicates, assign their native owners, add and search private notes, tag, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
 
+## Move feedback in from another product
+
+Follow [Move saved Canny feedback into Penny](CANNY-MIGRATION.md#let-an-agent-do-the-move) or [Move from UserVoice](USERVOICE-MIGRATION.md). You prepare and check the saved files with `pnpm run feedback:import`. A signed-in owner previews and applies them on the Data page. Then use these tools.
+
+1. List held requests with `penny.search` and `{ "moderation": "awaiting_review" }`. Put the ones that were public back with `penny.moderation.publish_imported` (moderation:write) and up to 50 `slugs`. It is one external action whose measure is the number of requests, it keeps the imported wording and status, shows each author as Requester and sends no mail. `held` names each request it left alone and why.
+2. `penny.requests.get` shows `imported` with the old product's namespace and record ID. History from the old product is not evidence that Penny did or sent anything.
+3. After you publish a status, read `penny.requests.waiting` (workspace:read) with the slug and follow `nextPage`. It lists the imported voters and authors Penny did not email, including those of joined duplicates, each with the ID to look up in the saved users file. An import gives no email permission: tell only people the company may still contact, from its own tool. Then call `penny.notes.add` with the `updateId`, who was told and where. `reported` returns those notes, so nobody is told twice. When `latestUpdate` is null, nothing was published here since the move: send nothing.
+
 ## Follow a request through delivery
 
 A new installation has no board. Call `penny.boards.create` (boards:write) with visibility `public` to let customers post, vote and subscribe. Record requests from your own notes with `penny.evidence.capture`, then `penny.requests.create` with its evidence ID. Both kinds wait for step 1. The visitor’s side is described [below](#what-a-visitor-can-do).
@@ -211,6 +219,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.hierarchy.link` | `hierarchy:write` | Write | standard | PRIO-001 |
 | `penny.hierarchy.manage` | `hierarchy:write` | Write | standard | PRIO-001 |
 | `penny.moderation.decide` | `moderation:write` | Write | standard, external | REQ-005, REQ-030, SURFACE-003 |
+| `penny.moderation.publish_imported` | `moderation:write` | Write | external | IMP-002, REQ-005, SURFACE-003 |
 | `penny.notes.add` | `notes:write` | Write | standard | REQ-032, TRIAGE-004, SURFACE-002 |
 | `penny.notes.search` | `workspace:read` | Read | standard | REQ-032, OPS-004, SURFACE-002 |
 | `penny.operators.list` | `workspace:read` | Read | standard | TRIAGE-001 |
@@ -224,6 +233,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.requests.get` | `workspace:read` | Read | standard | REQ-026, REQ-035, SEG-007, REQ-016, SURFACE-002, EVID-005 |
 | `penny.requests.merge` | `merges:write` | Write | standard, external | REQ-008, REQ-009, NOTIFY-012, SURFACE-003 |
 | `penny.requests.set_status` | `status:write` | Write | external | REQ-015, REQ-017, REQ-036, SURFACE-003 |
+| `penny.requests.waiting` | `workspace:read` | Read | standard | NOTIFY-005, IMP-001, SURFACE-002 |
 | `penny.search` | `workspace:read` | Read | standard | OPS-004, REQ-028, SURFACE-002 |
 | `penny.tags.apply` | `tags:write` | Write | standard | EVID-009 |
 | `penny.tags.create` | `tags:write` | Write | standard | EVID-009 |

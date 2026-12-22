@@ -15,6 +15,7 @@ import { snoozeEvidence } from '../triage/snooze'
 import { publishStatusUpdate } from '../requests/status-publication'
 import { statusPublicationSchema } from '../requests/status-schema'
 import { statusAudience } from '../notifications/eligibility'
+import { importedWaitingCount } from '../imports/waiting'
 import { statusLabel } from '../requests/status-sql'
 import { requestActions, requestAvailabilitySql, type RequestAvailabilityRow } from '../requests/operator-availability'
 import { requestBusiness } from '../requests/business'
@@ -86,7 +87,7 @@ export const triageTools = [
   nativeTool({
     name: 'penny.requests.set_status',
     title: 'Publish a request status update',
-    description: 'Set the status of an already published request, or decline it with a public reason in body, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. Queues email for eligible subscribers. Read penny.requests.deliveries with the returned updateId. A no-op returns null.',
+    description: 'Set the status of an already published request, or decline it with a public reason in body, with optional public wording, publicEta as 2027-02 or 2027-Q1, and an internal status mapping. Use the revision from penny.requests.get. Queues email for eligible subscribers, never for imported voters: penny.requests.waiting names them. Read penny.requests.deliveries with the returned updateId. A no-op returns null.',
     scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036','SURFACE-003'], classes: ['external'],
     input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: objectResult,
     classify: async ({ slug }, { db }) => {
@@ -96,12 +97,13 @@ export const triageTools = [
     },
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
     summary: async ({ slug, status, publicEta, body, pinned, internalStatusId }, { db }) => {
-      const request = await requestRecord(db, slug), recipients = await statusRecipients(db, slug)
+      const request = await requestRecord(db, slug), recipients = await statusRecipients(db, slug), waiting = await importedWaitingCount(db, request.id)
       return {
         target: { id: request.id, name: request.title },
         items: [
           `Public status: ${statusLabel(status)}`,
           recipients ? `Email ${recipients} subscribed customer${recipients === 1 ? '' : 's'}` : 'No email',
+          ...(waiting ? [`${waiting} imported ${waiting === 1 ? 'customer is' : 'customers are'} not emailed`] : []),
           ...(publicEta === undefined ? [] : [`Public ETA: ${publicEta ?? 'clear'}`]),
           ...(internalStatusId ? [`Internal status: ${internalStatusId}`] : []),
           ...(body ? [body] : []),

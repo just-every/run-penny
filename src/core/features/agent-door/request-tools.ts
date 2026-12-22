@@ -15,6 +15,7 @@ import { requestRecord } from './read-tools'
 import { recordProxyVote } from '../requests/proxy-votes'
 import { publicRequestPredicate } from '../requests/publication-predicate'
 import { attributeCustomer } from '../evidence/write-service'
+import { importedWaitingCount } from '../imports/waiting'
 
 async function subject(db: D1Database, slug: string) {
   const request = await db.prepare(`SELECT r.id, r.slug, r.title, b.slug AS boardSlug, r.updated_at AS revision,
@@ -161,7 +162,7 @@ export const requestTools = (runtime: PennyRuntime) => [
   nativeTool({
     name: 'penny.moderation.decide',
     title: 'Approve, reject or take down a feedback request',
-    description: 'Verdict approved publishes a request on its existing public board. Supply reviewed public title and description. The author is shown as Requester, and a subscribed author is emailed the first time. Verdict rejected with a reason keeps a held request private or takes a public one off the portal. The author can always read the reason in Your feedback, so write it for them. Nobody is emailed unless notifyAuthor is true, which sends it to the author alone, if they can be emailed. Votes, followers and evidence stay, and approving again restores it. Use the revision from penny.requests.get. Only the visitor can withdraw their post.',
+    description: 'Verdict approved publishes a request on its existing public board. Supply reviewed public title and description. The author is shown as Requester, and a subscribed author is emailed the first time. Verdict rejected with a reason keeps a held request private or takes a public one off the portal. The author can always read the reason in Your feedback, so write it for them. Nobody is emailed unless notifyAuthor is true, which sends it to the author alone, if they can be emailed. Votes, followers and evidence stay, and approving again restores it. Use the revision from penny.requests.get. Only the visitor can withdraw their post. For requests imported from another product use penny.moderation.publish_imported.',
     scope: 'moderation:write', clauses: ['REQ-005','REQ-030','SURFACE-003'], classes: ['standard','external'],
     input: decision, output: objectResult,
     classify: async (input, { db }) => {
@@ -218,7 +219,7 @@ export const requestTools = (runtime: PennyRuntime) => [
   nativeTool({
     name: 'penny.requests.deliveries',
     title: 'Read status update deliveries',
-    description: 'Read the latest direct status update or pass its updateId. Returns totals and a page of 50 anonymous recipient outcomes including the submitter. Accepted means transport acceptance. Delivered requires provider confirmation. Unknown is held without automatic retry.',
+    description: 'Read the latest direct status update or pass its updateId. Returns totals and a page of 50 anonymous recipient outcomes including the submitter. Accepted means transport acceptance. Delivered requires provider confirmation. Unknown is held without automatic retry. importedWaiting counts imported voters and authors Penny did not email.',
     scope: 'workspace:read', readOnly: true, clauses: ['NOTIFY-005','REL-006'],
     input: z.object({ slug: id, updateId: id.optional(), page: z.number().int().min(1).max(lastSafePage(50)).default(1) }),
     output: objectResult,
@@ -226,7 +227,8 @@ export const requestTools = (runtime: PennyRuntime) => [
     run: async ({ slug, updateId, page }, { db }) => {
       const report = await statusDeliveries(db, slug, updateId, page)
       if (!report) throw new ToolRefusal('resource_unavailable')
-      return report
+      const importedWaiting = await importedWaitingCount(db, (await subject(db, slug)).id)
+      return importedWaiting ? { ...report, importedWaiting, handoff: 'Penny did not email the imported customers. Read penny.requests.waiting.' } : report
     },
   }),
 ]

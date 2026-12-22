@@ -99,8 +99,11 @@ objects are accepted when their ID, name and original creation time are supplied
 An unresolved identity or relation is refused, never inferred from email/name.
 The supported saved endpoint families are boards/posts/tags v1 and
 users/votes/comments v2. Empty arrays and empty endpoint collections are retained without
-invented records. A response declaring `hasMore` or `hasNextPage` displays a partial-history
-warning; acquire all remaining pages yourself for a complete-history import.
+invented records. Save each page as its own file; a manifest takes up to 400 files.
+When no saved page of a kind is its last one (`hasMore` or `hasNextPage` false), the
+preview shows a partial-history warning; acquire the remaining pages for a complete-history import.
+Pages can overlap: an identical record is taken once and counted. Two different
+versions of one record are refused by kind and ID, because the source changed while it was being saved.
 Unknown fields stay in private originals and appear as named omissions.
 
 Board ID/name, explicit `isPrivate` and original `created` are required. Posts
@@ -116,6 +119,18 @@ Dates require a supplied timezone; ambiguous dates are refused. Board-level
 private after any later board change. Saved files containing credentials,
 share tokens or credential-bearing URLs are refused. Prepare a safe saved copy
 first; the importer retains the exact bytes of that supplied copy.
+
+A real account has blanks. Penny keeps these saved API records and names each one
+in the preview, so nobody has to edit the files:
+
+| In the file | In Penny |
+| --- | --- |
+| A post with empty `details` | The title is the only wording, so it is the detail too |
+| A post with `author` null (a deleted account) | Unknown attribution; no person is invented |
+| A comment with only `imageURLs` | The image links are its wording. The image files stay with the source |
+| A `mergeHistory` entry whose post is in no list any more | Its title, details and date are evidence on the surviving request, with an unknown author |
+| `eta` such as `February 2027` | With `"publicEta": true` in the manifest, the request's public ETA. Without it, kept only in the original, because no export says whether customers saw it |
+| `score` that differs from the voter list | The listed people are imported. The receipt names the post, both counts and the reason |
 
 Classic CSV uses the documented headings Post Title, Post Detail, Date created,
 Post Status, Post URL and Post Author. Its manifest entry selects
@@ -197,8 +212,10 @@ when called votes or comments: they create no people, individual votes/comments,
 follows, accounts or commercial context.
 
 Saved Canny post API `mergeHistory` entries map their `post.id` and `created`
-to a merge into the containing post. Both complete post records must be supplied;
-the embedded summary cannot invent board, author or status. For separately
+to a merge into the containing post when both complete post records are supplied.
+After a merge Canny lists only the surviving post, which already holds the votes and
+comments. The embedded summary then becomes evidence on it; no board, author, status or
+separate request is invented. An entry with no title and no complete post is refused. For separately
 documented export relationships, add an owner-supplied relationship sidecar with `kind: "merges"`,
 `version: "relationships-v1"`. Each object has `id`, `sourcePostId`,
 `targetPostId` and original `created`. Keep its exact supplied provenance with
@@ -223,6 +240,16 @@ an existing job with its saved ID and plan without previewing a retained legacy
 plan. Before any archive restore, obtain and review the latest separate erasure
 journal. Follow the [Canny upgrade guidance](CANNY-MIGRATION.md#review-apply-and-reverse)
 and [archive restoration guide](data-ownership.md#archive-and-restoration).
+
+Check the files first. This needs no session, installation or network, and names
+every refused record, unresolved reference, differing copy and vote total:
+
+```sh
+pnpm run feedback:import -- check --source ./private/source.json --out ./private/check.json
+```
+
+`ready` true means the owner's preview of the same files refuses nothing. The preview
+still applies the installation's own privacy rules and what it already holds.
 
 ```sh
 pnpm run feedback:import -- prepare --source ./private/source.json --out ./private/prepared.json
@@ -258,7 +285,10 @@ The receipt shows source/read/applied/skipped rows by kind, skip reasons,
 destination rows created by table, named omissions with counts, every unresolved
 relationship, identity treatment and job-created mail/notification counts. After
 undo it lists removed effects and conflicts/kept effects, with originals retained.
-It stays private and requires current native owner authority.
+It stays private and requires current native owner authority. For saved API posts it
+also compares each source `score` with the votes that arrived and gives a reason for
+every post that differs. `heldValues` counts unmapped fields that actually held
+something; `omissions` counts every unmapped field, including empty ones.
 
 The placeholders are safe receipt identifiers, never credentials. Each request
 applies a bounded batch. Continue the persisted job until it reports completed;
