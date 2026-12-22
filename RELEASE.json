@@ -1,18 +1,30 @@
 {
-  "version": "0.2.25",
-  "previousVersion": "0.2.24",
+  "version": "0.2.26",
+  "previousVersion": "0.2.25",
   "date": "2026-12-22",
-  "publicReleaseNotes": "An agent can now run a company's product feedback for a week, from duplicate requests and support tickets to a shipped improvement, with everyone who asked hearing once. It can join duplicate requests with penny.requests.merge and undo a join. It sees how many accounts, and how much recorded revenue, stand behind each request. It can attach the customer who asked with penny.votes.record_proxy, see which support tickets still need an answer after shipping, and record that a customer was told. Tickets of a joined duplicate come along, and people already told stay told. Refusals say what to correct. Loop health counts a shipped request as notified once everyone sent its Shipped update has a delivery receipt. Joining needs the new grant merges:write. Attaching a customer needs votes:write. No existing agent grant gains either one. An API key that already holds votes:write also gets the tool, for the votes it could already record through the API. An approval for a join says how many people will be emailed, and warns when a public request would leave the portal. A join can be undone, but a merge notice that has been sent cannot be recalled. Do not add revenue up across requests, because one account can stand behind several. \"Told\" is what the agent reported. It is not proof of delivery.",
+  "publicReleaseNotes": "An agent can now take the feedback board from a visitor's post to \"shipped\", say beforehand who will be told, and ask the visitor for a missing detail. Before it approves, publishes a status or merges, penny.requests.get names who would be emailed, who took part but gets nothing, and whether customer mail can leave at all. penny.moderation.decide can also reject a held post, take a public one down and restore it, under the moderation:write grant it already used. The visitor can always read the reason in Your feedback. penny.notes.search finds private notes, for grants that can already read them. The agent guide now covers the visitor's side, including the return link a visitor must keep. When a visitor withdraws a post, its unreviewed private evidence counts as reviewed. penny.requests.ask emails one private question to the person who posted a request. It needs the new grant questions:write, which no existing agent has until the owner grants it. Company policy, consent, quiet hours, Pause and unsubscribe apply, and are checked again when the mail leaves. A question is refused with the reason when the person gave no address, did not agree to email or opted out. Mail replies are not read. The visitor answers by editing the request. Only the visitor can edit or withdraw their post. Only a signed-in person can moderate comments, files and edits to public text, answer an appeal, block someone or erase their data.",
   "contractChanges": {
-    "MEAS-006": {
+    "REQ-021": {
       "change": "changed",
-      "summary": "Loop health counts a shipped request once everyone sent its Shipped update has a delivery receipt.",
-      "was": "Only a published release with a fully delivered recipient snapshot made a shipped request count as notified.",
-      "now": "A shipped request counts as notified when everyone in a published release snapshot, or everyone sent its own Shipped update, has a delivery receipt."
+      "summary": "Withdrawing a post settles its private evidence.",
+      "was": "The evidence of a withdrawn post was marked withdrawn and could stay unreviewed.",
+      "now": "The evidence is marked withdrawn, and an unreviewed item counts as reviewed."
+    },
+    "REQ-030": {
+      "change": "changed",
+      "summary": "An operator or an agent can ask a request's author for a missing detail.",
+      "was": "The only private message to an author was the reason for a rejection.",
+      "now": "One private question can be emailed to the author under the same consent rules. The author answers by editing the request."
+    },
+    "REQ-032": {
+      "change": "changed",
+      "summary": "Internal notes can be searched, and a question to an author is kept as one.",
+      "was": "Notes were read on one request at a time and never appeared in a notification.",
+      "now": "Operators, and agents that may read requests, can search notes. The one note a customer receives is a question addressed to them."
     }
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "From 0.2.24 there is no migration and no new configuration. Update the Worker and client together on the same stores. The owner then grants merges:write, votes:write or both to the agent. A published join, or one that sends a notice, is external and is measured by the people it emails. Check that the company policy covers external actions before granting merges:write. To undo, return to v0.2.24 on the same stores. That version sends merge notices still waiting from an agent without checking Pause or the agent's authority again. Customer consent is still checked. So first pause agents on 0.2.25 and let one mail run finish, which cancels every queued agent notice for good. Then undo any join whose kept request is not published yet, because its notice waits for that publication. Joins stay in place. The two new tools disappear. Recorded answers stay as private case history, but v0.2.24 does not show who was told, so do not answer tickets from its reply list. Returning to 0.2.25 shows them again."
+  "agentUpdateInstructions": "From 0.2.25 there is no migration and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then also take public posts down. The owner grants questions:write to an agent that should ask questions. A question, a take-down and a restoration are external, so check that the company policy covers external actions first. To undo, return to v0.2.25 on the same stores. That version never sends a question still queued, and does not list it, but its private note stays on the request. A rejection notice still waiting from an agent is sent there without checking Pause or the agent's authority again. So first pause agents on 0.2.26 and let one mail run finish outside quiet hours, which cancels both for good. Without that, a queued question can still leave after a later return to 0.2.26. A post an agent took down stays down. On v0.2.25 a signed-in person can restore it, and an agent cannot."
 }

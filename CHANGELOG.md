@@ -155,6 +155,20 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.26 — 2026-12-22
+
+An agent can now take the feedback board from a visitor's post to "shipped", say beforehand who will be told, and ask the visitor for a missing detail.
+
+Before it approves, publishes a status or merges, penny.requests.get names who would be emailed, who took part but gets nothing, and whether customer mail can leave at all. penny.moderation.decide can also reject a held post, take a public one down and restore it, under the moderation:write grant it already used. The visitor can always read the reason in Your feedback. penny.notes.search finds private notes, for grants that can already read them. The agent guide now covers the visitor's side, including the return link a visitor must keep. When a visitor withdraws a post, its unreviewed private evidence counts as reviewed.
+
+penny.requests.ask emails one private question to the person who posted a request. It needs the new grant questions:write, which no existing agent has until the owner grants it. Company policy, consent, quiet hours, Pause and unsubscribe apply, and are checked again when the mail leaves. A question is refused with the reason when the person gave no address, did not agree to email or opted out. Mail replies are not read. The visitor answers by editing the request.
+
+Only the visitor can edit or withdraw their post. Only a signed-in person can moderate comments, files and edits to public text, answer an appeal, block someone or erase their data.
+
+From 0.2.25 there is no migration and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then also take public posts down. The owner grants questions:write to an agent that should ask questions. A question, a take-down and a restoration are external, so check that the company policy covers external actions first.
+
+To undo, return to v0.2.25 on the same stores. That version never sends a question still queued, and does not list it, but its private note stays on the request. A rejection notice still waiting from an agent is sent there without checking Pause or the agent's authority again. So first pause agents on 0.2.26 and let one mail run finish outside quiet hours, which cancels both for good. Without that, a queued question can still leave after a later return to 0.2.26. A post an agent took down stays down. On v0.2.25 a signed-in person can restore it, and an agent cannot.
+
 ## 0.2.25 — 2026-12-22
 
 An agent can now run a company's product feedback for a week, from duplicate requests and support tickets to a shipped improvement, with everyone who asked hearing once.

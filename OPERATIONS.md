@@ -487,6 +487,27 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo questions and take-downs
+
+From 0.2.25 there is no migration and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then also take public posts down. The owner grants questions:write to an agent that should ask questions. A question, a take-down and a restoration are external, so check that the company policy covers external actions first.
+
+Going back to v0.2.25 on the same stores, in this order:
+
+1. Pause agents while 0.2.26 is still running.
+2. Let one mail run finish outside quiet hours. Every queued question and
+   rejection notice from an agent is then cancelled for good.
+3. Back up the stores and the latest erasure journal. Serve v0.2.25.
+
+v0.2.25 never sends a queued question and does not list it. Its private note,
+starting with "Asked the customer by email", stays on the request even if the
+question was not sent. Without steps 1 and 2 the question can still leave after
+a later return to 0.2.26, unless the company policy has changed. v0.2.25 sends
+a waiting rejection notice even while agents are paused.
+
+A post an agent took down stays down, with its votes and followers. On v0.2.25
+only a signed-in person can restore it, in **Moderation**. Returning to 0.2.26
+lets an agent do so again.
+
 ## Undo joins and recorded answers
 
 From 0.2.24 there is no migration and no new configuration. Update the Worker and client together on the same stores. The owner then grants merges:write, votes:write or both to the agent. A published join, or one that sends a notice, is external and is measured by the people it emails. Check that the company policy covers external actions before granting merges:write.

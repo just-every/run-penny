@@ -38,11 +38,12 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.25](RELEASE.md).
-From 0.2.24 there is no migration. With the new grants `merges:write` and `votes:write`, an agent can
-[join duplicate requests](docs/AGENTS.md#join-duplicates-and-see-what-customers-want-most) and
-[carry support tickets through to the customer](docs/AGENTS.md#carry-support-tickets-through-to-the-customer).
-Read [how to undo it](OPERATIONS.md#undo-joins-and-recorded-answers) before going back to 0.2.24.
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.26](RELEASE.md).
+From 0.2.25 there is no migration. An agent can
+[say who will be told](docs/AGENTS.md#know-who-will-be-told) before a public step and
+[take a post down](docs/AGENTS.md#take-a-post-down). With the new grant `questions:write` it can
+[ask the customer for a missing detail](docs/AGENTS.md#ask-the-customer-for-a-missing-detail).
+Read [how to undo it](OPERATIONS.md#undo-questions-and-take-downs) before going back to 0.2.25.
 From 0.2.23, keep migration 0118 in place. Refresh pending draft previews
 and review the full public update before choosing a concise reply.
 Before upgrading from 0.2.22, back up the database, original files and erasure
