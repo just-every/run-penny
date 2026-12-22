@@ -155,6 +155,20 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.25 — 2026-12-22
+
+An agent can now run a company's product feedback for a week, from duplicate requests and support tickets to a shipped improvement, with everyone who asked hearing once.
+
+It can join duplicate requests with penny.requests.merge and undo a join. It sees how many accounts, and how much recorded revenue, stand behind each request. It can attach the customer who asked with penny.votes.record_proxy, see which support tickets still need an answer after shipping, and record that a customer was told. Tickets of a joined duplicate come along, and people already told stay told. Refusals say what to correct. Loop health counts a shipped request as notified once everyone sent its Shipped update has a delivery receipt.
+
+Joining needs the new grant merges:write. Attaching a customer needs votes:write. No existing agent grant gains either one. An API key that already holds votes:write also gets the tool, for the votes it could already record through the API. An approval for a join says how many people will be emailed, and warns when a public request would leave the portal.
+
+A join can be undone, but a merge notice that has been sent cannot be recalled. Do not add revenue up across requests, because one account can stand behind several. "Told" is what the agent reported. It is not proof of delivery.
+
+From 0.2.24 there is no migration and no new configuration. Update the Worker and client together on the same stores. The owner then grants merges:write, votes:write or both to the agent. A published join, or one that sends a notice, is external and is measured by the people it emails. Check that the company policy covers external actions before granting merges:write.
+
+To undo, return to v0.2.24 on the same stores. That version sends merge notices still waiting from an agent without checking Pause or the agent's authority again. Customer consent is still checked. So first pause agents on 0.2.25 and let one mail run finish, which cancels every queued agent notice for good. Then undo any join whose kept request is not published yet, because its notice waits for that publication. Joins stay in place. The two new tools disappear. Recorded answers stay as private case history, but v0.2.24 does not show who was told, so do not answer tickets from its reply list. Returning to 0.2.25 shows them again.
+
 ## 0.2.24 — 2026-12-21
 
 An authorized manager can now prepare a shorter unsent Help Scout draft even when the approved update is one long paragraph. Review the full update and the exact proposed reply. Use the public status and link alone or add whole paragraphs in source order. Penny checks the original conversation, recipient and saved text. No remote edit or send. Provider checks used synthetic transport.

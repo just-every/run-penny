@@ -487,6 +487,32 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo joins and recorded answers
+
+From 0.2.24 there is no migration and no new configuration. Update the Worker and client together on the same stores. The owner then grants merges:write, votes:write or both to the agent. A published join, or one that sends a notice, is external and is measured by the people it emails. Check that the company policy covers external actions before granting merges:write.
+
+An approval for a join shows the number of people it will email. Undoing the
+join never recalls a notice that has been sent. A notice still waiting is
+dropped when its join is undone.
+
+Going back to v0.2.24 on the same stores, in this order:
+
+1. Pause agents while 0.2.25 is still running.
+2. Let one mail run finish. Every queued notice from an agent is then
+   cancelled for good, and v0.2.24 does not send it.
+3. Undo each join whose kept request is not published. Its notice waits for
+   that publication, so step 2 does not reach it.
+4. Back up the stores and the latest erasure journal. Serve v0.2.24.
+
+v0.2.24 checks customer consent before a merge notice, but not Pause or the
+agent's authority. Without steps 1 to 3 it sends a waiting notice even while
+agents are paused. Joins stay in place and can be undone in the app.
+
+Recorded answers stay as private responses on their cases, starting with
+"Told the customer about update". v0.2.24 does not read them, so its reply list
+does not show who was told. Do not answer tickets from that list. Returning to
+0.2.25 shows every recorded answer again.
+
 ## Help Scout draft upgrade and reversal
 
 Back up the database, original files and latest erasure journal. Apply
