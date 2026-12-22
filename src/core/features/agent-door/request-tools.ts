@@ -1,8 +1,12 @@
 import { lastSafePage } from '../workspace/list-query'
 import { z } from 'zod'
+import type { PennyRuntime } from '../../app/runtime'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { id, nativeTool, objectResult } from './definition'
 import { moderateNativeRequest } from '../requests/native-moderation'
+import { moderateRequest } from '../requests/moderation-repository'
+import { askReporter } from '../requests/reporter-question'
+import { approvalAudience, authorReach, mailState, type MailState } from './audience'
 import { statusDeliveries } from '../notifications/status-deliveries'
 import { mergeEffectSql } from '../requests/merge-notices'
 import { RequestMergeRepository, type MergeExpectation } from '../requests/merge-repository'
@@ -13,16 +17,41 @@ import { publicRequestPredicate } from '../requests/publication-predicate'
 import { attributeCustomer } from '../evidence/write-service'
 
 async function subject(db: D1Database, slug: string) {
-  const request = await db.prepare(`SELECT r.id, b.slug AS boardSlug, r.updated_at AS revision
+  const request = await db.prepare(`SELECT r.id, r.slug, r.title, b.slug AS boardSlug, r.updated_at AS revision,
+    r.moderation_state='awaiting_review' AND r.published_at IS NULL AS held, ${onPortal} AS visible, r.public_author_display_name AS publicName
     FROM requests r JOIN boards b ON b.id=r.board_id
     WHERE r.slug=? AND b.visibility='public' AND b.archived_at IS NULL`)
-    .bind(slug).first<{id:string; boardSlug:string; revision:string}>()
+    .bind(slug).first<{id:string; slug:string; title:string; boardSlug:string; revision:string; held:number; visible:number; publicName:string|null}>()
   if (!request) throw new ToolRefusal('resource_unavailable')
   return request
 }
 
 const mergeInput = z.object({ slug: id, revision: id, operation: z.enum(['merge','unmerge']).default('merge'),
   targetSlug: id.optional(), notifySubscribers: z.boolean().default(true) })
+type Subject = Awaited<ReturnType<typeof subject>>
+const decision = z.object({ slug: id, revision: id, verdict: z.enum(['approved','rejected']),
+  title: z.string().trim().min(1).max(200).optional(), description: z.string().trim().min(1).max(10000).optional(),
+  reason: z.string().trim().min(1).max(2000).optional(), notifyAuthor: z.boolean().default(false) })
+const invalid = (reason: string) => new ToolRefusal('invalid_arguments', undefined, { reason })
+/** Said before anyone is asked to approve. */
+function checkDecision({ verdict, title, description, reason, notifyAuthor }: z.output<typeof decision>) {
+  if (verdict === 'rejected' && !reason) throw invalid('Give the reason. The author can always read it in Your feedback, and notifyAuthor also emails it.')
+  if (verdict === 'approved' && (!title || !description)) throw invalid('Give the reviewed public title and description.')
+  if (verdict === 'approved' && notifyAuthor) throw invalid('notifyAuthor sends a rejection reason. A subscribed author is told of a first approval without it.')
+}
+/** Why a private message would not leave, in words the caller can act on. */
+const unreachable: Record<string, string> = {
+  no_email_address: 'The customer posted with a return link and gave no email address.', verified_address_missing: 'The customer has no verified email address.',
+  address_suppressed: 'Mail to this customer is stopped after a bounce, complaint or block.', all_email_muted: 'The customer opted out of all email.', request_muted: 'The customer opted out of email about this request.',
+  consent_missing_or_revoked: 'The customer did not agree to email about this request.', request_no_longer_available: 'The request was withdrawn or merged. Use the request it was merged into.',
+  owner_only: 'This installation can only email its owner.', postal_address_missing: 'No customer mail leaves until the owner saves a postal address in Settings.',
+  mail_off: 'Mail is turned off on this installation.', mail_configuration_missing: 'Mail is not set up on this installation.',
+}
+async function messageAuthor(runtime: PennyRuntime, db: D1Database, slug: string) {
+  const author = await authorReach(db, slug), mail: MailState = await mailState(runtime)
+  const code = !author ? 'no_customer' : author.reason ?? (mail === 'ready' ? null : mail)
+  return { author, code, reason: code === null ? null : code === 'no_customer' ? 'No customer posted this request.' : unreachable[code] ?? `The customer cannot be emailed (${code.replaceAll('_', ' ')}).` }
+}
 const onPortal = "(r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND EXISTS(SELECT 1 FROM boards b WHERE b.id=r.board_id AND b.visibility='public'))"
 type MergeInput = z.output<typeof mergeInput>
 
@@ -57,7 +86,16 @@ async function voteSubject(db: D1Database, slug: string) {
   return request
 }
 
-export const requestTools = [
+async function decisionItems(runtime: PennyRuntime, db: D1Database, request: Subject, input: z.output<typeof decision>) {
+  if (input.verdict === 'approved') {
+    const { count } = await approvalAudience(db, request)
+    return [input.description!, `Publish as ${request.publicName ?? 'Requester'} on ${request.boardSlug}`, count ? `Email ${count} subscribed customer${count === 1 ? '' : 's'}` : 'No email']
+  }
+  const told = input.notifyAuthor ? await messageAuthor(runtime, db, request.slug) : null
+  return [request.visible ? 'Hide this public request from the portal' : 'Reject without publishing', `Reason the author can read: ${input.reason}`,
+    !told ? 'No email' : told.reason ? `No email. ${told.reason}` : 'Email the reason to its author only']
+}
+export const requestTools = (runtime: PennyRuntime) => [
   nativeTool({
     name: 'penny.requests.merge',
     title: 'Merge a duplicate request or restore it',
@@ -122,26 +160,59 @@ export const requestTools = [
   }),
   nativeTool({
     name: 'penny.moderation.decide',
-    title: 'Approve a held feedback request',
-    description: 'Publish a held request on its existing public board. Supply reviewed public wording and the revision from penny.requests.get. The author is shown as Requester. Subscribed authors receive a publication notice.',
-    scope: 'moderation:write', clauses: ['REQ-005','SURFACE-003'], classes: ['external'],
-    input: z.object({ slug: id, revision: id, verdict: z.literal('approved'),
-      title: z.string().trim().min(1).max(200), description: z.string().trim().min(1).max(10000) }),
-    output: objectResult,
-    classify: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'public' } }],
-    target: async ({ slug }, { db }) => ({ kind: 'request', id: (await subject(db, slug)).id }),
-    summary: async ({ slug, title, description }, { db }) => {
-      const request = await subject(db, slug)
-      return { target: { id: request.id, name: title },
-        items: [description, 'Publish as Requester on ' + request.boardSlug, 'Notify the subscribed author'] }
+    title: 'Approve, reject or take down a feedback request',
+    description: 'Verdict approved publishes a request on its existing public board. Supply reviewed public title and description. The author is shown as Requester, and a subscribed author is emailed the first time. Verdict rejected with a reason keeps a held request private or takes a public one off the portal. The author can always read the reason in Your feedback, so write it for them. Nobody is emailed unless notifyAuthor is true, which sends it to the author alone, if they can be emailed. Votes, followers and evidence stay, and approving again restores it. Use the revision from penny.requests.get. Only the visitor can withdraw their post.',
+    scope: 'moderation:write', clauses: ['REQ-005','REQ-030','SURFACE-003'], classes: ['standard','external'],
+    input: decision, output: objectResult,
+    classify: async (input, { db }) => {
+      checkDecision(input)
+      const { visible } = await subject(db, input.slug)
+      if (input.verdict === 'rejected' && !visible && !input.notifyAuthor) return [{ class: 'standard', facts: { measure: 1 } }]
+      return [{ class: 'external', facts: { measure: 1, counterparty: input.verdict === 'approved' || visible ? 'public' : 'known' } }]
     },
-    run: async ({ slug, revision, verdict, title, description }, { db, actor }) => {
+    target: async ({ slug }, { db }) => ({ kind: 'request', id: (await subject(db, slug)).id }),
+    summary: async (input, { db }) => {
+      const request = await subject(db, input.slug)
+      return { target: { id: request.id, name: input.title ?? request.title }, items: await decisionItems(runtime, db, request, input) }
+    },
+    run: async (input, { db, actor }) => {
+      checkDecision(input)
+      const { slug, revision, verdict, title, description, reason, notifyAuthor } = input
       const request = await subject(db, slug)
       if (revision !== request.revision) throw new ToolRefusal('revision_conflict')
+      if (verdict === 'rejected' || !request.held) {
+        const told = notifyAuthor ? await messageAuthor(runtime, db, slug) : null, at = new Date().toISOString()
+        await moderateRequest({ binding: db }, { slug, verdict, expectedRevision: revision, operatorId: actor, now: at,
+          ...(verdict === 'rejected' ? { reason, notifyAuthor: Boolean(told && !told.reason) } : { title, description, publicAuthorDisplayName: request.publicName ?? 'Requester' }) })
+        return { slug, moderationState: verdict, revision: at, onPortal: verdict === 'approved', authorEmail: told && !told.reason ? 'queued' : 'none', ...(told?.reason ? { authorEmailReason: told.reason } : {}) }
+      }
       const published = await moderateNativeRequest({ database: { binding: db } }, actor, slug, {
         verdict, title, description, boardSlug: request.boardSlug, displayName: 'Requester',
       }, revision)
       return { slug, moderationState: verdict, revision: published }
+    },
+  }),
+  nativeTool({
+    name: 'penny.requests.ask',
+    title: 'Ask the customer for a missing detail',
+    description: 'Email one private question to the customer who posted a request, under the consent and mail rules of their request. Name the feature in the question, because the email does not repeat the request. The customer answers by editing the request, so read context.edits in penny.requests.get later. The question is kept as a private note. Refused with the reason when the customer has no address, opted out or cannot be emailed. Check wouldEmail.author in penny.requests.get first and use its revision.',
+    scope: 'questions:write', clauses: ['REQ-030','REQ-032','NOTIFY-004','SURFACE-003'], classes: ['external'],
+    input: z.object({ slug: id, revision: id, question: z.string().trim().min(1).max(2000) }), output: objectResult,
+    classify: async ({ slug }, { db }) => {
+      await subject(db, slug)
+      const { reason } = await messageAuthor(runtime, db, slug)
+      if (reason) throw new ToolRefusal('resource_unavailable', reason, { reason })
+      return [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }]
+    },
+    target: async ({ slug }, { db }) => ({ kind: 'request', id: (await subject(db, slug)).id }),
+    summary: async ({ slug, question }, { db }) => {
+      const request = await subject(db, slug), author = await authorReach(db, slug)
+      return { target: { id: request.id, name: request.title }, items: [question, `Email ${author?.displayName ?? 'the author'} only`] }
+    },
+    run: async ({ slug, revision, question }, { db, actor }) => {
+      const request = await subject(db, slug)
+      if (revision !== request.revision) throw new ToolRefusal('revision_conflict')
+      return { slug, authorEmail: 'queued', ...await askReporter(db, { slug, revision, question, operatorId: actor, now: new Date().toISOString() }) }
     },
   }),
   nativeTool({

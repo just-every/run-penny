@@ -1,6 +1,6 @@
 # The public portal
 
-The portal is the customer-facing half of Penny. Visitors read your feedback board, see what you are working on and read your product updates. Verified customers can also ask for things, vote, comment and follow. Everything a customer sees has been approved by one of your operators.
+The portal is the customer-facing half of Penny. Visitors read your feedback board, see what you are working on and read your product updates. Customers can also ask for things, vote, comment and follow. Everything a customer sees has been approved by one of your operators.
 
 The portal has four places:
 
@@ -33,11 +33,11 @@ A visitor chooses **Submit feedback**. Before anything else, Penny asks them to 
 2. **Write the request.** A title, a problem description and a board are required. A proposed solution, an impact statement and one attachment are optional. Attachments can be PNG, JPEG, GIF or PDF, up to 10 MB.
 3. **Send for review.** The request is saved and waits for an operator. It is not public.
 
-If email delivery is not configured on your deployment, new visitors cannot verify, so they cannot submit. Public reading keeps working.
+Where Penny cannot email customers, step 1 is the return link instead, and the visitor must keep it. It is the only way to reach their post from another browser, and only the visitor can withdraw a post. Penny cannot send the link again. Everything else works the same, except that these visitors never receive email.
 
 ### Moderation comes first
 
-Nothing a visitor submits goes public on its own. An operator reviews each new request in **Moderation** and approves the public title, description, board and display name, or rejects it with a reason. Attachments are private until an operator approves each file separately. Rejecting a file does not reject the request.
+Nothing a visitor submits goes public on its own. An operator reviews each new request in **Moderation** and approves the public title, description, board and display name, or rejects it with a reason. Attachments are private until an operator approves each file separately. Rejecting a file does not reject the request. An operator can also reject a request that is already public. It leaves the portal, keeps its votes and followers, and returns when it is approved again.
 
 Each submission also becomes an evidence item for your team, with the visitor's original wording, whether or not it is ever published. See [The decision loop](/docs/decisions).
 
@@ -51,7 +51,7 @@ As the visitor types a title, Penny suggests similar published requests and name
 
 A verified visitor can vote on a request once and can remove the vote. A request can take votes until it is Shipped or Declined.
 
-Voting alone grants no permission to email anyone. Each vote and submission form has an **Email me updates** box, unticked by default. Following a request, or ticking that box, records the visitor's permission to be emailed about it. Release updates also accept a separate subscription from Updates; that permission is described below.
+Each vote and submission form has an **Email me updates** box, unticked by default. Without it, voting alone grants no permission to email anyone, unless the board subscribes people who post or vote and its form says so. Following a request, or ticking that box, records the visitor's permission to be emailed about it. Release updates also accept a separate subscription from Updates; that permission is described below.
 
 Visitors can unfollow, mute a single request, or mute all requester email from **Your feedback**, and every email carries a one-click unsubscribe link. What they are sent, and when, is covered in [Email and notifications](/docs/email).
 

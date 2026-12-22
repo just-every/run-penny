@@ -1,4 +1,5 @@
 import { createUlid } from '@/core/shared/ulid'
+import { authorNoticeTypes } from './rejection-admission'
 import { retryAt } from './attempt-policy'
 export interface RejectionIntent {id:string;attemptCount:number;firstAttemptAt:string|null}
 export type RejectionState='accepted'|'suppressed'|'unknown'|'failed'|'queued'
@@ -27,12 +28,12 @@ export async function recoverRejections(db:D1Database,now:string,cutoff:string){
    SELECT lower(hex(randomblob(16))),'system','moderation_rejection_mail','moderation.rejection_mail','notification',n.id,
    json_object('attemptId',a.id,'state','unknown','reason','attempt_interrupted_review_required'),?,?,?
    FROM notification_outbox n JOIN notification_outbox_attempts a ON a.id=n.claim_id
-   WHERE n.event_type='moderation_rejected' AND n.delivery_state IN('queued','unknown') AND a.state IN('sending','unknown') AND a.created_at<?
+   WHERE n.event_type IN${authorNoticeTypes} AND n.delivery_state IN('queued','unknown') AND a.state IN('sending','unknown') AND a.created_at<?
    AND NOT EXISTS(SELECT 1 FROM audit_entries audit WHERE audit.action='moderation.rejection_mail' AND audit.entity_id=n.id
     AND json_extract(audit.details_json,'$.attemptId')=a.id AND json_extract(audit.details_json,'$.state')='unknown')`).bind(now,now,now,cutoff),
   db.prepare(`UPDATE notification_outbox_attempts SET state='unknown',failure_reason='attempt_interrupted_review_required',updated_at=?
-   WHERE state='sending' AND created_at<? AND outbox_id IN(SELECT id FROM notification_outbox WHERE event_type='moderation_rejected')`).bind(now,cutoff),
+   WHERE state='sending' AND created_at<? AND outbox_id IN(SELECT id FROM notification_outbox WHERE event_type IN${authorNoticeTypes})`).bind(now,cutoff),
   db.prepare(`UPDATE notification_outbox SET delivery_state='unknown',failure_reason='attempt_interrupted_review_required',updated_at=?
-   WHERE event_type='moderation_rejected' AND delivery_state='queued' AND claim_id IN(SELECT id FROM notification_outbox_attempts WHERE state='unknown')`).bind(now),
+   WHERE event_type IN${authorNoticeTypes} AND delivery_state='queued' AND claim_id IN(SELECT id FROM notification_outbox_attempts WHERE state='unknown')`).bind(now),
  ])
 }

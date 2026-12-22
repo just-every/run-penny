@@ -7,7 +7,7 @@ import { insetPanelClass } from '@/core/ui/app/classes'
 import { usePublicResource } from '@/core/features/portal/ui/public-resource'
 
 interface Delivery {
-  readonly kind?: 'update' | 'rejection'
+  readonly kind?: 'update' | 'rejection' | 'question'
   readonly id: string
   readonly requestId: string
   readonly state: 'queued' | 'sending' | 'accepted' | 'failed' | 'suppressed' | 'unknown' | 'delivered'
@@ -28,11 +28,11 @@ interface DeliveryInbox {
 export function DeliveryReview() {
   const [resource] = usePublicResource<DeliveryInbox>('/api/operator/notifications')
   const needsReview = resource.kind === 'ready'
-    ? resource.data.deliveries.filter((delivery) => delivery.kind === 'rejection' || delivery.state === 'unknown' || delivery.state === 'failed')
+    ? resource.data.deliveries.filter((delivery) => delivery.kind === 'rejection' || delivery.kind === 'question' || delivery.state === 'unknown' || delivery.state === 'failed')
     : []
 
   return (
-    <SectionCard id="delivery-review-heading" icon="mail" title="Requester email delivery" description="Private rejection notices and messages needing attention appear here. Provider acceptance does not confirm inbox delivery; unknown results are held without automatic resend.">
+    <SectionCard id="delivery-review-heading" icon="mail" title="Requester email delivery" description="Private notices, questions and messages needing attention appear here. Provider acceptance does not confirm inbox delivery; unknown results are held without automatic resend.">
       {resource.kind === 'loading' ? <p className="text-base text-penny-muted" role="status">Loading delivery details…</p> : null}
       {resource.kind === 'error' ? <p className="text-base font-semibold text-penny-danger" role="alert">Delivery details could not be loaded.</p> : null}
       {resource.kind === 'ready' && needsReview.length === 0 ? <p className="flex items-center gap-3 rounded-lg bg-penny-moss-wash px-4 py-3 text-base text-penny-ink"><DoneMark className="size-7" />No requester messages need delivery review.</p> : null}
@@ -41,7 +41,7 @@ export function DeliveryReview() {
           <article className={`${insetPanelClass} p-4 sm:p-5`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="break-words font-bold text-penny-ink">{delivery.kind === 'rejection' ? 'Private rejection notice' : 'Requester update'}</h3>
+                <h3 className="break-words font-bold text-penny-ink">{delivery.kind === 'rejection' ? 'Private rejection notice' : delivery.kind === 'question' ? 'Private question' : 'Requester update'}</h3>
                 <p className="mt-1 break-words text-sm leading-6 text-penny-muted">{deliveryDescription(delivery)}</p>
               </div>
               <Chip tone="copper">{deliveryLabel(delivery)}</Chip>

@@ -560,9 +560,9 @@ Core · published · **done**
 
 **Acceptance.**
 1. A withdrawn request leaves moderation or the portal, its public URL returns 410, and its votes stop counting.
-2. Its evidence item survives under EVID-004, marked withdrawn.
+2. Its evidence item survives under EVID-004, marked withdrawn, and an unreviewed one counts as reviewed.
 
-**Evidence.** `tests/base/request-withdrawal.test.ts`; `tests/browser/request-withdrawal.mjs`
+**Evidence.** `tests/base/request-withdrawal.test.ts`; `tests/browser/request-withdrawal.mjs`; `tests/agent-door/visitor.mjs`
 **Gap.** None.
 
 #### REQ-022 — Blocking a requester
@@ -679,8 +679,9 @@ Core · published · **partial**
 **Acceptance.**
 1. A rejected item never becomes public, counts toward no public total, stays visible with its reason to its author and to operators, and notifies its author only when the operator chooses to.
 2. This private author-only notice requires current verified request-specific email consent and respects suppression, mute, unsubscribe and quiet hours; it does not publish the rejected content or create follower notifications.
+3. An operator can ask a request's author for a missing detail with one private email under the same consent rules. The question stays on the request as an internal note, and the author answers by editing the request.
 
-**Evidence.** `tests/base/notifications.test.ts`
+**Evidence.** `tests/base/notifications.test.ts`; `tests/agent-door/visitor.mjs` — a question refused without an address, consent or after an opt-out, sent once and answered by an edit
 **Gap.** A rejected item counting toward no public total and staying visible with its reason to its author and operators, and the author notice's consent, suppression, mute and quiet-hours checks, have no passing assertion; the unsubscribe link and the once-only send are asserted.
 
 #### REQ-031 — Host identity claims
@@ -702,7 +703,8 @@ Core · published · **done**
 **Requirement.** Operators can add a note to any request.
 
 **Acceptance.**
-1. A note is rendered distinctly from an operator comment and never appears in a portal response, page metadata, a release, or a notification.
+1. A note is rendered distinctly from an operator comment and never appears in a portal response, page metadata, a release, or a notification. The one exception is a question asked under REQ-030, which its author receives.
+2. An operator, or an agent that may read requests, can search the wording of these notes.
 
 **Evidence.** `tests/browser/internal-discussion.mjs` — native note and public comment controls on one approved request, distinct labelled rendering and unchanged identities after reload; `tests/base/penny-evidence.test.ts` — "[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost and role privacy, and send only to the chosen destination while keeping private records out of publication and requester mail" checks portal responses, complete page metadata, releases and requester notifications.
 **Gap.** None.
@@ -3890,8 +3892,8 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 5. Rejecting a held item computes standard without the author notice and external with one known recipient when the notice is ticked.
 6. An outreach message (AGENT-003) computes external with counterparty known and its recipient count, and its email names "<agent> for <person>".
 
-**Evidence.** `agent-surface.json`; `tests/agent-door/first-request.mjs` — merge and Shipped notices with recipient counts and the agent sender
-**Gap.** Approving a held request, a status update and a merge compute external with counterparty public and their recipient count. Public comments, published edits, releases, board moves, roadmap items, rejection notices and outreach are undeclared.
+**Evidence.** `agent-surface.json`; `tests/agent-door/first-request.mjs` — merge and Shipped notices with recipient counts and the agent sender; `tests/agent-door/visitor.mjs` — take-down, restoration, one consented question and Pause
+**Gap.** Approving a held request, taking it down, a status update and a merge compute external with counterparty public and their recipient count. A question and a rejection notice compute external with one known recipient. Public comments, published edits, releases, board moves, roadmap items and outreach beyond one question to a request's author are undeclared.
 
 #### SURFACE-004 — Destructive and sensitive calls
 

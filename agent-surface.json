@@ -299,10 +299,12 @@
       "scope": "moderation:write",
       "readOnly": false,
       "classes": [
+        "standard",
         "external"
       ],
       "clauses": [
         "REQ-005",
+        "REQ-030",
         "SURFACE-003"
       ]
     },
@@ -316,6 +318,19 @@
       "clauses": [
         "REQ-032",
         "TRIAGE-004",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "penny.notes.search",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REQ-032",
+        "OPS-004",
         "SURFACE-002"
       ]
     },
@@ -366,6 +381,20 @@
         "NOTIFY-007",
         "CAP-006",
         "EVID-006"
+      ]
+    },
+    {
+      "name": "penny.requests.ask",
+      "scope": "questions:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "REQ-030",
+        "REQ-032",
+        "NOTIFY-004",
+        "SURFACE-003"
       ]
     },
     {
@@ -882,6 +911,48 @@
       ]
     },
     {
+      "id": "read-held",
+      "tool": "penny.requests.get",
+      "args": {
+        "slug": {
+          "$fixture": "held",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "keep-private",
+      "tool": "penny.moderation.decide",
+      "args": {
+        "slug": {
+          "$fixture": "held",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read-held",
+          "pointer": "/revision"
+        },
+        "verdict": "rejected",
+        "reason": "This is a billing question, not feedback."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "read-published",
       "tool": "penny.requests.get",
       "args": {
@@ -1117,6 +1188,63 @@
         ],
         "internal": false
       }
+    },
+    {
+      "id": "note-search",
+      "tool": "penny.notes.search",
+      "args": {
+        "q": "publication authority"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-question",
+      "tool": "penny.requests.get",
+      "args": {
+        "slug": {
+          "$fixture": "question",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "tool": "penny.requests.ask",
+      "args": {
+        "slug": {
+          "$fixture": "question",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read-question",
+          "pointer": "/revision"
+        },
+        "question": "Which export format do you need?"
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        }
+      ]
     },
     {
       "id": "operators",

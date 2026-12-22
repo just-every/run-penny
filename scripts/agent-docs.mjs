@@ -13,20 +13,79 @@ const text = `# Company agents in Penny
 
 Give a company agent this installation's URL and a Business-issued scoped credential. Penny serves one shared MCP door at \`/mcp\`, with discovery, signed policy reception, native person approvals and the audit/Pause controls at \`/agents\`. Both supported protocol eras use the same registry. An agent cannot approve for a person.
 
-The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, merge duplicates, assign their native owners, add private notes and tags, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
+The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, merge duplicates, assign their native owners, add and search private notes, tag, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
 
 ## Follow a request through delivery
 
-A new installation has no board. Call \`penny.boards.create\` (boards:write) with visibility \`public\` to let customers post, vote and subscribe. Record requests from your own notes with \`penny.evidence.capture\`, then \`penny.requests.create\` with its evidence ID. Both kinds wait for step 1.
+A new installation has no board. Call \`penny.boards.create\` (boards:write) with visibility \`public\` to let customers post, vote and subscribe. Record requests from your own notes with \`penny.evidence.capture\`, then \`penny.requests.create\` with its evidence ID. Both kinds wait for step 1. The visitor’s side is described [below](#what-a-visitor-can-do).
 
-1. Find held requests with \`penny.search\` and \`{ "unreviewed": true }\`. Read the slug with \`penny.requests.get\` (workspace:read). Keep original wording and identity private.
-2. Call \`penny.moderation.decide\` (moderation:write) with slug, revision, verdict \`approved\`, and a reviewed title and description. This publishes on the current public board as Requester and queues a publication notice for a subscribed author. Rejection, files and comments remain native moderation work.
+1. Find held requests with \`penny.search\` and \`{ "unreviewed": true }\`. Read the slug with \`penny.requests.get\` (workspace:read). Keep original wording and identity private. The same read says [who each public step would email](#know-who-will-be-told). If a detail is missing, [ask the customer](#ask-the-customer-for-a-missing-detail).
+2. Call \`penny.moderation.decide\` (moderation:write) with slug, revision, verdict \`approved\`, and a reviewed title and description. This publishes on the current public board as Requester, keeps the customer’s own wording in the operator record (read the public wording with \`penny.portal.requests.get\`) and emails a subscribed author the first time. Keep a post private, or take a public one down, with verdict \`rejected\` as described [below](#take-a-post-down).
 3. Join a duplicate with \`penny.requests.merge\` (merges:write), as described below, so that one request carries all its votes and followers.
 4. To decide a bet, create the decision and its options with \`penny.decisions.create\` and \`penny.bets.save\`. Link each supporting item from the request’s \`evidenceIds\` with \`penny.evidence.update\`, \`target\` \`bet\`, then call \`penny.decisions.commit\`. A commitment needs linked evidence and either two options or a \`noViableAlternativeReason\`. A refusal names what is missing.
 5. Once the fix ships, call \`penny.requests.set_status\` (status:write) with slug, the latest revision, status \`shipped\` and a public body describing the change. Optional ETA and pinning use the same publication rules. Both actions are external. The status action counts distinct eligible recipients, with a minimum of one for public wording. Use a different idempotency_key for each action and keep it for replay. A no-op returns a null updateId.
 6. Call \`penny.requests.deliveries\` (workspace:read) with slug and updateId, or omit updateId for the latest direct update. Totals cover the full audience. Pass nextPage as page for the next 50 results. Recipient numbers apply only within an update. A submitter marked not_queued had no intent. Each row counts batch attempts, including suppressed attempts that made no network call.
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
+
+## Know who will be told
+
+Read \`penny.requests.get\` before any public step. Its \`wouldEmail\` answers for the request as it is now.
+
+| Before you | Read | Who is emailed |
+| --- | --- | --- |
+| Approve | \`approve\` | The author the first time, if they subscribed when they posted, and customers waiting on a duplicate joined to it. Null while the request is public. |
+| Publish a status or ship | \`status\` | Voters and followers who agreed to email about it. Null until the request is public. \`notEmailed\` names those who took part but get nothing. |
+| Merge | \`merge\`, after adding \`"targetSlug":"KEPT_SLUG"\` | Subscribers of the duplicate who do not already follow the kept request. |
+| Reject with \`notifyAuthor\`, or ask | \`author\` | That one person. \`reachable\` false comes with the \`reason\`. |
+
+\`count\` is the total and \`people\` names the first 50. A take-down without \`notifyAuthor\`, a vote, a note, a tag or an unmerge emails nobody. Everyone can read a public request and its status in the portal, emailed or not. The installation’s own webhooks and trackers follow their owner’s settings and are not counted here.
+
+\`mail\` says whether customer mail can leave at all. With \`ready\` it can. With \`owner_only\`, \`mail_off\` or \`mail_configuration_missing\` no customer receives anything, whatever the counts say. With \`postal_address_missing\` mail waits until the owner saves an address in Settings. Tell those customers another way, or tell the owner that they will only see it in the portal. Choices are checked again when each message leaves, so someone who opts out first gets nothing. \`authorMessages\` lists the last ten private messages to the author, with their state.
+
+## Ask the customer for a missing detail
+
+1. Read \`wouldEmail.author\` with \`penny.requests.get\`. When \`reachable\` is false, use the \`reason\`: a visitor who posted with a return link gave no address, and one who did not agree to email or opted out must not be asked. An address ending in \`@return-link.invalid\` is a placeholder, not a mailbox. Decide from what they wrote or ask the owner.
+2. Call \`penny.requests.ask\` (questions:write) with slug, revision and one \`question\`. Name the feature in it, because the email does not repeat the request. It is an external action for one known person, so your company’s policy may hold it for approval. The same consent, quiet hours, Pause and unsubscribe rules apply as for other customer mail, and it leaves with the next mail run.
+3. The customer answers by editing the request in **Your feedback**. A reply to the email is not read. Read \`penny.requests.get\` again. The new wording is in \`context.edits\`. A request that was never public also carries it as its description and waits under \`unreviewed\`. For a public request the approved text stays until a person approves the edit in **Moderation**. The linked evidence item keeps the first wording.
+4. The question stays on the request as a private note. Find it and other notes with \`penny.notes.search\` (workspace:read) and \`{"q":"date format"}\`, adding \`slug\` for one request.
+
+## Take a post down
+
+1. Read the request, then call \`penny.moderation.decide\` (moderation:write) with slug, revision, verdict \`rejected\` and a \`reason\`. A held post stays private. A public one leaves the board, the roadmap and its own address at once. The author sees the reason in **Your feedback**. Taking a public post down or emailing its author is an external action. Keeping a held post private is standard. Add \`"notifyAuthor":true\` to email it to them as well. \`authorEmail\` in the answer says whether that was queued.
+2. Votes, followers, evidence and wording are kept. To put the post back, approve it again with public wording and the new revision. The author is not emailed again.
+3. A joined duplicate is not on the board. Take down the kept request instead, or unmerge first.
+
+Only the visitor can withdraw a post. That ends it for good and cannot be undone. Its private evidence is then settled as reviewed, so nobody has to check it. The original words stay readable and searchable for your team after a take-down or a withdrawal. If they name a person or hold something that must not be kept, tell the owner. Only a person can erase them, and the limits under [Access and authority](#access-and-authority) apply once agents have worked here. Only a person signed in to Penny can moderate comments, files and edits to public text, answer an appeal, block a customer or erase their data. If wording was copied elsewhere or already emailed, taking the post down does not recall it.
+
+## What a visitor can do
+
+These pages are on this installation’s own address and need no account to read.
+
+| Page | Address |
+| --- | --- |
+| Feedback board | \`/portal/feedback\` |
+| Post feedback | \`/portal/feedback/new\` |
+| One public request | \`/portal/feedback/REQUEST_SLUG\` |
+| Roadmap and updates | \`/portal/roadmap\` and \`/portal/updates\` |
+| Your feedback | \`/portal/feedback/activity\` |
+
+\`GET /health\` reports how visitors post as \`customerPosting\`.
+
+- \`email\`: the visitor confirms an address from a link in their mail, then posts. Ticking **Email me updates** agrees to email about that request. Where the board subscribes people automatically, the form says so and posting or voting is that agreement, even with the box unticked. A board you create does this once the owner has saved a postal address.
+- \`return_link\`: Penny cannot email customers here. The visitor gives a display name and gets a private link, \`/portal/feedback/activity#key=…\`. **They must keep it.** It is their only way back from another browser to edit, answer or withdraw the post, it works for 365 days and nobody can send it again. They never receive email, so they see progress by opening the link.
+
+A visitor’s post is private until it is approved. They can edit or withdraw it, vote, comment, and ask for another look at a rejection. An agent testing the public side uses the same endpoints as the page, with \`Content-Type: application/json\`:
+
+1. \`GET /api/public/boards\` for the board \`slug\` and its \`subscriptionDisclosure\`. Send its \`version\` as \`subscriptionVersion\` when posting or voting.
+2. Get the visitor’s \`token\`.
+   - With \`return_link\`: \`POST /api/public/identity/return-link\` with \`{"displayName":"Sam"}\` returns it. The link to keep is \`/portal/feedback/activity#key=TOKEN\`.
+   - With \`email\`: \`POST /api/public/identity/email\` with \`{"displayName":"Sam","email":"sam@example.test"}\` sends a link. \`POST /api/public/identity/email/verify\` with \`{"token":"TOKEN_FROM_THE_LINK"}\` returns the token to use.
+3. \`POST /api/public/requests\` with \`Authorization: Bearer TOKEN\` and \`{"title":"…","description":"…","boardSlug":"feedback","emailUpdates":false,"subscriptionVersion":1,"idempotencyKey":"UUID"}\` returns \`slug\`.
+4. \`PATCH /api/public/requests/SLUG\` with title and description edits it. \`POST /api/public/requests/SLUG/withdraw\` with \`{}\` withdraws it. \`GET /api/public/requester/activity\` shows what the visitor sees.
+5. \`POST /api/public/requests/SLUG/vote\` with \`{"emailUpdates":false,"subscriptionVersion":1}\` votes for a public request. Steps 3 to 5 use the token.
+
+Never keep a visitor’s token in Penny, a note or a log, and never post as a customer. Record what a customer told you with \`penny.evidence.capture\`.
 
 ## Join duplicates and see what customers want most
 
@@ -144,9 +203,9 @@ ${tools}
 
 For older native activity, pass nextPage from penny.audit.list as page until null. All writes require an idempotency_key. Repeating it returns one retained outcome; changed arguments conflict. Native wording edits, decision revisions and saved-view revisions retain their own current-version checks. Server summaries name the proposed target and effect. Native activity carries the agent, sponsor, preparer label, operation and real approvers in addition to the door audit. There is no invented Undo operation.
 
-Expected refusals include unauthenticated, insufficient_scope, policy_unset, policy_unavailable, agents_paused, approval_required, consent_revoked, idempotency_conflict, revision_conflict, resource_unavailable and capability_not_declared. Missing and inaccessible record reads share resource_unavailable. Use the refusal metadata and the same-origin human approval handle; retrying cannot grant authority or approve a call.
+Expected refusals include unauthenticated, insufficient_scope, policy_unset, policy_unavailable, agents_paused, approval_required, consent_revoked, idempotency_conflict, revision_conflict, resource_unavailable and capability_not_declared. Missing and inaccessible record reads share resource_unavailable. When a record is readable but the act is not possible, such as a question to someone who opted out, the same code carries a reason. Use the refusal metadata and the same-origin human approval handle; retrying cannot grant authority or approve a call.
 
-No provider cost or spend is registered (spend.none). The Help Scout draft tool uses the owner’s existing connector. Declared tools make no payment, LLM, mail, tracker or webhook call. Decision review dates still feed Penny's existing system reminder workflow; agent attribution and policy/Pause fencing of that later mail family are not declared. Release publication, direct outreach, destructive erasure/redaction, key/operator administration, connector management and embedded learning workflows are not yet exposed through this registry. They remain gaps in CONTRACT.md; the target surface table is broader than this declared subset.
+No provider cost or spend is registered (spend.none). The Help Scout draft tool uses the owner’s existing connector. Declared tools make no payment, LLM, tracker or webhook call. Customer mail is queued for Penny’s own delivery, never sent by the tool itself. Decision review dates still feed Penny's existing system reminder workflow; agent attribution and policy/Pause fencing of that later mail family are not declared. Release publication, outreach beyond one question to a request’s author, destructive erasure/redaction, key/operator administration, connector management and embedded learning workflows are not yet exposed through this registry. They remain gaps in CONTRACT.md; the target surface table is broader than this declared subset.
 
 Base retains exact outcome, approval and audit evidence. Client-scoped erasure of those stores is not yet supported. Native erasure and archive restore therefore refuse with agent_retained_evidence_requires_review once agent evidence exists, before deleting product data or displacing a bound actor. A pristine installation may restore its archive before any agent is admitted. Do not remove retained evidence or replay receipts manually. Business policy/audit/replay stores and native person bindings are installation data and stay out of portable archives.
 

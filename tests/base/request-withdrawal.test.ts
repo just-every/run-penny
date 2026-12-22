@@ -27,7 +27,7 @@ it('[REQ-021] only the author withdraws a pending or published request; public U
  expect(await env.DB.prepare('SELECT count(*) n FROM request_votes WHERE request_id=?').bind(r.id).first('n')).toBe(0)
  expect((await call(`/api/public/requests/${r.slug}/vote`,{},other)).status).toBe(404)
  const retained=await env.DB.prepare('SELECT * FROM evidence_items WHERE id=?').bind(evidence!.id).first<Record<string,unknown>>()
- expect(retained).toMatchObject({...evidence,withdrawn_at:expect.any(String),updated_at:expect.any(String)})
+ expect(retained).toMatchObject({...evidence,withdrawn_at:expect.any(String),updated_at:expect.any(String),review_state:'reviewed',review_reason:'The visitor withdrew this request.'})
  expect((await env.DB.prepare('SELECT * FROM evidence_versions WHERE evidence_id=?').bind(evidence!.id).all()).results).toEqual(versions)
  expect(await(await call('/api/public/requester/activity',undefined,g.person)).json()).toMatchObject({requests:[{slug:r.slug,withdrawnAt:expect.any(String)}],votes:[]})
  const pending=await call('/api/public/requests',{title:'Withdraw before review',description:'No longer needed',boardSlug:'regression',idempotencyKey:crypto.randomUUID()},g.person)

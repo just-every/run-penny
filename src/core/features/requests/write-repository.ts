@@ -178,7 +178,8 @@ export class RequestWriteRepository {
       this.connection.binding.prepare(`UPDATE requester_update_permissions SET revoked_at=?,updated_at=? WHERE request_id=? AND requester_id=? AND grant_origin='author_subscription' AND revoked_at IS NULL`).bind(now,now,request.id,identity.requesterId),
       this.connection.binding.prepare(`UPDATE requests SET public_state = 'withdrawn', withdrawn_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, request.id),
       this.connection.binding.prepare(`
-        UPDATE evidence_items SET withdrawn_at = ?, updated_at = ?
+        UPDATE evidence_items SET withdrawn_at = ?, updated_at = ?,
+          review_reason = CASE review_state WHEN 'unreviewed' THEN 'The visitor withdrew this request.' ELSE review_reason END, review_state = 'reviewed'
         WHERE id IN (SELECT evidence_id FROM request_evidence_contributions WHERE request_id = ?) AND source_type = 'portal_request'
       `).bind(now, now, request.id),
       ...projectContributions(this.connection,[request.id]),

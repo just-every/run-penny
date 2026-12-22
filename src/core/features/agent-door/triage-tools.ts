@@ -28,8 +28,11 @@ async function requirePublished(db: D1Database, slug: string) {
   throw new ToolRefusal('resource_unavailable', undefined, { reason: mergedInto ? `Merged into ${mergedInto}. Update that request.`
     : row.moderationAvailability === 'current' ? 'Not published. Approve it with penny.moderation.decide first.' : 'Not published.' })
 }
+const statusRecipients = (db: D1Database, slug: string) => db.prepare(`SELECT (${statusAudience}) AS recipients FROM requests r
+  JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
+  WHERE r.slug=?`).bind(slug).first<number>('recipients')
 export const triageTools = [
-  nativeTool({ name: 'penny.boards.create', title: 'Create a feedback board', description: 'Create a native board. A public board changes the live portal; an internal board stays standard. This does not grant operator authority.', scope: 'boards:write', clauses: ['REQ-019','SURFACE-005'], input: z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(128), name: z.string().trim().min(1).max(160), visibility: z.enum(['public','internal']) }), output: idResult, classes: ['standard','live'],
+  nativeTool({ name: 'penny.boards.create', title: 'Create a feedback board', description: 'Create a native board. A public board changes the live portal; an internal board stays standard. Once the owner has saved a postal address, a new board subscribes people who post or vote to updates and tells them so on the form. A person can change that in Feedback settings. This does not grant operator authority.', scope: 'boards:write', clauses: ['REQ-019','SURFACE-005'], input: z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(128), name: z.string().trim().min(1).max(160), visibility: z.enum(['public','internal']) }), output: idResult, classes: ['standard','live'],
     classify: async input => [{ class: input.visibility === 'public' ? 'live' : 'standard', facts: { measure: 1, ...(input.visibility === 'public' ? { service: 'penny-portal' } : {}) } }],
     summary: async input => ({ target: { name: input.name }, items: [input.slug, input.visibility] }),
     run: async (input, { db }) => { await new RequestOperatorRepository({ binding: db }).createBoard({ ...input, now: now() }); const row = await db.prepare('SELECT id FROM boards WHERE slug=?').bind(input.slug).first<{id:string}>(); if (!row) throw new ToolRefusal('resource_unavailable'); return row } }),
@@ -87,20 +90,18 @@ export const triageTools = [
     scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036','SURFACE-003'], classes: ['external'],
     input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: objectResult,
     classify: async ({ slug }, { db }) => {
-      const recipients = await db.prepare(`SELECT (${statusAudience}) AS recipients FROM requests r
-        JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
-        WHERE r.slug=?`).bind(slug).first<number>('recipients')
+      const recipients = await statusRecipients(db, slug)
       if (recipients === null) throw new ToolRefusal('resource_unavailable')
       return [{ class: 'external', facts: { measure: Math.max(1, recipients), counterparty: 'public' } }]
     },
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
     summary: async ({ slug, status, publicEta, body, pinned, internalStatusId }, { db }) => {
-      const request = await requestRecord(db, slug)
+      const request = await requestRecord(db, slug), recipients = await statusRecipients(db, slug)
       return {
         target: { id: request.id, name: request.title },
         items: [
           `Public status: ${statusLabel(status)}`,
-          'Email eligible subscribers',
+          recipients ? `Email ${recipients} subscribed customer${recipients === 1 ? '' : 's'}` : 'No email',
           ...(publicEta === undefined ? [] : [`Public ETA: ${publicEta ?? 'clear'}`]),
           ...(internalStatusId ? [`Internal status: ${internalStatusId}`] : []),
           ...(body ? [body] : []),

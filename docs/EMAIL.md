@@ -7,6 +7,7 @@ Penny sends email so that people can sign in and so that the customers who asked
 - **Operator sign-in links.** A single-use link to sign in to the operator app.
 - **Requester verification links.** A single-use link, valid for 30 minutes, that proves a visitor owns their address.
 - **Request updates.** An email to followers when you publish a status update on a request, decline it, publish a roadmap status update mapped to it, post a public reply or approve a requester's comment.
+- **Private messages to one author.** The reason a post was not approved, when the person or agent deciding chooses to send it, and a question about a missing detail. Both go only to an author who agreed to email about that request, and the author answers by editing it.
 - **Release emails.** One email to each eligible recipient when you publish a release.
 
 Messages come from the sender address RER supplies for Managed hosting, or the verified sender you configure for your own provider, with automatic-mail headers when using SendGrid or Resend. Penny has no inbound mail route, so a reply to one of its emails creates nothing: no comment, no request, no evidence. Sign-in and verification both depend on email, so set it up before you deploy.

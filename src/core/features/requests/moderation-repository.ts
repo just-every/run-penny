@@ -7,14 +7,16 @@ import { activeModerationAuthor, commitModeration, currentModerationRequest, las
 export async function moderateRequest(db: DatabaseConnection, input: VerdictInput & {
   readonly slug: string; readonly title?: string; readonly description?: string
   readonly publicAuthorDisplayName?: string; readonly boardSlug?: string; readonly categoryId?:string|null
+  readonly expectedRevision?: string
 }): Promise<void> {
-  const query = `SELECT r.id,r.id AS requestId,r.title,r.description,r.board_id AS boardId,r.category_id AS categoryId,r.author_requester_id AS requesterId,
+  const query = `SELECT r.id,r.updated_at AS updatedAt,r.id AS requestId,r.title,r.description,r.board_id AS boardId,r.category_id AS categoryId,r.author_requester_id AS requesterId,
     r.published_at AS publishedAt,r.public_state AS publicState,r.public_author_display_name AS publicAuthorDisplayName,r.moderation_state AS moderationState,
     (SELECT id FROM request_content_submissions WHERE request_id=r.id AND moderation_state='awaiting_review' ORDER BY created_at DESC,rowid DESC LIMIT 1) AS submissionId,
     ${lastModeration('request','r.id')} AS lastVerdict
     FROM requests r WHERE r.slug=? AND ${currentModerationRequest('r')}`
-  const request = await db.binding.prepare(query).bind(input.slug).first<{id:string;requestId:string;title:string;description:string;boardId:string;categoryId:string|null;requesterId:string|null;publicState:string;publishedAt:string|null;publicAuthorDisplayName:string|null;moderationState:string;submissionId:string|null;lastVerdict:string|null}>()
+  const request = await db.binding.prepare(query).bind(input.slug).first<{id:string;updatedAt:string;requestId:string;title:string;description:string;boardId:string;categoryId:string|null;requesterId:string|null;publicState:string;publishedAt:string|null;publicAuthorDisplayName:string|null;moderationState:string;submissionId:string|null;lastVerdict:string|null}>()
   if (!request) throw new RequestLifecycleError(404,'not_found','The request does not exist.')
+  if (input.expectedRevision && request.updatedAt!==input.expectedRevision) throw new RequestLifecycleError(409,'moderation_conflict','The moderation subject changed before this verdict.')
   requireRejectionReason(input)
   if (request.moderationState===input.verdict && (input.verdict!=='approved'||request.publishedAt!==null)) throw new RequestLifecycleError(409,'moderation_conflict','This verdict has already been recorded.')
   const board = input.boardSlug ? await db.binding.prepare('SELECT id FROM boards WHERE slug=?').bind(input.boardSlug).first<{id:string}>() : null
