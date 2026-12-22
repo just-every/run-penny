@@ -16,8 +16,18 @@ import { publishStatusUpdate } from '../requests/status-publication'
 import { statusPublicationSchema } from '../requests/status-schema'
 import { statusAudience } from '../notifications/eligibility'
 import { statusLabel } from '../requests/status-sql'
+import { requestActions, requestAvailabilitySql, type RequestAvailabilityRow } from '../requests/operator-availability'
+import { requestBusiness } from '../requests/business'
 
 const now = () => new Date().toISOString()
+/** A caller who can read the request is told why it has no public status to change. */
+async function requirePublished(db: D1Database, slug: string) {
+  const row = await db.prepare(`${requestAvailabilitySql} WHERE r.slug=?`).bind(slug).first<RequestAvailabilityRow>()
+  if (!row || requestActions(row).publish) return
+  const mergedInto = (await requestBusiness(db, [row.id])).get(row.id)?.mergedInto
+  throw new ToolRefusal('resource_unavailable', undefined, { reason: mergedInto ? `Merged into ${mergedInto}. Update that request.`
+    : row.moderationAvailability === 'current' ? 'Not published. Approve it with penny.moderation.decide first.' : 'Not published.' })
+}
 export const triageTools = [
   nativeTool({ name: 'penny.boards.create', title: 'Create a feedback board', description: 'Create a native board. A public board changes the live portal; an internal board stays standard. This does not grant operator authority.', scope: 'boards:write', clauses: ['REQ-019','SURFACE-005'], input: z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(128), name: z.string().trim().min(1).max(160), visibility: z.enum(['public','internal']) }), output: idResult, classes: ['standard','live'],
     classify: async input => [{ class: input.visibility === 'public' ? 'live' : 'standard', facts: { measure: 1, ...(input.visibility === 'public' ? { service: 'penny-portal' } : {}) } }],
@@ -61,11 +71,19 @@ export const triageTools = [
     } }),
   nativeTool({ name: 'penny.requests.create', title: 'Create an unpublished request', description: 'Create a native held request, optionally linked to existing evidence. Publication is a separate action.', scope: 'requests:write', clauses: ['REQ-029','SURFACE-002'], input: z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: id, evidenceIds: z.array(id).max(100).default([]) }), output: { type: 'object', properties: { id: { type: 'string' }, slug: { type: 'string' } }, required: ['id','slug'] },
     summary: async input => ({ target: { name: input.title }, items: [input.boardSlug, input.description, ...input.evidenceIds] }),
-    run: (input, { db, actor }) => createOperatorRequest({ binding: db }, input, actor) }),
+    run: async (input, { db, actor }, context) => {
+      // Board names are workspace data, so only a caller who can read them is shown them.
+      const boards = context.scopes.includes('workspace:read') ? (await db.prepare('SELECT slug FROM boards WHERE archived_at IS NULL ORDER BY position,slug LIMIT 50').all<{ slug: string }>()).results.map(board => board.slug) : null
+      if (boards && boards.length < 50 && !boards.includes(input.boardSlug)) {
+        const reason = boards.length ? 'No current board has that slug. Boards: ' + boards.join(', ') + '.' : 'There is no board yet. Create one with penny.boards.create.'
+        throw new ToolRefusal('resource_unavailable', reason, { reason })
+      }
+      return createOperatorRequest({ binding: db }, input, actor)
+    } }),
   nativeTool({
     name: 'penny.requests.set_status',
     title: 'Publish a request status update',
-    description: 'Set the status of an already published request, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. Queues email for eligible subscribers. Read penny.requests.deliveries with the returned updateId. A no-op returns null.',
+    description: 'Set the status of an already published request, or decline it with a public reason in body, with optional public wording, ETA, and an internal status mapping. Use the revision from penny.requests.get. Queues email for eligible subscribers. Read penny.requests.deliveries with the returned updateId. A no-op returns null.',
     scope: 'status:write', clauses: ['REQ-015','REQ-017','REQ-036','SURFACE-003'], classes: ['external'],
     input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: objectResult,
     classify: async ({ slug }, { db }) => {
@@ -91,6 +109,7 @@ export const triageTools = [
       }
     },
     run: async ({ revision, ...status }, { db, actor }, context) => {
+      if (context.scopes.includes('workspace:read')) await requirePublished(db, status.slug)
       const audienceMeasure = await db.prepare(`SELECT json_extract(row,'$.classes[0].facts.measure') AS measure
         FROM agent_door_audit WHERE id=?`).bind(context.operationId).first<number>('measure')
       if (audienceMeasure === null) throw new ToolRefusal('policy_unavailable')

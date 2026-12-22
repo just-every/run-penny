@@ -1,8 +1,11 @@
-import { captureMergeNotice, activateMergeNoticeStatements } from './merge-notices'
+import { captureMergeNotice, activateMergeNoticeStatements, mergeEffectSql } from './merge-notices'
 import { projectContributions } from './contributions'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createRequestId } from './lifecycle-ids'
 import { RequestLifecycleError } from './lifecycle-types'
+
+/** What a caller decided on. The write goes ahead only while all of it is still true. */
+export interface MergeExpectation { revision: string; isPublic: number; recipients: number }
 
 export class RequestMergeRepository {
   private readonly connection: DatabaseConnection
@@ -11,7 +14,7 @@ export class RequestMergeRepository {
     this.connection = connection
   }
 
-  async merge(sourceSlug: string, targetSlug: string, operatorId: string, now: string, notifySubscribers=false): Promise<void> {
+  async merge(sourceSlug: string, targetSlug: string, operatorId: string, now: string, notifySubscribers=false, expected?: MergeExpectation): Promise<void> {
     const source = await this.findUnmergedRequest(sourceSlug)
     if (!source) throw new RequestLifecycleError(404, 'source_not_found', 'The duplicate request does not exist.')
     const target = await this.resolveCanonical(targetSlug)
@@ -20,7 +23,7 @@ export class RequestMergeRepository {
     const visibility=await this.connection.binding.prepare('SELECT COUNT(DISTINCT b.visibility) AS count FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id IN (?,?)').bind(source.id,target.id).first<{count:number}>()
     if(visibility?.count!==1)throw new RequestLifecycleError(409,'merge_visibility_mismatch','Move requests to boards with the same visibility before merging.')
     const mergeId = createRequestId()
-    await this.connection.binding.batch([
+    await this.write(source.id, target.id, expected, [
       this.connection.binding.prepare(`
         INSERT INTO request_merges (id, source_request_id, target_request_id, actor_operator_id, merged_at, unmerged_at, unmerged_by_operator_id, created_at, updated_at)
         VALUES (?, (SELECT id FROM requests WHERE id=? AND merged_into_request_id IS NULL),
@@ -67,7 +70,7 @@ export class RequestMergeRepository {
     ])
   }
 
-  async unmerge(sourceSlug: string, operatorId: string, now: string): Promise<void> {
+  async unmerge(sourceSlug: string, operatorId: string, now: string, expected?: MergeExpectation): Promise<void> {
     const merge = await this.connection.binding.prepare(`
       SELECT merge_row.id AS id, merge_row.source_request_id AS sourceId, merge_row.target_request_id AS targetId
       FROM request_merges merge_row
@@ -75,7 +78,7 @@ export class RequestMergeRepository {
       WHERE source.slug = ? AND merge_row.unmerged_at IS NULL LIMIT 1
     `).bind(sourceSlug).first<{ id: string; sourceId: string; targetId: string }>()
     if (!merge) throw new RequestLifecycleError(409, 'not_merged', 'The request is not actively merged.')
-    await this.connection.binding.batch([
+    await this.write(merge.sourceId, merge.targetId, expected, [
       this.connection.binding.prepare(`UPDATE request_merges SET unmerged_at = ?, unmerged_by_operator_id = ?, updated_at = ? WHERE id = ?`).bind(now, operatorId, now, merge.id),
       this.connection.binding.prepare(`UPDATE requests SET merged_into_request_id = NULL, merged_at = NULL, updated_at = ? WHERE id = ?`).bind(now, merge.sourceId),
       ...projectContributions(this.connection, [merge.sourceId, merge.targetId]),
@@ -84,6 +87,25 @@ export class RequestMergeRepository {
         VALUES (?, 'operator', ?, 'request.unmerged', 'request', ?, ?, ?, ?, ?)
       `).bind(createRequestId(), operatorId, merge.sourceId, now, JSON.stringify({ mergeId: merge.id }), now, now),
     ])
+  }
+
+  /** The expectation is checked inside the same transaction as the graph change. */
+  private async write(sourceId: string, targetId: string, expected: MergeExpectation | undefined, statements: D1PreparedStatement[]): Promise<void> {
+    const db = this.connection.binding
+    if (!expected) { await db.batch(statements); return }
+    const guard = createRequestId()
+    try {
+      await db.batch([
+        db.prepare(`INSERT INTO requester_write_guards(id,permitted) SELECT ?3,
+          CASE WHEN effect.isPublic=?4 AND effect.recipients=?5 AND EXISTS(SELECT 1 FROM requests WHERE id=?1 AND updated_at=?6) THEN 1 ELSE 0 END
+          FROM (${mergeEffectSql}) effect`).bind(sourceId, targetId, guard, expected.isPublic, expected.recipients, expected.revision),
+        ...statements,
+        db.prepare('DELETE FROM requester_write_guards WHERE id=?').bind(guard),
+      ])
+    } catch (error) {
+      if (String(error).includes('requester_write_admitted')) throw new RequestLifecycleError(409, 'revision_conflict', 'The duplicate or its subscribers changed. Read it again before merging.')
+      throw error
+    }
   }
 
   private async findUnmergedRequest(slug: string): Promise<{ id: string } | null> {

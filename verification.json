@@ -287,6 +287,9 @@
         "pnpm run build",
         "node tests/agent-door/billing.mjs",
         "node tests/agent-door/replies.mjs",
+        "node tests/agent-door/first-request.mjs",
+        "node tests/agent-door/feedback-week.mjs",
+        "node tests/agent-door/tickets.mjs",
         "pnpm run test:base tests/base/agent-snooze.test.ts"
       ]
     }

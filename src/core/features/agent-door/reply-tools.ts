@@ -27,6 +27,9 @@ const entry = {
     parts: { type: 'array', items: { type: 'object', properties: { number: integer, text: string } } },
   } },
   supportCase: { type: ['object', 'null'], properties: { source: string, caseRef: string } },
+  case: { type: ['object', 'null'], properties: { status: string, revision: integer } },
+  customerId: optionalString, emailed: optionalString,
+  told: { type: 'array', items: { type: 'object', properties: { updateId: string, status: string, at: string, source: string, caseRef: string } } },
   request: { type: 'object', properties: {
     id: string, slug: string, status: string, statusId: string, source: string, updateId: optionalString, publicEta: optionalString, title: optionalString, wording: optionalString, url: string,
   } },
@@ -39,14 +42,14 @@ const entry = {
 export function replyTools(runtime: PennyRuntime) {
   return [
     nativeTool({
-      name: 'penny.replies.list', title: 'Find original support threads for a public request',
-      description: 'Requires evidence:read and workspace:read. List current support evidence, case and account IDs, approved wording, Help Scout connection and last draft receipt. Use next as after. Long updates default to public title, status, applicable estimate and link. Read request.wording for qualifications. To add whole paragraphs, list again with include set to their numbers from shortening.parts. Use [] for a concise preview even when the full text fits. If the result would mislead, stop. Follow handoff if blocked. Only penny.replies.draft verify checks the current remote draft. No consent or payment is inferred.',
+      name: 'penny.replies.list', title: 'Find every support ticket to answer for a public request',
+      description: 'Requires evidence:read and workspace:read. List each linked support ticket in any tool with its case, customer, approved wording, who has been told and whether Penny already emailed them, plus the Help Scout connection and last draft receipt. told is reported by callers with penny.cases.update and proves no delivery. Rows with one customerId are one person: tell them once. Use next as after. Long updates default to public title, status, applicable estimate and link. Read request.wording for qualifications. To add whole paragraphs, list again with include set to their numbers from shortening.parts. Use [] for a concise preview even when the full text fits. If the result would mislead, stop. Follow handoff if blocked. Only penny.replies.draft verify checks the current remote draft. No consent or payment is inferred.',
       scope: 'evidence:read', additionalScopes: ['workspace:read'], readOnly: true, clauses,
       input: z.strictObject({ slug: id, after: id.optional(), include }),
       output: { type: 'object', properties: {
         items: { type: 'array', items: { type: 'object', properties: entry, required: Object.keys(entry) } },
-        next: { type: ['string', 'null'] },
-      }, required: ['items', 'next'] },
+        next: { type: ['string', 'null'] }, reason: optionalString,
+      }, required: ['items', 'next', 'reason'] },
       run: (input, { db }, ctx) => replyTargets(runtime, db, ctx.person.id, input.slug, input.after, input.include),
     }),
     nativeTool({

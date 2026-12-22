@@ -18,6 +18,11 @@ export const mergeNoticeAudienceSql=`SELECT f.requester_id AS requesterId,a.id A
    AND permission.requester_id=person.id AND permission.revoked_at IS NULL AND permission.suppressed_at IS NULL AND root.canonical_id=?1
    ORDER BY permission.granted_at,candidate.id LIMIT 1)`
 
+/** ?1 duplicate, ?2 canonical request. Whether customers can already see either page, and who a notice would reach. */
+export const mergeEffectSql=`SELECT EXISTS(SELECT 1 FROM requests r JOIN boards b ON b.id=r.board_id
+ WHERE r.id IN(?1,?2) AND b.visibility='public' AND r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL) AS isPublic,
+ (SELECT COUNT(*) FROM (${mergeNoticeAudienceSql})) AS recipients`
+
 export async function previewMergeNotice(database:DatabaseConnection,sourceSlug:string,targetSlug:string){
  const db=database.binding
  const source=await db.prepare('SELECT id FROM requests WHERE slug=? AND merged_into_request_id IS NULL').bind(sourceSlug).first<{id:string}>()

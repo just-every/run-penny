@@ -13,16 +13,45 @@ const text = `# Company agents in Penny
 
 Give a company agent this installation's URL and a Business-issued scoped credential. Penny serves one shared MCP door at \`/mcp\`, with discovery, signed policy reception, native person approvals and the audit/Pause controls at \`/agents\`. Both supported protocol eras use the same registry. An agent cannot approve for a person.
 
-The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, assign their native owners, add private notes and tags, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
+The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, merge duplicates, assign their native owners, add private notes and tags, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
 
 ## Follow a request through delivery
 
+A new installation has no board. Call \`penny.boards.create\` (boards:write) with visibility \`public\` to let customers post, vote and subscribe. Record requests from your own notes with \`penny.evidence.capture\`, then \`penny.requests.create\` with its evidence ID. Both kinds wait for step 1.
+
 1. Find held requests with \`penny.search\` and \`{ "unreviewed": true }\`. Read the slug with \`penny.requests.get\` (workspace:read). Keep original wording and identity private.
 2. Call \`penny.moderation.decide\` (moderation:write) with slug, revision, verdict \`approved\`, and a reviewed title and description. This publishes on the current public board as Requester and queues a publication notice for a subscribed author. Rejection, files and comments remain native moderation work.
-3. Once the fix ships, call \`penny.requests.set_status\` (status:write) with slug, the latest revision, status \`shipped\` and a public body describing the change. Optional ETA and pinning use the same publication rules. Both actions are external. The status action counts distinct eligible recipients, with a minimum of one for public wording. Use a different idempotency_key for each action and keep it for replay. A no-op returns a null updateId.
-4. Call \`penny.requests.deliveries\` (workspace:read) with slug and updateId, or omit updateId for the latest direct update. Totals cover the full audience. Pass nextPage as page for the next 50 results. Recipient numbers apply only within an update. A submitter marked not_queued had no intent. Each row counts batch attempts, including suppressed attempts that made no network call.
+3. Join a duplicate with \`penny.requests.merge\` (merges:write), as described below, so that one request carries all its votes and followers.
+4. To decide a bet, create the decision and its options with \`penny.decisions.create\` and \`penny.bets.save\`. Link each supporting item from the request’s \`evidenceIds\` with \`penny.evidence.update\`, \`target\` \`bet\`, then call \`penny.decisions.commit\`. A commitment needs linked evidence and either two options or a \`noViableAlternativeReason\`. A refusal names what is missing.
+5. Once the fix ships, call \`penny.requests.set_status\` (status:write) with slug, the latest revision, status \`shipped\` and a public body describing the change. Optional ETA and pinning use the same publication rules. Both actions are external. The status action counts distinct eligible recipients, with a minimum of one for public wording. Use a different idempotency_key for each action and keep it for replay. A no-op returns a null updateId.
+6. Call \`penny.requests.deliveries\` (workspace:read) with slug and updateId, or omit updateId for the latest direct update. Totals cover the full audience. Pass nextPage as page for the next 50 results. Recipient numbers apply only within an update. A submitter marked not_queued had no intent. Each row counts batch attempts, including suppressed attempts that made no network call.
 
 Penny combines nearby updates into a digest. A postal address, configured transport and running Queue or Cron are needed. Accepted means the transport accepted the message. Delivered requires a signed provider event and does not establish that a person read it. A later bounce can replace acceptance. Queued retries recheck permission and agent authority. Unknown outcomes stay held. Replaying a completed write never resends the update.
+
+## Join duplicates and see what customers want most
+
+1. \`penny.duplicates.suggest\` matches whole words only. Also compare the meaning yourself, for example with \`penny.search\` and \`{ "entity": "requests", "sort": "votes" }\`.
+2. Read the duplicate with \`penny.requests.get\`, then call \`penny.requests.merge\` with \`{"slug":"DUPLICATE_SLUG","revision":"REVISION","targetSlug":"KEPT_SLUG","idempotency_key":"merge-1"}\`. A merge customers can see is external and counts the subscribers it will email. On an internal board it is standard. \`notifySubscribers\` false sends nothing. Keep the published request when only one of the two is published. Otherwise the public one leaves the portal until the kept request is published, and the approval says so.
+3. To restore a duplicate, send its slug, current revision and \`"operation":"unmerge"\`. This sends no mail. A notice that already left cannot be recalled. Reading a joined request returns the kept slug as \`mergedInto\`.
+4. Record email and sales notes with \`penny.evidence.capture\`, naming the account, and link each to the kept request with \`penny.evidence.update\`.
+5. A request list without \`q\` shows \`accountCount\` and \`revenueCents\`. They cover the accounts of current voters and linked evidence, each counted once. \`accountsWithoutRevenue\` says how many have no figure. Do not add the amounts across requests.
+6. Decline with \`penny.requests.set_status\`, status \`declined\` and a public reason in body. Move a promised date with the same tool, a new \`publicEta\` and a body that says why.
+
+A merge notice follows the same rules as a status update. Policy, Pause, revocation and the customer's own choices are checked again before it is sent.
+
+## Carry support tickets through to the customer
+
+This works beside any support tool that your agent can also use. Penny never contacts that tool, so you carry each reference and each answer yourself.
+
+1. Read the ticket in the support tool. Call \`penny.evidence.by_case\` with your fixed name for that tool as \`source\` and the ticket ID as \`caseRef\`. If it is already recorded, continue from there.
+2. Look for the matching request with \`penny.duplicates.suggest\`, once in the customer's words and once in plain product words. It matches words, not meaning. Use \`penny.search\` for more.
+3. Call \`penny.evidence.capture\` with the customer's exact words and \`supportCase\`. Link it to every request it supports with \`penny.evidence.update\`, or open one with \`penny.requests.create\` and \`evidenceIds\`. A wrong board slug is refused with the current slugs.
+4. Call \`penny.votes.record_proxy\` (\`votes:write\`) with the slug, \`contact\` from the ticket, \`source\` and \`evidenceId\`. The customer counts once per request and is named on the excerpt. This gives no email permission. On a published request it is an external action, because the public vote total can change.
+5. Answer the ticket in the support tool without promising a date. Leave it open or on hold until the work ships. Some tools close a solved ticket for good and then refuse a later reply.
+6. When the work ships, publish it as described above. Call \`penny.replies.list\` and follow \`next\` until null. An empty list gives a \`reason\`. Each row names the ticket, the customer, \`told\` and \`emailed\`, and \`handoff\` says what to do next. Rows with the same \`customerId\` are one person: answer in the ticket that is still open.
+7. For each row to answer, read the ticket, then reply there with \`suggested\`. If that tool takes an idempotency key, build it from \`request.id\`, \`request.status\` and \`caseRef\`, so a repeated send is refused.
+8. Once the support tool confirms that it accepted the reply, call \`penny.cases.update\` with \`respond\`, the row's \`case.revision\` as \`expectedRevision\`, \`request.updateId\` as \`updateId\` and the reply ID in \`body\`. If the outcome is unknown, check the ticket and do not record or resend it. \`told\` is your report, not proof of delivery.
+9. List again until no row asks for an answer. A later wording correction with the same status keeps \`told\`, so nobody hears the same news twice. Tickets of a duplicate move to the kept request with the join. Whoever was already told or emailed about the same status on the duplicate still counts as told.
 
 ## Prepare a Help Scout reply after shipping
 

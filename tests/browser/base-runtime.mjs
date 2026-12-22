@@ -12,7 +12,7 @@ export async function startBrowserRuntime({bindings={},https=false,port,networkW
  const origin=`${https?'https':'http'}://127.0.0.1:${port}`,outbox=[],state=await mkdtemp(join(tmpdir(),'penny-base-browser-'))
  const modules=[];for(const path of await readdir('dist/server',{recursive:true}))if(/\.(js|mjs)$/.test(path))modules.push({type:'ESModule',path:resolve('dist/server',path),contents:await readFile(join('dist/server',path),'utf8')})
  modules.sort((a,b)=>a.path.endsWith('/index.js')?-1:b.path.endsWith('/index.js')?1:0)
- const configuration={port,host:'127.0.0.1',https,cf:false,resourcePersistencePath:state,
+ const configuration={port,host:'127.0.0.1',https:Boolean(https),...(https?.key?{httpsKey:https.key,httpsCert:https.cert}:{}),cf:false,resourcePersistencePath:state,
   modules,modulesRoot:resolve('dist/server'),
   compatibilityDate:'2026-08-31',compatibilityFlags:['nodejs_compat'],
   d1Databases:{DB:'browser-db'},r2Buckets:{FILES:'browser-files'},queueProducers:{JOBS:'browser-jobs'},

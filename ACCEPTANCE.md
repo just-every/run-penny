@@ -9,9 +9,9 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Core | 79 | 110 | 69 | 258 |
-| Agent surface | 0 | 16 | 5 | 21 |
+| Agent surface | 0 | 17 | 4 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 126 | 76 | 281 |
+| Full target | 79 | 127 | 75 | 281 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -1865,7 +1865,7 @@ Core · target · **partial** · Register R-5
 4. Supporters imported from UserVoice (IMP-008) retain their historical proxy marks.
 5. A base test records proxy votes from the inbox, the request page and a Zendesk sidebar fixture: each counts once, collapses with the customer's own later vote, creates no permission record, and appears in the CSV export with its recorder.
 
-**Evidence.** `tests/base/proxy-votes.test.ts`; `tests/browser/proxy-votes.mjs`; `tests/browser/zendesk-proxy-votes.mjs`
+**Evidence.** `tests/base/proxy-votes.test.ts`; `tests/browser/proxy-votes.mjs`; `tests/browser/zendesk-proxy-votes.mjs`; `tests/agent-door/tickets.mjs`
 **Gap.** UserVoice-imported supporters keeping their historical proxy marks (IMP-008) have no passing assertion in this clause's evidence (`tests/base/feedback-import-uservoice.test.ts` asserts them and is not cited here), and the CSV export is checked for the source text and the customer but never the recorder; counting once per customer, the proxy mark with who recorded it, collapse with the customer's own later vote, no verified identity, consent or permission record, public appearance only inside the vote total, and recording from the inbox, the request page and the Zendesk sidebar fixture are asserted.
 
 #### CAP-015 — Automation platforms
@@ -3064,8 +3064,8 @@ Core · target · **partial** · Rules D-2
 
 **Help Scout acceptance.** Through signed MCP, list current support evidence for one approved request, including its exact case, account, public update and original Help Scout connection. Only the connection owner's sponsored agent with both reads and draft authority can prepare and verify an unscheduled draft in the original conversation. Even for a single oversized paragraph, show the complete approved source beside a concise public title, status, applicable estimate and link. The manager reviews qualifications and can include whole public paragraphs in source order. Check the complete source and the exact proposed text for private values. Refuse a changed selection, stale decision or oversized escaped body before a write. Edits happen in Help Scout. Penny confirms matching saved text without replacing remote content. One public status revision has at most one draft per capture. An acknowledged write needs matching thread readback. Replays return historical receipts. Missing identity or authority, stale links, private values and uncertain writes must prevent blind retries. No draft operation sends, establishes payment or grants consent.
 
-**Evidence.** `tests/agent-door/replies.mjs`, `tests/base/upgrade.test.ts`
-**Gap.** Signed Help Scout preparation, selection of concise public wording, reconciliation of native edits and exact draft readback use synthetic transport. Live qualification, other destinations including Zendesk and Freshdesk, and atomic draft-only edits at the peer remain open.
+**Evidence.** `tests/agent-door/replies.mjs`, `tests/agent-door/tickets.mjs`, `tests/base/upgrade.test.ts`
+**Gap.** Signed Help Scout preparation, selection of concise public wording, reconciliation of native edits and exact draft readback use synthetic transport. For any other support tool the agent carries the approved wording to the ticket itself and reports who was told; Penny neither sends nor verifies that reply. Live qualification, other destinations including Zendesk and Freshdesk, and atomic draft-only edits at the peer remain open.
 
 #### NOTIFY-008 — Vote subscriptions
 
@@ -3242,7 +3242,7 @@ Core · target · **partial**
 
 Core · target · **done**
 
-**Requirement.** The overview tracks how well the team closes the loop: the share of current canonical requests with an owner; median seconds from capture to the first published public comment or status update, including ROAD-008 updates and ignoring held comments; the share of shipped requests with a nonempty recipient snapshot whose recipients all have delivered receipts (provider acceptance alone is insufficient); and the distinct active items with promises at risk from approved public ETAs past due or ROAD-011 slipped blockers. Each figure links through an overview drilldown to the records counted.
+**Requirement.** The overview tracks how well the team closes the loop: the share of current canonical requests with an owner; median seconds from capture to the first published public comment or status update, including ROAD-008 updates and ignoring held comments; the share of shipped requests with a nonempty set of recipients, from a published release's snapshot or from their own Shipped update, who all have delivered receipts (provider acceptance alone is insufficient); and the distinct active items with promises at risk from approved public ETAs past due or ROAD-011 slipped blockers. Each figure links through an overview drilldown to the records counted.
 
 **Acceptance.**
 1. Fixture records reconcile all four figures and their linked drilldowns, including first-response ordering, held-comment exclusion, ROAD-008 publication, accepted versus delivered receipts, empty snapshots and distinct risk counting.
@@ -3878,7 +3878,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-003, BASE
 
 #### SURFACE-003 — Customer-facing calls are external
 
-Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE-AGENT-008
+Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE-AGENT-008
 
 **Requirement.** Penny computes external, with its counterparty and recipient count, for every call that makes wording public or reaches a customer, as "How Penny computes each class" states. Mail an agent's call sends names "<agent> for <person>" as its sender.
 
@@ -3890,8 +3890,8 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-006, BASE
 5. Rejecting a held item computes standard without the author notice and external with one known recipient when the notice is ticked.
 6. An outreach message (AGENT-003) computes external with counterparty known and its recipient count, and its email names "<agent> for <person>".
 
-**Evidence.** None.
-**Gap.** No call computes a risk class today; external calls, their counterparties and recipient counts are not computed.
+**Evidence.** `agent-surface.json`; `tests/agent-door/first-request.mjs` — merge and Shipped notices with recipient counts and the agent sender
+**Gap.** Approving a held request, a status update and a merge compute external with counterparty public and their recipient count. Public comments, published edits, releases, board moves, roadmap items, rejection notices and outreach are undeclared.
 
 #### SURFACE-004 — Destructive and sensitive calls
 
@@ -3954,8 +3954,8 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-007, BASE
 4. Every call's audit row carries its classes, the rule and the policy revision, and no decision differs from the policy in force.
 5. Pause agents stops the agent on its next call within 60 seconds, and resume restores it.
 
-**Evidence.** `agent-surface.json`; `tests/agent-door/owner.mjs`; `tests/agent-door/fixtures.mjs`
-**Gap.** The declared internal triage/decision journey passes autonomous and held policies. The wider week including published merge, status, release and erasure remains undeclared.
+**Evidence.** `agent-surface.json`; `tests/agent-door/owner.mjs`; `tests/agent-door/fixtures.mjs`; `tests/agent-door/feedback-week.mjs`
+**Gap.** The declared internal triage/decision journey passes autonomous and held policies. `tests/agent-door/feedback-week.mjs` runs thirty requests through capture, moderation, merge, decision, status and delivery reads. Release publication and erasure remain undeclared.
 
 ## Later
 

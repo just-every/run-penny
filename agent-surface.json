@@ -421,6 +421,21 @@
       ]
     },
     {
+      "name": "penny.requests.merge",
+      "scope": "merges:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "external"
+      ],
+      "clauses": [
+        "REQ-008",
+        "REQ-009",
+        "NOTIFY-012",
+        "SURFACE-003"
+      ]
+    },
+    {
       "name": "penny.requests.set_status",
       "scope": "status:write",
       "readOnly": false,
@@ -502,6 +517,18 @@
       "clauses": [
         "OPS-006",
         "PRIO-003"
+      ]
+    },
+    {
+      "name": "penny.votes.record_proxy",
+      "scope": "votes:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "external"
+      ],
+      "clauses": [
+        "CAP-014"
       ]
     }
   ],
@@ -807,6 +834,28 @@
       ]
     },
     {
+      "id": "proxy-vote",
+      "tool": "penny.votes.record_proxy",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        },
+        "contact": {
+          "displayName": "Synthetic customer"
+        },
+        "source": "Synthetic support interview"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "approve",
       "tool": "penny.moderation.decide",
       "args": {
@@ -903,6 +952,95 @@
       "args": {
         "slug": {
           "$fixture": "published",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-duplicate",
+      "tool": "penny.requests.get",
+      "args": {
+        "slug": {
+          "$fixture": "duplicate",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "tool": "penny.requests.merge",
+      "args": {
+        "slug": {
+          "$fixture": "duplicate",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read-duplicate",
+          "pointer": "/revision"
+        },
+        "targetSlug": {
+          "$fixture": "published",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-internal-duplicate",
+      "tool": "penny.requests.get",
+      "args": {
+        "slug": {
+          "$fixture": "internalDuplicate",
+          "pointer": "/slug"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge-internal",
+      "tool": "penny.requests.merge",
+      "args": {
+        "slug": {
+          "$fixture": "internalDuplicate",
+          "pointer": "/slug"
+        },
+        "revision": {
+          "$from": "read-internal-duplicate",
+          "pointer": "/revision"
+        },
+        "targetSlug": {
+          "$fixture": "kept",
           "pointer": "/slug"
         }
       },
@@ -1427,6 +1565,34 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "proxy-vote-public",
+      "tool": "penny.votes.record_proxy",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        },
+        "requesterId": {
+          "$from": "proxy-vote",
+          "pointer": "/requesterId"
+        },
+        "source": "Synthetic invoice complaint",
+        "evidenceId": {
+          "$from": "complaint",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
           }
         }
       ]

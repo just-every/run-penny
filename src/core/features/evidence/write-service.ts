@@ -57,6 +57,18 @@ export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet
  await db.batch(statements)
 }
 
+/** Name the customer who said it. A different customer already on the excerpt is never replaced. */
+export async function attributeCustomer(db: D1Database, id: string, requesterId: string, actor: string, now: string) {
+  await db.batch([
+    db.prepare('UPDATE evidence_items SET requester_id=?,updated_at=? WHERE id=? AND requester_id IS NULL').bind(requesterId, now, id),
+    db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at)
+      SELECT ?,'operator',?,'evidence.customer_attached','evidence',?,?,?,?,? WHERE changes()=1`)
+      .bind(createUlid(), actor, id, JSON.stringify({ requesterId }), now, now, now),
+  ])
+  const current = await db.prepare('SELECT requester_id FROM evidence_items WHERE id=?').bind(id).first<string>('requester_id')
+  if (current !== requesterId) throw new MutationError(409, 'This excerpt already names another customer.')
+}
+
 /** Only the supplied prior attribution may change. A receipt already linked to
  * this evidence pins its account, including during a concurrent correction. */
 export async function attributeSupportEvidence(db: D1Database, id: string, previous: string | null, accountId: string, actor: string, now: string) {

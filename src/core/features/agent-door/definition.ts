@@ -15,6 +15,8 @@ export const objectResult = { type: 'object' }
 export const arrayResult = { type: 'object', properties: { items: { type: 'array', items: { type: 'object' } } }, required: ['items'] }
 export const standard = () => [{ class: 'standard' as const, facts: { measure: 1 } }]
 
+const explained = (code: string, { message }: Error) => new ToolRefusal(code, message, { reason: message })
+
 type Native = Awaited<ReturnType<typeof nativeContext>>
 interface Definition<T extends z.ZodObject> {
   name: string; title: string; description: string; scope: string; clauses: string[]; input: T
@@ -36,10 +38,10 @@ export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): To
   const protect = async <R>(action: () => Promise<R>) => {
     try { return await action() } catch (error) {
       if (error instanceof ToolRefusal) throw error
-      if (error instanceof MutationError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.status === 409 ? 'revision_conflict' : 'invalid_arguments')
-      if (error instanceof RequestLifecycleError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.code)
-      // A filter that does not apply to the list is the caller's to correct, and the native words say which one.
-      if (error instanceof ListQueryError) throw new ToolRefusal('invalid_arguments', error.message, { reason: error.message })
+      // What the caller can correct keeps the operator app's own words. A missing or inaccessible record says nothing more.
+      if (error instanceof MutationError) throw error.status === 404 ? new ToolRefusal('resource_unavailable') : explained(error.status === 409 ? 'revision_conflict' : 'invalid_arguments', error)
+      if (error instanceof RequestLifecycleError) throw error.status === 404 ? new ToolRefusal('resource_unavailable') : explained(error.code, error)
+      if (error instanceof ListQueryError) throw explained('invalid_arguments', error)
       if (error instanceof NativeError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.code)
       if (error instanceof z.ZodError) throw new ToolRefusal('invalid_arguments')
       throw error

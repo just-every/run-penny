@@ -4,6 +4,7 @@ import { publicationFlags } from '../ai/drafts'
 import { replyWording } from './reply-wording'
 import { approvedSql } from './replies'
 import { sourceUrl } from './configuration'
+import { ticketFacts, ticketHandoff, type TicketFacts } from './ticket-replies'
 
 // The excerpt's live link selects the feature. Neither a supplied case number,
 // a billing link nor the connector's cached request_id can establish that link.
@@ -65,7 +66,10 @@ interface Row {
   draftRevision: number | null; draftSource: string | null; storedBody: string | null; uncertain: number
 }
 
-function blocked(row: Row, sponsor: string, transport: boolean) {
+function blocked(row: Row, sponsor: string, transport: boolean, facts: TicketFacts) {
+  // Another support tool holds this conversation. The Help Scout connector cannot reach it.
+  if (!row.connectionId && row.source && row.caseRef && !/^helpscout(:|$)/i.test(row.source))
+    return ticketHandoff({ source: row.source, caseRef: row.caseRef, status: row.status }, facts)
   if (!row.connectionId) return 'Capture the original conversation in Help Scout and link its evidence to this request. A manual case reference cannot select a destination.'
   if (!row.connected || !transport) return 'Ask the owner to check Help Scout transport and reconnect or resume the original mailbox in Feedback settings.'
   if (row.ownerId !== sponsor) return 'Ask the native owner of this Help Scout connection to sponsor the draft.'
@@ -99,7 +103,7 @@ async function preview(runtime: PennyRuntime, db: D1Database, row: Row, include?
   return { unsafe: false, updateId: update?.id, url, wording, suggested, shortening }
 }
 
-async function describe(runtime: PennyRuntime, sponsor: string, row: Row, proposed: Awaited<ReturnType<typeof preview>>) {
+async function describe(runtime: PennyRuntime, sponsor: string, row: Row, proposed: Awaited<ReturnType<typeof preview>>, facts: TicketFacts) {
   const { replyId, state, remote, threadId, draftRevision, draftSource, storedBody, publication: _publication, publicEta, custody, ...source } = row
   const { unsafe, updateId, url, wording, suggested, shortening } = proposed
   // Keep the 0118 stored source digest readable across a same-store rollback.
@@ -107,7 +111,7 @@ async function describe(runtime: PennyRuntime, sponsor: string, row: Row, propos
   const original = { ...source, wording }
   const stamp = await digest(JSON.stringify(original, Object.keys(original).sort()))
   const binding = await digest(JSON.stringify([stamp, custody, sponsor, url, updateId, publicEta]))
-  let handoff = blocked(row, sponsor, Boolean(runtime.bindings.PENNY_HELPSCOUT_EGRESS))
+  let handoff = blocked(row, sponsor, Boolean(runtime.bindings.PENNY_HELPSCOUT_EGRESS), facts)
   if (draftSource && draftSource !== stamp) handoff = 'The source changed. Reconcile the existing draft in Help Scout.'
   if (!suggested && !draftRevision) handoff ??= shortening?.include.length
     ? 'Select fewer paragraphs or list with include set to [] for just the public status and link.'
@@ -118,6 +122,7 @@ async function describe(runtime: PennyRuntime, sponsor: string, row: Row, propos
   const item = {
     evidenceId: row.evidenceId, accountId: row.accountId,
     supportCase: row.source ? { source: row.source, caseRef: row.caseRef } : null,
+    ...facts,
     request: { id: row.id, slug: row.slug, status: row.status, statusId: row.statusId, url,
       source: row.statusSource, updateId: updateId ?? null, publicEta: unsafe ? null : publicEta,
       title: unsafe ? null : row.title, wording: unsafe ? null : wording },
@@ -130,17 +135,30 @@ async function describe(runtime: PennyRuntime, sponsor: string, row: Row, propos
   return { row, stamp, binding, item, unsafe }
 }
 
+/** An empty list must not read as "nobody asked" when the request is only unpublished or internal. */
+async function emptyReason(db: D1Database, slug: string) {
+  const request = await db.prepare(`SELECT EXISTS(SELECT 1 FROM (${approvedSql} AND r.slug=?)) AS approved,
+    (SELECT COUNT(*) FROM request_evidence_links WHERE request_id=x.id) AS linked FROM requests x WHERE x.slug=?`)
+    .bind(slug, slug).first<{ approved: number; linked: number }>()
+  if (!request) throw new NativeError('not_found', 404)
+  return request.approved ? 'No support conversation is linked to this request.'
+    : `This request has no public page, so there is no approved wording to send. Linked excerpts: ${request.linked}. Read evidenceIds with penny.requests.get.`
+}
+
 export async function replyTargets(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, after = '', include?: number[]) {
   const rows = (await db.prepare(targets + ' WHERE e.id>? ORDER BY e.id LIMIT 11').bind(slug, after).all<Row>()).results
-  if (!rows.length) return { items: [], next: null }
+  if (!rows.length) return { items: [], next: null, reason: after ? null : await emptyReason(db, slug) }
   const proposed = await preview(runtime, db, rows[0], include)
+  const page = rows.slice(0, 10), facts = await ticketFacts(db, rows[0].id, proposed.updateId, page.map(row => row.evidenceId))
   const items = []
-  for (const row of rows.slice(0, 10)) items.push((await describe(runtime, sponsor, row, proposed)).item)
-  return { items, next: rows.length > 10 ? items[9].evidenceId : null }
+  for (const row of page) items.push((await describe(runtime, sponsor, row, proposed, facts.get(row.evidenceId)!)).item)
+  return { items, next: rows.length > 10 ? items[9].evidenceId : null, reason: null }
 }
 
 export async function replyTarget(runtime: PennyRuntime, db: D1Database, sponsor: string, slug: string, evidenceId: string, include?: number[]) {
   const row = await db.prepare(targets + ' WHERE e.id=?').bind(slug, evidenceId).first<Row>()
   if (!row) throw new NativeError('not_found', 404)
-  return describe(runtime, sponsor, row, await preview(runtime, db, row, include))
+  const proposed = await preview(runtime, db, row, include)
+  const facts = await ticketFacts(db, row.id, proposed.updateId, [evidenceId])
+  return describe(runtime, sponsor, row, proposed, facts.get(evidenceId)!)
 }

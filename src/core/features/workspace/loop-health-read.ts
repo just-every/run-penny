@@ -6,7 +6,8 @@ import { PAGE_SIZE } from './list-query'
 import type { LoopHealth,LoopHealthMetric,LoopHealthPage,LoopHealthRecord } from './loop-health-types'
 
 /** Both figures and drilldowns use these same cohorts. Published timestamps,
- * rather than comment capture timestamps, measure when a response became public. */
+ * rather than comment capture timestamps, measure when a response became public.
+ * People hear that a request shipped from a release or from its Shipped update. */
 const cohorts=`WITH public_responses AS (
  SELECT request_id,published_at AS response_at FROM request_comments WHERE moderation_state='approved' AND published_at IS NOT NULL
  UNION ALL SELECT request_id,published_at FROM request_status_updates
@@ -16,10 +17,18 @@ const cohorts=`WITH public_responses AS (
  JOIN release_versions v ON v.id=s.release_version_id JOIN releases published ON published.id=v.release_id AND published.state='published'
  GROUP BY c.request_id,s.release_version_id
  HAVING COUNT(DISTINCT s.id)=COUNT(DISTINCT CASE WHEN EXISTS(SELECT 1 FROM notification_outbox n WHERE n.release_snapshot_id=s.id AND n.delivery_state='delivered') THEN s.id END)
+), delivered_updates AS (
+ SELECT u.request_id FROM (
+  SELECT request_id,id AS version_id,id AS event_id FROM request_status_updates WHERE public_status='shipped'
+  UNION ALL SELECT h.request_id,v.id,e.id FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id
+   JOIN notification_events e ON e.roadmap_update_version_id=v.id WHERE v.public_status='shipped' AND v.published_at IS NOT NULL
+   AND EXISTS(SELECT 1 FROM roadmap_update_contexts c WHERE c.version_id=v.id AND c.request_id=h.request_id)
+ ) u JOIN notification_intents i ON i.event_id=u.event_id LEFT JOIN notification_delivery_facts f ON f.batch_id=i.batch_id
+ GROUP BY u.request_id,u.version_id HAVING COUNT(*)=SUM(COALESCE(f.state='delivered',0))
 ), current_requests AS (
  SELECT r.id,r.slug,r.title,r.created_at,o.operator_id AS owner_operator_id,owner.display_name AS owner_name,${requestStatusExpression} AS status,
  (SELECT MIN(response_at) FROM public_responses p WHERE p.request_id=r.id AND julianday(p.response_at)>=julianday(r.created_at)) AS first_response,
- EXISTS(SELECT 1 FROM delivered_snapshots d WHERE d.request_id=r.id) AS notified
+ (EXISTS(SELECT 1 FROM delivered_snapshots d WHERE d.request_id=r.id) OR EXISTS(SELECT 1 FROM delivered_updates d WHERE d.request_id=r.id)) AS notified
  FROM requests r LEFT JOIN penny_request_owners o ON o.request_id=r.id LEFT JOIN operators owner ON owner.id=o.operator_id
  WHERE ${currentModerationRequest('r')}
 ), measured AS (

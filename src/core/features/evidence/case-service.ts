@@ -19,6 +19,7 @@ export const caseChange = supportCase.extend({
   expectedRevision: z.number().int().nonnegative(),
   ownerOperatorId: z.string().min(1).max(160).nullable().optional(),
   body: z.string().trim().min(1).max(4000).optional(),
+  updateId: z.string().min(1).max(160).optional(),
 })
 
 // The tuple order survives closing or reassigning earlier cases mid-queue.
@@ -59,10 +60,22 @@ export function currentCase(db: D1Database, { source, caseRef }: SupportCase) {
     WHERE sc.source=? AND sc.case_ref=? LIMIT 1`).bind(source, caseRef)
 }
 
+/** The first line of a response that reports telling the customer about one public update. */
+export const toldPrefix = 'Told the customer about update '
+
 export async function changeCase(db: D1Database, input: z.infer<typeof caseChange>, actor: string, now: string) {
-  const { source, caseRef, operation, expectedRevision, ownerOperatorId, body } = input
+  const { source, caseRef, operation, expectedRevision, ownerOperatorId, body, updateId } = input
   if ((operation === 'assign') !== (ownerOperatorId !== undefined) || (operation === 'respond') !== (body !== undefined)) {
     throw new MutationError(422, 'Assign requires an owner or null. Only respond takes a body.')
+  }
+  if (updateId !== undefined) {
+    if (operation !== 'respond') throw new MutationError(422, 'Only respond takes an updateId.')
+    // The report must concern an update of a request this very conversation supports.
+    const known = await db.prepare(`SELECT 1 FROM penny_support_cases sc JOIN request_evidence_links l ON l.evidence_id=sc.evidence_id
+      WHERE sc.source=? AND sc.case_ref=? AND (EXISTS(SELECT 1 FROM request_status_updates WHERE id=? AND request_id=l.request_id)
+        OR EXISTS(SELECT 1 FROM roadmap_update_histories WHERE id=? AND request_id=l.request_id))`)
+      .bind(source, caseRef, updateId, updateId).first()
+    if (!known) throw new MutationError(422, 'Use request.updateId from penny.replies.list for a request linked to this case.')
   }
   const previous = await currentCase(db, input).first<CaseState>()
   if (!previous) throw new MutationError(404, 'Support case unavailable.')
@@ -74,6 +87,7 @@ export async function changeCase(db: D1Database, input: z.infer<typeof caseChang
   const owner = ownerOperatorId === undefined ? previous.ownerOperatorId : ownerOperatorId
   const captured = await redactCaptured(db, { body }, ['body'])
   const fence = redactionFence(db, captured.revision)
+  const response = updateId ? toldPrefix + updateId + '\n' + captured.input.body : captured.input.body ?? null
   // Recheck membership of a proposed owner in the transaction. An inactive
   // historical owner cannot prevent another operator from handling the case.
   try {
@@ -85,7 +99,7 @@ export async function changeCase(db: D1Database, input: z.infer<typeof caseChang
         AND (? IS NULL OR ${activeOwner})))`)
         .bind(id, source, caseRef, source, caseRef, expectedRevision, ownerOperatorId ?? null, ownerOperatorId ?? null),
       db.prepare(`INSERT INTO penny_case_events(id,source,case_ref,revision,operation,status,owner_id,body,actor_id,occurred_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(id, source, caseRef, revision, operation, status, owner, captured.input.body ?? null, actor, now),
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(id, source, caseRef, revision, operation, status, owner, response, actor, now),
       audit(db, actor, 'support_case_event', id, 'case.' + operation, now, { revision }),
       db.prepare('DELETE FROM penny_ownership_guards WHERE id=?').bind(id),
     ])

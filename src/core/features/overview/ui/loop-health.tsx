@@ -14,7 +14,7 @@ import { cardHoverClass, cardLinkClass } from './overview-parts'
 const metrics = {
   ownership: { title: 'Requests with an owner', description: 'All current requests, including those without an owner.', empty: 'No current requests yet.' },
   response: { title: 'Time to first public response', description: 'Requests with a public response, showing the time from creation to their first response.', empty: 'No requests have a public response yet.' },
-  notified: { title: 'Shipped requests notified', description: 'All shipped requests. A request counts as notified when at least one release recipient snapshot is fully delivered.', empty: 'No shipped requests yet.' },
+  notified: { title: 'Shipped requests notified', description: 'All shipped requests. A request counts as notified when everyone sent its Shipped update, or a release that includes it, has a delivery receipt.', empty: 'No shipped requests yet.' },
   promises: { title: 'Promises at risk', description: 'Active roadmap items with a past-due approved public ETA or a slipped delivery dependency. Each item is counted once.', empty: 'No promises are currently at risk.' },
 } as const
 export function LoopHealth({ health, subscriberMailWaitsForPostalAddress }: { readonly health: WorkspaceOverviewDto['loopHealth']; readonly subscriberMailWaitsForPostalAddress?: boolean }) {
