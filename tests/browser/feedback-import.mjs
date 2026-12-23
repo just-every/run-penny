@@ -200,6 +200,7 @@ async function runJourney(runtime, viewport) {
     context.setDefaultNavigationTimeout(45_000)
     const page = await context.newPage(), trackers = trackPage(page, runtime.origin)
     const panel = () => page.locator('article').filter({ has: page.getByRole('heading', { name: 'Move saved feedback in', exact: true }) })
+    const savedImport = () => panel().locator('div').filter({ has: page.getByRole('heading', { name: 'Saved import', exact: true }) }).last()
     await authenticate(runtime, context, page)
 
     async function upload(source) {
@@ -261,10 +262,10 @@ async function runJourney(runtime, viewport) {
       const receiptElement = panel().locator('section[aria-label="Move-in receipt"]')
       const receiptText = await receiptElement.innerText()
       assert.match(receiptText, /Imported\. These records are in Penny\./)
-      assert.match(receiptText, /Mail outbox rows\s+0/)
-      assert.match(receiptText, /Notification rows\s+0/)
+      assert.match(receiptText, /Emails queued\s+0/)
+      assert.match(receiptText, /Notifications created\s+0/)
       assert.ok(await receiptElement.getByRole('heading', { name: 'What Penny creates', exact: true }).count())
-      if (viewport.width >= 640) assert.ok(await receiptElement.getByRole('table', { name: 'Destination row counts by table' }).count())
+      if (viewport.width >= 640) assert.ok(await receiptElement.getByRole('table', { name: 'Records Penny creates' }).count())
       await capture(page, family, captureLabel('applied-receipt'), viewport)
 
       const responseReceipt = await page.request.get(`${runtime.origin}/api/operator/feedback-import/jobs/${encodeURIComponent(job.id)}/receipt`)
@@ -364,8 +365,8 @@ async function runJourney(runtime, viewport) {
       const jobsDetails = panel().locator('details:has(> summary:text-is("Your saved imports"))')
       if (await jobsDetails.getAttribute('open') === null) await jobsSummary.click()
       const savedJobEntry = panel().getByRole('button').filter({ hasText: saved.job.id })
-      await savedJobEntry.filter({ hasText: 'preflighting' }).waitFor({ state: 'visible' })
-      await panel().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
+      await savedJobEntry.filter({ hasText: 'Checking before undo' }).waitFor({ state: 'visible' })
+      await savedImport().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
       await panel().getByRole('button', { name: 'Resume saved import', exact: true }).waitFor({ state: 'visible' })
       await waitForReceipt()
       const preflightReceipt = panel().locator('section[aria-label="Move-in receipt"]')
@@ -373,12 +374,12 @@ async function runJourney(runtime, viewport) {
       const refreshedJob = await refreshedJobResponse
       assert.equal((await refreshedJob.json()).state, 'preflighting', `${family}: selected job refresh uses its public read route`)
       await refreshedJobsResponse
-      assert.match(await savedJobEntry.innerText(), /^preflighting · /, `${family}: saved import list refresh exposes the reversal state`)
+      assert.match(await savedJobEntry.innerText(), /^Checking before undo · /, `${family}: saved import list refresh exposes the reversal state`)
 
       await page.reload({ waitUntil: 'networkidle' })
       await page.getByRole('heading', { name: 'Workspace data', exact: true }).waitFor()
       await pickSavedJob(saved.job.id)
-      await panel().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
+      await savedImport().getByText(/Checking before undo · \d+ of \d+ source records/).waitFor({ state: 'visible' })
       await panel().getByRole('button', { name: 'Resume saved import', exact: true }).waitFor({ state: 'visible' })
       const reopenedJobResponse = await page.request.get(runtime.origin + jobPath)
       assert.equal(reopenedJobResponse.status(), 200)
@@ -460,7 +461,7 @@ async function runJourney(runtime, viewport) {
       const previewReceipt = panel().locator('section[aria-label="Preview receipt"]')
       await previewReceipt.waitFor()
       assert.ok(await previewReceipt.getByRole('heading', { name: 'What Penny creates', exact: true }).count())
-      if (viewport.width >= 640) assert.ok(await previewReceipt.getByRole('table', { name: 'Destination row counts by table' }).count())
+      if (viewport.width >= 640) assert.ok(await previewReceipt.getByRole('table', { name: 'Records Penny creates' }).count())
       assert.ok(await panel().getByRole('heading', { name: 'Aggregate only', exact: true }).count(), `${family}: preview presents aggregate-only values`)
       if (family === 'ideas') {
         const aggregateText = await previewReceipt.innerText()
