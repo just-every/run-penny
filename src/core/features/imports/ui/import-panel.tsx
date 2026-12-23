@@ -186,7 +186,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
         <dl className="grid gap-2 sm:grid-cols-2">
           {Object.entries(preview.counts.byKind).map(([kind, count]) => <div key={kind} className="flex justify-between gap-4 text-sm"><dt>{kind}</dt><dd className="tabular-nums">{count}</dd></div>)}
         </dl>
-        <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} source records omitted.</p>
+        <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} records hold details Penny does not use, listed below. Those details stay in the originals.</p>
         {preview.erasedRecords ? <p className="text-sm leading-6">{preview.erasedRecords} {preview.erasedRecords === 1 ? 'record' : 'records'} in this file {preview.erasedRecords === 1 ? 'was' : 'were'} erased earlier, so applying it will be refused. An erased person or request cannot be brought back from a saved file.</p> : null}
       </div>
 

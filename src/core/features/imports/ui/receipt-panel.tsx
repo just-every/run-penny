@@ -64,7 +64,8 @@ function CountCell({ children }: { children: ReactNode }) {
 
 export function ReceiptContent({ receipt, title }: { receipt: ImportReceipt; title: string }) {
   // Counted by what a person would call them; bookkeeping is summed into one line.
-  const destinations = byPlainName(receipt.destinations.map(({ table, ...counts }) => ({ table, counts }))).map(({ name, counts }) => ({ table: name, ...counts }))
+  // A vote is stored on its own request and counted on the one it was merged into. People read one number: the counted votes.
+  const destinations = byPlainName(receipt.destinations.filter(row => row.table !== 'request_vote_contributions').map(({ table, ...counts }) => ({ table, counts }))).map(({ name, counts }) => ({ table: name, ...counts }))
   return <section className="space-y-5" aria-label={title}>
     <h3 className="font-bold text-penny-ink">{title}</h3>
     <p className="text-sm leading-6 text-penny-muted">{phaseWords[receipt.phase] ?? 'In progress.'}</p>
