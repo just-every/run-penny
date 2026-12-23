@@ -551,8 +551,10 @@ async function runJourney(runtime, viewport) {
     const offlineConsoleErrors = trackers.errors.splice(consoleErrorsBeforeOffline)
     assert.ok(offlineConsoleErrors.every(message => message.includes('ERR_INTERNET_DISCONNECTED') || message === 'Failed to fetch'), `viewport ${viewport.width}: only the intentional offline receipt request may log an error`)
     const offlineFailures = trackers.failed.splice(failuresBeforeOffline)
-    assert.ok(offlineFailures.length > 0, `viewport ${viewport.width}: offline receipt request failed at the browser network boundary`)
-    assert.ok(offlineFailures.every(row => row.error.includes('ERR_INTERNET_DISCONNECTED') && new URL(row.url).pathname.endsWith('/receipt')), `viewport ${viewport.width}: only the receipt request failed while offline`)
+    // The page also reads an unfinished import's progress every three seconds, so one such read can fall in the offline moment.
+    const receiptRead = /^\/api\/operator\/feedback-import\/jobs\/[^/]+\/receipt$/, progressRead = /^\/api\/operator\/feedback-import\/jobs\/[^/]+$/
+    assert.ok(offlineFailures.some(row => receiptRead.test(new URL(row.url).pathname)), `viewport ${viewport.width}: offline receipt request failed at the browser network boundary`)
+    assert.ok(offlineFailures.every(row => row.error.includes('ERR_INTERNET_DISCONNECTED') && row.method === 'GET' && [receiptRead, progressRead].some(path => path.test(new URL(row.url).pathname))), `viewport ${viewport.width}: only reads of this import failed while offline`)
     expectedBoundaryFailures.push(...offlineFailures.map(row => ({ width: viewport.width, url: new URL(row.url).pathname, error: row.error, consoleErrors: offlineConsoleErrors })))
     context.setOffline(false)
     await panel().getByRole('button', { name: 'Try again', exact: true }).click()
