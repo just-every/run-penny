@@ -2,25 +2,27 @@ import { NativeError } from '../auth/native-tokens'
 import { moderateNativeRequest } from '../requests/native-moderation'
 import { pendingMergePeople } from '../requests/merge-notices'
 
-interface Candidate { slug: string; id: string | null; imported: number; title: string; description: string; state: string; published: number; merged: number; withdrawn: number; revision: string; created: string; board: string; visibility: string; archived: number; notice: number }
+interface Candidate { slug: string; id: string | null; imported: number; own: number; title: string; description: string; state: string; published: number; merged: number; withdrawn: number; revision: string; created: string; board: string; visibility: string; archived: number; notice: number }
 const heldReason = (row: Candidate): string | null =>
   !row.id ? 'No such request.'
-  : !row.imported ? 'Not an imported request. Review it with penny.moderation.decide.'
+  : !row.imported && !row.own ? 'A customer wrote it here. Review it with penny.moderation.decide.'
   : row.published ? 'Already published.'
   : row.merged ? 'Merged into another request.'
   : row.withdrawn ? 'Withdrawn.'
   : row.state !== 'awaiting_review' ? 'A person already decided this request.'
   : row.visibility !== 'public' || row.archived ? 'Its board is private or archived.'
-  : row.revision !== row.created ? 'It changed after the import. Review it with penny.moderation.decide.'
+  : row.revision !== row.created ? 'It changed after it was brought in. Review it with penny.moderation.decide.'
   : row.notice ? 'Customers of a request joined to it would be emailed. Publish it with penny.moderation.decide.'
   : null
 
-/** Publication of imported requests stays a distinct native decision per request
- * (IMP-002.3): the same moderation event, audit and claim, taken on a named list. */
+/** Publication of requests brought in by an import, or written by the team from its
+ * own records, stays a distinct native decision per request (IMP-002.3, REQ-029.2):
+ * the same moderation event, audit and claim, taken on a named list. */
 export async function publishImported(db: D1Database, actor: string, slugs: string[]) {
   const { results } = await db.prepare(`SELECT named.value AS slug,r.id,r.title,r.description,r.moderation_state AS state,r.published_at IS NOT NULL AS published,
     r.merged_into_request_id IS NOT NULL AS merged,r.withdrawn_at IS NOT NULL AS withdrawn,r.updated_at AS revision,r.created_at AS created,b.slug AS board,b.visibility,b.archived_at IS NOT NULL AS archived,
-    EXISTS(SELECT 1 FROM feedback_import_records source WHERE source.target_kind='posts' AND source.target_id=r.id) AS imported,EXISTS(${pendingMergePeople('r.id')}) AS notice
+    EXISTS(SELECT 1 FROM feedback_import_records source WHERE source.target_kind='posts' AND source.target_id=r.id) AS imported,
+    r.author_requester_id IS NULL AND r.author_operator_id IS NOT NULL AS own,EXISTS(${pendingMergePeople('r.id')}) AS notice
     FROM json_each(?) named LEFT JOIN requests r ON r.slug=named.value LEFT JOIN boards b ON b.id=r.board_id ORDER BY named.key`).bind(JSON.stringify(slugs)).all<Candidate>()
   const published: string[] = [], held: { slug: string; reason: string }[] = []
   for (const row of results) {

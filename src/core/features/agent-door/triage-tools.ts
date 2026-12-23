@@ -4,7 +4,7 @@ import { nativeTool, id, text, idResult, okResult, objectResult } from './defini
 import { RequestOperatorRepository } from '../requests/operator-repository'
 import { attributeSupportEvidence, recordEvidence, reviewEvidence, linkEvidence } from '../evidence/write-service'
 import { editEvidenceWording } from '../evidence/wording'
-import { createOperatorRequest } from '../requests/operator-context'
+import { createOperatorRequest, operatorRequestStatuses } from '../requests/operator-context'
 import { addInternalNote } from '../discussion/service'
 import { setItemOwner } from '../ownership/repository'
 import { CatalogWriteService } from '../catalog/write-service'
@@ -73,8 +73,8 @@ export const triageTools = [
       if (operation === 'assign') { if (input.ownerOperatorId === undefined) throw new ToolRefusal('invalid_arguments'); await setItemOwner(db, 'evidence', identifier, input.ownerOperatorId, actor) }
       return { id: identifier, ok: true }
     } }),
-  nativeTool({ name: 'penny.requests.create', title: 'Create an unpublished request', description: 'Create a native held request, optionally linked to existing evidence. Publication is a separate action.', scope: 'requests:write', clauses: ['REQ-029','SURFACE-002'], input: z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: id, evidenceIds: z.array(id).max(100).default([]) }), output: { type: 'object', properties: { id: { type: 'string' }, slug: { type: 'string' } }, required: ['id','slug'] },
-    summary: async input => ({ target: { name: input.title }, items: [input.boardSlug, input.description, ...input.evidenceIds] }),
+  nativeTool({ name: 'penny.requests.create', title: 'Create an unpublished request', description: 'Create a native held request, optionally linked to existing evidence. Publication is a separate action: penny.moderation.decide for one, penny.moderation.publish_imported for a list. When the wish comes from your own older records, status keeps where it stood there, for example shipped. Penny then announces nothing about it. Leave status out for a new wish.', scope: 'requests:write', clauses: ['REQ-029','SURFACE-002'], input: z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: id, evidenceIds: z.array(id).max(100).default([]), status: z.enum(operatorRequestStatuses).optional() }), output: { type: 'object', properties: { id: { type: 'string' }, slug: { type: 'string' } }, required: ['id','slug'] },
+    summary: async input => ({ target: { name: input.title }, items: [input.boardSlug, input.description, ...(input.status ? [`Status: ${statusLabel(input.status)}`] : []), ...input.evidenceIds] }),
     run: async (input, { db, actor }, context) => {
       // Board names are workspace data, so only a caller who can read them is shown them.
       const boards = context.scopes.includes('workspace:read') ? (await db.prepare('SELECT slug FROM boards WHERE archived_at IS NULL ORDER BY position,slug LIMIT 50').all<{ slug: string }>()).results.map(board => board.slug) : null
