@@ -9262,7 +9262,7 @@
       "executable": false
     },
     "tests/browser/feedback-import.mjs": {
-      "sha256": "c23efaf200e7102027de3e7e392917772c1eb59c115feb7f52f03abe70a62f61",
+      "sha256": "e14d9aafc585b9e2c428df858346b371103f859c13cff1747fe6508552e54180",
       "executable": false
     },
     "tests/browser/fresh-local-port.mjs": {
