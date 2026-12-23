@@ -9946,7 +9946,7 @@
       "executable": false
     },
     "tests/browser/requester-auth.mjs": {
-      "sha256": "281bdfaba3956b25472aa015c1a0af7b2aa4e4cda7ea3c72d3356c89b49b2905",
+      "sha256": "ab81da950d6d0a6c9cb1ea29474c79ebbfc8b6874305cde96d316e99a9bcfd8a",
       "executable": false
     },
     "tests/browser/requester-blocking.mjs": {
@@ -9994,11 +9994,11 @@
       "executable": false
     },
     "tests/browser/route-review.mjs": {
-      "sha256": "91b3bc3af26e35a9ccbfceff60f8bf2ee2a8cfdd877cbb15d87490c744144a9b",
+      "sha256": "a9f5a43e1ee0d073f2fa54b4b5bff8e09e65d90b785da9372cad584c288a7aeb",
       "executable": false
     },
     "tests/browser/signin.test.mjs": {
-      "sha256": "81783d27667427faee2d3cb1d63ebc16263b895f7bd3bc84e1fd949eff77bf9c",
+      "sha256": "535c01af03d661e80a188b37ba884b4a8ffeb6fe9fbde5d1dc8c62cb9f44762e",
       "executable": false
     },
     "tests/browser/survey-capture.mjs": {
