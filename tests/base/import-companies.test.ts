@@ -4,6 +4,7 @@ import {Buffer} from 'node:buffer'
 import {call,env,owner} from './support'
 import {apply,complete,importPath,preview} from './feedback-import-fixture'
 import {stableFeedbackId} from '@/core/features/imports/mapping-support'
+import {publishImported} from '@/core/features/imports/publish'
 import {requestBusiness} from '@/core/features/requests/business'
 import type {SavedFeedbackInput} from '@/core/features/imports/types'
 
@@ -41,10 +42,23 @@ it('[REQ-035 IMP-002 EVID-005] saved companies tie the people who asked to what 
  expect(await env.DB.prepare('SELECT COUNT(*) n FROM requester_account_links').first('n')).toBe(0)
 })
 
-it('[REQ-035 IMP-004] a workspace that already moved adds its companies without a second copy of anyone',async()=>{
- const operator=await owner();await apply(source(false),operator)
+it('[REQ-035 IMP-004] after publishing, companies and what customers still did in the old service come in without a second copy of anyone',async()=>{
+ const operator=await owner(),first=await apply(source(false),operator),slug=(post:string)=>'feedback-'+stableFeedbackId(namespace,'posts',post).toLowerCase()
  expect(await business('paid')).toMatchObject({accountCount:0,revenueCents:null})
- await apply(source(),operator)
+ const actor=(await env.DB.prepare('SELECT id FROM operators').first<{id:string}>())!.id
+ expect((await publishImported(env.DB,actor,[slug('paid')])).published).toEqual([slug('paid')])
+ const published=()=>env.DB.prepare('SELECT public_title,moderation_state,published_at,updated_at FROM requests WHERE slug=?').bind(slug('paid')).first()
+ const before=await published(),late=source()
+ late.files.push(saved('late-votes.json','votes','v2',{items:[{id:'late',post:'paid',voter:people[4],created}],hasNextPage:false}),saved('late-posts.json','posts','v1',{posts:[{id:'new',title:'Written meanwhile',details:'Words',status:'open',board:'board',author:people[0],created}]}))
+ expect(await preview(late,operator)).toMatchObject({alreadyHere:14,counts:{rejected:0,byKind:{companies:3,memberships:4,votes:1,posts:1}}})
+ const second=await apply(late,operator)
  expect(await business('paid')).toMatchObject({accountCount:3,revenueCents:14950})
- expect(await env.DB.prepare('SELECT (SELECT COUNT(*) FROM requesters) people,(SELECT COUNT(*) FROM requests) requests,(SELECT COUNT(*) FROM request_votes) votes,(SELECT COUNT(*) FROM requester_account_links) links').first()).toEqual({people:5,requests:3,votes:5,links:4})
+ expect(await published()).toEqual(before)
+ const all=()=>env.DB.prepare('SELECT (SELECT COUNT(*) FROM requesters) people,(SELECT COUNT(*) FROM requests) requests,(SELECT COUNT(*) FROM request_votes) votes,(SELECT COUNT(*) FROM requester_account_links) links').first()
+ expect(await all()).toEqual({people:5,requests:4,votes:6,links:4})
+ // The same first files still name their own finished import, and the late import is undone by itself.
+ expect((await call(`${importPath}/jobs/${first.id}/undo`,{},operator)).status).toBe(409)
+ await complete(await(await call(`${importPath}/jobs/${second.id}/undo`,{},operator)).json() as {id:string;state:string;checkpoint:number},operator)
+ expect(await all()).toEqual({people:5,requests:3,votes:5,links:0})
+ expect(await published()).toEqual(before)
 })
