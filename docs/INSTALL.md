@@ -82,7 +82,7 @@ Set these in the shell you deploy from, and keep them out of files and history:
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID. |
 | `CLOUDFLARE_API_TOKEN` | Required secret: an API token for that account with Workers Scripts, D1, R2 Storage and Queues edit permissions. |
 | `OPERATOR_EMAIL` | Your operator address. |
-| `MAIL_PROVIDER` | Required input: `sendgrid` or `resend`. `rer deploy` refuses a deployment without sign-in email. |
+| `MAIL_PROVIDER` | Required input: `sendgrid`, `resend` or `cloudflare`, or `none` for a copy with mail off. [Email](EMAIL.md) says what each needs. |
 | `MAIL_FROM` | Required input: a sender address verified with that provider. |
 | `MAIL_API_KEY` | Required secret: that provider's API key. |
 
