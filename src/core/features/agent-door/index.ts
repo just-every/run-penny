@@ -38,7 +38,7 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
     }, provenNow: request => operatorAuth(runtime).provenWhereMailReaches!(request),
     // Who came in by the installation claim or `rer signin` reads and pauses, but decides only after showing who they are.
     ...(trust ? { provesPerson: (request: Request) => operatorAuth(runtime).provesPerson!(request) } : {}) }),
-    ownKeys,
+    ownKeys, imports: { setting: runtime.bindings.RER_IMPORT_DOOR },
     ...doorErasure(runtime.database.binding, runtime.configuration.authSecret),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
     tools: [...billingTools, ...readTools(runtime), ...triageTools, ...requestTools(runtime), ...importTools, ...replyTools(runtime), ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),

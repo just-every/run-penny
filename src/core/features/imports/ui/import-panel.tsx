@@ -61,7 +61,7 @@ async function action<T>(path: string, value: unknown): Promise<T> {
       ? 'Your operator session has expired.'
       : response.status === 409
         ? 'Import refused. The source, current authority or later native work conflicts with this action.'
-        : [413, 422].includes(response.status) && namedServerMessage
+        : [403, 413, 422].includes(response.status) && namedServerMessage
           ? `${namedServerMessage}${headings.length ? ` Headings: ${headings.join(', ')}${headingValues.length > headings.length ? ', …' : ''}.` : ''}`
           : 'The saved files or mapping could not be accepted. Review the source and try again.')
   }

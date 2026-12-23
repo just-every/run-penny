@@ -3,6 +3,7 @@ import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, expect, inject, it, vi } from 'vitest'
 import { env, owner, origin, call, messages, mockMail, signInMail } from './support'
 import { good, peer } from './ownership-fixture'
+import { createPennyApi } from '@/core/app/api'
 import { createPennyRuntime } from '@/core/app/runtime'
 import { pennyAgentDoor } from '@/core/features/agent-door'
 import { pennyBusiness } from '@/core/features/agent-door/business'
@@ -96,8 +97,8 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(tools.map(tool => tool.name).sort()).toEqual(surface.tools.map(tool => tool.name).sort())
 
   const token = await accessToken(context), narrow = await accessToken(context, { scope: 'evidence:read' })
-  const rpc = async (args: Record<string, unknown>, credential = token) => {
-    const response = await door.handle(post('/mcp', { jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name: 'penny.evidence.update', arguments: args } }, { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', Authorization: `Bearer ${credential}` }))
+  const rpc = async (args: Record<string, unknown>, credential = token, name = 'penny.evidence.update') => {
+    const response = await door.handle(post('/mcp', { jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name, arguments: args } }, { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', Authorization: `Bearer ${credential}` }))
     expect(response).not.toBeNull()
     const text = await response!.text()
     const body = JSON.parse(text.startsWith('data:') ? text.split('\n').find(line => line.startsWith('data:'))!.slice(5) : text)
@@ -173,6 +174,26 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(code(await rpc(args(mcp.id, 'unsnooze')))).toBe('agents_paused')
   expect(await snapshot()).toEqual(beforeRefusals)
   await personPost('/agents/api/pause', { paused: false })
+
+  // The owner turns imports off: older records stay out, whichever way they come. Ordinary work and undoing an import go on.
+  const saved = (namespace: string) => ({ namespace, statuses: {}, files: [{ name: 'users.json', kind: 'users', version: 'v2', base64: btoa(JSON.stringify({ users: [{ id: namespace, name: 'Synthetic speaker', created: '2024-07-08T09:10:11.000Z' }] })) }] })
+  const linked = (path: string, body: unknown) => Promise.resolve(createPennyApi().fetch(post(path, body, proven), { ...env, RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId, RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [signer.kid]: key }) }))
+  const bringIn = async (source: ReturnType<typeof saved>) => {
+    const { fingerprint } = await (await linked('/api/operator/feedback-import/preview', source)).json() as { fingerprint: string }
+    return linked('/api/operator/feedback-import/apply', { source, fingerprint })
+  }
+  const older = { title: 'Synthetic older wish', description: 'From an older list.', boardSlug: 'none', status: 'shipped', idempotency_key: crypto.randomUUID() }
+  const requests = await accessToken({ ...context, surface: { ...context.surface, tools: [{ scope: 'requests:write' }] } })
+  const first = await bringIn(saved('synthetic-first')), { id: job } = await first.json() as { id: string }
+  expect(first.status).toBe(200)
+  await personPost('/agents/api/imports/off', {})
+  expect(code(await rpc(older, requests, 'penny.requests.create'))).toBe('imports_closed')
+  const shut = await bringIn(saved('synthetic-second'))
+  expect([shut.status, await shut.json()]).toEqual([403, expect.objectContaining({ error: 'imports_closed' })])
+  expect((await linked(`/api/operator/feedback-import/jobs/${job}/undo`, {})).status).toBe(200)
+  await personPost('/agents/api/imports/on', {})
+  expect(code(await rpc({ ...older, idempotency_key: crypto.randomUUID() }, requests, 'penny.requests.create'))).not.toBe('imports_closed')
+  expect((await bringIn(saved('synthetic-second'))).status).toBe(200)
 
   await adopt({ ...autonomousPolicy(), rules: [{ id: 'held', class: '*', do: 'approval', approver: ['person:synthetic-penny-owner'], wait: 'P1D' }] })
   for (const operation of ['snooze', 'unsnooze']) {

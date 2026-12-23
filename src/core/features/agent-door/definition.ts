@@ -22,6 +22,8 @@ type Native = Awaited<ReturnType<typeof nativeContext>>
 interface Definition<T extends z.ZodObject> {
   name: string; title: string; description: string; scope: string; clauses: string[]; input: T
   classes?: ClassId[]
+  /** The call brings in older records, so it is refused while the owner has imports turned off. */
+  imports?: ToolDefinition['imports']
   additionalScopes?: string[]
   classify?(input: z.output<T>, native: Native): Promise<ClassAndFacts[]>
   output: ToolDefinition['outputSchema']; readOnly?: boolean
@@ -70,6 +72,7 @@ export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): To
       return { result, ...(definition.resources ? { resources: definition.resources(input, result) } : {}) }
     }),
   }
+  if (definition.imports) tool.imports = definition.imports
   if (definition.target) tool.target = (args, ctx) => protect(async () => definition.target!(parse(args), await nativeContext(ctx)))
   if (definition.revision) {
     tool.revisionType = 'string'

@@ -1,5 +1,6 @@
 import type { PennyRuntime } from '@/core/app/runtime'
 import { feedbackJob, type ImportPrincipal } from '../../imports/service'
+import { NativeError } from '../../auth/native-tokens'
 import type { DataAuthority } from '../authority'
 import { importWorkId, registerWork, type Claim } from './claims'
 import { runSteps, type StepOutcome } from './drive'
@@ -21,7 +22,13 @@ function standingPrincipal(claim: Claim, authority: DataAuthority): ImportPrinci
 /** One server step of a saved import: it continues whichever direction the
  * job is going (apply, undo or roll back). */
 export async function importStep(runtime: PennyRuntime, claim: Claim, authority: DataAuthority): Promise<StepOutcome> {
- return outcome(await feedbackJob(runtime, standingPrincipal(claim, authority), claim.workId.slice(importWorkId('').length), 'resume') as Job)
+ try {
+  return outcome(await feedbackJob(runtime, standingPrincipal(claim, authority), claim.workId.slice(importWorkId('').length), 'resume') as Job)
+ } catch (error) {
+  // Imports were turned off meanwhile: what came in stays, and the rest waits for the owner to resume or roll back.
+  if (error instanceof NativeError && error.code === 'imports_closed') return { state: 'stopped', code: error.code }
+  throw error
+ }
 }
 
 /** An owner's import action runs one step here; while the job is unsettled the

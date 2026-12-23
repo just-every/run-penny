@@ -4,6 +4,7 @@ import {prepareReversal,reversalDatabase} from './reversal'
 import {jobReceipt} from './receipt-read'
 import { applyD1ImportBatches,createD1ImportJob,readD1ImportJob,resumeD1Import,undoD1Import,rollbackD1Import,readD1ImportOriginals } from '../../../../base/modules/import-kit/src/d1/index.ts'
 import type { D1ImportContext } from '../../../../base/modules/import-kit/src/d1/index.ts'
+import { importsClosed } from '../../../../base/modules/owner-claim/import-switch.mjs'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { authenticateOperator } from '../auth/operator'
 import { importAuthority,importAuthorityPredicate,IMPORT_OWNER_PRINCIPAL } from './job-authority'
@@ -52,7 +53,13 @@ export async function previewFeedback(runtime:PennyRuntime,principal:ImportPrinc
  const policy=await redactionSettings(runtime.database.binding)
  return prepareFeedback(input,policyContext(context,policy.revision),actor,policy)
 }
+/** In a copy linked to a Business, records come in only while the owner leaves imports on (/agents). An undo never asks. */
+async function requireImportsOpen(runtime:PennyRuntime) {
+ const closed=await importsClosed(runtime.database.binding,{setting:runtime.bindings.RER_IMPORT_DOOR,app:'Penny',origin:runtime.configuration.appOrigin??''})
+ if(closed)throw new NativeError(closed.code,403,`${closed.message} ${closed.next}`)
+}
 export async function applyFeedback(runtime:PennyRuntime,principal:ImportPrincipal,input:SavedFeedbackInput,fingerprint:string) {
+ await requireImportsOpen(runtime)
  const admitted=await importContext(runtime,principal,input.namespace),policy=await redactionSettings(runtime.database.binding),context=policyContext(admitted.context,policy.revision),actor=admitted.actor
  const prepared=await prepareFeedback(input,context,actor,policy)
  if(prepared.counts.rejected||prepared.receipt.unresolved.length||prepared.diagnostics.some(d=>d.severity==='error'))throw new NativeError('feedback_mapping_rejected',422)
@@ -88,7 +95,7 @@ export async function feedbackJob(runtime:PennyRuntime,principal:ImportPrincipal
  const execution=scan&&['resume','undo','rollback'].includes(action)?scan.intent:action
  const reversing=['undo','rollback'].includes(action)||(action==='resume'&&(Boolean(scan)||['undoing','rolling_back'].includes(row.state)))
  const admitted=await importContext(runtime,principal,row.namespace,reversing,row.principal_id),policy=await redactionSettings(db);let context=policyContext(admitted.context,policy.revision)
- if(action==='resume'&&!reversing)await admitPolicyResume(id,context,policy)
+ if(action==='resume'&&!reversing){await requireImportsOpen(runtime);await admitPolicyResume(id,context,policy)}
  const stream=await db.prepare('SELECT id FROM ik_d1_streams WHERE id=?').bind(id).first()
  if(stream){context.batchSize=100;if(['resume','undo','rollback'].includes(action))context=sealedContext(context,id)}
  if(reversing){

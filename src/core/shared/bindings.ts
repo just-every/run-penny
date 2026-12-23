@@ -53,6 +53,8 @@ export interface AppBindings {
   RER_OWNER_CLAIM_INSTALLATION_ID?: string
   RER_INSTALLATION_ID?: string
   RER_MANAGEMENT_ORIGIN?: string
+  /** `off` closes imports in a copy linked to a Business, whatever the owner chose on Agents. */
+  RER_IMPORT_DOOR?: string
   PORTAL_FRAME_ORIGINS?: string
   PORTAL_IDENTITY_SECRET?: string
 }
