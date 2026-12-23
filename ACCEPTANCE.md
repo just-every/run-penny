@@ -3193,7 +3193,7 @@ Core · target · **done** · Cites BASE-MAIL-001
 4. A letter queued before the stop is not sent, and its delivery states when and where the person said stop. A stop only the relay knows holds it too, also when the relay names it in an unreadable form. A verification link still goes.
 5. After erasure the read shows no address and counts it as unknown, and a stop taken again does not store the address, also when the erased person never said stop before. An address known only from a stop can be erased by itself, and the stop still holds.
 
-**Evidence.** `tests/base/company-stops.test.ts`; `tests/base/notifications.test.ts`; `tests/agent-door/journey.mjs`
+**Evidence.** `tests/base/merge-notices.test.ts`; `tests/base/notifications.test.ts`; `tests/agent-door/journey.mjs`
 **Gap.** None.
 
 ### Measurement and reporting
