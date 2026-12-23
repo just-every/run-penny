@@ -12,7 +12,7 @@ The format references are Canny's [export guide](https://help.canny.io/en/articl
 and [API reference](https://developers.canny.io/api-reference). Classic CSV and
 Ideas CSV are different. Ideas uses `ideas-csv` and explicit heading mappings; it is an aggregate source,
 not individual insight history. See the [documented categories and source-key
-limitation](CANNY-MIGRATION.md#official-references-read-2026-10-12-australiabrisbane). Save
+limitation](CANNY-MIGRATION.md#official-references-read-2026-10-13-australiabrisbane). Save
 every pagination page yourself; a partial selection remains a partial history.
 Do not save request bodies, API credentials, cookies or signing material with
 response files. Credential-bearing source data is refused, including fields a
@@ -383,7 +383,7 @@ installation authority; old actor-bound jobs do not confer new authority or
 automatically execute. Reconfigure credentials separately and reconcile held
 effects explicitly.
 
-Live API acquisition, real-owner-export verification, company/MRR import,
-redirect maps, a first-run switching UI, changelog/history expansion and imports
+Live API acquisition, real-owner-export verification, company and revenue import
+from anything but saved Canny API files, redirect maps, a first-run switching UI, changelog/history expansion and imports
 from tools other than the saved Canny and UserVoice sources above remain excluded. Fixture proof and a seed-local status proposal do
 not establish a global importer registry entry or a public release.
