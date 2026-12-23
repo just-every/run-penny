@@ -633,6 +633,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 **Acceptance.**
 1. It skips moderation, records the operator as its author, links the evidence it was created from, and becomes public only through REQ-005.
+2. It can keep the status it had in the team's own older records, except declined, which needs a public reason (REQ-017). Nothing is announced about it. One decision can name up to 50 such unchanged requests on public boards, as under IMP-002, and the approver sees each title, status and wording.
 
 #### REQ-030 — Moderation verdicts
 
@@ -2527,7 +2528,7 @@ commit together.
 
 *Tier:* Core
 
-**Requirement.** The overview tracks how well the team closes the loop: the share of current canonical requests with an owner; median seconds from capture to the first published public comment or status update, including ROAD-008 updates and ignoring held comments; the share of shipped requests with a nonempty set of recipients, from a published release's snapshot or from their own Shipped update, who all have delivered receipts (provider acceptance alone is insufficient); and the distinct active items with promises at risk from approved public ETAs past due or ROAD-011 slipped blockers. Each figure links through an overview drilldown to the records counted.
+**Requirement.** The overview tracks how well the team closes the loop: the share of current canonical requests with an owner; median seconds from capture to the first published public comment or status update, including ROAD-008 updates and ignoring held comments; the share of shipped requests with a nonempty set of recipients, from a published release's snapshot or from their own Shipped update, who all have delivered receipts (provider acceptance alone is insufficient), leaving out requests that arrived from older records already shipped, because Penny cannot know who was told then; and the distinct active items with promises at risk from approved public ETAs past due or ROAD-011 slipped blockers. Each figure links through an overview drilldown to the records counted.
 
 **Acceptance.**
 1. Fixture records reconcile all four figures and their linked drilldowns, including first-response ordering, held-comment exclusion, ROAD-008 publication, accepted versus delivered receipts, empty snapshots and distinct risk counting.

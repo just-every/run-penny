@@ -68,6 +68,13 @@ try {
   const kept = await ask(ann, 'Export invoices to CSV'), duplicate = await ask(bo, 'CSV download for invoices')
   const note = await write('evidence.capture', { sourceType: 'free_text', sourceLabel: 'Call notes', wording: 'Asked for a CSV of invoices.', observedAt: new Date().toISOString() })
   const own = (await write('requests.create', { title: 'Invoice CSV', description: 'From a call.', boardSlug: 'feedback', evidenceIds: [note.id] })).slug
+  // REQ-029.2. The team's older list goes public in one action, as it stood, and tells
+  // nobody. A post a customer wrote here is never published that way.
+  const older = (await write('requests.create', { title: 'Dark theme', description: 'A dark theme for late shifts.', boardSlug: 'feedback', status: 'shipped' })).slug
+  const listed = await write('moderation.publish_imported', { slugs: [older, kept] })
+  assert.deepEqual([listed.published, listed.held.map(item => item.slug)], [[older], [kept]])
+  assert.equal((await http('/api/public/requests/' + older)).status, 'shipped')
+  assert.equal((await send()).length, 0)
   for (const slug of [kept, duplicate]) {
     const { revision, title } = await get(slug)
     await write('moderation.decide', { slug, revision, verdict: 'approved', title, description: 'Export invoices as CSV.' })
