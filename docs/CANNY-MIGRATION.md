@@ -30,7 +30,9 @@ running until the last step.
    records, makes undo refuse, so ask the owner to accept the receipt first.
 6. **Publish what was public** with `penny.moderation.publish_imported`, up to 50 requests per
    call, listed with `penny.search` and `{"moderation":"awaiting_review"}`. Requests on
-   internal boards stay private. Each call can need one approval from the owner. Ask first whether
+   internal boards stay private. Each call can need one approval from the owner: send
+   the link you are given. Pressing **Approve** there does the work, so do not call again, and
+   the link stops working after seven days. Ask first whether
    Canny showed who wrote what: `"names": true` keeps the authors' names, otherwise everyone is
    shown as Requester. `"comments": true` brings back the comments that were public, under their
    own dates. Staff-only and private comments stay private.
@@ -47,7 +49,9 @@ running until the last step.
    address by `userId` in the saved users file. Leave out `emailedByPenny` and everyone who
    unsubscribed, tell the rest from the company's own tool, and note who was told with the
    `updateId`. Penny cannot know what Canny already told them, so it reports nothing about
-   statuses set before the move.
+   statuses set before the move. Someone who voted in Canny and later signs in to Penny is a new
+   person there and can vote on the same request again, so read the names before you quote a
+   vote count or add up what the askers pay.
 
 *Owner, before customers arrive:* sending domain and postal address ([email](EMAIL.md)), whether voting
 subscribes people on each board, and the link on the company's site.
