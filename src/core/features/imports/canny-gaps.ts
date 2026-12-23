@@ -46,6 +46,8 @@ export function mergedSummaryRows(input: { record: SourceRecord; summary: Record
  return [
   nativeRow('evidence_items', { id: evidence, source_type: 'free_text', source_label: record.location.artifact + ' · ' + namespace + ' · ' + sourceText(asObject(record.payload).sourcePostId, 'merged post', 4096) + ' (merged in the source)', requester_id: null, recorded_by_operator_id: actor, observed_at: created, review_state: 'unreviewed', ...time }),
   nativeRow('evidence_versions', { id: version, evidence_id: evidence, version_number: 1, wording, edited_by_operator_id: actor, ...time }),
+  // The link is rebuilt from its contribution whenever the request gets a vote or a comment.
+  nativeRow('request_evidence_contributions', { request_id: target, evidence_id: evidence, created_at: created }),
   nativeRow('request_evidence_links', { request_id: target, evidence_id: evidence, created_at: created, stance: 'supporting' }),
  ]
 }

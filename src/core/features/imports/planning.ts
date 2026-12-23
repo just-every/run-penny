@@ -7,7 +7,7 @@ import { sourceIdentity } from '../../../../base/modules/import-kit/src/provenan
 import { canonicalSize } from '../../../../base/modules/import-kit/src/provenance/canonical-stream'
 import {importRoadmapRecord} from './status-roadmap'
 import { feedbackMapping } from './mapping'
-import { withoutLabelNamespace } from './mapping-support'
+import { withoutLabelNamespace, withoutMergedContribution } from './mapping-support'
 import { readSavedFeedback } from './source'
 import { importBounds,type SavedFeedbackInput } from './types'
 import { receiptAccumulator } from './receipt'
@@ -45,9 +45,9 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  const mapping={version:nativeMapping.version,map:(record:typeof source.records[number])=>{
   const mapped=nativeMapping.map(record),prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId))
   if(!prior||prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
-  // A job applied before the namespace joined the evidence label keeps the wording it was applied with.
-  const earlier=withoutLabelNamespace(mapped.effects,context.namespace)
-  if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(earlier)))return {...mapped,effects:earlier}
+  // A job applied by an earlier version keeps the rows and the evidence label it was applied with.
+  const withoutContribution=withoutMergedContribution(mapped.effects)
+  for(const earlier of [withoutLabelNamespace(mapped.effects,context.namespace),withoutContribution,withoutLabelNamespace(withoutContribution,context.namespace)])if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(earlier)))return {...mapped,effects:earlier}
   return {effects:[],rejection:'Previously imported source identity changed. Automatic updates are refused.'}
  }}
  let ordinary:ImportPlan|undefined,stream:ImportStreamPlan|undefined,legacyFingerprint:string|undefined

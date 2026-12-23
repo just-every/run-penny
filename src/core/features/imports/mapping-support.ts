@@ -44,3 +44,12 @@ export function withoutLabelNamespace(effects: TargetEffect[], namespace: string
   return { ...effect, value: { ...value, rows } as unknown as Json }
  })
 }
+
+/** A post merged before the import once arrived with its link but without the contribution behind it. */
+export function withoutMergedContribution(effects: TargetEffect[]): TargetEffect[] {
+ return effects.map(effect => {
+  const value = effect.value as unknown as NativeImportValue
+  if (!Array.isArray(value?.rows) || value.rows.some(row => row.table === 'requests')) return effect
+  return { ...effect, value: { ...value, rows: value.rows.filter(row => row.table !== 'request_evidence_contributions') } as unknown as Json }
+ })
+}
