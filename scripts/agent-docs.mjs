@@ -23,8 +23,8 @@ You need no Business account for this. Sign in as the owner, open **Feedback set
 
 | Choice | What the agent may do |
 | --- | --- |
-| Look only | Read requests, evidence, decisions, views and the activity record. A tool that changes anything answers 403. |
-| Look and work | Also capture and review evidence, prepare unpublished requests, assign, note, tag, work private cases and accounts, and keep decisions, hierarchy and views. |
+| Look only | Read requests, evidence, decisions, views, the activity record and who said stop. A tool that changes anything answers 403. |
+| Look and work | Also capture and review evidence, prepare unpublished requests, assign, note, tag, work private cases and accounts, keep decisions, hierarchy and views, bring stops said to another tool, and hand you the page to join two records of one person. |
 
 No key publishes, updates a status, asks a customer, merges, records a vote, creates a board or writes a Help Scout draft: those reach customers or the public portal, and without a company policy nothing would hold them for your yes. Use a Business agent for them. **Look and work** changes run under the policy on \`/agents\`; one it asks about waits there for you.
 

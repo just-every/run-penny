@@ -26,10 +26,11 @@ export const notTools = [
 ] as const
 /** What the owner's own agent may do with a key from /agents/keys. `work` names only changes that stay inside the
  * company: publishing, status updates, questions, merges, votes and Help Scout drafts can reach customers or the public
- * portal, and without a company policy nothing would hold them for a yes. */
+ * portal, and without a company policy nothing would hold them for a yes. Taking a stop only ever holds letters, and a
+ * join changes nothing until the owner says yes. */
 const ownKeys = {
-  look: ['workspace:read', 'evidence:read', 'decisions:read', 'views:read', 'audit:read', 'requests:read'],
-  work: ['evidence:write', 'requests:write', 'triage:write', 'notes:write', 'tags:write', 'cases:write', 'accounts:write', 'decisions:write', 'hierarchy:write', 'views:write'],
+  look: ['workspace:read', 'evidence:read', 'decisions:read', 'views:read', 'audit:read', 'requests:read', 'stops:read'],
+  work: ['evidence:write', 'requests:write', 'triage:write', 'notes:write', 'tags:write', 'cases:write', 'accounts:write', 'decisions:write', 'hierarchy:write', 'views:write', 'stops:write', 'people:write'],
 }
 export function pennyAgentDoor(runtime: PennyRuntime) {
   const trust = pennyTrust(runtime)
