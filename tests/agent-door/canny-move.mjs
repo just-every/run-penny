@@ -62,10 +62,17 @@ try {
   await apply()
   assert.deepEqual(await count(), moved)
 
-  // The agent puts back what was public. The private board stays private.
+  // The agent puts back what was public, with its names and comments. The private board and staff comments stay private.
   const held = (await call('search', { moderation: 'awaiting_review' })).items.concat((await call('search', { moderation: 'awaiting_review', page: 2 })).items)
-  const shown = await call('moderation.publish_imported', { slugs: held.map(item => item.slug) })
+  const shown = await call('moderation.publish_imported', { slugs: held.map(item => item.slug), names: true, comments: true })
   const hidden = new Set(account.boards.filter(board => board.isPrivate).map(board => board.id))
+  const open = account.comments.filter(comment => !comment.internal && !comment.private && !account.boards.some(board => board.id === comment.board.id && (board.isPrivate || board.privateComments)))
+  assert.deepEqual(shown.comments, { published: open.length, stillHeld: 0 })
+  const visible = (await runtime.db.prepare("SELECT s.source_id id,c.public_author_display_name name,c.published_at date FROM request_comments c JOIN feedback_import_records s ON s.target_kind='comments' AND s.target_id=c.id WHERE c.moderation_state='approved'").all()).results
+  const byId = (a, b) => a.id.localeCompare(b.id)
+  assert.deepEqual(visible.sort(byId), open.map(comment => ({ id: comment.id, name: comment.author.name, date: comment.created })).sort(byId))
+  const named = account.posts.find(post => post.author && !hidden.has(post.board.id))
+  assert.equal((await one("SELECT r.public_author_display_name name FROM requests r JOIN feedback_import_records s ON s.target_kind='posts' AND s.target_id=r.id WHERE s.source_id=?", named.id)).name, named.author.name)
   assert.equal(shown.published.length, account.posts.filter(post => !hidden.has(post.board.id)).length)
   assert.equal(shown.held.length, account.posts.filter(post => hidden.has(post.board.id)).length)
 
