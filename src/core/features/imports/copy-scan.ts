@@ -6,7 +6,8 @@ import {openPreview,sealPreview,type PreviewTokenContext} from './preview-token'
 
 export type CopyHold={table:string;key:string;columns:string[]}
 export type CopyScanOptions={secret:string;subject:string;continuation?:string}
-export type CopyScope={jobs:string[];identities:string[];values:string[];holds:CopyHold[]}
+/** `others` are the IDs of people who share the person's name: their own name and address are theirs. */
+export type CopyScope={jobs:string[];identities:string[];values:string[];holds:CopyHold[];others?:string[]}
 export type CopyCheckpoint<T>={version:1;snapshot:string;native:T;copy:CopyScope;next:number;expires:number;page?:{phase:'verify'|'scan';witness:string}}
 export class CopyScanPending extends Error {
  readonly continuation:string

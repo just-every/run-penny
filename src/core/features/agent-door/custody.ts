@@ -56,7 +56,8 @@ function customerTerms(selected: Selected, literals: string[]): Terms {
   const other = new Set(rows.flatMap(row => Object.entries(row).filter(([column]) => !words.includes(column)).map(([, value]) => value)))
   // One word alone is a word like any other. It cannot be told apart from another record's.
   const phrases = [...values(words), ...literals.filter(text => !other.has(text))].filter(text => /\S\s+\S/.test(text))
-  return termIndex([...values(['id', ...addresses]), ...(selected.requests ?? []).map(row => String(row.slug))],
+  // An address stands for the person by itself, also one only a saved import knew.
+  return termIndex([...values(['id', ...addresses]), ...literals.filter(text => /^\S+@\S+$/.test(text) && !other.has(text)), ...(selected.requests ?? []).map(row => String(row.slug))],
     [...values(names).filter(name => !placeholders.has(name)), ...phrases.filter(text => text.length >= 8)], phrases)
 }
 

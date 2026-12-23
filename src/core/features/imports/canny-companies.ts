@@ -31,6 +31,6 @@ export function companyRow(target: string, payload: Record<string, Json>, gaps: 
  const name = sourceText(payload.name, 'company name', 200), created = sourceTime(payload.created), spend = payload.monthlySpend
  const known = typeof spend === 'number' && spend >= 0 && Number.isSafeInteger(Math.round(spend * 100))
  if (!known) gaps.push({ field: 'monthlySpend', reason: 'No usable monthly spend in the source. Its revenue stays unknown, not zero.' })
- const words = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'account'
- return nativeRow('accounts', { id: target, slug: words + '-' + target.toLowerCase(), name, revenue_cents: known ? Math.round(spend * 100) : null, created_at: created, updated_at: created })
+ // A sole trader's company carries their own name, so the address of its page does not.
+ return nativeRow('accounts', { id: target, slug: 'import-' + target.toLowerCase(), name, revenue_cents: known ? Math.round(spend * 100) : null, created_at: created, updated_at: created })
 }

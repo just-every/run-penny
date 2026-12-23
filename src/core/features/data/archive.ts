@@ -322,19 +322,19 @@ export async function abortRestore(db:D1Database,bucket:R2Bucket,id:string,autho
  try{const payload=JSON.parse(operation.payload_json) as {keys:string[];r2Owned?:boolean};if(payload.r2Owned===true){await assertDataAuthority(db,authority);await deleteFiles(bucket,payload.keys)}await bucket.delete(restoreStagingKey(id));await finish(db,id,'aborted',authority)}catch(error){await releaseRunner(db,id,'running','pending');throw error}
 }
 const roots=new Set(['requesters','requests','evidence_items','accounts'])
-type ErasurePlan={table:string;id:string;planHash:string;counts:Record<string,number>;files:string[];blockedCopies:BlockedCopy[];redactions:Redaction[];selected:Record<string,Row[]>;audit:Row[];tables:ErasureTable[];rows:Map<string,Row>;literals:string[]}
+type ErasurePlan={table:string;id:string;planHash:string;counts:Record<string,number>;files:string[];blockedCopies:BlockedCopy[];redactions:Redaction[];selected:Record<string,Row[]>;audit:Row[];sameName:number;tables:ErasureTable[];rows:Map<string,Row>;literals:string[]}
 type ErasureReview=Omit<ErasurePlan,'tables'|'rows'|'literals'>
-type CachedErasure={phase:'native';scope:NativeScope}|{phase:'prepare'|'copy';current:State;plan:Omit<ErasureReview,'planHash'>;literals?:string[]}
+type CachedErasure={phase:'native';scope:NativeScope}|{phase:'prepare'|'copy';current:State;plan:Omit<ErasureReview,'planHash'>;literals?:string[];others?:string[]}
 const emptyCopy=()=>({jobs:[],identities:[],values:[],holds:[]})
 async function advancePreview(db:D1Database,saved:CopyCheckpoint<CachedErasure>,context:{secret:string;subject:string;table:string;id:string}):Promise<ErasureReview>{
  if(saved.native.phase==='native'){
   if(await stepNativeScope(db,saved.native.scope,true))return deferCopyScan(db,saved,context)
-  const {plan,literals}=finishNativeScope(saved.native.scope),{tables:definitions,rows,...cached}=plan;void definitions;void rows
-  saved.native={phase:'prepare',current:(await state(db))!,plan:cached,literals}
+  const {plan,literals,others}=await finishNativeScope(db,saved.native.scope),{tables:definitions,rows,...cached}=plan;void definitions;void rows
+  saved.native={phase:'prepare',current:(await state(db))!,plan:cached,literals,others}
   return deferCopyScan(db,saved,context)
  }
  if(saved.native.phase==='prepare'){
-  saved.copy=await prepareCopyScope(db,saved.native.plan.selected.feedback_import_records,new Set(saved.native.literals))
+  saved.copy=await prepareCopyScope(db,saved.native.plan.selected.feedback_import_records,new Set(saved.native.literals),saved.native.others)
   delete saved.native.literals;saved.native.phase='copy'
   return deferCopyScan(db,saved,context)
  }
@@ -357,15 +357,15 @@ export async function planErasure(db:D1Database,tableName:string,id:string,copyS
   if(retained!>32)return deferCopyScan(db,{version:1,snapshot:snapshot!,native:{phase:'native',scope},copy:emptyCopy(),next:0,expires:Date.now()+60*60*1000},context!)
  }
  while(await stepNativeScope(db,scope)){ /* The destructive path independently closes the complete graph. */ }
- const {plan,literals}=finishNativeScope(scope),current=(await state(db))!
+ const {plan,literals,words,others}=await finishNativeScope(db,scope),current=(await state(db))!
  if(copyScan){
-  const copy=await prepareCopyScope(db,plan.selected.feedback_import_records,new Set(literals)),{tables:definitions,rows,...cached}=plan;void definitions;void rows
+  const copy=await prepareCopyScope(db,plan.selected.feedback_import_records,new Set(literals),others),{tables:definitions,rows,...cached}=plan;void definitions;void rows
   const saved:CopyCheckpoint<CachedErasure>={version:1,snapshot:snapshot!,native:{phase:'copy',current,plan:cached},copy,next:0,expires:Date.now()+60*60*1000}
   return advancePreview(db,saved,context!)
  }
- plan.blockedCopies.push(...await importCopyHolds(db,plan.selected.feedback_import_records,new Set(literals)))
+ plan.blockedCopies.push(...await importCopyHolds(db,plan.selected.feedback_import_records,new Set(literals),others))
  const planHash=await hash({origin:current.origin,epoch:current.epoch,table:tableName,id,selected:plan.selected,audits:plan.audit,files:plan.files,blockedCopies:plan.blockedCopies,redactions:plan.redactions})
- return {...plan,planHash,literals}
+ return {...plan,planHash,literals:words}
 }
 /** R2 deletes 1 to 1,000 keys per call: an operation without files deletes none. */
 async function deleteFiles(bucket:R2Bucket,keys:string[]):Promise<void>{

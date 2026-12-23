@@ -81,7 +81,7 @@ export function registerDataRoutes(app:Hono<Environment>):void{
    const imports=new Set((('selected' in plan?plan.selected.feedback_import_records:undefined)??[]).map(row=>row.namespace)).size
    // Records that stay without the person's words, by kind.
    const kept:Record<string,number>={};for(const row of 'redactions' in plan?plan.redactions:[])kept[row.table]=(kept[row.table]??0)+1
-   return c.json({table:plan.table,id:plan.id,planHash:plan.planHash,counts:plan.counts,kept,fileCount:plan.files.length,importCount:imports,blockedCopies:await describeCopies(c.env.DB,plan.blockedCopies)})
+   return c.json({table:plan.table,id:plan.id,planHash:plan.planHash,counts:plan.counts,kept,fileCount:plan.files.length,importCount:imports,sameName:'sameName' in plan?plan.sameName:0,blockedCopies:await describeCopies(c.env.DB,plan.blockedCopies)})
   }catch(error){
    if(error instanceof CopyScanPending)return c.json({status:'pending',continuation:error.continuation},202)
    throw error

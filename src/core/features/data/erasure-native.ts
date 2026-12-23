@@ -3,14 +3,15 @@ import {NativeError,digest} from '../auth/native-tokens'
 import {canonical,schema,checkSchemaHeaders,schemaPart,type TableHeader,type Row,type Cell,type Table} from './archive'
 import {readErasureFrontier,checkErasureRead,importCustody,type FrontierPage} from './erasure-read'
 import {checkClauseErasureEdges,expandClauseErasure,erasureFiles} from './erasure-dependencies'
-import {keptRequestWords,keptAuthor,keptRedaction,planRedactions,rowsKey} from './erasure-redaction'
+import {companyRecords,namesakes,savedAddresses} from '../imports/erasure-people'
+import {choices,keptRequestWords,keptAuthor,keptRedaction,planRedactions,rowsKey} from './erasure-redaction'
 
 function fail(code:string,status:400|409|413=409):never{throw new NativeError(code,status)}
 const ident=(name:string)=>'"'+name+'"'
 const rowKey=(table:ErasureTable,row:Row)=>canonical((table.columns.some(c=>c.pk>0)?table.columns.filter(c=>c.pk>0).sort((a,b)=>a.pk-b.pk):table.columns).map(c=>row[c.name]))
 const foreignGroups=(keys:Table['foreignKeys'])=>{const groups=new Map<number,Table['foreignKeys']>();for(const key of keys)groups.set(key.id,[...(groups.get(key.id)??[]),key]);return groups}
 export type ErasureTable=Pick<Table,'name'|'columns'|'foreignKeys'>
-export type NativeScope={table:string;id:string;tables:ErasureTable[];data:Record<string,Row[]>;selected:Record<string,number[]>;kept:Record<string,number[]>;literals:string[];ids:string[];approvedPhrases:string[];prepared:boolean;schema?:{name:string}[];round?:{offset:number;changed:boolean;readIds:string[];releaseVersionCount:number;row?:{after:string;matches:number}}}
+export type NativeScope={table:string;id:string;tables:ErasureTable[];data:Record<string,Row[]>;selected:Record<string,number[]>;kept:Record<string,number[]>;literals:string[];ids:string[];approvedPhrases:string[];prepared:boolean;name?:string;addresses?:string[];namesakes?:{people:string[];ids:string[]};schema?:{name:string}[];round?:{offset:number;changed:boolean;readIds:string[];releaseVersionCount:number;row?:{after:string;matches:number}}}
 const selectedRows=(scope:NativeScope,from:'selected'|'kept'='selected'):Record<string,Row[]>=>Object.fromEntries(Object.entries(scope[from]).map(([table,indices])=>[table,indices.map(index=>scope.data[table][index])]))
 const indices=(tables:ErasureTable[],data:Record<string,Row[]>,rows:Record<string,Row[]>)=>Object.fromEntries(tables.map(table=>[table.name,(rows[table.name]??[]).map(row=>data[table.name].indexOf(row))]))
 function strings(value:Cell):string[]{
@@ -24,7 +25,7 @@ export async function startNativeScope(db:D1Database,tableName:string,id:string,
  data[tableName]=[root]
  if(!headers)checkClauseErasureEdges(tables)
  const selected:Record<string,number[]>=Object.fromEntries(tables.map(table=>[table.name,[]]));selected[tableName]=[0]
- return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(headers?{schema:headers.map(({name})=>({name}))}:{})}
+ return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:await savedAddresses(db,id),namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
 }
 
 async function preparePhrases(db:D1Database,scope:NativeScope):Promise<void>{
@@ -65,7 +66,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
   scope.round={offset:0,changed,readIds:[...readIds],releaseVersionCount:data.release_versions.length}
  }
  const page:FrontierPage|undefined=incremental?{start:scope.round.offset,count:8,releaseVersionCount:scope.round.releaseVersionCount,row:scope.round.row}:undefined
- if(await readErasureFrontier(db,tables,data,selected,new Set(scope.round.readIds),literals,page))changed=true
+ if(await readErasureFrontier(db,tables,data,selected,new Set(scope.round.readIds),new Set([...literals,...scope.addresses??[]]),page))changed=true
  checkErasureRead(data)
  if(page){scope.round.offset=page.start;scope.round.row=page.row}
  scope.round.changed=changed
@@ -119,7 +120,7 @@ export async function stepNativeScope(db:D1Database,scope:NativeScope,incrementa
  scope.literals=[...literals];scope.ids=[...ids]
  return changed
 }
-export function finishNativeScope(scope:NativeScope){
+export async function finishNativeScope(db:D1Database,scope:NativeScope){
  const {tables,data,table:tableName,id}=scope,selected=selectedRows(scope),kept=selectedRows(scope,'kept'),literals=new Set(scope.literals),ids=new Set(scope.ids),approvedPhrases=new Set(scope.approvedPhrases)
  const marked=(table:ErasureTable,row:Row)=>selected[table.name].some(other=>rowKey(table,other)===rowKey(table,row))
 
@@ -138,12 +139,19 @@ export function finishNativeScope(scope:NativeScope){
   (table==='roadmap_update_versions'&&row.published_at!==null&&['title','problem','body'].includes(column)))
  const copies:{table:string;key:string;columns:string[]}[]=[],redacted=learningRedactions(data,selected)
  const keptRow=(table:ErasureTable,row:Row)=>(kept[table.name]??[]).includes(row)
- for(const table of tables){if(['audit_entries','operators','operator_sessions'].includes(table.name))continue;for(const row of data[table.name]){if(marked(table,row))continue;const columns=Object.entries(row).filter(([column,value])=>!redacted(table.name,row,column)&&!(keptRow(table,row)&&column in keptRedaction)&&!['id','created_at','updated_at','token_hash','token','slug','storage_key','subject_hash','key_hash','body_hash'].includes(column)&&strings(value).some(text=>[...literals].some(literal=>text.includes(literal)&&!independentPublicPhrase(table.name,row,column,literal)))).map(([column])=>column);if(columns.length)copies.push({table:table.name,key:rowKey(table,row),columns})}}
+ // A namesake's own records carry the same name, and it is theirs there.
+ const people=new Set<Cell>(scope.namesakes?.people),theirs=(table:string,row:Row,value:Cell)=>value===scope.name&&people.has(table==='requesters'?row.id:row.requester_id??row.author_requester_id??null)
+ // An address only the saved import knew is looked for where people write. Anywhere else it is another record's own.
+ const addresses=scope.addresses??[],written=(table:string,text:string)=>choices.has(table)&&addresses.some(address=>text.includes(address))
+ for(const table of tables){if(['audit_entries','operators','operator_sessions'].includes(table.name))continue;for(const row of data[table.name]){if(marked(table,row))continue;const columns=Object.entries(row).filter(([column,value])=>!redacted(table.name,row,column)&&!(keptRow(table,row)&&column in keptRedaction)&&!['id','created_at','updated_at','token_hash','token','slug','storage_key','subject_hash','key_hash','body_hash'].includes(column)&&!theirs(table.name,row,value)&&strings(value).some(text=>written(table.name,text)||[...literals].some(literal=>text.includes(literal)&&!independentPublicPhrase(table.name,row,column,literal)))).map(([column])=>column);if(columns.length)copies.push({table:table.name,key:rowKey(table,row),columns})}}
  const rows=new Map(tables.flatMap(table=>data[table.name].filter(row=>!marked(table,row)).map(row=>[rowsKey(table.name,rowKey(table,row)),row] as const)))
- const {blockedCopies,redactions}=planRedactions(copies,tables.flatMap(table=>(kept[table.name]??[]).map(row=>({table:table.name,key:rowKey(table,row)}))),rows,[...literals])
+ const {blockedCopies,redactions}=planRedactions(copies,tables.flatMap(table=>(kept[table.name]??[]).map(row=>({table:table.name,key:rowKey(table,row)}))),rows,[...literals,...addresses])
+ const known=new Set(selected.feedback_import_records.map(row=>canonical([row.target_kind,row.target_id])))
+ selected.feedback_import_records.push(...(await companyRecords(db,blockedCopies.filter(copy=>copy.table==='accounts').map(copy=>copy.key))).filter(row=>!known.has(canonical([row.target_kind,row.target_id]))))
  for(const row of data.audit_entries)if(!audits.includes(row)&&strings(row.details_json).some(text=>[...ids,...literals].some(literal=>text.includes(literal))))blockedCopies.push({table:'audit_entries',key:rowKey(tables.find(table=>table.name==='audit_entries')!,row),columns:['details_json']})
  const files=erasureFiles(selected)
  const counts=Object.fromEntries(tables.map(table=>[table.name,selected[table.name].length]).filter(([,count])=>count!==0));counts.audit_anonymized=audits.length
  const plan={table:tableName,id,counts,files,blockedCopies,redactions,selected,audit:audits,tables,rows}
- return {plan,literals:[...literals,...ids]}
+ // `words` are removed wherever they repeat. `literals` also hold back a saved import of somebody else.
+ return {plan:{...plan,sameName:people.size},literals:[...literals,...ids],words:[...literals,...ids,...addresses],others:scope.namesakes?.ids??[]}
 }

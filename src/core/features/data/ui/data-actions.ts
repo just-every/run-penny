@@ -8,7 +8,7 @@ export type CopyChoices = Record<string, CopyChoice>
 export const auditCopyId = (copy: BlockedCopy) => (JSON.parse(copy.key) as string[])[0]
 export const copyId = (copy: BlockedCopy) => copy.table + ':' + copy.key
 export const choicesComplete = (copies: BlockedCopy[], choices: CopyChoices) => copies.every(copy => { const choice = choices[copyId(copy)]; return !!choice && (choice.resolution === 'redact' || copy.columns.every(name => choice.values?.[name]?.trim())) })
-export type Plan = { table: string; id: string; planHash: string; counts: Record<string, number>; kept?: Record<string, number>; fileCount: number; importCount: number; blockedCopies: BlockedCopy[] }
+export type Plan = { table: string; id: string; planHash: string; counts: Record<string, number>; kept?: Record<string, number>; fileCount: number; importCount: number; sameName?: number; blockedCopies: BlockedCopy[] }
 export type Receipt = { operationId: string; status: string }
 const messages: Record<string, string> = {
   restore_requires_empty_target: 'This workspace already has records. Restore into an empty, migrated workspace.',
