@@ -50,6 +50,7 @@
     "feedback:import": "node scripts/feedback-command.mjs",
     "test:browser:feedback-import": "node tests/browser/feedback-import.mjs",
     "feedback:status": "node scripts/feedback/status.mjs",
+    "feedback:take-out": "node scripts/feedback/take-out.mjs",
     "test:browser:host-identity": "node tests/browser/host-identity.mjs",
     "test:browser:editor": "node tests/browser/editor-admission.mjs",
     "test:browser:integration-api": "node tests/browser/integration-api.mjs",
