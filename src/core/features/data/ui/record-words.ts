@@ -43,5 +43,5 @@ export const places: Record<string, string> = {
   evidence_items: 'An evidence item', evidence_versions: 'An evidence item’s wording', roadmap_items: 'A roadmap item',
   roadmap_publications: 'A roadmap item’s approved public wording', roadmap_transitions: 'A roadmap move reason',
   request_status_updates: 'A status update', release_versions: 'A release', decisions: 'A decision', decision_reviews: 'A decision review note', decision_revisions: 'A decision commitment', request_notes: 'An internal note', releases: 'A release',
-  candidate_bets: 'A decision bet', accounts: 'An account', audit_entries: 'The audit history', requesters: 'A person’s record',
+  candidate_bets: 'A decision bet', accounts: 'An account', audit_entries: 'The audit history', requesters: 'A person’s record', penny_proxy_votes: 'The source of a recorded vote',
 }

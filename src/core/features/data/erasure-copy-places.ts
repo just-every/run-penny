@@ -9,6 +9,7 @@ const lookups: Record<string, Lookup> = {
  request_comments: { sql: 'SELECT r.title label,r.slug FROM request_comments c JOIN requests r ON r.id=c.request_id WHERE c.id=?', href: row => request(row.slug) },
  request_notes: { sql: 'SELECT r.title label,r.slug FROM request_notes n JOIN requests r ON r.id=n.request_id WHERE n.id=?', href: row => request(row.slug) },
  request_status_updates: { sql: 'SELECT r.title label,r.slug FROM request_status_updates s JOIN requests r ON r.id=s.request_id WHERE s.id=?', href: row => request(row.slug) },
+ penny_proxy_votes: { sql: 'SELECT title label,slug FROM requests WHERE id=?', href: row => request(row.slug) },
  candidate_bets: { sql: 'SELECT b.title label,d.slug FROM candidate_bets b JOIN decisions d ON d.id=b.decision_id WHERE b.id=?', href: row => `/app/decisions/${row.slug}` },
  decisions: { sql: 'SELECT COALESCE(title,question) label,slug FROM decisions WHERE id=?', href: row => `/app/decisions/${row.slug}` },
  decision_revisions: { sql: 'SELECT d.question label,d.slug FROM decision_revisions v JOIN decisions d ON d.id=v.decision_id WHERE v.id=?', href: row => `/app/decisions/${row.slug}` },
