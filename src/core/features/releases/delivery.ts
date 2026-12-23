@@ -53,7 +53,7 @@ async function deliver(runtime:PennyRuntime,row:Outbox,identity:MailIdentity,clo
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
   const mailHeaders=identityHeaders(identity,runtime.configuration.mailFrom!)
-  const footer=await requesterMailFooter(runtime,identity.postalAddress,row.requesterId,row.addressId,undefined,initial.flatMap(context=>context.requestSlug?[context.requestSlug]:[]))
+  const footer=await requesterMailFooter(runtime,identity,row.requesterId,row.addressId,undefined,initial.flatMap(context=>context.requestSlug?[context.requestSlug]:[]))
   const globalLink=await unsubscribeUrl(runtime,{...row,email:initial[0].email},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   const admission=await admitReleaseDelivery(db,row.id,claim,initial[0].email),contexts=admission.contexts,release=contexts[0]

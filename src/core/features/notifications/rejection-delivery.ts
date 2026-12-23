@@ -40,7 +40,7 @@ async function deliver(runtime:PennyRuntime,row:RejectionIntent,identity:MailIde
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
   const mailHeaders=identityHeaders(initial.sender?{...identity,senderName:initial.sender}:identity,runtime.configuration.mailFrom!)
-  const footer=await requesterMailFooter(runtime,identity.postalAddress,initial.requesterId,initial.addressId,initial.requestId??undefined)
+  const footer=await requesterMailFooter(runtime,identity,initial.requesterId,initial.addressId,initial.requestId??undefined)
   const globalLink=await unsubscribeUrl(runtime,{email:initial.email,addressId:initial.addressId,requesterId:initial.requesterId},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   // Admission snapshots the current verified recipient atomically with content
