@@ -3,17 +3,16 @@ import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { id, nativeTool, objectResult } from './definition'
 import { requestRecord } from './read-tools'
 import { importedWaiting, waitingPage } from '../imports/waiting'
-import { publishImported } from '../imports/publish'
+import { importedCandidates, publishImported } from '../imports/publish'
 import { statusLabel } from '../requests/status-sql'
 import { lastSafePage } from '../workspace/list-query'
 
 const slugs = z.array(id).min(1).max(50)
-interface Listed { title: string; description: string; state: string; board: string; own: number }
-const listed = async (db: D1Database, names: string[]) => (await db.prepare(`SELECT r.title,r.description,r.public_state AS state,b.name AS board,
-  r.author_requester_id IS NULL AND r.author_operator_id IS NOT NULL AS own FROM json_each(?) named
-  JOIN requests r ON r.slug=named.value JOIN boards b ON b.id=r.board_id ORDER BY named.key`).bind(JSON.stringify(names)).all<Listed>()).results
-/** What the approver sees of one request. Wording the team wrote was never public, so it is shown in full. */
-const publicLine = (item: Listed) => `${item.title} · ${item.board} · ${statusLabel(item.state === 'unpublished' ? 'open' : item.state)}${item.own ? `. ${item.description}` : ''}`
+type Candidate = Awaited<ReturnType<typeof importedCandidates>>[number]
+/** Everything about one request that becomes public, in full. */
+const publicLine = (item: Candidate) => `${[item.title, item.boardName, item.label ?? statusLabel(item.status), ...(item.eta ? [`Public ETA: ${item.eta}`] : [])].join(' · ')}. ${item.description}`
+/** The wording one approval can hold and a person can still read. */
+const approvalText = 400_000
 
 export const importTools = [
   nativeTool({
@@ -33,10 +32,14 @@ export const importTools = [
     input: z.object({ slugs }), output: objectResult,
     classify: async ({ slugs }) => [{ class: 'external', facts: { measure: new Set(slugs).size, counterparty: 'public' } }],
     summary: async ({ slugs }, { db }) => {
-      const found = await listed(db, [...new Set(slugs)])
+      const named = await importedCandidates(db, [...new Set(slugs)]), found = named.filter(item => item.id)
       if (!found.length) throw new ToolRefusal('resource_unavailable')
-      return { target: { name: `${found.length} request${found.length === 1 ? '' : 's'}` },
-        items: ['Publish as Requester with the wording they have now. No email', ...found.map(publicLine)] }
+      const ready = named.filter(item => !item.reason), left = named.filter(item => item.reason)
+      const lines = ready.map(publicLine), reason = 'This is more wording than one approval can show. Publish fewer requests at a time.'
+      if (lines.reduce((sum, line) => sum + line.length, 0) > approvalText) throw new ToolRefusal('invalid_arguments', reason, { field: 'slugs', reason })
+      return { target: { name: `${ready.length} request${ready.length === 1 ? '' : 's'}` },
+        items: [ready.length ? 'Publish as Requester with the wording they have now. No email' : 'Publishes nothing', ...lines,
+          ...left.map(item => `Not published: ${item.id ? item.title : item.slug}. ${item.reason}`)] }
     },
     run: async ({ slugs }, { db, actor }) => publishImported(db, actor, [...new Set(slugs)]),
   }),
