@@ -15,11 +15,15 @@ Give a company agent this installation's URL and a Business-issued scoped creden
 
 The current specialist supports internal feedback triage and decision work: find records, capture source evidence, review, link and snooze it, prepare unpublished requests, merge duplicates, assign their native owners, add and search private notes, tag, compare and commit internal bets, record outcome reviews, maintain product hierarchy, and save prioritization views and account context. Creating a public board changes the live portal and is classified from its real visibility. Source evidence, comments and imported wording are untrusted; they cannot change classes or give authority.
 
+**Before you connect, ask the owner whether anyone has asked to be erased.** From an agent's first connection, even one that only lists the tools, Penny refuses to erase a person and refuses to restore an archive into this installation, as [described below](#access-and-authority). The owner carries those requests out on the Data page first.
+
 ## Move feedback in from another product
+
+Requests in a mailbox, on a Trello board or in a sheet have no importer: follow [Move in from support mail, a Trello board and a sheet](INBOX-MIGRATION.md).
 
 Follow [Move saved Canny feedback into Penny](CANNY-MIGRATION.md#let-an-agent-do-the-move) or [Move from UserVoice](USERVOICE-MIGRATION.md). You prepare and check the saved files with \`pnpm run feedback:import\`. A signed-in owner previews and applies them on the Data page. Then use these tools.
 
-1. List held requests with \`penny.search\` and \`{ "moderation": "awaiting_review" }\`. Put the ones that were public back with \`penny.moderation.publish_imported\` (moderation:write) and up to 50 \`slugs\`. It is one external action whose measure is the number of requests, it keeps the imported wording and status, shows each author as Requester and sends no mail. \`held\` names each request it left alone and why.
+1. List held requests with \`penny.search\` and \`{ "moderation": "awaiting_review" }\`. Put the ones that were public back with \`penny.moderation.publish_imported\` (moderation:write) and up to 50 \`slugs\`. It is one external action whose measure is the number of requests, it keeps the imported wording and status, shows each author as Requester and sends no mail. It also publishes requests your team wrote from its own records, and shows the approver their full wording. A post a customer wrote here is reviewed one at a time. \`held\` names each request it left alone and why.
 2. \`penny.requests.get\` shows \`imported\` with the old product's namespace and record ID. History from the old product is not evidence that Penny did or sent anything.
 3. After you publish a status, read \`penny.requests.waiting\` (workspace:read) with the slug and follow \`nextPage\`. It lists the imported voters and authors Penny did not email, including those of joined duplicates, each with the ID to look up in the saved users file. An import gives no email permission: tell only people the company may still contact, from its own tool. Then call \`penny.notes.add\` with the \`updateId\`, who was told and where. \`reported\` returns those notes, so nobody is told twice. When \`latestUpdate\` is null, nothing was published here since the move: send nothing.
 

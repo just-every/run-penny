@@ -1,5 +1,8 @@
 # Move saved feedback into Penny
 
+Coming from a mailbox, a Trello board or a sheet instead of a feedback product? There is no file
+importer for those. Follow [Move in from support mail, a Trello board and a sheet](INBOX-MIGRATION.md).
+
 Penny accepts saved Canny classic feedback CSV, Canny Ideas aggregate CSV, saved
 Canny API-response JSON, and UserVoice's ideas-only and Ideas & Voters CSV
 exports ([Move from UserVoice](USERVOICE-MIGRATION.md)).

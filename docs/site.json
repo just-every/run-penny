@@ -41,6 +41,7 @@
     { "source": "docs/AUTHORING.md", "reason": "Authoring rules for changing Penny as a seed, for maintainers and coding agents" },
     { "source": "docs/CANNY-MIGRATION.md", "reason": "Saved Canny file formats and importer limits, for owners preparing a move from Canny" },
     { "source": "docs/USERVOICE-MIGRATION.md", "reason": "Saved UserVoice export columns, mappings and refusals, for owners preparing a move from UserVoice" },
+    { "source": "docs/INBOX-MIGRATION.md", "reason": "Moving requests in from support mail, a Trello board and a sheet with an agent, for owners without a feedback product" },
     { "source": "docs/HOST-IDENTITY.md", "reason": "Host application sign-in signing reference, for developers embedding the portal" },
     { "source": "docs/INTEGRATIONS.md", "reason": "Signed receiver and outbound event reference, for developers connecting other systems" },
     { "source": "docs/MOVE-IN.md", "reason": "Saved feedback import command reference, for owners moving history into Penny" },
