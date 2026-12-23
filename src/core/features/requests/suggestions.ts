@@ -1,8 +1,9 @@
+import { fillerWords } from './filler-words'
 import { publicRequestPredicate } from './publication-predicate'
 /** Whole lexical terms, deterministic overlap rank, with no identity or evidence projection. */
 export const lexicalTerms=(text:string)=>[...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[])].filter(term=>term.length>1)
 export async function requestSuggestions(db:D1Database,title:string,operator=false){
- const terms=lexicalTerms(title)
+ const terms=lexicalTerms(title).filter(term=>!fillerWords.has(term))
  if(!terms.length)return []
  const titleColumn=operator?'r.title':'r.public_title',descriptionColumn=operator?'r.description':'r.public_description'
 
