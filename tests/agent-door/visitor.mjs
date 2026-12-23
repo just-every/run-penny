@@ -117,7 +117,7 @@ try {
   await c.adopt(autonomousPolicy())
   assert.deepEqual(await send(), [])
   await runtime.db.prepare("INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at) SELECT id,?1,?1,?1 FROM requesters WHERE display_name='ann'").bind(new Date().toISOString()).run()
-  await refused('requests.ask', { slug: told, revision: answered.revision, question: 'Which date format?' }, /opted out/)
+  await refused('requests.ask', { slug: told, revision: answered.revision, question: 'Which date format?' }, /^They said stop on \d{4}-\d{2}-\d{2} \(Penny, all email turned off\)\. Nothing was sent\.$/)
 
   // Only the visitor withdraws. The private evidence of the post settles with it.
   const { evidenceIds: [evidence] } = await get(quiet)

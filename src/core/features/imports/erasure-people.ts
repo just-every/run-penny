@@ -1,18 +1,25 @@
-import {targetIdentity} from '../../../../base/modules/import-kit/src/d1/erasure-index'
+import {sha256,targetIdentity} from '../../../../base/modules/import-kit/src/provenance/identity'
+import type {ImportPlan} from '../../../../base/modules/import-kit/src/types'
 import type {Row} from '../data/archive'
 import {decodeCopyPlanPage,readCopyPlanPage} from './copy-plan'
 
-/** Addresses the old service held for an imported person. Penny shows them nowhere, so
- * only the saved import knows that an address in somebody's note is this person's. */
-export async function savedAddresses(db:D1Database,requester:string):Promise<string[]>{
- const {results}=await db.prepare('SELECT job_id,source_identity FROM ik_d1_plan_index WHERE target_identity=?').bind(targetIdentity('penny-feedback','users',requester)).all<{job_id:string;source_identity:string}>()
- const found=new Set<string>()
+/** Addresses the old service held for imported people, by their ID here. Penny shows them nowhere,
+ * so only the saved import knows that an address in somebody's note is one person's. */
+export async function savedAddresses(db:D1Database,requesters:readonly string[]):Promise<Map<string,string[]>>{
+ // The plan index keeps each target under the hash of its identity.
+ const people=new Map(requesters.map(id=>[sha256(targetIdentity('penny-feedback','users',id)),id]))
+ const {results}=await db.prepare('SELECT job_id,source_identity,target_identity FROM ik_d1_plan_index WHERE target_identity IN (SELECT value FROM json_each(?)) ORDER BY job_id').bind(JSON.stringify([...people.keys()])).all<{job_id:string;source_identity:string;target_identity:string}>()
+ const found=new Map<string,Set<string>>()
+ let page:{id:string;entries:Map<string,ImportPlan['entries'][number]>}|undefined
  for(const row of results){
-  const entry=decodeCopyPlanPage(await readCopyPlanPage(db,row.job_id)).entries.find(item=>item.identity===row.source_identity)
-  const payload=entry?.source?.payload,email=payload!==null&&typeof payload==='object'&&!Array.isArray(payload)?payload?.email:undefined
-  if(typeof email==='string'&&email.includes('@'))for(const form of [email,email.toLowerCase()])found.add(form)
+  if(page?.id!==row.job_id)page={id:row.job_id,entries:new Map(decodeCopyPlanPage(await readCopyPlanPage(db,row.job_id)).entries.map(item=>[item.identity,item]))}
+  const payload=page.entries.get(row.source_identity)?.source?.payload,email=payload!==null&&typeof payload==='object'&&!Array.isArray(payload)?payload?.email:undefined
+  if(typeof email!=='string'||!email.includes('@'))continue
+  const person=people.get(row.target_identity)!,forms=found.get(person)??new Set()
+  for(const form of [email,email.toLowerCase()])forms.add(form)
+  found.set(person,forms)
  }
- return [...found]
+ return new Map([...found].map(([person,forms])=>[person,[...forms]]))
 }
 /** Other people here under exactly the same name, by their ID here and in the old service.
  * A name both carry says nothing about whose record it stands on. */

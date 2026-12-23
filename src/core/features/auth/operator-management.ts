@@ -42,7 +42,7 @@ function audit(db:D1Database,actor:string,action:string,target:string,details:Re
     .bind(crypto.randomUUID(),'operator',actor,action,'operator',target,now,JSON.stringify(details),now,now)
 }
 export async function inviteOperator(runtime:PennyRuntime, request:Request, input:{email:string}, session:Session) {
-  const db=runtime.database.binding, sender=authMail(runtime)
+  const db=runtime.database.binding, sender=authMail(runtime,'auth')
   if (!sender) throw new NativeError('mail_unavailable',503)
   if (!teamMail(runtime)) throw new NativeError('teammate_mail_off',403,'Email from this Penny reaches only its owner, so an invitation cannot arrive.')
   const guarded=invitationDatabase(guardedDatabase(db,managementGuard(session)))

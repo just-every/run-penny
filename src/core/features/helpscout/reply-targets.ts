@@ -4,7 +4,7 @@ import { publicationFlags } from '../ai/drafts'
 import { replyWording } from './reply-wording'
 import { approvedSql } from './replies'
 import { sourceUrl } from './configuration'
-import { ticketFacts, ticketHandoff, type TicketFacts } from './ticket-replies'
+import { stopHandoff, ticketFacts, ticketHandoff, type TicketFacts } from './ticket-replies'
 
 // The excerpt's live link selects the feature. Neither a supplied case number,
 // a billing link nor the connector's cached request_id can establish that link.
@@ -70,6 +70,7 @@ function blocked(row: Row, sponsor: string, transport: boolean, facts: TicketFac
   // Another support tool holds this conversation. The Help Scout connector cannot reach it.
   if (!row.connectionId && row.source && row.caseRef && !/^helpscout(:|$)/i.test(row.source))
     return ticketHandoff({ source: row.source, caseRef: row.caseRef, status: row.status }, facts)
+  if (facts.stopped) return stopHandoff(facts.stopped)
   if (!row.connectionId) return 'Capture the original conversation in Help Scout and link its evidence to this request. A manual case reference cannot select a destination.'
   if (!row.connected || !transport) return 'Ask the owner to check Help Scout transport and reconnect or resume the original mailbox in Feedback settings.'
   if (row.ownerId !== sponsor) return 'Ask the native owner of this Help Scout connection to sponsor the draft.'

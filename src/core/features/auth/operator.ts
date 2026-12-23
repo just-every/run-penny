@@ -84,7 +84,7 @@ export async function authenticateOperator(runtime: PennyRuntime, request: Reque
 const ownerMailProof = createOwnerMailProofHandler<PennyRuntime>(runtime => ({
   db: runtime.database.binding,
   config: authConfig(runtime, operatorMailName),
-  mailSender: runtime.configuration.mailProvider === 'rer' ? providerMail(runtime) : authMail(runtime),
+  mailSender: runtime.configuration.mailProvider === 'rer' ? providerMail(runtime, 'auth') : authMail(runtime),
   mailProofDeployment: runtime.bindings,
 }))
 

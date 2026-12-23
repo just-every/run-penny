@@ -14,6 +14,7 @@ import { authenticateOperator } from '@/core/features/auth/operator'
 import { parseInput } from '@/core/features/auth/native-routes'
 import { requesterWrite } from '@/core/features/requests/write-admission'
 import { applyUnsubscribe, globalMuteStatement, readUnsubscribe } from './unsubscribe'
+import { explainStops, heardStop } from './stops'
 import { preferencePage, unsubscribeEndpoint } from './unsubscribe-page'
 type Environment={Bindings:AppBindings;Variables:{runtime:PennyRuntime}}
 const endpoint=unsubscribeEndpoint
@@ -37,7 +38,8 @@ export function registerNotificationRoutes(app:Hono<Environment>){
  app.patch('/api/public/requester/notifications',async c=>{
   const runtime=c.get('runtime'),identity=await requireRequesterIdentity(runtime,c.req.raw)
   const input=await parseInput(c.req.raw,z.object({muted:z.boolean()}).strict())
-  await requesterWrite(runtime.database,identity,[globalMuteStatement(runtime.database.binding,identity.requesterId,input.muted,new Date().toISOString())])
+  const db=runtime.database.binding,now=new Date().toISOString()
+  await requesterWrite(runtime.database,identity,[...(input.muted?[await heardStop(db,identity.verifiedEmail,'preferences',now)]:[]),globalMuteStatement(db,identity.requesterId,input.muted,now)])
   return c.json({muted:input.muted})
  })
  app.post('/api/operator/notifications/:id/dismiss',c=>loopMutation(c,async(actor,now)=>{
@@ -50,14 +52,16 @@ export function registerNotificationRoutes(app:Hono<Environment>){
   const operator=await authenticateOperator(runtime,c.req.raw)
   if(!operator)return c.json({error:'operator_session_required'},401)
   const rows=await runtime.database.binding.prepare(`SELECT id,'update' AS kind,request_id AS requestId,state,provider,provider_message_id AS providerMessageId,
-   attempt_count AS attemptCount,failure_reason AS failureReason,window_start AS windowStart,window_end AS windowEnd,next_attempt_at AS nextAttemptAt,updated_at AS updatedAt
+   attempt_count AS attemptCount,failure_reason AS failureReason,window_start AS windowStart,window_end AS windowEnd,next_attempt_at AS nextAttemptAt,updated_at AS updatedAt,
+   (SELECT email FROM requester_addresses WHERE id=address_id) AS email
    FROM notification_batches ORDER BY created_at DESC,id DESC LIMIT 100`).all()
   const rejections=await runtime.database.binding.prepare(`SELECT id,CASE event_type WHEN 'reporter_question' THEN 'question' ELSE 'rejection' END AS kind,subject_id AS subjectId,json_extract(payload_json,'$.requestId') AS requestId,
    CASE WHEN delivery_state='queued' AND claim_id IS NOT NULL THEN 'sending' ELSE delivery_state END AS state,provider,provider_message_id AS providerMessageId,
    attempt_count AS attemptCount,failure_reason AS failureReason,NULL AS windowStart,NULL AS windowEnd,
-   CASE WHEN delivery_state='queued' AND claim_id IS NULL THEN available_at END AS nextAttemptAt,updated_at AS updatedAt
+   CASE WHEN delivery_state='queued' AND claim_id IS NULL THEN available_at END AS nextAttemptAt,updated_at AS updatedAt,
+   (SELECT email FROM requester_addresses WHERE id=address_id) AS email
    FROM notification_outbox WHERE event_type IN${authorNoticeTypes} ORDER BY created_at DESC,id DESC LIMIT 100`).all()
   c.header('Cache-Control','no-store')
-  return c.json({deliveries:[...rows.results,...rejections.results],reviews:await reviewNotifications(runtime.database.binding,operator.id)})
+  return c.json({deliveries:await explainStops(runtime.database.binding,[...rows.results,...rejections.results]),reviews:await reviewNotifications(runtime.database.binding,operator.id)})
  })
 }

@@ -864,7 +864,7 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### REL-011 — Bounces and complaints
 
-**Requirement.** A hard bounce or a spam complaint suppresses the address: no further Penny email reaches it until the requester verifies it again, and its permission records are marked suppressed rather than deleted.
+**Requirement.** A hard bounce or a spam complaint suppresses the address: no further Penny email reaches it until the requester verifies it again, and its permission records are marked suppressed rather than deleted. A spam complaint also turns off all requester email until the requester turns it on again (NOTIFY-015).
 
 **Acceptance.**
 1. A soft bounce marks that one delivery failed and suppresses nothing.
@@ -2475,6 +2475,19 @@ commit together.
 4. Author subscriptions and weekly summaries remain unavailable without an address, and new boards default vote subscriptions to off.
 5. Settings and the owner's Overview state when subscriber updates can start. Deployment health exposes whether subscriber mail is waiting on the address.
 
+#### NOTIFY-015 — Stop everywhere
+
+*Tier:* Core · *Cites:* BASE-MAIL-001
+
+**Requirement.** A person who tells one tool of the company not to write to them gets no more letters from any of its tools. A letter is every message Penny sends except operator sign-in and invitation, address verification and the owner's own sender test. Turning off all requester email (NOTIFY-002), an unsubscribe or a spam complaint reported by the provider (REL-011), and an opt-out refusal by the company's mail relay are stops to the company; muting one request and turning off only the weekly summary (NOTIFY-010) or the update subscription (REL-012) are not. Penny keeps each stop with its time and where it was said, for any address, known to Penny or not. When Penny sends through the company's relay, it tells the relay each stop it heard or took, retries until the relay answers, and asks it before each letter; without an answer the letter goes on and the relay still refuses it. The agent door reads stops in the order Penny learned of them and takes stops said elsewhere. Taking only adds: the person's own later choice of email stays and is reported, and only their own hand lifts a stop. After erasure (DATA-003) a one-way mark of the address remains.
+
+**Acceptance.** A base test:
+1. Turning off all requester email appears in `penny.stops.read` with its time and place, and the relay is told once with that same time, also after it was unreachable. Muting one request appears nowhere.
+2. Taking the same stop twice, or in another spelling of the address, counts once. A stop older than the person's own later choice changes nothing and is listed in `newer_yes`; a newer one holds their letters.
+3. A thousand stops are taken in one call, an empty list is accepted, and reading on from each mark skips none, including an early stop that arrives late.
+4. A letter queued before the stop is not sent, and its delivery states when and where the person said stop. A stop only the relay knows holds it too. A verification link still goes.
+5. After erasure the read shows no address and counts it as unknown, and the same stop taken again does not store the address.
+
 ### Measurement and reporting
 
 #### MEAS-001 — Amplitude
@@ -2951,6 +2964,8 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.cases.update` | Assign, record a private response, close or reopen a case | EVID-002, TRIAGE-001 | standard | MCP `cases:write` |
 | `penny.billing.record` | Record a supplied charge against attributed evidence or correct its cumulative refund | EVID-005, EVID-006 | standard | MCP `accounts:write` |
 | `penny.billing.get` | Find affected requests and private totals by exact account and optional charge reference | EVID-005, EVID-006 | standard | MCP `workspace:read` |
+| `penny.stops.read` | Read who said stop to the company, when and where, since a mark | NOTIFY-015 | standard | MCP `stops:read` |
+| `penny.stops.take` | Take stops said to the company or to another tool, so no letter goes to those people | NOTIFY-015 | standard | MCP `stops:write` |
 | `penny.people.get` | A person or account view: requests, votes, evidence, permissions, outcomes and value | OPS-007, EVID-005 | standard | browser only |
 | `penny.overview.get` | The operator home, loop health, connector and tracker health, aging and insight reports | OPS-003, MEAS-004, MEAS-005, MEAS-006, CAP-016, DELIV-008, TRIAGE-002 | standard | browser only |
 | `penny.audit.list` | Search and export the audit log | ROLE-004 | standard | paged MCP activity via `audit:read` |
@@ -3293,8 +3308,8 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 59 | 56 | 1 | 116 |
-| Target and push further | 20 | 71 | 74 | 165 |
-| All | 79 | 127 | 75 | 281 |
+| Target and push further | 21 | 71 | 74 | 166 |
+| All | 80 | 127 | 75 | 282 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3526,6 +3541,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `NOTIFY-012` | Merge notice | target | done | `tests/base/merge-notices.test.ts`; `tests/browser/merge-notices.mjs` |  |
 | `NOTIFY-013` | Sender identity | target | partial | `tests/base/mail-identity.test.ts`; `visual/requester-subscriptions/NOTIFY-013/`; `visual/requester-subscriptions/OPS-005/` | Provider-tested sender acceptance and refusal and configured sender and reply-to headers are implemented; real provider clients use HTTP-edge fixtures, and API and 1440/390 browser proof pass. CAP-009 proves the reciprocal capture-address exclusion through `tests/base/notifications.test.ts`. Gap: Admin-role sender settings remain unproved; live verified-domain, reply and inbox acceptance is R-6. |
 | `NOTIFY-014` | Postal address and the mail it unlocks | target | partial | `tests/base/mail-identity.test.ts` — setup and legacy postal admission journey; `tests/base/weekly-summary-flow.ts` — proveWeeklySummary; `tests/browser/weekly-summary-choice.mjs` — weeklySummaryChoice via `tests/browser/workspace-clock.mjs`; `visual/requester-subscriptions/NOTIFY-013/`; `visual/requester-subscriptions/OPS-005/` | Setup records a supplied address. Subscriber mail waits for it, and Settings and the owner Overview show the delivery status. Postal footers and automatic-subscription admission are implemented. The weekly digest refuses a missing postal address with its reason, changes no settings, audit, permissions or notifications, and enables after native business-settings confirmation, with route and mounted owner-form proof at 1440 and 390. Recovery records one owner-attributed settings audit without granting permission, scheduling notification or sending mail; the native journey also refuses a removed operator and rolls back a failed settings audit. Remaining: MIG-007 carry-over and NOTIFY-009 captured-contact postal refusals; point 4's author-subscription and new-board obligations are outside this weekly-digest slice. R-6 live provider and mailbox qualification and all existing external holds remain open. |
+| `NOTIFY-015` | Stop everywhere | target | done | `tests/base/company-stops.test.ts`; `tests/base/notifications.test.ts`; `tests/agent-door/journey.mjs` |  |
 | `MEAS-001` | Amplitude | target | missing |  | Amplitude API fixtures return a feature's event counts over a window and a cohort that becomes a segment. |
 | `MEAS-002` | Mixpanel | target | missing |  | Mixpanel API fixtures match MEAS-001's journey. |
 | `MEAS-003` | PostHog, Segment and Vane | target | missing |  | PostHog, Vane and Segment fixtures produce the same feature usage counts for a linked roadmap item. |

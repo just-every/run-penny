@@ -110,7 +110,7 @@ async function proveHostedSenderTests(operator:{Cookie:string}){
  expect((await request(path,'PUT',{...relayInput,testId:refused.testId,acceptProviderResult:true},relay)).status).toBe(409)
  const relayed=await (await accepted(request(path+'/test','POST',relayInput,relay))).json() as {testId:string}
  expect(relayed).toMatchObject({provider:'rer',accepted:true,result:'accepted'})
- expect(submitted).toEqual(Array.from({length:2},()=>({to:env.OPERATOR_EMAIL,subject:expect.any(String),text:expect.any(String)})))
+ expect(submitted).toEqual(Array.from({length:2},()=>({to:env.OPERATOR_EMAIL,subject:expect.any(String),text:expect.any(String),kind:'transactional'})))
  await accepted(request(path,'PUT',{...relayInput,testId:relayed.testId,acceptProviderResult:true},relay))
 
  const fingerprint='fixture-deployment',versionId='fixture-worker-version',nonce=opaqueToken(),expiresAt=Date.now()+30_000

@@ -4,6 +4,7 @@ import {canonical,schema,checkSchemaHeaders,schemaPart,type TableHeader,type Row
 import {readErasureFrontier,checkErasureRead,importCustody,type FrontierPage} from './erasure-read'
 import {checkClauseErasureEdges,expandClauseErasure,erasureFiles} from './erasure-dependencies'
 import {companyRecords,namesakes,savedAddresses} from '../imports/erasure-people'
+import {stopAddress} from '../notifications/company-stops'
 import {choices,keptRequestWords,keptAuthor,keptRedaction,planRedactions,rowsKey} from './erasure-redaction'
 
 function fail(code:string,status:400|409|413=409):never{throw new NativeError(code,status)}
@@ -25,7 +26,7 @@ export async function startNativeScope(db:D1Database,tableName:string,id:string,
  data[tableName]=[root]
  if(!headers)checkClauseErasureEdges(tables)
  const selected:Record<string,number[]>=Object.fromEntries(tables.map(table=>[table.name,[]]));selected[tableName]=[0]
- return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:await savedAddresses(db,id),namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
+ return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:(await savedAddresses(db,[id])).get(id)??[],namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
 }
 
 async function preparePhrases(db:D1Database,scope:NativeScope):Promise<void>{
@@ -128,7 +129,9 @@ export async function finishNativeScope(db:D1Database,scope:NativeScope){
  // Audit details are other people's history too: only an exact ID or JSON value
  // marks a row for anonymizing. A literal inside longer text is ambiguous.
  const exact=(row:Row)=>strings(row.details_json).some(text=>ids.has(text)||literals.has(text))
- const audits=data.audit_entries.filter(row=>ids.has(String(row.entity_id))||ids.has(String(row.actor_id))||exact(row))
+ // A stop is kept under the address itself, also when only the saved import knew that address.
+ const saved=new Set((scope.addresses??[]).flatMap(address=>stopAddress(address)??[])),stop=(row:Row)=>row.entity_type==='mail_stop'&&strings(row.details_json).some(text=>saved.has(text))
+ const audits=data.audit_entries.filter(row=>ids.has(String(row.entity_id))||ids.has(String(row.actor_id))||exact(row)||stop(row))
  // Approved public wording has independent publication custody. Repeating an
  // explicitly approved public request/problem phrase does not turn that wording
  // into a recipient record; private text, addresses and copied IDs still refuse.

@@ -238,6 +238,16 @@ operation. Auth links/outbox and requester sessions associated with selected
 identities are included. Any overlap with a current operator's identity blocks
 erasure.
 
+Who said stop to the company is kept as `audit_entries` of type `mail_stop`, for
+every address, also one Penny never saw. The entry's ID and subject hold a one-way
+mark of the address; its details hold the address and where the stop was said.
+`mail_stop_told` entries keep how far the mail relay was told. Archives carry both.
+Erasing a requester clears the details, so the address is gone, and the mark still
+holds letters to it: `penny.stops.read` counts it as `address_unknown`, and the
+same stop taken again does not write the address back. An address known only from
+a stop has no requester to erase; its entry stays, because it is what keeps the
+company from writing.
+
 A removed operator (`operators` root) is redacted in place so the work they
 attributed keeps one anonymous author: the product and Base operator rows keep
 only their IDs under the label "Erased operator", copies of their name in release,

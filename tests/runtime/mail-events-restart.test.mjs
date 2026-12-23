@@ -21,7 +21,7 @@ async function signer(){
 }
 async function managedRelay(mf,configuration,restart){
  const relay='https://mail.rer.example/api/managed-mail/send',key='synthetic-managed-mail-key',owner='owner@penny.invalid',setup='synthetic-managed-owner-setup-token-long-enough'
- const requests=[],destinations=[],statuses=[202,401,302,429,202,302]
+ const requests=[],destinations=[],asked=[],statuses=[202,401,302,429,202,302]
  const port=await freshLocalPort(),origin=`https://127.0.0.1:${port}`
  const offset=new Date().getUTCHours()-12,timezone=`Etc/GMT${offset<0?offset:`+${offset}`}`
  const options=convertV4MiniflareOptions({...configuration,https:true,host:'127.0.0.1',port,
@@ -29,11 +29,16 @@ async function managedRelay(mf,configuration,restart){
   outboundService:async request=>{
    // Miniflare reconstructs this edge Request without its redirect property.
    // notifications.test.ts observes manual mode; here any follow is a failure.
+   // Before each letter Penny asks whether the person said stop to another tool.
+   if(request.url===new URL('outside/status',relay).href){
+    assert.equal(request.headers.get('Authorization'),`Bearer ${key}`);asked.push((await request.json()).emails)
+    return Response.json({outside:'on',opted_out:[],opt_outs:[],sends:[]})
+   }
    destinations.push(request.url)
    assert.equal(request.url,relay);assert.equal(request.method,'POST')
    assert.equal(request.headers.get('Authorization'),`Bearer ${key}`);assert.equal(request.headers.get('Content-Type'),'application/json')
    const body=await request.json();requests.push(body)
-   assert.deepEqual(body,{to:body.to,subject:body.subject,text:body.text,...(body.html?{html:body.html}:{}),...(body.listUnsubscribe?{listUnsubscribe:body.listUnsubscribe,listUnsubscribePost:true}:{})})
+   assert.deepEqual(body,{to:body.to,subject:body.subject,text:body.text,...(body.html?{html:body.html}:{}),...(body.listUnsubscribe?{listUnsubscribe:body.listUnsubscribe,listUnsubscribePost:true}:{}),...(body.text.includes('/auth/confirm?token=')?{kind:'auth'}:{})})
    assert.equal(typeof body.to,'string');assert.ok(body.subject.trim());assert.ok(body.text.trim())
    const status=statuses.shift();assert.ok(status,'unexpected relay submission')
    return new Response(JSON.stringify(status===202?{accepted:true}:{error:'private relay provider detail'}),{status,headers:status===429?{'Retry-After':'60'}:status===302?{Location:'https://must-not-follow.example/'}:{}})
@@ -113,6 +118,7 @@ async function managedRelay(mf,configuration,restart){
  assert.equal(delivery.state,'queued');assert.equal(delivery.failureReason,'provider_redirected')
  await wake();assert.equal(requests.length,6)
  assert.deepEqual(destinations,Array(6).fill(relay));assert.equal(statuses.length,0)
+ assert.deepEqual(asked,Array(3).fill(['follower@example.test']))
  assert.equal((await mf.dispatchFetch(link.href,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'})).status,200)
  assert.equal(typeof (await db.prepare("SELECT muted_at FROM requester_notification_preferences WHERE requester_id='relay-person'").first()).muted_at,'string')
  console.log('Managed relay in emitted Worker/workerd: sign-in POST accepted; 401 and 302 revoke links; no redirect followed; 429 queues and retries across restart; native one-click unsubscribe: PASS')

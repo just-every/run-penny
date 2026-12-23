@@ -23,7 +23,7 @@ const audit=(db:D1Database,actor:string,action:string,now:string)=>db.prepare(`I
 function senderTestTransport(runtime:PennyRuntime){
  const {mailProvider:provider,demo,environment}=runtime.configuration
  if(!provider||demo||environment==='local')return undefined
- const sender=providerMail(runtime)
+ const sender=providerMail(runtime,'transactional')
  return sender?{provider,sender}:undefined
 }
 

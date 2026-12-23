@@ -10,7 +10,7 @@ type Outcome = 'accepted' | 'development' | 'failed' | 'unknown'
 /** Only ordinary identity mail uses this boundary. Invitation and notification
  * senders own their existing attempt records and continue using authMail. */
 export function auditedIdentityMail(runtime: PennyRuntime, feature: Feature): PennyMailSender | undefined {
-  const sender = authMail(runtime)
+  const sender = authMail(runtime, 'auth')
   if (!sender) return undefined
   return {send: async message => {
     const db = runtime.database.binding, now = new Date().toISOString()

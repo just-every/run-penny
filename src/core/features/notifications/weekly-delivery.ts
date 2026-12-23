@@ -5,6 +5,7 @@ import {requesterQuietHours} from '../settings/workspace-clock'
 import {createUlid} from '@/core/shared/ulid'
 import {retryAt,retryState,retryWindowMs,safeValidationCode} from './attempt-policy'
 import {unsubscribeUrl} from './unsubscribe'
+import {heldLetter,refusedLetter} from './stops'
 import {systemDeliveryAudit} from './delivery-audit'
 import {weeklyContent,admitWeekly} from './weekly-content'
 interface Pending {id:string;requesterId:string;addressId:string;attemptCount:number;firstAttemptAt:string|null}
@@ -44,6 +45,8 @@ async function deliver(runtime:PennyRuntime,row:Pending,identity:MailIdentity,cl
   const requestSlugs=items.filter(item=>item.path.startsWith('/portal/feedback/')).map(item=>item.path.slice('/portal/feedback/'.length))
   const footer=await requesterMailFooter(runtime,identity,row.requesterId,row.addressId,undefined,requestSlugs),link=await unsubscribeUrl(runtime,{...row,email:initial.email},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
+  const held=await heldLetter(runtime,initial.email)
+  if(held){await finish('suppressed',held);return}
   const admission=await admitWeekly(db,row.id,claim,initial.email,initial.verificationEpoch)
   if(!admission.owned||!admission.content){await finish('suppressed','eligibility_changed');return}
   const content=admission.content,publicItems=JSON.parse(content.items) as {title:string;body:string;path:string}[]
@@ -51,6 +54,8 @@ async function deliver(runtime:PennyRuntime,row:Pending,identity:MailIdentity,cl
    text:`Weekly summary\n\n${publicItems.map(item=>`${item.title}\n${item.body}\n${runtime.configuration.appOrigin}${item.path}`).join('\n\n')}\n\n${content.explicit?'You chose Weekly summary.':'You receive updates on requests you voted for.'}\nUnsubscribe from all requester email: ${link}${footer}`,
    unsubscribe:mailUnsubscribe(runtime,link),headers:{'Auto-Submitted':'auto-generated'}})
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
+  const refused=await refusedLetter(runtime,content.email,result)
+  if(refused){await finish('suppressed',refused,null,'rejected');return}
   if(result.status==='rejected'||result.status==='rate_limited'){await finish(retryState(row.attemptCount),result.code??result.status,null,result.status);return}
   await finish('unknown',result.code??'provider_outcome_unknown')
  }catch(error){const code=safeValidationCode(error);await finish(code?retryState(row.attemptCount):'unknown',code??'attempt_outcome_unknown_review_required',null,code?'rejected':'unknown')}

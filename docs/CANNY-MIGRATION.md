@@ -46,8 +46,8 @@ running until the last step.
    an old date or status again to copy it over: `penny.requests.set_status` is news to customers.
 8. **When something ships**, publish the status. Penny emails only people who subscribed
    in Penny. Read `penny.requests.waiting` for the imported voters and authors and find each
-   address by `userId` in the saved users file. Leave out `emailedByPenny` and everyone who
-   unsubscribed, tell the rest from the company's own tool, and note who was told with the
+   address by `userId` in the saved users file. Leave out `emailedByPenny`, everyone with
+   `stopped` and everyone who unsubscribed in Canny, tell the rest from the company's own tool, and note who was told with the
    `updateId`. Penny cannot know what Canny already told them, so it reports nothing about
    statuses set before the move. Someone who voted in Canny and later signs in to Penny is a new
    person there and can vote on the same request again, so read the names before you quote a

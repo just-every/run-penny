@@ -9,6 +9,11 @@ export async function afterStep({ phase, step, args, result, tool, request, orig
  if (step.id === 'reply-handoff') {
   assert(result.outcome === 'handoff' && !result.destination && result.reason, 'An unconnected case must give guidance without claiming a draft')
  }
+ if (step.id === 'stops-read') {
+  const said = result.stops.filter(stop => stop.email === 'stopped.reader@example.test');
+  assert(said.length === 1 && said[0].at === '2026-03-31T23:59:59.999Z' && said[0].said_to === 'Another tool, the stop link in a message', 'A stop taken in both phases must read back once with its day and place');
+  assert(result.mark && result.more === false && result.address_unknown === 0, 'The stops must end with a mark to read on from');
+ }
  if (step.id === 'snooze' || step.id === 'unsnooze') {
   const db = await database('DB');
   const peers = (await db.prepare('SELECT id FROM evidence_items WHERE source_label=? ORDER BY id').bind('Synthetic triage ' + phase).all()).results;

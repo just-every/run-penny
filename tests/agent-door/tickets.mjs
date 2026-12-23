@@ -115,6 +115,9 @@ try {
   for (const caseRef of ['D-1', 'T-1', 'T-2']) assert.match(list[caseRef].handoff, /^Already told/, caseRef)
   for (const caseRef of ['D-2', 'D-3', 'T-3']) assert.match(list[caseRef].handoff, /^Answer in desk/, caseRef)
   assert.equal(list['D-2'].customerId, list['T-3'].customerId)
+  // Gus told another tool to stop after writing the ticket, so this update is not for Gus any more.
+  await write('stops.take', { stops: [{ email: 'gus@example.test', at: new Date().toISOString(), said_to: 'Buoy, a reply to a letter' }] })
+  assert.match((await rows())['D-3'].handoff, /^They said stop on \d{4}-\d{2}-\d{2} \(Buoy, a reply to a letter\)\. .*do not write to them/)
   for (const caseRef of ['D-2', 'D-3']) await write('cases.update', { ...list[caseRef].supportCase, expectedRevision: list[caseRef].case.revision,
     operation: 'respond', updateId: list[caseRef].request.updateId, body: 'Reply accepted' })
   assert.deepEqual(Object.values(await rows()).filter(item => item.handoff.startsWith('Answer')), [])

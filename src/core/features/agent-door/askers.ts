@@ -2,7 +2,10 @@ import type { PennyRuntime } from '../../app/runtime'
 import { returnLinkDomain } from '../auth/return-link-address'
 import { toldPrefix } from '../evidence/case-service'
 import { joined, reportedNotes, updates } from '../imports/waiting'
+import { stoppedImports } from '../imports/stopped-people'
+import { stopAddress } from '../notifications/company-stops'
 import { eligibleRecipient } from '../notifications/eligibility'
+import { heldPeople } from '../notifications/stops'
 import { mailState, type MailState } from './audience'
 
 export const askersPage = 100
@@ -77,18 +80,22 @@ export async function requestAskers(runtime: PennyRuntime, db: D1Database, reque
     db.prepare(`WITH ${joined},${updates},${current},${asked} ${people}`).bind(request.id, toldPrefix, (page - 1) * askersPage),
     db.prepare(reportedNotes).bind(request.id),
   ])
+  const found = rows.results as unknown as Row[]
+  const [imports, held] = await Promise.all([stoppedImports(db, found.flatMap(row => row.imported ? [row.customerId] : [])),
+    heldPeople(db, found.flatMap(row => row.address ? [(JSON.parse(row.address) as { email: string }).email] : []))])
   const mail = await mailState(runtime), total = Number(count.results[0].n)
   const latestUpdate = (latest.results[0] ?? null) as { updateId: string; status: string; publishedAt: string } | null
   const final = latestUpdate?.status === 'shipped' || latestUpdate?.status === 'declined'
   return {
     slug: request.slug, mail, latestUpdate, total, page, nextPage: page * askersPage < total ? page + 1 : null,
-    people: (rows.results as unknown as Row[]).map(row => {
+    people: found.map(row => {
       const address = row.address ? JSON.parse(row.address) as { email: string; verified: number } : null
+      const stopped = imports.has(row.customerId) || held.has(stopAddress(address?.email) ?? '')
       return {
         customerId: row.customerId, name: row.name, email: address?.email ?? null, emailVerified: Boolean(address?.verified),
         accounts: JSON.parse(row.accounts), recorded: JSON.parse(row.recorded), imported: row.imported ? JSON.parse(row.imported) : null,
         asked: row.part === 3 ? 'voter' : row.part === 2 ? 'author' : 'follower', since: row.since,
-        ...teller(row, address?.email ?? null, mail, final), emailed: row.emailed, toldAt: row.toldAt,
+        ...teller(stopped ? { ...row, unsubscribed: 1 } : row, address?.email ?? null, mail, final), emailed: row.emailed, toldAt: row.toldAt,
       }
     }),
     reported: notes.results,

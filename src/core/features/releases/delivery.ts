@@ -6,6 +6,7 @@ import {requesterQuietHours} from '../settings/workspace-clock'
 import { retryAt,retryState,safeValidationCode,retryWindowMs } from '../notifications/attempt-policy'
 import { unsubscribeUrl } from '../notifications/unsubscribe'
 import { systemDeliveryAudit } from '../notifications/delivery-audit'
+import { heldLetter,refusedLetter } from '../notifications/stops'
 import { priorRequestUpdatesSettled } from './delivery-order'
 interface Outbox {id:string;requesterId:string;addressId:string;attemptCount:number;firstAttemptAt:string|null}
 import { releaseContent,admitReleaseDelivery } from './delivery-admission'
@@ -56,12 +57,16 @@ async function deliver(runtime:PennyRuntime,row:Outbox,identity:MailIdentity,clo
   const footer=await requesterMailFooter(runtime,identity,row.requesterId,row.addressId,undefined,initial.flatMap(context=>context.requestSlug?[context.requestSlug]:[]))
   const globalLink=await unsubscribeUrl(runtime,{...row,email:initial[0].email},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
+  const held=await heldLetter(runtime,initial[0].email)
+  if(held){await finish('suppressed',held);return}
   const admission=await admitReleaseDelivery(db,row.id,claim,initial[0].email),contexts=admission.contexts,release=contexts[0]
   if(!admission.owned||!release){await finish('suppressed','eligibility_changed');return}
   const result=await sender.send({...(provider==='sendgrid'?{customArgs:{rer_product:'penny',rer_penny_attempt:claim}}:{}),deliveryId:row.id,...mailHeaders,to:[release.email],subject:release.title.replace(/\s+/g,' '),
    text:`${release.title}\n${releaseTypeLabel[release.releaseType]} · ${release.publicationDate}\n\n${release.body}\n${release.setupUrl?`${release.setupUrl}\n`:''}\nYour requests:\n${contexts.filter(c=>c.requestSlug).map(c=>`${c.requestTitle}: ${runtime.configuration.appOrigin}/portal/feedback/${c.requestSlug}`).join('\n')}\n\nRead update: ${runtime.configuration.appOrigin}/portal/updates/${release.slug}\nUnsubscribe from all requester email: ${globalLink}${footer}`,
    unsubscribe:mailUnsubscribe(runtime,globalLink),headers:{'Auto-Submitted':'auto-generated'}})
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
+  const refused=await refusedLetter(runtime,release.email,result)
+  if(refused){await finish('suppressed',refused,null,'rejected');return}
   if(result.status==='rejected'||result.status==='rate_limited'){await finish(retryState(row.attemptCount),result.code??result.status,null,result.status);return}
   await finish('unknown',result.code??'provider_outcome_unknown')
  }catch(error){const code=safeValidationCode(error);await finish(code?retryState(row.attemptCount):'unknown',code??'attempt_outcome_unknown_review_required',null,code?'rejected':'unknown')}

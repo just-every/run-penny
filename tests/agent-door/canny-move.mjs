@@ -94,6 +94,12 @@ try {
   assert.deepEqual(new Set(waiting.people.map(person => person.source.userId)), asked)
   assert.equal((await call('requests.deliveries', { slug })).importedWaiting, asked.size)
   assert.equal(waiting.reported.length, 0)
+  // One of them told another tool to stop. Penny holds no address of theirs, only the saved import does.
+  const quiet = waiting.people[0].source.userId, { email } = account.users.find(user => user.id === quiet)
+  await call('stops.take', { stops: [{ email, at: '2026-11-02', said_to: 'Buoy, a reply to a letter' }] })
+  const told = (await call('requests.waiting', { slug })).people.filter(person => person.stopped)
+  assert.deepEqual(told.map(person => [person.source.userId, person.stopped]), [[quiet, 'They said stop on 2026-11-02 (Buoy, a reply to a letter).']])
+  assert.deepEqual((await call('requests.askers', { slug })).people.filter(person => person.whoTells === 'nobody').map(person => [person.imported.userId, person.reason]), [[quiet, 'unsubscribed']])
   await call('notes.add', { slug, body: `Told by email from our own tool about ${updateId}: ${waiting.people.map(person => person.name).join(', ')}.` })
   assert.equal((await call('requests.waiting', { slug })).reported.length, 1)
   await runtime.schedule()

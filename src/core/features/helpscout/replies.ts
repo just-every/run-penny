@@ -6,6 +6,7 @@ import {NativeError} from '../auth/native-tokens'
 import {publicationFlags} from '../ai/drafts'
 import {connectionDb,provider,type Connection} from './configuration'
 import {audit} from '../decisions/write-support'
+import {explainStops,heldAnswer,heldLetter} from '../notifications/stops'
 import {requestStatusExpression,requestStatusChangedAtExpression} from '../requests/status-sql'
 export const publicRevisionSql=`COALESCE((SELECT id FROM request_status_updates WHERE request_id=r.id ORDER BY publication_version DESC,published_at DESC,id DESC LIMIT 1),r.published_at)||':'||${requestStatusExpression}||':'||COALESCE(${requestStatusChangedAtExpression},'')`
 export const approvedSql=`SELECT r.id,r.slug,r.public_title title,${requestStatusExpression} status,
@@ -30,6 +31,12 @@ export async function sendReply(runtime:PennyRuntime,c:Connection,db:D1Database,
  const current=await db.prepare(approvedSql+' AND r.id=?').bind(row.request_id).first<PublicRequest>()
  if(current?.statusId!==row.status_id)throw new NativeError('helpscout_reply_stale',409)
  if((await publicationFlags(db,text)).length)throw new NativeError('helpscout_reply_private',422)
+ const customer=await db.prepare('SELECT e.observed_at AS askedAt,(SELECT json_group_array(email) FROM requester_addresses WHERE requester_id=e.requester_id) AS emails FROM evidence_items e WHERE e.id=?').bind(row.evidence_id).first<{askedAt:string;emails:string}>()
+ const emails=JSON.parse(customer?.emails??'[]') as string[]
+ // The relay may know of a stop that Penny has not heard yet. This reply does not pass the relay, so nothing else would hold it.
+ for(const email of emails)if(await heldLetter(runtime,email)==='relay_stop_unreadable')throw new NativeError('helpscout_reply_recipient_stopped',409,(await explainStops(db,[{reason:'relay_stop_unreadable'}]))[0].stopped)
+ const stopped=await heldAnswer(db,emails,customer?.askedAt??'')
+ if(stopped)throw new NativeError('helpscout_reply_recipient_stopped',409,stopped+' Nothing was sent.')
  const now=new Date().toISOString()
  const result=await db.batch([
   db.prepare("UPDATE penny_helpscout_replies SET state='sending',edited_body=?,actor_id=?,updated_at=? WHERE id=? AND state='draft' RETURNING id").bind(text,c.actor_id,now,id),

@@ -11,6 +11,7 @@ import { notificationContent, type NotificationEvent } from './content'
 import { retryState, retryAt as nextRetryAt, safeValidationCode } from './attempt-policy'
 import { settleRestoredBatch } from './restored-batches'
 import { systemDeliveryAudit } from './delivery-audit'
+import { heldLetter, refusedLetter } from './stops'
 interface Batch {id:string;attemptCount:number;requesterId:string;addressId:string;requestId:string;firstAttemptAt:string|null;failureReason:string|null}
 
 /** Run by the Worker Cron. A durable claim owns each outbound attempt. */
@@ -84,6 +85,8 @@ async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,cl
   // This claim made no provider call: retain its audit and sealed membership,
   // but return its reserved attempt budget without starting a retry clock.
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
+  const held=await heldLetter(runtime,recipient.email)
+  if(held){await finish('suppressed',held);return}
   // Final eligibility, payload and durable recipient snapshot commit together.
   // HTTP starts only for a successful admission; there is no later storage await.
   const admission=await admitDelivery(db,batch.id,claim,recipient.email),admitted=admission.recipient
@@ -97,6 +100,8 @@ async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,cl
    text:`${admitted.title}\n\n${events.map(e=>`${e.kind==='merge'?'Request merged':e.kind==='status'?'Status update':'Public reply'}\n${e.body}${e.requests?.length?`\n\nYour requests:\n${e.requests.map(r=>`${r.title}: ${origin}/portal/feedback/${r.slug}`).join('\n')}`:''}`).join('\n\n')}\n\nView feedback: ${origin}/portal/feedback/${admitted.slug}\n\nMute this request: ${requestLink}\nUnsubscribe from all requester email: ${globalLink}${footer}`,
    unsubscribe:mailUnsubscribe(runtime,globalLink),headers:{'Auto-Submitted':'auto-generated'}})
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
+  const refused=await refusedLetter(runtime,recipient.email,result)
+  if(refused){await finish('suppressed',refused,null,'rejected');return}
   if(result.status==='rejected'||result.status==='rate_limited'){
    await finish(retryState(batch.attemptCount),result.code??result.status,null,result.status);return
   }

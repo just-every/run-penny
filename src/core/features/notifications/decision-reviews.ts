@@ -3,6 +3,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import { createUlid } from '@/core/shared/ulid'
 import { authMail,mailMissingReason } from '../auth/mail'
 import { retryAt,retryState,safeValidationCode } from './attempt-policy'
+import { explainStops,heldLetter,refusedLetter } from './stops'
 
 /** Date-only review dates expire after that calendar date in the workspace zone. */
 export function reviewDatePassed(reviewAt:string,now:Date,timezone:string):boolean{
@@ -47,15 +48,20 @@ async function sendReview(runtime:PennyRuntime,row:{id:string;attempts:number;cr
   if(recipient.suppressed){await finish('failed','recipient_suppressed');return}
   const mail=authMail(runtime)
   if(!mail){await finish('failed',mailMissingReason(runtime));return}
+  // The reminder stays in the app. Its email is a letter like any other.
+  const held=await heldLetter(runtime,recipient.email)
+  if(held){await finish('failed',held);return}
   const result=await mail.send({...(runtime.configuration.mailProvider==='sendgrid'?{customArgs:{rer_product:'penny',rer_penny_attempt:claim}}:{}),deliveryId:row.id,from:runtime.configuration.mailFrom!,to:[recipient.email],subject:`Decision review due: ${recipient.title.replace(/\s+/g,' ')}`,text:`Your decision is due for review. Record a review note and a new review date, or revise the commitment.\n\n${recipient.title}\n${runtime.configuration.appOrigin}/app/decisions/${recipient.slug}`,headers:{'Auto-Submitted':'auto-generated'}})
   // Explicit local capture completes the send, without inventing a provider receipt.
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
+  const refused=await refusedLetter(runtime,recipient.email,result)
+  if(refused){await finish('failed',refused);return}
   if(result.status==='rejected'||result.status==='rate_limited'){await finish(clock()-Date.parse(row.createdAt)>=3600000?'failed':retryState(row.attempts),result.code??result.status);return}
   await finish('unknown',result.code??'provider_outcome_unknown')
  }catch(error){const code=safeValidationCode(error);await finish(code?'failed':'unknown',code??'attempt_outcome_unknown_review_required')}
 }
-export interface ReviewNotification {id:string;decisionId:string;title:string;decisionSlug:string;reviewAt:string;state:'queued'|'sending'|'accepted'|'delivered'|'suppressed'|'failed'|'unknown'|'held';failureReason:string|null;createdAt:string}
+export interface ReviewNotification {id:string;decisionId:string;title:string;decisionSlug:string;reviewAt:string;state:'queued'|'sending'|'accepted'|'delivered'|'suppressed'|'failed'|'unknown'|'held';failureReason:string|null;stopped?:string;createdAt:string}
 export async function reviewNotifications(db:D1Database,owner:string):Promise<ReviewNotification[]>{
- return (await db.prepare(`SELECT n.id,n.decision_id AS decisionId,d.title,d.slug AS decisionSlug,n.review_at AS reviewAt,CASE WHEN n.state IN('accepted','unknown') AND f.state IN('delivered','suppressed','failed') THEN f.state ELSE n.state END AS state,n.failure_reason AS failureReason,n.created_at AS createdAt
-  FROM decision_review_notifications n JOIN decisions d ON d.id=n.decision_id LEFT JOIN decision_review_delivery_facts f ON f.notification_id=n.id WHERE n.owner_operator_id=? AND n.dismissed_at IS NULL ORDER BY n.created_at DESC,n.id DESC`).bind(owner).all<ReviewNotification>()).results
+ return explainStops(db,(await db.prepare(`SELECT n.id,(SELECT email FROM operators WHERE id=n.owner_operator_id) AS email,n.decision_id AS decisionId,d.title,d.slug AS decisionSlug,n.review_at AS reviewAt,CASE WHEN n.state IN('accepted','unknown') AND f.state IN('delivered','suppressed','failed') THEN f.state ELSE n.state END AS state,n.failure_reason AS failureReason,n.created_at AS createdAt
+  FROM decision_review_notifications n JOIN decisions d ON d.id=n.decision_id LEFT JOIN decision_review_delivery_facts f ON f.notification_id=n.id WHERE n.owner_operator_id=? AND n.dismissed_at IS NULL ORDER BY n.created_at DESC,n.id DESC`).bind(owner).all<ReviewNotification&{email:string}>()).results)
 }

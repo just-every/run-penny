@@ -230,7 +230,7 @@ it('[NOTIFY-002] Base providers send through public identity and Queue paths wit
   expect(String(input)).toBe(relay);expect(init?.method).toBe('POST');expect(init?.redirect).toBe('manual')
   expect(init?.headers).toEqual({Authorization:`Bearer ${key}`,'Content-Type':'application/json'})
   const body=JSON.parse(String(init?.body));requests.push(body)
-  expect(body).toEqual({to:expect.any(String),subject:expect.any(String),text:expect.any(String),...(body.html?{html:expect.any(String)}:{}),...(body.listUnsubscribe?{listUnsubscribe:expect.any(String),listUnsubscribePost:true}:{})})
+  expect(body).toEqual({to:expect.any(String),subject:expect.any(String),text:expect.any(String),...(body.html?{html:expect.any(String)}:{}),...(body.listUnsubscribe?{listUnsubscribe:expect.any(String),listUnsubscribePost:true}:{}),...(body.text.includes('/auth/confirm?token=')?{kind:'auth'}:{})})
   expect(body.subject.trim()).toBeTruthy();expect(body.text.trim()).toBeTruthy()
   const status=statuses.shift()!;return new Response(JSON.stringify(status===202?{accepted:true}:{error:'private relay detail'}),{status,headers:status===429?{'Retry-After':'60'}:status===302?{Location:'https://must-not-follow.example/'}:{}})
  })

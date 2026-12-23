@@ -60,7 +60,8 @@ it('[NOTIFY-012] holds private canonical notices until publication and rechecks 
 it('[NOTIFY-012] migration preserves populated event, intent and delivery custody and restored pending notices stay held',async()=>{
  await reset();const migrations=inject('migrations');await applyD1Migrations(env.DB,migrations.filter(m=>m.name<'0077'));mockMail()
  const g=await graph(),source=await g.submit(),target=await g.submit();await g.publish(source)
- await accepted(call('/api/public/requester/notifications',{muted:true},g.author,'PATCH'))
+ // The row a mute left behind in that version; this version's own mute also reads tables added later.
+ await env.DB.prepare('INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at) SELECT author_requester_id,created_at,created_at,created_at FROM requests WHERE slug=?').bind(source).run()
  await accepted(call(`/api/public/requests/${source}/follow`,{},g.voter),204)
  await g.status(source,'planned')
  const {prepareBatches}=await import('@/core/features/notifications/batches');await prepareBatches(env.DB,new Date().toISOString())

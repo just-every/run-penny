@@ -5,6 +5,7 @@ import { createUlid } from '@/core/shared/ulid'
 import {requesterQuietHours} from '../settings/workspace-clock'
 import { retryState, retryWindowMs, safeValidationCode } from './attempt-policy'
 import { unsubscribeUrl } from './unsubscribe'
+import { heldLetter, refusedLetter } from './stops'
 import { admitRejection, authorNoticeTypes, rejectionContext, type RejectionContext } from './rejection-admission'
 import { recoverRejections, rejectionAudit, settleRejection, type RejectionIntent } from './rejection-attempt'
 
@@ -43,6 +44,8 @@ async function deliver(runtime:PennyRuntime,row:RejectionIntent,identity:MailIde
   const footer=await requesterMailFooter(runtime,identity,initial.requesterId,initial.addressId,initial.requestId??undefined)
   const globalLink=await unsubscribeUrl(runtime,{email:initial.email,addressId:initial.addressId,requesterId:initial.requesterId},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
+  const held=await heldLetter(runtime,initial.email)
+  if(held){await finish('suppressed',held);return}
   // Admission snapshots the current verified recipient atomically with content
   // and permission checks. No storage await separates admission from transport.
   const admission=await admitRejection(db,row.id,claim,initial.email,new Date(clock()).toISOString()),recipient=admission.context
@@ -53,6 +56,8 @@ async function deliver(runtime:PennyRuntime,row:RejectionIntent,identity:MailIde
    text:`${message.text}\n\nThis notice is private to you.\n\nUnsubscribe from all requester email: ${globalLink}${footer}`,
    unsubscribe:mailUnsubscribe(runtime,globalLink),headers:{'Auto-Submitted':'auto-generated'}})
   if(result.status==='accepted'||result.status==='development'){await finish('accepted',null,result.providerMessageId);return}
+  const refused=await refusedLetter(runtime,recipient.email,result)
+  if(refused){await finish('suppressed',refused,null,'rejected');return}
   if(result.status==='rejected'||result.status==='rate_limited'){await finish(retryState(row.attemptCount),result.code??result.status,null,result.status);return}
   await finish('unknown',result.code??'provider_outcome_unknown')
  }catch(error){

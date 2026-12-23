@@ -533,6 +533,28 @@
       ]
     },
     {
+      "name": "penny.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-015"
+      ]
+    },
+    {
+      "name": "penny.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-015"
+      ]
+    },
+    {
       "name": "penny.tags.apply",
       "scope": "tags:write",
       "readOnly": false,
@@ -2047,6 +2069,41 @@
           "pointer": "/revision"
         }
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "stop-taken",
+      "tool": "penny.stops.take",
+      "args": {
+        "stops": [
+          {
+            "email": "Stopped Reader <Stopped.Reader@example.test>",
+            "at": "2026-03-31",
+            "said_to": "Another tool, the stop link in a message"
+          }
+        ],
+        "since": ""
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "stops-read",
+      "tool": "penny.stops.read",
+      "args": {},
       "expect": [
         {
           "class": "standard",

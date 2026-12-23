@@ -1,3 +1,5 @@
+import { stoppedImports } from './stopped-people'
+
 /** People the old product knew were waiting on a request. An import grants no
  * email permission, so Penny never writes to them; the company still has to. */
 export const waitingPage = 100
@@ -28,22 +30,23 @@ export async function importedWaiting(db: D1Database, requestId: string, page: n
   const [total, latest, rows, notes, emailed] = await db.batch<Record<string, string | number | null>>([
     db.prepare(`WITH ${joined},${updates},${people} SELECT COUNT(*) AS n FROM people`).bind(requestId),
     db.prepare(`WITH ${joined},${updates} SELECT id AS updateId,status,publishedAt FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1`).bind(requestId),
-    db.prepare(`WITH ${joined},${updates},${people} SELECT name,namespace,sourceId,since,voted FROM people ORDER BY since,id LIMIT ${waitingPage} OFFSET ?2`).bind(requestId, (page - 1) * waitingPage),
+    db.prepare(`WITH ${joined},${updates},${people} SELECT id,name,namespace,sourceId,since,voted FROM people ORDER BY since,id LIMIT ${waitingPage} OFFSET ?2`).bind(requestId, (page - 1) * waitingPage),
     db.prepare(reportedNotes).bind(requestId),
     // The same person may have signed in here since. Only an address can tell, and an import holds none.
     db.prepare(`WITH ${joined},${updates} SELECT DISTINCT person.display_name AS name,address.email FROM notification_intents i JOIN updates u ON u.id=i.event_id AND u.status=(SELECT status FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1)
       JOIN requesters person ON person.id=i.requester_id JOIN requester_addresses address ON address.id=i.address_id ORDER BY address.email LIMIT ${emailedLimit + 1}`).bind(requestId),
   ])
   const count = Number(total.results[0].n), latestUpdate = latest.results[0] ?? null
+  const stopped = await stoppedImports(db, rows.results.map(row => String(row.id)))
   return {
     latestUpdate, total: count, page, nextPage: page * waitingPage < count ? page + 1 : null,
-    people: rows.results.map(({ name, namespace, sourceId, since, voted }) => ({ name, source: { namespace, userId: sourceId }, since, asked: voted ? 'voter' : 'author' })),
+    people: rows.results.map(({ id, name, namespace, sourceId, since, voted }) => ({ name, source: { namespace, userId: sourceId }, since, asked: voted ? 'voter' : 'author', ...(stopped.has(String(id)) ? { stopped: stopped.get(String(id)) } : {}) })),
     reported: notes.results,
     emailedByPenny: emailed.results.slice(0, emailedLimit), ...(emailed.results.length > emailedLimit ? { emailedTruncated: true } : {}),
     handoff: !count ? 'No imported customer is waiting here. Read penny.requests.deliveries for the people Penny emails.'
       : !latestUpdate ? 'Nothing has been published on this request since the import. Penny does not know what the old product already told these people, so send nothing about its current status.'
       : notes.results.length ? 'A note already reports this update. Read reported and tell only the people it leaves out.'
-      : `Penny has not emailed these people. Find each address by userId in the saved users file. Leave out every address in emailedByPenny, anyone who unsubscribed there and whom the company may not contact. Send from the company's own tool, then call penny.notes.add with the updateId ${latestUpdate.updateId}, who was told and where.`,
+      : `Penny has not emailed these people. Find each address by userId in the saved users file. Leave out everyone with stopped, every address in emailedByPenny, anyone who unsubscribed there or whom penny.stops.read lists, and whom the company may not contact. Send from the company's own tool, then call penny.notes.add with the updateId ${latestUpdate.updateId}, who was told and where.`,
   }
 }
 

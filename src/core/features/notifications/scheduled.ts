@@ -16,12 +16,14 @@ import {drainIntegrations} from '../integrations/delivery'
 import {drainTrackers} from '../integrations/tracker-delivery'
 import {prepareWeekly} from './weekly-schedule'
 import {drainWeekly} from './weekly-delivery'
+import {carryStops} from './stops'
 
 /** The default Worker's scheduled event handler. */
 export async function runNotificationSchedule(_controller:ScheduledController,bindings:AppBindings):Promise<void>{
  const runtime=createPennyRuntime(bindings)
  // A confirmed data operation finishes first: the drains below wait for an idle workspace.
  await advanceDataWork(bindings)
+ await carryStops(runtime,_controller.scheduledTime)
  await drainBrowserCaptures(runtime,_controller.scheduledTime)
  await purgeDiscordSources(runtime,_controller.scheduledTime)
  await drainDiscord(runtime,_controller.scheduledTime)

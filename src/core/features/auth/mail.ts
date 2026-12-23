@@ -1,11 +1,32 @@
 import {mailIdentity,identityHeaders} from '../settings/mail-identity'
 import { linkedCompanyName } from '../settings/company-name'
+import { RELAY_STOPS } from '../notifications/company-stops'
 import { createMailSender, type NotificationMessage, type PennyMailSender } from '../../../base-mail'
 import type { AuthHooks } from '../../../../base/modules/operator-auth/index.mjs'
 import type { PennyRuntime } from '@/core/app/runtime'
 
+/** What the relay may send to somebody who said stop: a sign-in link, or an answer to what they just did.
+ * Mail without a kind is a letter, and the relay refuses it for them. */
+export type MailKind = 'auth' | 'transactional'
+/** Base's sender has no field for the kind and keeps the relay's answer to itself. */
+function relayMail(apiKey: string, relayUrl: string, kind?: MailKind): PennyMailSender {
+  return {send: async message => {
+    let refusal: string | undefined
+    const sender = createMailSender({provider:'rer',mode:'production',apiKey,relayUrl},{fetch: async (input, init) => {
+      const response = await fetch(input, kind ? {...init, body: JSON.stringify({...JSON.parse(String(init?.body)), kind})} : init)
+      if (response.status >= 400 && response.status < 500) {
+        const answer = await response.clone().json().catch(() => null) as {error?: unknown; code?: unknown} | null
+        refusal = RELAY_STOPS.find(code => code === answer?.error || code === answer?.code)
+      }
+      return response
+    }})
+    const result = await sender.send(message)
+    return refusal && result.status === 'rejected' ? {...result, code: refusal} : result
+  }}
+}
+
 /** Shared Base owns all provider serialization, validation and transport. */
-export function providerMail(runtime: PennyRuntime): PennyMailSender | undefined {
+export function providerMail(runtime: PennyRuntime, kind?: MailKind): PennyMailSender | undefined {
   const { mailFrom, mailProvider, mailApiKey, mailRelayUrl } = runtime.configuration
   if (!mailFrom) return undefined
   if (suppressesMail(runtime)) {
@@ -17,13 +38,13 @@ export function providerMail(runtime: PennyRuntime): PennyMailSender | undefined
     return createMailSender({provider:'cloudflare',mode:'production'},{EMAIL})
   }
   if (mailProvider === 'rer' && mailApiKey && mailRelayUrl) {
-    return createMailSender({provider:'rer',mode:'production',apiKey:mailApiKey,relayUrl:mailRelayUrl})
+    return relayMail(mailApiKey, mailRelayUrl, kind)
   }
   if ((mailProvider !== 'sendgrid' && mailProvider !== 'resend') || !mailApiKey) return undefined
   return createMailSender({ provider: mailProvider, mode: 'production', apiKey: mailApiKey })
 }
-export function authMail(runtime:PennyRuntime):PennyMailSender|undefined {
- const sender=providerMail(runtime)
+export function authMail(runtime:PennyRuntime,kind?:MailKind):PennyMailSender|undefined {
+ const sender=providerMail(runtime,kind)
  return sender?{send:async message=>{
   const identity=await mailIdentity(runtime)
   const name=identity?.companyName??await linkedCompanyName(runtime)

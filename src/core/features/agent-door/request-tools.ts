@@ -53,7 +53,7 @@ const unreachable: Record<string, string> = {
 async function messageAuthor(runtime: PennyRuntime, db: D1Database, slug: string) {
   const author = await authorReach(db, slug), mail: MailState = await mailState(runtime)
   const code = !author ? 'no_customer' : author.reason ?? (mail === 'ready' ? null : mail)
-  return { author, code, reason: code === null ? null : code === 'no_customer' ? 'No customer posted this request.' : unreachable[code] ?? `The customer cannot be emailed (${code.replaceAll('_', ' ')}).` }
+  return { author, code, reason: code === null ? null : code === 'no_customer' ? 'No customer posted this request.' : author?.stopped ?? unreachable[code] ?? `The customer cannot be emailed (${code.replaceAll('_', ' ')}).` }
 }
 const onPortal = "(r.moderation_state='approved' AND r.published_at IS NOT NULL AND r.withdrawn_at IS NULL AND EXISTS(SELECT 1 FROM boards b WHERE b.id=r.board_id AND b.visibility='public'))"
 type MergeInput = z.output<typeof mergeInput>

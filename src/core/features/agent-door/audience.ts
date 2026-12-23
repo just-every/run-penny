@@ -3,6 +3,7 @@ import { customerMail, mailMissingReason } from '../auth/mail'
 import { eligibleRecipient } from '../notifications/eligibility'
 import { authorNoticeTypes, authorReachSql, type RejectionContext } from '../notifications/rejection-admission'
 import { mergeNoticeAudienceSql, pendingMergePeople } from '../requests/merge-notices'
+import { explainStops } from '../notifications/stops'
 import { postalAddressConfigured } from '../settings/mail-identity'
 
 const shown = 50
@@ -30,7 +31,8 @@ export async function mailState(runtime: PennyRuntime): Promise<MailState> {
 export async function authorReach(db: D1Database, slug: string) {
   const reach = await db.prepare(authorReachSql).bind(slug).first<RejectionContext>()
   if (!reach?.requesterId) return null
-  return { requesterId: reach.requesterId, displayName: reach.displayName, reachable: reach.suppressionReason === null, reason: reach.suppressionReason }
+  const [author] = await explainStops(db, [{ requesterId: reach.requesterId, displayName: reach.displayName, reachable: reach.suppressionReason === null, reason: reach.suppressionReason, email: reach.email }])
+  return author
 }
 /** Who gets an email when a request is approved: its subscribed author the first time, and customers waiting on duplicates joined to it. */
 export async function approvalAudience(db: D1Database, request: { id: string; slug: string }) {
@@ -48,7 +50,8 @@ export async function requestAudience(runtime: PennyRuntime, db: D1Database, req
     db.prepare(named(statusPeople)).bind(request.id),
     db.prepare(named(`SELECT * FROM (${takingPart}) EXCEPT ${statusPeople}`)).bind(request.id),
   ])
-  const notices = await db.prepare(`SELECT CASE n.event_type WHEN 'reporter_question' THEN 'question' ELSE 'rejection' END AS kind,n.delivery_state AS state,n.failure_reason AS reason,n.created_at AS createdAt,n.accepted_at AS acceptedAt
+  const notices = await db.prepare(`SELECT CASE n.event_type WHEN 'reporter_question' THEN 'question' ELSE 'rejection' END AS kind,n.delivery_state AS state,n.failure_reason AS reason,n.created_at AS createdAt,n.accepted_at AS acceptedAt,
+    (SELECT email FROM requester_addresses WHERE id=n.address_id) AS email
     FROM notification_outbox n WHERE n.event_type IN${authorNoticeTypes} AND json_extract(n.payload_json,'$.requestId')=? ORDER BY n.created_at DESC,n.id DESC LIMIT 10`).bind(request.id).all()
   return {
     mail: await mailState(runtime),
@@ -56,6 +59,6 @@ export async function requestAudience(runtime: PennyRuntime, db: D1Database, req
     status: state?.live ? { ...audience(status), notEmailed: audience(notEmailed) } : null,
     ...(targetId ? { merge: audience(await db.prepare(named(`SELECT requesterId FROM (${mergeNoticeAudienceSql})`)).bind(request.id, targetId).all<Person>()) } : {}),
     author: await authorReach(db, request.slug),
-    authorMessages: notices.results,
+    authorMessages: await explainStops(db, notices.results),
   }
 }

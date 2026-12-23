@@ -1,0 +1,194 @@
+import {applyD1Migrations,createScheduledController,reset} from 'cloudflare:test'
+import {afterEach,beforeEach,expect,inject,it,vi} from 'vitest'
+import {createPennyRuntime} from '@/core/app/runtime'
+import {pennyAgentDoor} from '@/core/features/agent-door'
+import {pennyBusiness} from '@/core/features/agent-door/business'
+import {planErasure} from '@/core/features/data/archive'
+import {drainNotifications} from '@/core/features/notifications/delivery'
+import {runNotificationSchedule} from '@/core/features/notifications/scheduled'
+import {heldAnswer,heldLetter,listStops,takeStops} from '@/core/features/notifications/stops'
+import {applyUnsubscribe,unsubscribeUrl} from '@/core/features/notifications/unsubscribe'
+import type {AppBindings} from '@/core/shared/bindings'
+import {accessToken,autonomousPolicy,policyEnvelope,signJws} from './agent-signing'
+import {graph,rows,start} from './notification-regression-fixture'
+import {call,env,messages,mockMail,origin,requester} from './support'
+
+beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()})
+afterEach(()=>vi.restoreAllMocks())
+
+const relayOrigin='https://mail.rer.example',relayUrl=relayOrigin+'/api/managed-mail/send'
+const source={operatorAllowlist:['owner@penny.invalid'],workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}
+const bindings={...env,PENNY_ENVIRONMENT:'production',WORKSPACE_TIMEZONE:'UTC',MAIL_PROVIDER:'rer',MAIL_RELAY_URL:relayUrl,MAIL_API_KEY:'synthetic-managed-mail-credential'} as AppBindings
+const runtime=()=>createPennyRuntime(bindings,source)
+interface Told {email:string;at:string}
+/** The company's mail relay at the network edge: what it was told, asked and given to send. */
+function relay(){
+ const edge={down:false,refuse:false,known:new Map<string,string>(),told:[] as Told[][],asked:[] as string[][],letters:[] as Record<string,unknown>[]}
+ vi.mocked(fetch).mockImplementation(async(input,init)=>{
+  const url=new URL(String(input)),body=JSON.parse(String(init?.body)) as Record<string,unknown>
+  if(url.origin!==relayOrigin)throw new Error('Unexpected outbound request')
+  if(edge.down)return new Response(null,{status:503})
+  if(url.pathname==='/api/managed-mail/outside/opt-outs'){edge.told.push(body.opt_outs as Told[]);return Response.json({invalid:[]})}
+  if(url.pathname==='/api/managed-mail/outside/status'){
+   const emails=body.emails as string[];edge.asked.push(emails)
+   const stopped=emails.filter(email=>edge.known.has(email))
+   return Response.json({opted_out:stopped,opt_outs:stopped.map(email=>({email,at:edge.known.get(email)}))})
+  }
+  edge.letters.push(body)
+  return edge.refuse?Response.json({error:'business_mail_recipient_opted_out'},{status:403}):Response.json({accepted:true},{status:202})
+ })
+ return edge
+}
+const cron=(minute:number)=>runNotificationSchedule(createScheduledController({scheduledTime:new Date(Date.UTC(2026,9,7,12,minute)),cron:'* * * * *'}),bindings)
+const unsubscribe=async(recipient:Parameters<typeof unsubscribeUrl>[1],scope:string)=>applyUnsubscribe(runtime(),new URL(await unsubscribeUrl(runtime(),recipient,scope)).searchParams.get('token')!)
+
+it('[NOTIFY-015] every way to stop all email is read with its day and place and told to the relay once, also after the relay was away',async()=>{
+ const g=await graph(1),other=await requester('Other person'),old=await requester('Old mute'),edge=relay()
+ const address=async(name:string)=>(await env.DB.prepare('SELECT a.email,a.requester_id AS id FROM requester_addresses a JOIN requesters r ON r.id=a.requester_id WHERE r.display_name=?').bind(name).first<{email:string;id:string}>())!
+ // Muting one request is not a stop to the company.
+ await unsubscribe(g.recipient,g.requests[0].id)
+ expect(await listStops(env.DB)).toEqual({stops:[],mark:'0',more:false,address_unknown:0})
+ await unsubscribe(g.recipient,'all')
+ expect((await call('/api/public/requester/notifications',{muted:true},other,'PATCH')).status).toBe(200)
+ const heard=await listStops(env.DB)
+ expect(heard).toMatchObject({more:false,address_unknown:0,stops:[
+  {email:g.recipient.email,said_to:'Penny, the stop link in a message'},{email:(await address('Other person')).email,said_to:'Penny, all email turned off in Your feedback'}]})
+ for(const {at} of heard.stops)expect(Math.abs(Date.now()-Date.parse(at))).toBeLessThan(60_000)
+ const told=heard.stops.map(({email,at})=>({email,at}))
+
+ edge.down=true;await cron(1);expect(edge.told).toEqual([])
+ edge.down=false;await cron(2);expect(edge.told).toEqual([told])
+ await unsubscribe(g.recipient,'all');await cron(3);expect(edge.told).toEqual([told])
+
+ // Somebody who turned all email off before stops were kept is told once too, with that day.
+ const before=await address('Old mute'),day='2026-03-31T08:00:00.000Z'
+ expect(old).toBeDefined()
+ await env.DB.prepare('INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at) VALUES(?1,?2,?2,?2) ON CONFLICT(requester_id) DO UPDATE SET muted_at=excluded.muted_at,updated_at=excluded.updated_at').bind(before.id,day).run()
+ await cron(10);await cron(20)
+ expect(edge.told).toEqual([told,[{email:before.email,at:day}]])
+ expect((await listStops(env.DB,heard.mark)).stops).toEqual([{email:before.email,at:day,said_to:'Penny, all email turned off'}])
+})
+
+it('[NOTIFY-015] the door takes stops said elsewhere once, keeps a later yes and hands out every stop without a gap',async()=>{
+ const g=await graph(1),email='owner@penny.invalid',signerId={issuer:'https://business.example.test',installationId:'paired-penny',kid:'ring'}
+ const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+ const paired=createPennyRuntime({...env,RER_OWNER_CLAIM_ISSUER:signerId.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signerId.installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,
+  RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify({[signerId.kid]:await crypto.subtle.exportKey('jwk',keys.publicKey)})} as AppBindings)
+ const door=pennyAgentDoor(paired),business='paired-business',sub='business-owner',at=Math.floor(Date.now()/1000)
+ const post=(path:string,body:unknown,headers={})=>new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
+ const settings=await signJws(keys.privateKey,signerId.kid,'rer-business-settings+jwt',{v:1,iss:signerId.issuer,aud:origin,sub:signerId.installationId,business,email,owner_id:sub,jti:crypto.randomUUID(),iat:at,exp:at+300,rev:1,values:{},logo:null,team:null})
+ expect((await pennyBusiness(paired).handle(post('/api/rer/business-settings',{settings})))?.status).toBe(200)
+ const context={signer:{...signerId,privateKey:keys.privateKey},origin,business,person:{sub,email},agentId:'paired-agent',consent:'paired-consent',surface:{specialist:'feedback-triager',tools:[{scope:'stops:read'},{scope:'stops:write'}]}}
+ expect((await door.handle(post('/api/rer/agent-policy',await policyEnvelope(context,autonomousPolicy()))))?.status).toBe(200)
+ const bearer=await accessToken(context)
+ interface Answer {taken:number;already:number;newer_yes:{email:string;yes_at:string}[];unreadable:{row:number;why:string}[];stops:(Told&{said_to:string})[];mark:string;more:boolean;address_unknown:number}
+ const ask=async(method:string,params:unknown)=>{
+  const response=await door.handle(post('/mcp',{jsonrpc:'2.0',id:crypto.randomUUID(),method,params},{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25',Authorization:`Bearer ${bearer}`}))
+  const raw=await response!.text()
+  return JSON.parse(raw.startsWith('data:')?raw.split('\n').find(line=>line.startsWith('data:'))!.slice(5):raw).result
+ }
+ const tool=async(name:string,args:Record<string,unknown>)=>{
+  const result=await ask('tools/call',{name,arguments:args})
+  expect(result?.isError,JSON.stringify(result)).not.toBe(true)
+  return result.structuredContent as Answer
+ }
+ const take=(stops:unknown[],since?:string)=>tool('penny.stops.take',{stops,...since===undefined?{}:{since},idempotency_key:crypto.randomUUID()})
+ const read=(since?:string)=>tool('penny.stops.read',since===undefined?{}:{since})
+ const {instructions}=await ask('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'synthetic',version:'1'}}) as {instructions:string}
+ expect(instructions).toContain('This installation does not send through the company’s mail relay, so stops travel with you.')
+
+ expect(await take([])).toMatchObject({taken:0,already:0,newer_yes:[],unreadable:[]})
+ const stop={email:'Late Reader <Late.Reader@Example.test>',at:'2026-03-31',said_to:'Buoy, a reply to a letter'},kept={email:'late.reader@example.test',at:'2026-03-31T23:59:59.999Z',said_to:'Buoy, a reply to a letter'}
+ expect(await take([stop],'')).toMatchObject({taken:1,already:0,stops:[],more:false,address_unknown:0})
+ expect(await take([{...stop,email:'mailto:LATE.READER@example.test'}])).toMatchObject({taken:0,already:1})
+ const first=await read();expect(first.stops).toEqual([kept])
+ expect(await take([{...stop,email:'nobody'},{...stop,at:'yesterday'},{...stop,said_to:' '}])).toMatchObject({taken:0,unreadable:[{row:0,why:'address'},{row:1,why:'day'},{row:2,why:'said_to'}]})
+
+ // The person followed a request with an email choice today: an older stop stays outside, a newer one counts.
+ const follower={email:g.recipient.email,said_to:'Orbit, a reply to a letter'},yes=(await env.DB.prepare("SELECT granted_at AS at FROM requester_update_permissions WHERE grant_origin='explicit'").first<Told>())!.at
+ expect(await take([{...follower,at:'2026-03-31'}])).toMatchObject({taken:0,newer_yes:[{email:follower.email,yes_at:new Date(yes).toISOString()}]})
+ expect(await heldLetter(runtime(),follower.email)).toBeNull()
+ const now=new Date().toISOString()
+ expect(await take([{...follower,at:now}])).toMatchObject({taken:1,newer_yes:[]})
+ // Turning all email on again is their own hand, so the letters go again.
+ expect((await call('/api/public/requester/notifications',{muted:false},g.person,'PATCH')).status).toBe(200)
+ expect(await heldLetter(runtime(),follower.email)).toBeNull()
+ expect(await take([{...follower,at:now}])).toMatchObject({taken:0,newer_yes:[{email:follower.email}]})
+
+ // A thousand old stops fit in one call. Marks hand out each stop once, also one with an early day that comes late.
+ const many=Array.from({length:1000},(_,index)=>({email:`old-${index}@example.test`,at:'2025-01-02',said_to:'An old list'}))
+ const round=await take(many,first.mark)
+ expect(round).toMatchObject({taken:1000,more:true})
+ const rest=await read(round.mark),seen=[...round.stops,...rest.stops]
+ expect(round.stops.map(row=>row.email)).toEqual([follower.email])
+ expect(rest).toMatchObject({more:false,address_unknown:0})
+ expect(seen.map(row=>row.email)).toEqual([follower.email,'old-999@example.test'])
+ await take([{email:'early@example.test',at:'2020-01-01',said_to:'Dial, by phone'}])
+ const last=await read(rest.mark)
+ expect(last.stops).toEqual([{email:'early@example.test',at:'2020-01-01T23:59:59.999Z',said_to:'Dial, by phone'}])
+ expect(await read(last.mark)).toMatchObject({stops:[],mark:last.mark,more:false})
+ const all=await read(),tail=await read(all.mark)
+ expect([all.stops.length,all.more,tail.stops.length,tail.more]).toEqual([1000,true,3,false])
+
+ // An older support conversation gets no letter. A question asked after the stop gets its answer.
+ expect(await heldAnswer(env.DB,['late.reader@example.test'],'2026-03-01T00:00:00.000Z')).toBe('They said stop on 2026-03-31 (Buoy, a reply to a letter).')
+ expect(await heldAnswer(env.DB,['late.reader@example.test'],'2026-04-02T00:00:00.000Z')).toBeNull()
+
+ // An apostrophe is part of an address.
+ expect(await take([{...stop,email:"Pat.O'Brien@example.test"}])).toMatchObject({taken:1,unreadable:[]})
+ expect(await heldLetter(runtime(),"pat.o'brien@example.test")).toBe('recipient_said_stop')
+},120_000)
+
+it('[NOTIFY-015] a letter already queued is held at sending and says when and where, while a sign-in code still goes',async()=>{
+ const g=await graph(1),edge=relay(),day=new Date().toISOString().slice(0,10)
+ const drain=async(offset:number)=>drainNotifications(runtime(),()=>start+offset)
+ const batches=async()=>(await rows('notification_batches') as {state:string;failure_reason:string|null}[]).map(row=>[row.state,row.failure_reason])
+ const explained=async()=>(await (await call('/api/operator/notifications',undefined,g.operator)).json() as {deliveries:{stopped?:string;email?:string}[]}).deliveries
+ const release=async()=>expect((await call('/api/public/requester/notifications',{muted:false},g.person,'PATCH')).status).toBe(200)
+
+ await g.publish(0,'Queued before the stop')
+ await takeStops(env.DB,g.recipient.requesterId,[{email:g.recipient.email,at:new Date().toISOString(),said_to:'Buoy, a reply to a letter'}])
+ await drain(60_000)
+ expect(edge.letters).toEqual([])
+ expect((await batches()).every(([state])=>state==='suppressed')).toBe(true)
+ const [held]=await explained()
+ expect(held.stopped).toBe(`They said stop on ${day} (Buoy, a reply to a letter). Nothing was sent.`)
+ expect(held.email).toBeUndefined()
+
+ // The relay knows a stop said to another tool. Penny keeps it with the relay's time and does not tell it back.
+ await release()
+ const said=new Date().toISOString()
+ edge.known.set(g.recipient.email,said)
+ await g.publish(0,'Known to the relay only',3_600_000);await drain(3_660_000)
+ expect(edge.letters).toEqual([]);expect(edge.asked.at(-1)).toEqual([g.recipient.email])
+ expect((await listStops(env.DB)).stops.at(-1)).toEqual({email:g.recipient.email,at:said,said_to:'The company’s mail relay'})
+ await cron(1)
+ expect(edge.told.flat().map(row=>row.at)).not.toContain(said)
+
+ // The relay refuses a letter it was asked about in vain. The later yes stays, and Penny says why nothing went.
+ await release();edge.known.clear();edge.refuse=true
+ await g.publish(0,'Refused by the relay',7_200_000);await drain(7_260_000)
+ expect(edge.letters).toHaveLength(1);expect(edge.letters[0]).not.toHaveProperty('kind')
+ expect((await batches()).at(-1)).toEqual(['suppressed','relay_stop_after_yes'])
+ expect((await explained()).map(row=>row.stopped)).toContain(`They said stop on ${day} (The company’s mail relay). Their later yes to Penny stays, but the relay cannot lift a stop and refuses the letter. Nothing was sent.`)
+
+ await takeStops(env.DB,g.recipient.requesterId,[{email:g.recipient.email,at:new Date().toISOString(),said_to:'Buoy, a reply to a letter'}])
+ mockMail()
+ const count=messages.length
+ expect((await call('/api/public/identity/email',{email:g.recipient.email,displayName:'Requester'})).status).toBe(202)
+ expect(messages.slice(count).map(message=>message.to)).toEqual([g.recipient.email])
+})
+
+it('[NOTIFY-015] after erasure only a one-way mark holds the letters, and a stop taken again does not bring the address back',async()=>{
+ const g=await graph(1),{email,requesterId}=g.recipient
+ await unsubscribe(g.recipient,'all')
+ const mark=(await listStops(env.DB)).mark,{planHash}=await planErasure(env.DB,'requesters',requesterId)
+ expect((await call('/api/operator/data/erasure',{table:'requesters',id:requesterId,planHash},g.operator)).status).toBe(200)
+ const holds=async()=>(await env.DB.prepare('SELECT COUNT(*) AS n FROM audit_entries WHERE instr(COALESCE(details_json,\'\')||entity_id||id,?)').bind(email).first<number>('n'))
+ expect(await listStops(env.DB)).toEqual({stops:[],mark,more:false,address_unknown:1})
+ expect(await holds()).toBe(0)
+ const actor=(await env.DB.prepare('SELECT id FROM operators').first<string>('id'))!
+ expect((await takeStops(env.DB,actor,[{email,at:'2026-03-31',said_to:'Buoy, a reply to a letter'}])).answer).toEqual({taken:0,already:1,newer_yes:[],unreadable:[]})
+ expect(await holds()).toBe(0)
+ expect(await heldLetter(runtime(),email)).toBe('recipient_said_stop')
+})

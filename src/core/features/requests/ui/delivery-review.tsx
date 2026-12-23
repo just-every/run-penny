@@ -15,6 +15,8 @@ interface Delivery {
   readonly providerMessageId: string | null
   readonly attemptCount: number
   readonly failureReason: string | null
+  /** Who said stop, when and where, for a message a stop held back. */
+  readonly stopped?: string
   readonly windowStart: string | null
   readonly windowEnd: string | null
   readonly nextAttemptAt: string | null
@@ -48,7 +50,7 @@ export function DeliveryReview() {
             </div>
             <dl className="mt-4 grid min-w-0 gap-x-5 gap-y-3 border-t border-penny-line pt-4 sm:grid-cols-2 lg:grid-cols-3">
               <DataField label="Request record" valueClassName="break-all">{delivery.requestId}</DataField>
-              {delivery.failureReason ? <DataField label="Outcome reason">{delivery.failureReason.replaceAll('_', ' ')}</DataField> : null}
+              {delivery.failureReason ? <DataField label="Outcome reason">{delivery.stopped ?? delivery.failureReason.replaceAll('_', ' ')}</DataField> : null}
               <DataField label="Mail provider">{delivery.provider}</DataField>
               <DataField label="Attempts">{delivery.attemptCount}</DataField>
               {delivery.providerMessageId ? <DataField label="Provider message ID" valueClassName="break-all">{delivery.providerMessageId}</DataField> : null}
