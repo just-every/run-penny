@@ -42,6 +42,8 @@ mailbox, board and sheet keep working and are never written to.
 7. **Count each asker** with `penny.votes.record_proxy`, the address, the source and the
    `evidenceId`. This gives no permission to email anyone. Do it before you publish: on a public
    request every vote is a public step, and may need approval.
+   Then mark each item you linked as reviewed: `penny.evidence.update`, `review`, with a `reason`.
+   Linking alone does not, and Overview would show the owner every old mail as work to do.
 8. **Compare** customers, monthly amount, requests and askers per request with your list from step 2.
    Repeat a write with the same `idempotency_key` and it changes nothing.
 9. **Let the owner read the wording and open the board.** *Owner:* under **Settings → Boards**, set
@@ -52,11 +54,17 @@ mailbox, board and sheet keep working and are never written to.
 11. **Record promises** and who must not be contacted with `penny.notes.add` on each request.
 12. **Look once more in the old places** a week later. Someone will still add a card or a row out of habit.
 
+Penny does not follow your card processor. When someone upgrades, returns or leaves, update that
+customer's `revenueCents`, or the amounts beside each request grow old.
+
 **When something ships**, first read `wouldEmail` in `penny.requests.get`: anyone who has since
 asked for updates on the board is emailed by Penny, so leave them out of your own mails. Publish
 the status, then read every page of `penny.replies.list`. It names each case to answer. Answer from your own support address, leave out everyone on the never-contact
 list, and record each answer with `penny.cases.update`, `respond` and the `updateId`. A reply
 that bounced was not received: leave that case open.
+
+Tell the owner how many people you answered yourself. **Shipped requests notified** on Overview counts
+only emails Penny sent and the mail provider confirmed as delivered, so it stays at 0% for these.
 
 ## What stays behind
 
@@ -70,6 +78,17 @@ answers them all. A label in the mailbox does that with nothing to run.
 
 ## Going back
 
-Nothing was taken out of the old records, so those can be used again at once. What you
-would lose is what happened since: [export your data](DATA.md) and note it on the old board
-before you stop.
+Nothing was taken out of the old records, but they stop on the day you moved. To go on elsewhere:
+
+1. *Owner:* save the two spreadsheets Penny makes: **Export requests with categories (CSV)** under
+   **Settings → Boards**, and **Export individual votes (CSV)** beside any request's customer demand.
+2. **Ask the agent for the rest** as CSV files: customers and amounts, each customer's own words
+   with date and case, who was answered and when, and the notes. There is no single export of
+   these for a spreadsheet. Follow every `nextPage`, then compare the counts with Penny.
+3. *Owner:* also [export your data](DATA.md). Only Penny reads that archive, and once an agent has
+   connected it can be restored only into another, empty installation.
+4. **Settle what is open** before you stop: held posts, undelivered replies and promises.
+5. *Owner:* stop the agent, then remove the installation and its backups. Customer data stays there until you do.
+
+You lose the public board and its links, the subscriptions people made there, and the approval
+step. Subscribers gave their consent to Penny updates, so ask them again elsewhere.
