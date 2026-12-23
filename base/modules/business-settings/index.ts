@@ -113,13 +113,17 @@ export function createBusinessSettings(options: Options) {
         if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...noStore, allow: 'POST' } });
         if (config.audience !== 'self-host' && url.origin !== config.audience) throw new SettingsError('invalid_settings');
         const envelope = await body(request);
-        const ownerEmail = await options.team?.ownerEmail?.() ?? null;
-        const document = await verify(envelope.settings, config, ownerEmail);
+        const ownerEmails = await options.team?.ownerEmails?.() ?? [await options.team?.ownerEmail?.() ?? null].filter(value => value !== null);
+        const document = await verify(envelope.settings, config, ownerEmails);
         return await apply(options, document, envelope.logo);
       }
       if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...noStore, allow: 'GET, HEAD' } });
       if (path === '/rer-business-logo') return await logoResponse(request);
-      const state = await read(), color = await resolve('brand_color', null);
+      // Public and unauthenticated: read only the revision and the brand colour (never the roster or logo) and
+      // answer a conditional request before any other work.
+      const [row, local] = await Promise.all([settingsRow(db), override('brand_color')]);
+      const state = { rev: row?.rev ?? 0 };
+      const color = local ? JSON.parse(local.value) as unknown : business.values.includes('brand_color') && row?.document ? (JSON.parse(row.document) as { values: Record<string, unknown> }).values.brand_color ?? null : null;
       // Overrides can change independently of the platform revision.
       const etag = `"${state.rev}-${typeof color === 'string' ? color.slice(1) : 'none'}"`;
       const headers = { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=60', etag, 'x-content-type-options': 'nosniff' };

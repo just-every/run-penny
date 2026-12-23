@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { nativeTool, id, text, idResult, okResult, objectResult } from './definition'
 import { RequestOperatorRepository } from '../requests/operator-repository'
 import { attributeSupportEvidence, recordEvidence, reviewEvidence, linkEvidence } from '../evidence/write-service'
@@ -26,8 +27,9 @@ async function requirePublished(db: D1Database, slug: string) {
   const row = await db.prepare(`${requestAvailabilitySql} WHERE r.slug=?`).bind(slug).first<RequestAvailabilityRow>()
   if (!row || requestActions(row).publish) return
   const mergedInto = (await requestBusiness(db, [row.id])).get(row.id)?.mergedInto
-  throw new ToolRefusal('resource_unavailable', undefined, { reason: mergedInto ? `Merged into ${mergedInto}. Update that request.`
-    : row.moderationAvailability === 'current' ? 'Not published. Approve it with penny.moderation.decide first.' : 'Not published.' })
+  const reason = mergedInto ? `Merged into ${mergedInto}. Update that request.`
+    : row.moderationAvailability === 'current' ? 'Not published. Approve it with penny.moderation.decide first.' : 'Not published.'
+  throw new ToolRefusal('resource_unavailable', reason, { reason })
 }
 const statusRecipients = (db: D1Database, slug: string) => db.prepare(`SELECT (${statusAudience}) AS recipients FROM requests r
   JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
@@ -36,7 +38,7 @@ export const triageTools = [
   nativeTool({ name: 'penny.boards.create', title: 'Create a feedback board', description: 'Create a native board. A public board changes the live portal; an internal board stays standard. Once the owner has saved a postal address, a new board subscribes people who post or vote to updates and tells them so on the form. A person can change that in Feedback settings. This does not grant operator authority.', scope: 'boards:write', clauses: ['REQ-019','SURFACE-005'], input: z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(128), name: z.string().trim().min(1).max(160), visibility: z.enum(['public','internal']) }), output: idResult, classes: ['standard','live'],
     classify: async input => [{ class: input.visibility === 'public' ? 'live' : 'standard', facts: { measure: 1, ...(input.visibility === 'public' ? { service: 'penny-portal' } : {}) } }],
     summary: async input => ({ target: { name: input.name }, items: [input.slug, input.visibility] }),
-    run: async (input, { db }) => { await new RequestOperatorRepository({ binding: db }).createBoard({ ...input, now: now() }); const row = await db.prepare('SELECT id FROM boards WHERE slug=?').bind(input.slug).first<{id:string}>(); if (!row) throw new ToolRefusal('resource_unavailable'); return row } }),
+    run: async (input, { db }) => { await new RequestOperatorRepository({ binding: db }).createBoard({ ...input, now: now() }); const row = await db.prepare('SELECT id FROM boards WHERE slug=?').bind(input.slug).first<{id:string}>(); if (!row) throw refused('resource_unavailable'); return row } }),
   nativeTool({
     name: 'penny.evidence.capture', title: 'Capture source evidence',
     description: 'Record native evidence with redaction, ownership, source and observed time. Only support_conversation accepts an optional supportCase with exact source and caseRef. Supply accountId only when established independently. This never verifies identity or grants contact consent.',
@@ -63,14 +65,14 @@ export const triageTools = [
     run: async (input, { db, actor }) => {
       const { id: identifier, operation } = input
       if (operation === 'review' || operation === 'unreview') await reviewEvidence(db, identifier, operation === 'review', input.reason ?? null, actor, now())
-      if (operation === 'link' || operation === 'unlink') { if (!input.target || !input.targetId) throw new ToolRefusal('invalid_arguments'); await linkEvidence(db, identifier, input.target, input.targetId, input.stance ?? 'supporting', operation === 'unlink', actor, now()) }
-      if (operation === 'wording') { if (!input.wording || !input.expectedVersionId) throw new ToolRefusal('invalid_arguments'); return editEvidenceWording(db, identifier, input.wording, input.expectedVersionId, actor, now()) }
-      if (operation === 'snooze' || operation === 'unsnooze') { if (operation === 'snooze' && !input.until) throw new ToolRefusal('invalid_arguments'); await snoozeEvidence(db, identifier, operation === 'snooze' ? input.until! : null, actor, now()) }
+      if (operation === 'link' || operation === 'unlink') { if (!input.target || !input.targetId) throw refused('invalid_arguments'); await linkEvidence(db, identifier, input.target, input.targetId, input.stance ?? 'supporting', operation === 'unlink', actor, now()) }
+      if (operation === 'wording') { if (!input.wording || !input.expectedVersionId) throw refused('invalid_arguments'); return editEvidenceWording(db, identifier, input.wording, input.expectedVersionId, actor, now()) }
+      if (operation === 'snooze' || operation === 'unsnooze') { if (operation === 'snooze' && !input.until) throw refused('invalid_arguments'); await snoozeEvidence(db, identifier, operation === 'snooze' ? input.until! : null, actor, now()) }
       if (operation === 'account') {
-        if (!input.accountId || input.previousAccountId === undefined) throw new ToolRefusal('invalid_arguments')
+        if (!input.accountId || input.previousAccountId === undefined) throw refused('invalid_arguments')
         await attributeSupportEvidence(db, identifier, input.previousAccountId, input.accountId, actor, now())
       }
-      if (operation === 'assign') { if (input.ownerOperatorId === undefined) throw new ToolRefusal('invalid_arguments'); await setItemOwner(db, 'evidence', identifier, input.ownerOperatorId, actor) }
+      if (operation === 'assign') { if (input.ownerOperatorId === undefined) throw refused('invalid_arguments'); await setItemOwner(db, 'evidence', identifier, input.ownerOperatorId, actor) }
       return { id: identifier, ok: true }
     } }),
   nativeTool({ name: 'penny.requests.create', title: 'Create an unpublished request', description: 'Create a native held request, optionally linked to existing evidence. Publication is a separate action: penny.moderation.decide for one, penny.moderation.publish_imported for a list. When the wish comes from your own older records, status keeps where it stood there, for example shipped. Penny then announces nothing about it. Leave status out for a new wish.', scope: 'requests:write', clauses: ['REQ-029','SURFACE-002'], input: z.object({ title: z.string().trim().min(1).max(280), description: text, boardSlug: id, evidenceIds: z.array(id).max(100).default([]), status: z.enum(operatorRequestStatuses).optional() }), output: { type: 'object', properties: { id: { type: 'string' }, slug: { type: 'string' } }, required: ['id','slug'] },
@@ -92,7 +94,7 @@ export const triageTools = [
     input: statusPublicationSchema.omit({ idempotencyKey: true }).extend({ slug: id, revision: id }), output: objectResult,
     classify: async ({ slug }, { db }) => {
       const recipients = await statusRecipients(db, slug)
-      if (recipients === null) throw new ToolRefusal('resource_unavailable')
+      if (recipients === null) throw refused('resource_unavailable')
       return [{ class: 'external', facts: { measure: Math.max(1, recipients), counterparty: 'public' } }]
     },
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await requestRecord(db, slug)).id }),
@@ -115,7 +117,7 @@ export const triageTools = [
       if (context.scopes.includes('workspace:read')) await requirePublished(db, status.slug)
       const audienceMeasure = await db.prepare(`SELECT json_extract(row,'$.classes[0].facts.measure') AS measure
         FROM agent_door_audit WHERE id=?`).bind(context.operationId).first<number>('measure')
-      if (audienceMeasure === null) throw new ToolRefusal('policy_unavailable')
+      if (audienceMeasure === null) throw refused('policy_unavailable')
       await publishStatusUpdate({ binding: db }, {
         ...status, audienceMeasure, expectedRevision: revision, operatorId: actor, now: new Date(context.now()).toISOString(),
         idempotencyKey: context.operationId,
@@ -139,7 +141,7 @@ export const triageTools = [
   nativeTool({ name: 'penny.tags.apply', title: 'Apply or remove a tag', description: 'Use the native tag service on a request or evidence record.', scope: 'tags:write', clauses: ['EVID-009'], input: z.object({ id, tagId: id, target: z.enum(['request','evidence']), remove: z.boolean().default(false) }), output: okResult,
     target: async (input, { db }) => {
       const table = input.target === 'request' ? 'requests' : 'evidence_items'
-      if (!await db.prepare(`SELECT id FROM ${table} WHERE id=?`).bind(input.id).first()) throw new ToolRefusal('resource_unavailable')
+      if (!await db.prepare(`SELECT id FROM ${table} WHERE id=?`).bind(input.id).first()) throw refused('resource_unavailable')
       return { kind: input.target, id: input.id }
     },
     summary: async input => ({ target: { id: input.id }, items: [input.target, input.tagId, input.remove ? 'Remove tag' : 'Apply tag'] }),

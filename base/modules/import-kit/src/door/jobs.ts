@@ -4,12 +4,14 @@ import { rollbackD1Import, undoD1Import } from '../d1/reverse.ts';
 import { loadPlans } from '../d1/plans.ts';
 import type { DoorPlanRow, DoorRequest, DoorSnapshot } from './types.ts';
 import { kitContext, reserveApply } from './authority.ts';
+import { reportPage } from './record-reads.ts';
 import { inspectRecords } from './inventory.ts';
 import { DoorError } from './protocol.ts';
-import { assertion, authorized, fenced, lineage, loadSnapshot, planRow, snapshotHeld, sql, transact } from './store.ts';
+import { assertion, authorized, fenced, lineage, loadSnapshot, planRow, snapshotHeld, snapshotWithdrawn, sql, transact } from './store.ts';
 import { text } from './uploads.ts';
 import { approvalCaption, failedPlan, recordApplyFailure, requireNewPlan } from './failures.ts';
 import { sizeLimitError } from './limits.ts';
+import { undoRefusal } from './undo-refusals.ts';
 import { D1RequestLimitError } from '../d1/budget.ts';
 
 /** Whether this kit job holds the plan the owner reviewed. A person's erasure
@@ -58,8 +60,15 @@ export async function apply(request: DoorRequest, input: Record<string,unknown>)
     await reserveApply(request,snapshot);
     // Only creation selects the policy; a resume, even after a remount with
     // another policy, continues with the job's durable one.
-    const policy = row.job_id ? undefined : request.options.reversalPolicy;
-    const job = await createD1ImportJob(snapshot.plan,policy ? {...context,reversalPolicy:policy} : context);
+    const policy = row.job_id ? undefined : request.options.reversalPolicy
+      ?? (typeof request.options.targets.preparePreservedUndo === 'function' ? 'preserve-conflicts' : 'strict');
+    const job = await createD1ImportJob(snapshot.plan,policy ? {...context,reversalPolicy:policy} : context).catch(async error=>{
+      // Erased after the plan by a seed that left the snapshot to the door: it goes now, as with any erasure.
+      if (row.job_id || !(error instanceof Error) || error.message !== 'IMPORT_SOURCE_ERASED') throw error;
+      await transact(request.options.database,request.authority,[sql('DELETE FROM ik_door_plan_chunks WHERE plan_id=?',row.id),
+        sql('DELETE FROM ik_d1_staging WHERE destination=? AND principal_id=? AND operation_key=?',context.destination,context.authorization.principalId,'door:'+row.id)]);
+      throw snapshotWithdrawn(row.id);
+    });
     await transact(request.options.database,request.authority,[
       sql('UPDATE ik_door_plans SET job_id=? WHERE id=? AND (job_id IS NULL OR job_id=?)',job.id,row.id,job.id),
       assertion(sql('EXISTS(SELECT 1 FROM ik_door_plans WHERE id=? AND job_id=?)',row.id,job.id)),
@@ -93,13 +102,67 @@ export async function status(request: DoorRequest, input: Record<string,unknown>
     caption:approval?approvalCaption(approval,row.fingerprint,failureCode):null};
 }
 export async function reconcile(request: DoorRequest, input: Record<string,unknown>) {
-  const row = await associated(request,await planRow(request,text(input.planId,'plan_id'))), snapshot = await loadSnapshot(request,row);
-  if (!row.job_id || (await readD1ImportJob(row.job_id,kitContext(request,snapshot))).state!=='completed') throw new DoorError('import_not_completed',409);
+  const row = await associated(request,await planRow(request,text(input.planId,'plan_id')));
+  const paged=request.options.indexedLineage;
+  let snapshot:DoorSnapshot|undefined;
+  if (input.cursor === undefined) {
+    snapshot=await loadSnapshot(request,row);
+    if (!row.job_id || (await readD1ImportJob(row.job_id,kitContext(request,snapshot))).state!=='completed') throw new DoorError('import_not_completed',409);
+  } else {
+    const job=await request.options.database.prepare('SELECT state FROM ik_jobs WHERE id=?').bind(row.job_id).first();
+    if (job?.state!=='completed') throw new DoorError('import_not_completed',409);
+    if (!(await request.options.database.prepare('SELECT 1 FROM ik_door_plan_chunks WHERE plan_id=? LIMIT 1').bind(row.id).first())) {
+      throw snapshotWithdrawn(row.id);
+    }
+  }
   const current = await lineage(request);
   if (current.head_id!==row.id) throw new DoorError('import_superseded',409);
-  const report = await inspectRecords(request,snapshot.records);
+  const {records,next}=paged?await reportPage(request,row,input.cursor):{records:snapshot!.records,next:undefined};
+  const recordTotal=paged && snapshot ? snapshot.indexed?.records ?? snapshot.records.length : undefined;
+  if (recordTotal!==undefined && !next && recordTotal!==records.length) throw new DoorError('import_lineage_incomplete',409);
+  const report = await inspectRecords(request,records,!!paged);
   await authorized(request);
-  return {planId:row.id,fingerprint:row.fingerprint,bundleSha256:snapshot.bundleSha256,...report};
+  return {planId:row.id,fingerprint:row.fingerprint,bundleSha256:row.bundle_sha256,...report,...next?{cursor:next,...recordTotal!==undefined?{recordTotal}:{}}:{}};
+}
+/** RER's cleanup for a plan created only while checking an executor's report.
+ * It can discard private plan custody, never a reviewed or published import. */
+export async function cancel(request: DoorRequest, input: Record<string,unknown>) {
+  const id = text(input.planId,'plan_id'), db = request.options.database;
+  const row = await db.prepare(`SELECT p.job_id,
+    EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND j.operation_key='door:'||p.id) AS has_job,
+    EXISTS(SELECT 1 FROM ik_door_approvals a WHERE a.plan_id=p.id) AS has_approval,
+    EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=p.id) AS has_failure
+    FROM ik_door_plans p WHERE p.id=? AND p.installation_id=? AND p.namespace=?`)
+    .bind(request.options.destination,request.options.ownerPrincipalId,id,request.access.installationId,request.access.namespace)
+    .first<{job_id:string|null;has_job:number;has_approval:number;has_failure:number}>();
+  if (!row) throw new DoorError('plan_not_found',404);
+  if (row.job_id || row.has_job || row.has_approval || row.has_failure) throw new DoorError('plan_cancel_refused',409);
+  const clear = sql(`EXISTS(SELECT 1 FROM ik_door_plans p WHERE p.id=? AND p.installation_id=? AND p.namespace=? AND p.job_id IS NULL
+    AND NOT EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND j.operation_key='door:'||p.id)
+    AND NOT EXISTS(SELECT 1 FROM ik_door_approvals a WHERE a.plan_id=p.id)
+    AND NOT EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=p.id))`,
+    id,request.access.installationId,request.access.namespace,request.options.destination,request.options.ownerPrincipalId);
+  try {
+    await transact(db,request.authority,[
+      assertion(clear),
+      sql('UPDATE ik_door_namespaces SET pending_id=NULL WHERE installation_id=? AND namespace=? AND pending_id=?',request.access.installationId,request.access.namespace,id),
+      sql('DELETE FROM ik_d1_staging WHERE destination=? AND principal_id=? AND operation_key=?',request.options.destination,request.options.ownerPrincipalId,'door:'+id),
+      sql('DELETE FROM ik_door_plan_chunks WHERE plan_id=?',id),
+      sql(`DELETE FROM ik_door_plans WHERE id=? AND job_id IS NULL
+        AND NOT EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND j.operation_key='door:'||ik_door_plans.id)
+        AND NOT EXISTS(SELECT 1 FROM ik_door_approvals a WHERE a.plan_id=ik_door_plans.id)
+        AND NOT EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=ik_door_plans.id)`,id,request.options.destination,request.options.ownerPrincipalId),
+    ]);
+  } catch (error) {
+    if (error instanceof DoorError) throw error;
+    const blocked = await db.prepare(`SELECT 1 FROM ik_door_plans p WHERE p.id=? AND (p.job_id IS NOT NULL
+      OR EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND j.operation_key='door:'||p.id)
+      OR EXISTS(SELECT 1 FROM ik_door_approvals a WHERE a.plan_id=p.id)
+      OR EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=p.id))`).bind(id,request.options.destination,request.options.ownerPrincipalId).first();
+    if (blocked) throw new DoorError('plan_cancel_refused',409);
+    throw error;
+  }
+  return {planId:id,state:'cancelled'};
 }
 export async function undo(request: DoorRequest, input: Record<string,unknown>) {
   const id = text(input.planId,'plan_id');
@@ -118,16 +181,7 @@ export async function undo(request: DoorRequest, input: Record<string,unknown>) 
     return {planId:id,state:'cancelled'};
   }
   const context = await jobContext(request,{...row,job_id:row.job_id}), job = await readD1ImportJob(row.job_id,context);
-  const result = await (['completed','undoing','undone'].includes(job.state)?undoD1Import(job.id,context):rollbackD1Import(job.id,context)).catch(error=>{throw undoRefusal(error) ?? error;});
+  const result = await (['completed','undoing','undone'].includes(job.state)?undoD1Import(job.id,context):rollbackD1Import(job.id,context)).catch(async error=>{throw await undoRefusal(request,job.id,error) ?? error;});
   await lineage(request);
   return {planId:id,job:result};
-}
-/** The kit's undo refusals an owner can act on, by name, never a bare conflict. */
-const undoRefusals: Record<string,[string,string]> = {
-  IMPORT_SUPERSEDED: ['import_superseded','A newer import of this source still holds records this import wrote. Undo the newer import first.'],
-  NATIVE_EDIT_CONFLICT: ['native_edit_conflict','Records this import wrote were changed in the seed since, and its undo is strict, so nothing more was undone.'],
-};
-function undoRefusal(error: unknown): DoorError | undefined {
-  const known = error instanceof Error && !(error instanceof DoorError) && Object.hasOwn(undoRefusals,error.message) ? undoRefusals[error.message] : undefined;
-  return known && new DoorError(known[0],409,{reason:known[1]});
 }

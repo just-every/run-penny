@@ -93,7 +93,8 @@ it('[REQ-039 BASE-ACCESS-001 REQ-023] requester OAuth verifies at the provider e
 
 it('[BASE-ACCESS-001 REQ-023] unconfirmed sends invalidate operator sign-in, invitation and requester verification links; the owner-only relay refusal is its own state',async()=>{
  const cookie=await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
- expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(503)
+ // The answer is the same whether or not the mail left, so it tells nobody who has an account. The link that did not leave never works.
+ expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(202)
  expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
  const refused=await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})
  expect(refused.status).toBe(503);expect(await refused.json()).toEqual({error:'mail_unavailable'})

@@ -2,6 +2,7 @@ import { lastSafePage } from '../workspace/list-query'
 import { z } from 'zod'
 import type { PennyRuntime } from '../../app/runtime'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { id, nativeTool, objectResult } from './definition'
 import { moderateNativeRequest } from '../requests/native-moderation'
 import { moderateRequest } from '../requests/moderation-repository'
@@ -23,7 +24,7 @@ async function subject(db: D1Database, slug: string) {
     FROM requests r JOIN boards b ON b.id=r.board_id
     WHERE r.slug=? AND b.visibility='public' AND b.archived_at IS NULL`)
     .bind(slug).first<{id:string; slug:string; title:string; boardSlug:string; revision:string; held:number; visible:number; publicName:string|null}>()
-  if (!request) throw new ToolRefusal('resource_unavailable')
+  if (!request) throw refused('resource_unavailable')
   return request
 }
 
@@ -33,7 +34,8 @@ type Subject = Awaited<ReturnType<typeof subject>>
 const decision = z.object({ slug: id, revision: id, verdict: z.enum(['approved','rejected']),
   title: z.string().trim().min(1).max(200).optional(), description: z.string().trim().min(1).max(10000).optional(),
   reason: z.string().trim().min(1).max(2000).optional(), notifyAuthor: z.boolean().default(false) })
-const invalid = (reason: string) => new ToolRefusal('invalid_arguments', undefined, { reason })
+const invalid = (reason: string, field?: string) => new ToolRefusal('invalid_arguments', reason, { ...(field ? { field } : {}), reason })
+const changed = () => new ToolRefusal('revision_conflict', 'This request changed after you read it. Nothing was changed.')
 /** Said before anyone is asked to approve. */
 function checkDecision({ verdict, title, description, reason, notifyAuthor }: z.output<typeof decision>) {
   if (verdict === 'rejected' && !reason) throw invalid('Give the reason. The author can always read it in Your feedback, and notifyAuthor also emails it.')
@@ -60,14 +62,14 @@ type MergeInput = z.output<typeof mergeInput>
 async function mergePair(db: D1Database, { slug, operation, targetSlug, notifySubscribers }: MergeInput) {
   const source = await db.prepare(`SELECT r.id,r.title,r.updated_at AS revision,r.merged_into_request_id AS mergedInto,${onPortal} AS visible FROM requests r WHERE r.slug=?`)
     .bind(slug).first<{ id: string; title: string; revision: string; mergedInto: string | null; visible: number }>()
-  if (!source) throw new ToolRefusal('resource_unavailable')
-  if (operation === 'merge' && !targetSlug) throw new ToolRefusal('invalid_arguments', undefined, { field: 'targetSlug', reason: 'Name the request to keep.' })
-  if (operation === 'merge' && source.mergedInto) throw new ToolRefusal('invalid_arguments', undefined, { reason: 'Already merged. Use operation unmerge to restore it.' })
-  if (operation === 'unmerge' && !source.mergedInto) throw new ToolRefusal('invalid_arguments', undefined, { reason: 'This request is not merged.' })
+  if (!source) throw refused('resource_unavailable')
+  if (operation === 'merge' && !targetSlug) throw invalid('Name the request to keep.', 'targetSlug')
+  if (operation === 'merge' && source.mergedInto) throw invalid('Already merged. Use operation unmerge to restore it.')
+  if (operation === 'unmerge' && !source.mergedInto) throw invalid('This request is not merged.')
   const target = await db.prepare(`SELECT r.id,r.slug,r.title,r.moderation_state AS moderationState,${requestStatusExpression} AS status,${onPortal} AS visible
     FROM requests r WHERE r.id=(SELECT root.canonical_id FROM request_canonical_roots root JOIN requests named ON named.id=root.origin_id WHERE ${operation === 'merge' ? 'named.slug=?' : 'named.id=?'})`)
     .bind(operation === 'merge' ? targetSlug! : source.mergedInto!).first<{ id: string; slug: string; title: string; moderationState: string; status: string; visible: number }>()
-  if (!target) throw new ToolRefusal('resource_unavailable')
+  if (!target) throw refused('resource_unavailable')
   // An unmerge is checked against the request it was joined to and never sends a notice.
   const effect = (await db.prepare(mergeEffectSql).bind(source.id, operation === 'merge' ? target.id : source.mergedInto!)
     .first<Omit<MergeExpectation, 'revision'>>())!
@@ -83,7 +85,7 @@ async function voteSubject(db: D1Database, slug: string) {
     FROM requests r JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
     WHERE r.slug=? AND r.withdrawn_at IS NULL AND r.merged_into_request_id IS NULL`)
     .bind(slug).first<{ id: string; title: string; visible: number }>()
-  if (!request) throw new ToolRefusal('resource_unavailable')
+  if (!request) throw refused('resource_unavailable')
   return request
 }
 
@@ -115,12 +117,12 @@ export const requestTools = (runtime: PennyRuntime) => [
     },
     run: async (input, { db, actor }, context) => {
       const { source, target, effect, recipients, classes } = await mergePair(db, input)
-      if (input.revision !== source.revision) throw new ToolRefusal('revision_conflict')
+      if (input.revision !== source.revision) throw changed()
       const admitted = await db.prepare("SELECT json_extract(row,'$.classes[0]') AS class FROM agent_door_audit WHERE id=?").bind(context.operationId).first<string>('class')
       const decided = admitted ? JSON.parse(admitted) as { class: string; facts: { measure: number; counterparty?: string } } : null
-      if (!decided) throw new ToolRefusal('policy_unavailable')
+      if (!decided) throw refused('policy_unavailable')
       const [current] = classes
-      if (decided.class !== current.class || decided.facts.measure !== current.facts.measure || decided.facts.counterparty !== ('counterparty' in current.facts ? current.facts.counterparty : undefined)) throw new ToolRefusal('revision_conflict')
+      if (decided.class !== current.class || decided.facts.measure !== current.facts.measure || decided.facts.counterparty !== ('counterparty' in current.facts ? current.facts.counterparty : undefined)) throw changed()
       const at = new Date(context.now()).toISOString(), repository = new RequestMergeRepository({ binding: db })
       const expected = { revision: source.revision, ...effect }
       if (input.operation === 'merge') await repository.merge(input.slug, target.slug, actor, at, input.notifySubscribers, expected)
@@ -180,7 +182,7 @@ export const requestTools = (runtime: PennyRuntime) => [
       checkDecision(input)
       const { slug, revision, verdict, title, description, reason, notifyAuthor } = input
       const request = await subject(db, slug)
-      if (revision !== request.revision) throw new ToolRefusal('revision_conflict')
+      if (revision !== request.revision) throw changed()
       if (verdict === 'rejected' || !request.held) {
         const told = notifyAuthor ? await messageAuthor(runtime, db, slug) : null, at = new Date().toISOString()
         await moderateRequest({ binding: db }, { slug, verdict, expectedRevision: revision, operatorId: actor, now: at,
@@ -212,7 +214,7 @@ export const requestTools = (runtime: PennyRuntime) => [
     },
     run: async ({ slug, revision, question }, { db, actor }) => {
       const request = await subject(db, slug)
-      if (revision !== request.revision) throw new ToolRefusal('revision_conflict')
+      if (revision !== request.revision) throw changed()
       return { slug, authorEmail: 'queued', ...await askReporter(db, { slug, revision, question, operatorId: actor, now: new Date().toISOString() }) }
     },
   }),
@@ -226,7 +228,7 @@ export const requestTools = (runtime: PennyRuntime) => [
     target: async ({ slug }, { db }) => ({ kind: 'request', id: (await subject(db, slug)).id }),
     run: async ({ slug, updateId, page }, { db }) => {
       const report = await statusDeliveries(db, slug, updateId, page)
-      if (!report) throw new ToolRefusal('resource_unavailable')
+      if (!report) throw refused('resource_unavailable')
       const importedWaiting = await importedWaitingCount(db, (await subject(db, slug)).id)
       return importedWaiting ? { ...report, importedWaiting, handoff: 'Penny did not email the imported customers. Read penny.requests.waiting.' } : report
     },

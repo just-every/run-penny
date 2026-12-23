@@ -3,7 +3,7 @@ import type { ImportPlan } from '../types.ts';
 import type { D1ImportContext, D1Sql } from './types.ts';
 import type { StoredPlan } from './plans.ts';
 import { atomic, atomicCount, guard, prepare, sql } from './database.ts';
-import { D1RequestLimitError, remaining } from './budget.ts';
+import { batchExecutions, D1RequestLimitError, remaining } from './budget.ts';
 import { stagingStatements } from './staging-statements.ts';
 import { batchBytes } from './transport.ts';
 import { bindingPredicate, stageClear, type StageBinding } from './staging-transport.ts';
@@ -57,7 +57,7 @@ function layout(plan: ImportPlan, context: D1ImportContext, operationKey: string
 /** A row's worst-case share of D1's batch encoding: its JSON text is bound as a
  * string, so escaped again, then counted in UTF-8 or at two bytes per UTF-16
  * unit once any wide character is present. */
-const cost = (text: string): number => { const bound = JSON.stringify(text); return Math.max(Buffer.byteLength(bound), 2 * bound.length); };
+export const rowCost = (text: string): number => { const bound = JSON.stringify(text); return Math.max(Buffer.byteLength(bound), 2 * bound.length); };
 const insert = (table: Table, stageId: string, body: string): D1Sql => sql(`INSERT INTO ik_d1_staging_${table}(stage_id,${columns[table].join(',')}) SELECT ?,${columns[table].map((_, i) => `json_extract(value,'$[${i}]')`).join(',')} FROM json_each(?)`, stageId, body);
 const revisionIs = (stage: StageBinding, revision: number) => guard(sql('EXISTS(SELECT 1 FROM ik_d1_staging WHERE id=? AND revision=?)', stage.id, revision));
 
@@ -76,7 +76,7 @@ function writes(stage: StageBinding, table: Table, rows: Row[], start: number): 
     revision += count; statements = []; batchCost = 0; count = 0;
   };
   for (const row of rows) {
-    const text = JSON.stringify(row), size = Buffer.byteLength(text) + 1, weight = cost(text);
+    const text = JSON.stringify(row), size = Buffer.byteLength(text) + 1, weight = rowCost(text);
     if (count && batchCost + weight > budget) flush();
     if (parts.length && bytes + size > PACKED_JSON_BYTES) statement();
     parts.push(text); bytes += size; batchCost += weight; count++;
@@ -142,7 +142,7 @@ async function resumable(context: D1ImportContext, prior: any, expected: Layout)
  * own fences, and never more than STAGED_BATCH_BYTES on the wire. */
 async function stagedBatch(context: D1ImportContext, statements: D1Sql[]): Promise<void> {
   const packed = stagingStatements(context, 'create', statements);
-  if (packed.length > remaining(context)) throw new D1RequestLimitError();
+  if (batchExecutions(context, packed.length) > remaining(context)) throw new D1RequestLimitError();
   if (batchBytes(packed) > STAGED_BATCH_BYTES) throw new Error('IMPORT_STAGE_TRANSPORT_LIMIT');
   await context.storage.database.batch(packed.map(s => prepare(context.storage.database, s)));
 }
@@ -192,7 +192,7 @@ export function preflightStagedCreation(plan: ImportPlan, context: D1ImportConte
 }
 /** Statements the creation spends in this request, excluding its return reads. */
 export const stagedCreationCost = (context: D1ImportContext, creation: StagedCreation): number =>
-  creation.batches.reduce((n, batch) => n + stagingStatements(context, 'create', batch).length, 0) + atomicCount(context, 'create', creation.publication, 0);
+  creation.batches.reduce((n, batch) => n + batchExecutions(context, stagingStatements(context, 'create', batch).length), 0) + atomicCount(context, 'create', creation.publication, 0);
 export async function runStagedCreation(context: D1ImportContext, creation: StagedCreation, returnReads: number): Promise<string> {
   if (stagedCreationCost(context, creation) + returnReads > remaining(context)) throw new D1RequestLimitError();
   for (const batch of creation.batches) await stagedBatch(context, batch);

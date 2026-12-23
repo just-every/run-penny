@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { id, nativeTool, objectResult } from './definition'
 import { requestRecord } from './read-tools'
 import { importedWaiting, waitingPage } from '../imports/waiting'
@@ -32,7 +33,7 @@ export const importTools = [
     classify: async ({ slugs, comments }, { db }) => [{ class: 'external', facts: { measure: new Set(slugs).size + (comments ? (await importedComments(db, await importedCandidates(db, [...new Set(slugs)]))).rows.length : 0), counterparty: 'public' } }],
     summary: async ({ slugs, names, comments }, { db }) => {
       const named = await importedCandidates(db, [...new Set(slugs)], names), found = named.filter(item => item.id)
-      if (!found.length) throw new ToolRefusal('resource_unavailable')
+      if (!found.length) throw refused('resource_unavailable')
       const ready = named.filter(item => !item.reason), left = named.filter(item => item.reason)
       const remarks = comments ? await importedComments(db, named, names) : { rows: [], left: 0 }
       const lines = [...ready.map(publicLine), ...remarks.rows.map(row => `Comment by ${row.shown} on ${row.title}. ${row.body}`)], reason = 'This is more wording than one approval can show. Publish fewer requests at a time.'

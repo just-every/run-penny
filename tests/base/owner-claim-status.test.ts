@@ -115,7 +115,7 @@ it('[BASE-ACCESS-004] a Business-claimed owner is verified and their agent works
  const writer=await accessToken(context,{scope:'status:write'})
  const updated=await callTool(change,args,writer)
  expect(updated.status,updated.raw).toBe(200)
- expect(updated.result.structuredContent).toEqual({ok:true,updateId:expect.any(String)})
+ expect(updated.result.structuredContent).toEqual({ok:true,updateId:expect.any(String),_notice:expect.any(String)})
  expect(updated.result._meta['com.runeditrun/decision'].classes).toMatchObject([{class:'external',facts:{counterparty:'public',measure:1}}])
  expect((await callTool(change,args,writer)).result.structuredContent).toEqual(updated.result.structuredContent)
  const stale=await callTool(change,{...args,status:'in_progress',idempotency_key:crypto.randomUUID()},writer)

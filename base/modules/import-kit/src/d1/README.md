@@ -90,7 +90,10 @@ SELECT-only batches at the smaller of the caller limit and 2 MiB. Each batch
 checks the same monotonic custody revisions, including tombstone changes;
 the original plan revision is captured before decoding. This requires the
 additive custody-state schema. Ordinary reads without a transport policy retain
-their existing atomic admission. `readD1PersistedImport` keeps one complete
+their existing atomic admission, except preserved undo-report reads whose kit-only
+preconditions exceed 2 MiB: those use the bounded SELECT checks and final revision
+fence described under "Adopting preserved-conflict undo" below.
+`readD1PersistedImport` keeps one complete
 atomic native snapshot capped at 2 MiB even when its caller omits a limit. It
 reads each destination job's `ik_d1_custody_states` revision (the same additive
 schema) before any custody and fences those revisions instead of resending
@@ -150,6 +153,15 @@ are local runtime receipts, not hosted capacity evidence.
 The product implements `D1TargetAdapter`:
 
 - `read(database, destination, kind, id)` returns the complete native `TargetRow`.
+- Optional `readMany(database, destination, keys)` returns the same complete rows
+  as individual reads, in key order, including duplicate keys and missing rows.
+  Query only selected keys and preserve native decoding. With private transport,
+  adapters that implement `stagingRead` can also provide `stagingReadMany`, with
+  the same exact before-read guards for each key. Missing bulk methods retain
+  individual reads; any bulk-read error except request-budget exhaustion discards the
+  snapshot and uses that path. Exhaustion ends the batch like the budget reserve does.
+  An inherited bulk method must preserve an overridden single read or throw.
+  Bulk observations belong only to the current publication.
 - `matches(rowOrNull, destination, kind, id)` returns an exact SQL boolean snapshot
   predicate covering the native values, revision, attachment and related evidence,
   or complete absence for null. This is the optimistic concurrency fence. Checking
@@ -190,6 +202,11 @@ count, D1 binding/statement limits and Worker CPU budget. `maxBatches` bounds wo
 per request. The port does not retry failed SQL, conflicts or revoked authority.
 A failed batch leaves its prior committed checkpoint intact; the product can fix
 the condition and explicitly call `resumeD1Import`, or `rollbackD1Import`.
+
+Saved read budget can advance a budget-limited call's checkpoint or surface a
+later entry's refusal one call earlier, with the same error code and text.
+Such a refusal publishes none of the gathered entries and leaves the job at its
+last consistent durable checkpoint.
 
 Each batch guards the immutable plan, actor binding, checkpoint and durable fence
 inside the same D1 transaction as native rows, originals, source ownership,
@@ -277,13 +294,34 @@ all layers. An import still applying or reversing cannot be superseded
 The bounds below follow [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
 Bulk text insertion uses the supported [D1 JSON SQL functions](https://developers.cloudflare.com/d1/sql-api/query-json/).
 
-The port counts SQL executions over the entire public invocation (including
-nested resume reads and every atomic batch statement), caps them at 1,000 and
+The port assumes Workers Paid: one Worker invocation allows 1,000 D1 queries;
+Workers Free allows only 50 and is not supported by this budget. Each direct
+read and each `batch()` call counts as one query, independent of batch members.
+Statement length, bound-parameter and value guards still check every member.
+Planning and creation preflight share the production batch-cost function; a
+plan exceeding the fresh creation query ceiling is refused during planning
+with `IMPORT_PLAN_TOO_LARGE`, naming the 1,000-query paid-plan limit.
+`preflightD1ImportJob().totalExecutions` measures those D1 queries;
+`totalStatements` and `mutationStatements` retain the individual statement
+counts, and `mutationExecutions` counts mutation batch calls.
+The door shares one budget across all its kit calls in one HTTP request; later
+apply, resume and undo requests are distinct Worker invocations. An erasure in
+steps (`resumable` with fields, or an `operationKey`) and one with `maxBatchBytes`
+also keep a 1,000-statement work ceiling, counting every batch member as well as
+reads. An explicit `maxStatements` may tighten that separate ceiling. A plain
+erasure counts calls only, like every other operation.
+
+The port counts queries over the entire public invocation (including
+nested resume reads and atomic batches), caps them at 1,000 and
 returns durable partial progress as the budget approaches exhaustion. Explicit
 `IMPORT_D1_REQUEST_LIMIT`, `IMPORT_D1_STATEMENT_LIMIT` and
 `IMPORT_D1_VALUE_LIMIT` failures publish no portion of the rejected batch.
-Create, apply and reversal reserve both return reads before publication, including
-the read of a chunked plan. Each successful batch retains its checked job state;
+Create, apply and reversal reserve their return reads before publication,
+including chunked-plan readback. A shared calculation sizes plan pages from the
+maximum JSON-encoded stored chunk row bytes, measured before reading, with space
+reserved under the transport ceiling for row metadata and two-byte strings.
+Today's small chunks use up to 64 rows per page; larger legacy chunks use
+smaller pages. Neither the stored plan format nor the canonical byte cap changes. Each successful batch retains its checked job state;
 if a later batch's preflight or exact SQL count exhausts the same request budget,
 the invocation returns that durable partial progress. Other adapter, integrity
 and authority failures still reject. A first batch that cannot fit rejects before
@@ -538,7 +576,16 @@ already applied an earlier `d1RetirementSchema` applies `d1RetirementAppendOnly`
 retirements in archives. Restoring an archive made before the erasure brings
 nothing back: the native rows are fenced by the erasure module's
 `nativeStatements`, and import custody by the checkpoint. Without an operation
-key this remains a single transaction. A bounded call supplies an operation key
+key this is a single transaction at every size; the kit README has the
+[recipe](../../README.md#erasing-a-person-however-much-was-imported). Every job it
+reads is fenced by its custody revision, captured before the first read, so the
+plans it read are not sent back. Above 8 MiB the values it writes go first to
+`ik_d1_staging` and `ik_d1_staging_chunks`, under the layout `person-erasure-v1`,
+and the transaction names them there. Each is stored under its own digest, so a
+repeated call sends only what is missing. These rows hold rewritten plans, never
+the erased person; every completed erasure deletes all of them for its
+destination. An attempt that finds its custody changed wrote nothing and is
+planned again, up to six times in one call. A bounded call supplies an operation key
 as described below; omitting it with `maxBatchBytes` raises
 `IMPORT_RETIREMENT_OPERATION_KEY_REQUIRED`.
 
@@ -573,6 +620,9 @@ D1 transport's UTF-8, JSON escaping and whole-call string-width accounting. It
 admits a useful future step and the indivisible publication, without charging
 all future staging batches to this request. `admissionOnly: true` compiles using
 real reads and writes nothing. Its pending descriptor does not create a job.
+What it stages is the kit's own saved plans, so an adapter without `stagingRead`
+and `stagingPublication` can use it: the tool's rows are compared and changed in
+the final publication. An import or undo that stages native rows still needs both.
 
 `phase: 'pending'` reports the operation id and verified index/value counts. A
 later invocation recompiles the custody generation and obtains its offset from
@@ -859,6 +909,18 @@ provenance IDs, owner IDs and reversal flags, including SQL storage types. Exact
 report bytes, positions and a scoped row count remain fenced in the same batch;
 the report hash is not a substitute for those comparisons. Resuming undo and
 reading terminal pages therefore do not add one SQL predicate per prior effect.
+
+Exact row snapshots may use chunk-local lexical templates to share repeated
+JSON structure and evidence. SQLite reconstructs the original text slices;
+comparison still covers every original byte, field, position and scoped count.
+Without an explicit transport policy, preserved undo checks kit-only
+preconditions larger than 2 MiB in bounded SELECT batches under monotonic
+custody revisions, then fences those same revisions before any mutation.
+Report reads use the same kit-only checks and final revision fence.
+The existing custody-state schema is required for that large-snapshot path.
+Native observations, indivisible reversal groups, report postconditions and
+all native, attribution, disposition and progress writes remain together in
+one atomic batch. No native mutation is split across RPCs.
 For large native sets, a snapshot can supply `nativeRows`, the complete
 destination set returned by `targets.list`. Kit requires `targets.matchesMany`,
 rejects duplicate or differently bound rows, and compares each observation's

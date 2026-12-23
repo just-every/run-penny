@@ -1,5 +1,6 @@
 import { ToolRefusal, type ToolContext, type ResourceContext } from '../../../../base/modules/agent-door/index.ts'
-import { guardedDatabase, type AuthorityGuard } from '../integrations/guarded-database'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
+import { guardedDatabase,type AuthorityGuard } from '../integrations/guarded-database'
 import { readDatabase } from '../integrations/read-database'
 import { createUlid } from '@/core/shared/ulid'
 
@@ -31,7 +32,7 @@ async function nativeAuthority(ctx: Pick<ToolContext, 'db' | 'person' | 'scopes'
     await bindProductActor(ctx.db, ctx.person.id)
     person = await read()
   }
-  if (!person) throw new ToolRefusal('unauthenticated')
+  if (!person) throw refused('unauthenticated')
   const guard: AuthorityGuard = { sql: "EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND version=?)", params: [ctx.person.id, person.version] }
   if (ctx.clientId?.startsWith('penny-api/')) {
     guard.sql += ` AND EXISTS(SELECT 1 FROM integration_tokens t JOIN penny_api_issuers i ON i.token_id=t.id
@@ -55,15 +56,15 @@ export async function nativeContext(ctx: ToolContext, write = false) {
   // Fence a policy/consent/Pause change occurring after door classification, in the
   // native service's own transaction, alongside current membership and custody.
   const state = await ctx.db.prepare('SELECT envelope,local_document,local_paused FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_paused: number }>()
-  if (!state || state.local_paused) throw new ToolRefusal('agents_paused')
+  if (!state || state.local_paused) throw refused('agents_paused')
   if (state.envelope) {
     const envelope = JSON.parse(state.envelope)
-    if (envelope.paused) throw new ToolRefusal('agents_paused')
-    if (envelope.exp * 1000 <= ctx.now() || !envelope.document) throw new ToolRefusal('policy_unavailable')
-    if (envelope.revoked?.consents?.includes(ctx.consent)) throw new ToolRefusal('consent_revoked')
-    if (envelope.revoked?.agents?.includes(ctx.agent.id)) throw new ToolRefusal('unauthenticated')
+    if (envelope.paused) throw refused('agents_paused', { paused_by: 'business' })
+    if (envelope.exp * 1000 <= ctx.now() || !envelope.document) throw refused('policy_unavailable')
+    if (envelope.revoked?.consents?.includes(ctx.consent)) throw refused('consent_revoked')
+    if (envelope.revoked?.agents?.includes(ctx.agent.id)) throw refused('unauthenticated')
     const admission = await ctx.db.prepare("SELECT json_extract(row,'$.revision') AS revision FROM agent_door_audit WHERE id=?").bind(ctx.operationId).first<{revision:number}>()
-    if (!admission || admission.revision !== envelope.revision) throw new ToolRefusal('policy_changed')
+    if (!admission || admission.revision !== envelope.revision) throw new ToolRefusal('policy_changed', 'The company policy changed while this call was running. Nothing was changed.')
   }
   guard.sql += ` AND EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
     AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS ? AND local_document IS ? AND local_paused=0)
@@ -84,7 +85,7 @@ export async function nativeContext(ctx: ToolContext, write = false) {
       bind: (...args: unknown[]) => wrap(statement.bind(...args)),
       all: async () => (await batch([statement]))[0], run: async () => (await batch([statement]))[0],
       first: async (column?: string) => { const row = (await batch([statement]))[0].results[0] ?? null; return column && row ? (row as Record<string, unknown>)[column] : row },
-      raw: () => { throw new ToolRefusal('operation_unavailable') },
+      raw: () => { throw new ToolRefusal('operation_unavailable', 'Penny cannot run this operation for an agent.') },
     } as D1PreparedStatement
     statements.set(wrapped, statement); return wrapped
   }

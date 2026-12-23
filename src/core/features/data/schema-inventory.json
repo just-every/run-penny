@@ -1288,6 +1288,20 @@
       "revoked_at"
     ]
   },
+  "oa_business_opens": {
+    "classification": "installation",
+    "columns": [
+      "id",
+      "token_hash",
+      "operator_id",
+      "operator_version",
+      "created_at",
+      "expires_at",
+      "consumed_at",
+      "issuer_origin",
+      "tool_origin"
+    ]
+  },
   "oa_dev_credentials": {
     "classification": "installation",
     "columns": [
@@ -1369,6 +1383,13 @@
       "count"
     ]
   },
+  "oa_local_mail_authority": {
+    "classification": "installation",
+    "columns": [
+      "operator_id",
+      "operator_version"
+    ]
+  },
   "oa_logout_events": {
     "classification": "installation",
     "columns": [
@@ -1405,6 +1426,14 @@
       "status",
       "version",
       "created_at"
+    ]
+  },
+  "oa_owner_mailboxes": {
+    "classification": "installation",
+    "columns": [
+      "operator_id",
+      "operator_version",
+      "email"
     ]
   },
   "oa_owner_signins": {
@@ -3535,6 +3564,17 @@
       "created_at"
     ]
   },
+  "agent_door_access_revocations": {
+    "classification": "installation",
+    "columns": [
+      "issuer",
+      "origin",
+      "business",
+      "installation_id",
+      "token_id",
+      "token_exp"
+    ]
+  },
   "agent_door_agents": {
     "classification": "installation",
     "columns": [
@@ -3644,7 +3684,25 @@
       "state",
       "saved",
       "marked_by",
-      "marked_at"
+      "marked_at",
+      "version"
+    ]
+  },
+  "agent_door_standing_approvals": {
+    "classification": "installation",
+    "columns": [
+      "id",
+      "business",
+      "installation",
+      "owner",
+      "native_owner",
+      "surface",
+      "rule",
+      "classes",
+      "granted_at",
+      "granted_by_approval",
+      "revoked_at",
+      "revoked_by"
     ]
   },
   "agent_door_state": {

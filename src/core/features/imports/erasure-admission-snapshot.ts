@@ -34,7 +34,8 @@ export async function projectedSourceSnapshot(id:string,kind:string,target:strin
  snapshot.tables.set('ik_jobs',jobs)
  // loadPlans registers its normal exact plan snapshot; its paged chunk reads
  // are answered from the projected chunks above, never from the database.
- const projected={prepare:(query:string)=>({bind:(ids:string)=>({all:async()=>{
+ const size=(row:object)=>new TextEncoder().encode(JSON.stringify(row)).length
+ const projected={prepare:(query:string)=>({bind:(ids:string)=>({first:async()=>({bytes:chunks.reduce((most,row)=>row.job_id===ids?Math.max(most,size(row)):most,0)}),all:async()=>{
   const rows=chunks.filter(row=>JSON.parse(ids).includes(row.job_id)).sort((a,b)=>String(a.job_id).localeCompare(String(b.job_id))||a.ordinal-b.ordinal),page=/LIMIT (\d+) OFFSET (\d+)/.exec(query)
   return {results:page?rows.slice(Number(page[2]),Number(page[2])+Number(page[1])):rows}
  }})})} as unknown as D1ImportContext['storage']['database']

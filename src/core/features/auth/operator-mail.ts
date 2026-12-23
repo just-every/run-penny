@@ -10,7 +10,9 @@ export const operatorMailName = '{company name}'
 
 export function brandedOperatorMail(runtime: PennyRuntime, sender?: MailSender): MailSender | undefined {
   if (!sender) return undefined
-  return { send: async message => {
+  // Penny's mail copy does not know the message kind, and the mail audit allows
+  // one attempt per message, so Base's second try without it could never leave.
+  return { send: async ({ kind: _kind, ...message }) => {
     const name = await companyName(runtime)
     return sender.send({
       ...message,

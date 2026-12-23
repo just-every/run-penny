@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { nativeTool, id, text, idResult, objectResult, okResult } from './definition'
 import { createDecision, editDecision, saveBet } from '../decisions/write-service'
 import { commitDecision } from '../decisions/commit'
@@ -17,12 +17,12 @@ const decisionInput = z.object({ question: text, ownerOperatorId: id.optional(),
 const commitInput = z.object({ id, selectedCandidateBetId: id, rationale: text, ownerOperatorId: id, confidence, reviewAt: id, noViableAlternativeReason: text.optional(), revision: z.number().int().positive().optional() })
 async function decisionTarget(db: D1Database, identifier: string) {
   const found = await db.prepare('SELECT id FROM decisions WHERE id=?').bind(identifier).first<{id:string}>()
-  if (!found) throw new ToolRefusal('resource_unavailable')
+  if (!found) throw refused('resource_unavailable')
   return { kind: 'decision', id: found.id }
 }
 export const planningTools = [
   nativeTool({ name: 'penny.decisions.get', title: 'Read a decision', description: 'Read the native decision brief with evidence, alternatives and revision history.', scope: 'decisions:read', readOnly: true, clauses: ['DEC-001','DEC-006'], input: z.object({ slug: id }), output: objectResult,
-    run: async (input, { db }) => { const record = await workspaceReadService({ binding: db }).findDecision(input.slug); if (!record) throw new ToolRefusal('resource_unavailable'); return record } }),
+    run: async (input, { db }) => { const record = await workspaceReadService({ binding: db }).findDecision(input.slug); if (!record) throw refused('resource_unavailable'); return record } }),
   nativeTool({ name: 'penny.decisions.create', title: 'Create a decision brief', description: 'Create a native internal decision question and accountable owner.', scope: 'decisions:write', clauses: ['DEC-001','DEC-002','AGENT-001'], input: decisionInput, output: idResult,
     summary: async input => ({ target: { name: input.question }, items: [input.ownerOperatorId ?? 'Unassigned', input.reviewAt ?? 'No review date'] }), run: (input, { db, actor }) => createDecision(db, input, actor, now()) }),
   nativeTool({ name: 'penny.decisions.update', title: 'Edit a decision brief', description: 'Use native validation and the prohibition on editing an already committed decision.', scope: 'decisions:write', clauses: ['DEC-001','DEC-002','DEC-003'], input: decisionInput.extend({ id }), output: okResult,

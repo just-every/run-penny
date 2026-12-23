@@ -14,9 +14,12 @@ here, not installation `.rer` archives. Editions adopt this same door
 with their own supported readers and native adapters.
 
 The import kit plans and applies reviewed, inert data imports. It preserves the
-source records, exact available source bytes, and the provenance needed to inspect,
-resume, reconcile, or reverse an import. It does not send messages, enqueue work,
-activate access, or run application lifecycle hooks.
+source records, available custody bytes, and the provenance needed to inspect,
+resume, reconcile, or reverse an import. Without an intake declaration, custody
+keeps the exact available source bytes. A door source that declares an intake
+allowlist drops other fields before any persistent write and keeps the sanitized
+NDJSON as its original custody; it never stores the raw export. It does not send
+messages, enqueue work, activate access, or run application lifecycle hooks.
 
 ## Adopt the shared door
 
@@ -25,6 +28,31 @@ The signed-in screen, RER and Business share upload, plan, reviewed fingerprint,
 apply, reconcile and undo. Keep product readers, mappings and native adapters;
 remove separate importer routes and their job creation/apply callers. Owner
 history and Undo include jobs from either authority.
+
+Use the door's optional static `intake: {formats, allow}` declaration when a
+seed's source contract prohibits retaining fields outside an allowlist, including
+in uploads and originals. CSV lists exact case-sensitive decoded headers; JSON
+and NDJSON list exact RFC 6901 pointers to scalar leaves. The door streams the
+raw request through that drop-only declaration into NDJSON before storage;
+parsers and mappings still run during planning with `credentials: 'remove'`.
+No sanitizer callback or client-supplied sanitizer/hash is accepted. See the
+[intake protocol](src/door/README.md#optional-intake-before-custody) and the
+[Auth adoption example](src/door/ADOPTING.md#example-auth-source-contract).
+
+The declaration belongs to the source returned to both door mounts:
+
+```ts
+const source: ImportDoorSource = {
+  parse, mapping,
+  intake: {
+    formats: ['csv', 'ndjson'],
+    allow: {
+      csv: ['user_id', 'email', 'name', 'blocked'],
+      ndjson: ['/user_id', '/email', '/name', '/blocked'],
+    },
+  },
+};
+```
 
 ## Engine primitives
 
@@ -347,11 +375,129 @@ Consumers supply their own registry to `validateImporters`. The committed
 Draft 2020-12 [`schema/importers.schema.json`](./schema/importers.schema.json)
 defines its shape. Validation uses this local schema without a network request.
 
+Version 2 (`schemaVersion: 2`) is the seed's declared Move in contract: rows are `{incumbent, product, moveIn, accepts, export, status?, evidence?}`
+(`moveIn` the Move in path, starting with `/`; `accepts` a non-empty subset of `file`, `key`, `address`; `export` one plain-text paragraph, at most 1,000
+characters, on getting the export out of the incumbent; `status` and `evidence` come together, as in version 1). An optional top-level `format` is a
+repository path to the seed's own import-format document. Version 1 files stay valid, and one file uses one version for every row.
+
 Schema validity does not establish that an importer has been verified.
 `validateImporters` also needs a consumer-supplied evidence port and trust policy
 to resolve and verify the referenced evidence. A `documented format` row records
 `validation: "synthetic-only"` and `realExport: "not-supplied"`; only the required
 real-export evidence can establish `verified` status.
+
+### Signing receipts and supplying a trust policy
+
+The public API exports `canonicalReceiptJson`, `signImporterVerificationReceipt`,
+`verifyImporterVerificationReceipt` and `createReceiptEvidencePort`. The receipt
+and status entry points (`src/receipt/index.ts` and `src/status/index.ts`) use only
+WebCrypto and Web APIs and can run in a Worker or Node. The root entry also
+exports these APIs alongside the existing Node SQLite engine. Package consumers
+use `@runeditrun/rer/modules/import-kit/receipt` for signing, portable verification
+and trust policy, and `@runeditrun/rer/modules/import-kit/status` for
+`validateImporters`; both entries avoid the Node SQLite engine. Bundle these
+TypeScript package entries for your Node or Worker target.
+
+The signer takes a caller-supplied Ed25519 private `CryptoKey` with `sign` usage
+and a payload satisfying
+[`importer-verification-receipt` v1](./schema/importer-verification-receipt.schema.json).
+It validates the schema, snapshots the payload and signs its canonical UTF-8
+bytes. Canonical JSON sorts every object's keys recursively by JavaScript's
+UTF-16 code-unit ordering, preserves array order, and uses `JSON.stringify`
+scalar escaping and number representation, without whitespace. Non-JSON values,
+non-finite numbers, sparse arrays and cycles are refused. The signature is padded
+base64. Only `payload` is signed, as required by v1; envelope key IDs select a
+public key and do not independently attest an issuer name. Reordering an object's
+keys before verification is harmless; signing insertion-order JSON instead of
+canonical JSON produces an invalid signature.
+
+The verifier returns `{ valid, issues }`. It checks the complete schema
+(including `source.sha256`, every dry-run/apply count and `byKind`), the signature,
+and the existing mapping, count, reconciliation, unmapped-manifest and safe-text
+rules. Unmapped items must be sorted by `sourceIdentitySha256` in the same UTF-16
+code-unit order as canonical keys, never by locale, so every host reaches the
+same verdict.
+For the same reason the export origin, `source.origin`, is read by the module's
+own ASCII grammar, never by the runtime's URL parser, whose IDNA tables differ
+between Node and Workers releases. It must be `https://` (scheme letters in
+either case), then a host, an optional port from 1 to 65535 without leading
+zeros, and an optional RFC 3986 path (`/` and unreserved, sub-delimiter, `:`,
+`@` and well-formed `%XX` characters), with no credentials, `?` or `#`. The
+host is either a dotted-quad IPv4 address without leading zeros or labels of
+ASCII letters (either case), digits and inner hyphens, optionally ending in one
+dot, whose last label is not numeric (all digits, or `0x` hex). Write an
+internationalized host as its `xn--` labels; they are not decoded, so every
+runtime treats them as ASCII. Non-ASCII text anywhere, IPv6 literals and
+WHATWG's lenient forms (backslashes, missing slashes, short or hexadecimal IPv4
+numbers, empty labels) are refused.
+`synthetic: true` always fails. A policy maps each `keyId` to a public
+Ed25519 `CryptoKey` with `verify` usage or an SPKI PEM public key. Its `environment`
+is a non-empty string chosen by the consumer; a key's optional `environments` array
+restricts its use to the environments it names. An empty array refuses it
+everywhere; omitting `environments` permits every environment, and any other
+value (such as a string, `null` or `false`) refuses the key. Unknown IDs and keys
+outside these rules fail closed.
+The policy is trusted consumer configuration and must never come from the receipt
+or registry being checked.
+
+For example, given a real verification payload and its reviewed registry, this
+Node example signs with a temporary development key, then checks pinned artifacts:
+
+```ts
+import { readFile } from 'node:fs/promises';
+import {
+  signImporterVerificationReceipt, verifyImporterVerificationReceipt,
+  createReceiptEvidencePort, validateImporters,
+} from './src/index.ts';
+
+const payload = JSON.parse(await readFile('verification-payload.json', 'utf8'));
+const registry = JSON.parse(await readFile('importers.json', 'utf8'));
+const keys = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
+const policy = {
+  environment: 'stage',
+  keys: { 'stage-development': { publicKey: keys.publicKey, environments: ['stage'] } },
+};
+const receipt = await signImporterVerificationReceipt(payload, 'stage-development', keys.privateKey);
+const verified = await verifyImporterVerificationReceipt(receipt, policy);
+if (!verified.valid) throw new Error(JSON.stringify(verified.issues));
+// Publish JSON.stringify(receipt) and the finished research artifact. Pin the
+// SHA-256 and byte size of those exact published bytes in registry evidence.
+const evidence = createReceiptEvidencePort({
+  trustedHosts: ['evidence.example.test'], // Use your controlled publisher host.
+  async resolve(link) {
+    const response = await fetch(link, { redirect: 'error' });
+    if (!response.ok) return undefined;
+    return { url: response.url, bytes: new Uint8Array(await response.arrayBuffer()) };
+  },
+}, policy);
+const result = await validateImporters(registry, evidence);
+if (!result.valid) throw new Error(JSON.stringify(result.issues));
+```
+
+`validateImporters` accepts that port directly. It additionally binds the receipt
+to the row's incumbent/product and the resolved research bytes, and retains URL,
+publisher-host, size and artifact hash checks. An evidence link's scheme,
+credentials, host and port are read by the same grammar: an `https` link needs
+`//` and a host of that form, which must equal an entry of `trustedHosts`
+ignoring ASCII case (pin an internationalized host by its `xn--` form); a host
+in the consumer's `evidence:` scheme may be any RFC 3986 registered name. The
+path, query and fragment reach the resolver as written. A link may contain no
+spaces or control characters, no credentials and no query key naming a token,
+password, secret, API key or authorization. A valid result's
+`evidence.verifiedReceipts` counts only verified rows whose receipts pass every
+check. It does not promote or mutate registry rows; `documented format` keeps its
+synthetic-only meaning. Existing `receiptPublicKeys` PEM pins remain an unrestricted
+public-key policy when `receiptTrustPolicy` is absent; an explicit trust policy
+takes precedence and never falls back to those pins on refusal.
+
+Signing attests the caller's claims; it does not capture exports, recalculate the
+source digest, run an importer or perform the review. The caller must calculate
+those values from the actual export, preview, apply and reconciliation results.
+The signer never generates, stores or retrieves production keys. The consumer
+lists public keys only. Production private-key custody, issuer authorization and
+rotation are owner decisions outside this module; this contract chooses none of
+them. A stage-only key must be explicitly restricted to `['stage']` and cannot
+authorize a production receipt.
 
 Base keeps its edition registry and source-specific guides in its private
 authoring tree. They retain exact source identities and evidence pins and are
@@ -366,7 +512,8 @@ suites. The targeted crash and evidence-validation checks can be run with:
 ```sh
 TMPDIR="$PWD/../scratch" node --test \
   modules/import-kit/tests/core/crash.test.ts \
-  modules/import-kit/tests/status.test.ts
+  modules/import-kit/tests/status.test.ts \
+  modules/import-kit/tests/receipt.test.ts
 ```
 
 Set `TMPDIR` to an existing writable directory inside the work area before
@@ -407,6 +554,56 @@ a pinned supplying release, `@runeditrun/rer/modules/import-kit/d1`, the additiv
 conversion migration, a complete native adapter and proof through the seed's own
 public door. Updating Base alone does not adopt or release the capability in a
 seed.
+
+### Erasing a person, however much was imported
+
+One call erases a person from the tool and from everything it ever imported. It
+is the same call for thirty people and for the largest import, it needs no
+staging adapter, and it either erases the whole person or nothing. Keep the
+request in a table of your own, so that a request that was cut off is finished
+later:
+
+```sql
+CREATE TABLE erasures(person_id TEXT PRIMARY KEY, email TEXT, done INTEGER NOT NULL DEFAULT 0 CHECK(done<2));
+```
+
+```ts
+export async function finishErasure(db: D1Database, personId: string, context: D1ImportContext) {
+  const open = await db.prepare('SELECT email FROM erasures WHERE person_id=? AND done=0').bind(personId).first<{ email: string }>();
+  if (!open) return; // Finished before.
+  await retireD1ImportCustody(
+    { target: { kind: 'person', id: personId }, values: [open.email], related: { source: record => record.kind === 'incident' && record.payload.personId === personId } },
+    [
+      { sql: 'DELETE FROM people WHERE id=?', params: [personId] },
+      { sql: "UPDATE incidents SET person_id=NULL,reporter=NULL,body='Removed.' WHERE person_id=?", params: [personId] },
+      { sql: 'UPDATE erasures SET email=NULL,done=done+1 WHERE person_id=?', params: [personId] },
+    ], context, checkpoint);
+}
+```
+
+- **Remove** writes the row, calls `finishErasure`, and says "erased" only when the
+  row says `done=1`. When the call throws, read the row before you answer: another
+  call may have finished it.
+- **The scheduled job** calls `finishErasure` for every row with `done=0`, with an
+  `erase` authority of its own. It may differ from the one that began.
+- From the moment the row exists, leave that person out of your own lists, answers
+  and exports. Until the call has returned, the imports still hold them.
+
+The tool's statements, its checkpoint and the kit's changes are one transaction, so
+they are written once and together; the `CHECK` stops a second one. A large erasure
+first stores its rewritten plans privately, without the person, in calls of at most
+4 MiB. A call that is cut off there has erased nothing, and the next one sends only
+what is missing. An import, an undo or somebody else's erasure that comes in between
+is read again within the same call, up to six times; after that the error is yours
+and the scheduled job tries again.
+
+The one thing that must fit a single 32 MiB call is what the tool adds itself. An
+erasure that cannot fit is refused with `IMPORT_D1_REQUEST_LIMIT` before anything is
+written, and the error's `cause` names what to change. Two other forms of the same
+call exist for special needs: `{ resumable: true }` for
+[fields in records that stay](#erasing-fields-in-retained-shared-records), and an
+[`operationKey`](src/d1/README.md#resuming-bounded-retirement-and-erasure) for a
+context with `maxBatchBytes`.
 
 ### Erasing fields in retained shared records
 
@@ -478,7 +675,8 @@ Public peer jobs remain usable; cancelled preparations must be reviewed again
 from sanitized input. Preserve the journal and portability checkpoint in exports:
 a pre-erasure archive is refused when the current or supplied later journal
 fences it. This does not authorize importing new unsanitized source exports;
-the product must filter erased identities when accepting new input.
+the product must filter erased identities when accepting new input, as the
+import door does for a [later file](src/door/README.md#somebody-erased-is-still-in-a-later-file).
 
 A selector with `optional: true` is an alternate identifier the person may not
 have: a path whose selectors are all optional may match nothing. Pass optional
@@ -511,9 +709,12 @@ native rows rewritten for those entries), and a job changed between its pages
 starts again. A step that would not fit writes nothing and is sized from what
 it would have cost: it is tried again in the same request while there is room,
 otherwise the call returns `redacting` with no rows written (`jobsRedacted: 0`)
-and the next request takes the smaller step. Only a single entry larger than a
-request, or a final batch larger than one (an adapter without `redaction` reads
-and fences every native row there), still refuses with `D1RequestLimitError`.
+and the next request takes the smaller step. One job's rewritten plan that is
+larger than a call is stored privately first, so its size does not stop a step.
+Only a single entry that needs more statements than a request, or a final batch
+whose native rows exceed one call (an adapter without `redaction` reads
+and fences every native row there), still refuses with `D1RequestLimitError`;
+its `cause` names the second.
 The continuation holds job ids, revisions, match counts, step sizes and a salted
 digest of the selectors, never a selected value; keep it server-side
 (default-seed queues it with the operator id). `related.snapshot` cannot span

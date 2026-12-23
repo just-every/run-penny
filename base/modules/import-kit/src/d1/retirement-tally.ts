@@ -1,10 +1,12 @@
 import type { D1Database, D1Sql } from './types.ts';
 import { guard, sql } from './database.ts';
 import { doorRetirementStore } from './retirement-door.ts';
+import { notErasureStage } from './staging-erasure.ts';
 
 // Bookkeeping that every custody change bumps, plus the erasure's own records.
 const SKIPPED = new Set(['ik_d1_assertions', 'ik_d1_custody_states', 'ik_d1_custody_revisions', 'ik_d1_publication_fences',
   'ik_d1_erasure_tally', 'ik_d1_erasure_journal', 'ik_d1_erasure_progress', 'ik_d1_retirements', 'ik_d1_erased_sources', 'ik_d1_erased_targets', 'ik_targets',
+  'ik_door_wave_erased_aliases', 'ik_door_wave_origins', 'ik_door_wave_roots', 'ik_door_wave_children', 'ik_door_wave_members', 'ik_door_wave_approvals',
   'ik_door_settings', // Installation opt-in only; no uploaded record content.
   'ik_door_revoked_keys', // Persistent key revocations must survive erasure.
   'ik_door_grants', // Grant nonce replay protection; no uploaded record content.
@@ -40,8 +42,9 @@ export async function tallyStores(db: D1Database): Promise<Store[]> {
     if (name === 'ik_d1_stream_revisions') return { name, image, where: 'stream_id IN (SELECT value FROM json_each(?))', params: streams };
     if (names.includes('stage_id')) {
       const parent = name.startsWith('ik_d1_native_staging') ? 'ik_d1_native_staging' : 'ik_d1_staging';
-      return { name, image, where: `stage_id IN (SELECT id FROM ${parent} WHERE destination=?)`, params: destination };
+      return { name, image, where: `stage_id IN (SELECT id FROM ${parent} WHERE destination=?${parent === 'ik_d1_staging' ? ` AND ${notErasureStage}` : ''})`, params: destination };
     }
+    if (name === 'ik_d1_staging') return { name, image, where: `destination=? AND ${notErasureStage}`, params: destination };
     if (names.includes('job_id')) return { name, image, where: 'job_id IN (SELECT value FROM json_each(?))', params: jobs };
     if (names.includes('destination')) return { name, image, where: 'destination=?', params: destination };
     throw new Error(`IMPORT_RETIREMENT_UNSCOPED_STORE:${name}`);
@@ -64,7 +67,13 @@ export function tallyWithdraw(stores: Store[], scope: TallyScope): D1Sql[] {
  * Unless the batch carries the restore checkpoint, none may remain. The journal
  * row then counts them per store, and the tally is emptied. */
 export function tallyJournal(stores: Store[], receipt: string, scope: TallyScope, entry: { recordedAt: string; recordsErased: number; jobsRetired: number; streamsRetired: number }, fenced: boolean): D1Sql[] {
+  // A door plan whose job was only part created has its snapshot copied in a
+  // private stage. The snapshot is withdrawn, so the copy goes with it. Last,
+  // because the erasure compares the stages it read before it changes them.
+  const copies = fenced && stores.some(store => store.withdraw !== undefined)
+    ? [sql("DELETE FROM ik_d1_staging WHERE destination=? AND operation_key IN (SELECT 'door:'||id FROM ik_door_plans)", scope.destination)] : [];
   return [
+    ...copies,
     ...stores.map(store => sql(`DELETE FROM ik_d1_erasure_tally WHERE receipt_id=? AND store=? AND image IN (SELECT ${store.image} FROM ${store.name} WHERE ${store.where})`, receipt, store.name, ...store.params(scope))),
     ...fenced ? [] : [guard(sql('NOT EXISTS(SELECT 1 FROM ik_d1_erasure_tally WHERE receipt_id=?)', receipt))],
     sql("INSERT INTO ik_d1_erasure_journal(id,destination,recorded_at,records_erased,jobs_retired,streams_retired,stores_json) SELECT ?,?,?,?,?,?,(SELECT json_group_array(json_object('store',store,'rows',rows)) FROM (SELECT store, count(*) AS rows FROM ik_d1_erasure_tally WHERE receipt_id=? GROUP BY store ORDER BY store))",

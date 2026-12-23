@@ -76,8 +76,10 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
     return { status: response!.status, ...body }
   }
   const code = (answer: Awaited<ReturnType<typeof rpc>>) => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.error?.data?.code
-  const standard = (answer: Awaited<ReturnType<typeof rpc>>, disposition: string) => {
-    expect(answer.result._meta['com.runeditrun/decision']).toMatchObject({ disposition, classes: [{ class: 'standard', facts: { measure: 1 } }] })
+  // Only a finished call shows the facts it was classed by.
+  const standard = (answer: Awaited<ReturnType<typeof rpc>>, disposition: string, facts: { measure?: number } = { measure: 1 }) => {
+    expect(answer.result._meta['com.runeditrun/decision'].classes[0].facts).toEqual(facts)
+    expect(answer.result._meta['com.runeditrun/decision']).toMatchObject({ disposition, classes: [{ class: 'standard' }] })
     expect(answer.result._meta['com.runeditrun/decision'].classes).toHaveLength(1)
   }
   const args = (id: string, operation: string, extra = {}) => ({ id, operation, ...extra, idempotency_key: crypto.randomUUID() })
@@ -92,7 +94,7 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   const snapshot = async () => (await env.DB.batch(['penny_evidence_snoozes','evidence_items','evidence_versions'].map(table => env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`)))).map(result => result.results).concat([(await activity()).results])
   await good(`/api/operator/triage/evidence/${http.id}/snooze`, { until: offset }, cookie, 'PATCH')
   const snooze = args(mcp.id, 'snooze', { until: offset }), done = await rpc(snooze)
-  expect(done.result.structuredContent).toEqual({ id: mcp.id, ok: true }); standard(done, 'autonomous')
+  expect(done.result.structuredContent).toEqual({ id: mcp.id, ok: true, _notice: expect.any(String) }); standard(done, 'autonomous')
   expect((await summary()).snoozed.map(({ id, untilAt }) => ({ id, untilAt })).sort((a, b) => a.id.localeCompare(b.id))).toEqual([http.id, mcp.id].sort().map(id => ({ id, untilAt: until })))
   const audits = (await activity()).results
   expect(audits.find(row => row.entity_id === http.id)).toMatchObject({ actor_type: 'operator', actor_id: actor, agent_id: null, action: 'triage.snoozed' })
@@ -103,7 +105,7 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(await snapshot()).toEqual(beforeReplay)
   await good(`/api/operator/triage/evidence/${http.id}/snooze`, { until: null }, cookie, 'PATCH')
   const clear = args(mcp.id, 'unsnooze'), cleared = await rpc(clear)
-  expect(cleared.result.structuredContent).toEqual({ id: mcp.id, ok: true }); standard(cleared, 'autonomous')
+  expect(cleared.result.structuredContent).toEqual({ id: mcp.id, ok: true, _notice: expect.any(String) }); standard(cleared, 'autonomous')
   expect((await summary()).snoozed).toEqual([])
   const clearedState = await snapshot()
   await rpc(snooze); await rpc(clear)
@@ -141,15 +143,17 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   await adopt({ ...autonomousPolicy(), rules: [{ id: 'held', class: '*', do: 'approval', approver: ['person:synthetic-penny-owner'], wait: 'P1D' }] })
   for (const operation of ['snooze', 'unsnooze']) {
     const before = await snapshot(), input = args(mcp.id, operation, { until }), pending = await rpc(input)
-    expect(code(pending)).toBe('approval_required'); standard(pending, 'approval')
+    expect(code(pending)).toBe('approval_required'); standard(pending, 'approval', {})
     expect(await snapshot()).toEqual(before)
     const approvalId = pending.result._meta['com.runeditrun/error'].approval.id
+    // The agent carries this to the Business, which puts the question on the owner's Today.
+    expect(pending.result._meta['com.runeditrun/error'].business_request).toMatchObject({ tool: 'native_approval.reference', arguments: { id: approvalId, tool: 'penny.evidence.update', url: origin + '/agents/approvals/' + approvalId } })
     const response = await door.handle(new Request(origin + '/agents/api/approvals/' + approvalId, { headers: cookie }))
     expect(response?.status).toBe(200)
     const { approval } = await response!.json() as { approval: { revision: number; summary_sha256: string } }
     await personPost('/agents/api/approvals/' + approvalId + '/approve', { revision: approval.revision, summary_sha256: approval.summary_sha256 })
     const completed = await rpc(input)
-    expect(completed.result.structuredContent).toEqual({ id: mcp.id, ok: true }); standard(completed, 'approval')
+    expect(completed.result.structuredContent).toEqual({ id: mcp.id, ok: true, _notice: expect.any(String) }); standard(completed, 'approval')
     expect((await summary()).snoozed.map(({ id, untilAt }) => ({ id, untilAt }))).toEqual(operation === 'snooze' ? [{ id: mcp.id, untilAt: until }] : [])
     const latest = (await activity()).results.filter(row => row.entity_id === mcp.id && row.action === (operation === 'snooze' ? 'triage.snoozed' : 'triage.unsnoozed')).at(-1)!
     expect(latest).toMatchObject({ actor_id: actor, agent_id: context.agentId, sponsor_native_id: session.operator.id })
@@ -162,7 +166,7 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(code(await rpc(args(mcp.id, 'unsnooze')))).toBe('unauthenticated')
   expect(await snapshot()).toEqual(final)
   const freshToken = await accessToken({ ...context, consent: 'synthetic-penny-2' })
-  expect((await rpc(args(mcp.id, 'unsnooze'), freshToken)).result.structuredContent).toEqual({ id: mcp.id, ok: true })
+  expect((await rpc(args(mcp.id, 'unsnooze'), freshToken)).result.structuredContent).toEqual({ id: mcp.id, ok: true, _notice: expect.any(String) })
   await personPost('/agents/api/agents/' + context.agentId + '/revoke', {})
   const revokedState = await snapshot()
   expect(code(await rpc(args(mcp.id, 'snooze', { until }), freshToken))).toBe('unauthenticated')
@@ -173,7 +177,7 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(doorRows.filter(row => row.classes?.length).every(row => row.classes.length === 1 && row.classes[0].class === 'standard')).toBe(true)
   const successor = await peer(cookie, 'synthetic-penny-2' + String.fromCharCode(64) + 'example.test')
   const liveToken = await accessToken({ ...context, agentId: 'synthetic-penny-2', consent: 'synthetic-penny-2' })
-  expect((await rpc(args(mcp.id, 'snooze', { until }), liveToken)).result.structuredContent).toEqual({ id: mcp.id, ok: true })
+  expect((await rpc(args(mcp.id, 'snooze', { until }), liveToken)).result.structuredContent).toEqual({ id: mcp.id, ok: true, _notice: expect.any(String) })
   await good('/api/operator/settings/operators/' + session.operator.id, { successorId: successor.nativeId }, cookie, 'DELETE')
   const removed = await snapshot()
   expect((await rpc(args(mcp.id, 'unsnooze'), liveToken)).status).toBe(401)

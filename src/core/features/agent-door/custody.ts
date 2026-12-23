@@ -17,11 +17,13 @@ const agentArtifacts: AgentArtifactMap = { artifacts: [
   { table: 'agent_door_calls', columns: ['agent', 'key', 'digest', 'decision_id', 'created_at', 'state', 'outcome', 'expires_at'], match: byDecision('decision_id') },
   { table: 'agent_door_usage', columns: ['decision_id', 'at', 'seed', 'specialist', 'agent', 'classes'], match: byDecision('decision_id') },
   { table: 'agent_door_approvals', columns: ['id', 'state', 'saved', 'approvals', 'result', 'version'], match: byDecision("json_extract(saved,'$.decision_id')") },
-  { table: 'agent_door_reviews', columns: ['id', 'state', 'saved', 'marked_by', 'marked_at'], match: byDecision("json_extract(saved,'$.decision_id')") },
+  { table: 'agent_door_reviews', columns: ['id', 'state', 'saved', 'marked_by', 'marked_at', 'version'], match: byDecision("json_extract(saved,'$.decision_id')") },
   { table: 'agent_door_events', columns: ['sequence', 'id', 'uri', 'event'], match: { sql: `${inDecisions('id')} OR ${inDecisions("json_extract(event,'$.decision_id')")}`, params: ['events', 'decisions'] } },
   { table: 'agent_door_agents', columns: ['id', 'name', 'specialist', 'sponsor', 'sponsor_name', 'revoked', 'window', 'requests', 'tombstone'], match: { sql: 'sponsor=?', params: ['sponsor'] } },
   { table: 'agent_door_state', columns: ['id', 'envelope', 'local_document', 'local_revision', 'local_paused', 'decision_lock', 'decision_until'], retire: { refs: 'policyRefs' } },
-  { table: 'agent_door_installer_grants', columns: ['id', 'token_hash', 'request_jti', 'kid', 'agent', 'agent_name', 'job', 'scopes', 'sponsor', 'issued_at', 'expires_at', 'revoked_at', 'revoked_by', 'revoked_person'], unrelated: 'Penny issues no installer grants, so this table stays empty.' },
+  { table: 'agent_door_installer_grants', columns: ['id', 'token_hash', 'request_jti', 'kid', 'agent', 'agent_name', 'job', 'scopes', 'sponsor', 'issued_at', 'expires_at', 'revoked_at', 'revoked_by', 'revoked_person'], unrelated: 'Keys of the owner’s own agents. No customer has one, and an erased operator’s keys are deleted below.' },
+  { table: 'agent_door_access_revocations', columns: ['issuer', 'origin', 'business', 'installation_id', 'token_id', 'token_exp'], unrelated: 'A withdrawn token and its installation only.' },
+  { table: 'agent_door_standing_approvals', columns: ['id', 'business', 'installation', 'owner', 'native_owner', 'surface', 'rule', 'classes', 'granted_at', 'granted_by_approval', 'revoked_at', 'revoked_by'], unrelated: 'The owner’s lasting answers, such as imports turned off. They name no customer.' },
   { table: 'agent_door_relay', columns: ['sequence', 'decision_id', 'business'], unrelated: 'Opaque decision and Business IDs only.' },
   { table: 'agent_door_replay_aliases', columns: ['agent', 'alias', 'call_id', 'tombstone'], unrelated: 'Keyed hashes and erasure markers only.' },
   { table: 'agent_door_retired_refs', columns: ['digest', 'marker'], unrelated: 'Hashes and erasure markers only.' },
@@ -159,8 +161,10 @@ export async function nextAgentRecords(db: D1Database, erasure: string, { at, de
 }
 /** An erased operator's agents lose their access and names, and company policy no longer names the person. */
 export async function sponsorErasureStatements(db: D1Database, erasure: string, nativeId: string, at: string): Promise<D1PreparedStatement[]> {
-  return agentErasureStatements({ db, map: agentArtifacts, secret: '', tombstone: { erasure_id: erasure, at }, checkpoint: async () => [],
-    subject: { decisions: '[]', events: '[]', sponsor: nativeId, policyRefs: JSON.stringify(await operatorPolicyRefs(db, nativeId)) } })
+  return [...await agentErasureStatements({ db, map: agentArtifacts, secret: '', tombstone: { erasure_id: erasure, at }, checkpoint: async () => [],
+    subject: { decisions: '[]', events: '[]', sponsor: nativeId, policyRefs: JSON.stringify(await operatorPolicyRefs(db, nativeId)) } }),
+    // The person chose these keys' names. The keys ended when the operator was removed.
+    db.prepare('DELETE FROM agent_door_installer_grants WHERE sponsor=?').bind(nativeId)]
 }
 /** A retried call whose person was erased is answered without running again, and calls wait while an erasure runs. */
 export const doorErasure = (db: D1Database, secret: string | undefined) => usable(secret) ? { erasure: { secret,

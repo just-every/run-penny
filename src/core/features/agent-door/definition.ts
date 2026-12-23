@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ToolRefusal, type ToolContext, type ToolDefinition, type ClassAndFacts, type ClassId } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { MutationError } from '../../app/operator-mutations'
 import { RequestLifecycleError } from '../requests/lifecycle-types'
 import { ListQueryError } from '../workspace/list-query'
@@ -39,16 +40,16 @@ export function nativeTool<T extends z.ZodObject>(definition: Definition<T>): To
     try { return await action() } catch (error) {
       if (error instanceof ToolRefusal) throw error
       // What the caller can correct keeps the operator app's own words. A missing or inaccessible record says nothing more.
-      if (error instanceof MutationError) throw error.status === 404 ? new ToolRefusal('resource_unavailable') : explained(error.status === 409 ? 'revision_conflict' : 'invalid_arguments', error)
-      if (error instanceof RequestLifecycleError) throw error.status === 404 ? new ToolRefusal('resource_unavailable') : explained(error.code, error)
+      if (error instanceof MutationError) throw error.status === 404 ? refused('resource_unavailable') : explained(error.status === 409 ? 'revision_conflict' : 'invalid_arguments', error)
+      if (error instanceof RequestLifecycleError) throw error.status === 404 ? refused('resource_unavailable') : explained(error.code, error)
       if (error instanceof ListQueryError) throw explained('invalid_arguments', error)
-      if (error instanceof NativeError) throw new ToolRefusal(error.status === 404 ? 'resource_unavailable' : error.code)
-      if (error instanceof z.ZodError) throw new ToolRefusal('invalid_arguments')
+      if (error instanceof NativeError) throw error.status === 404 ? refused('resource_unavailable') : new ToolRefusal(error.code, error.hint ?? `Penny refused this call: ${error.code.replaceAll('_', ' ')}.`)
+      if (error instanceof z.ZodError) throw refused('invalid_arguments')
       throw error
     }
   }
   const requireScopes = (ctx: ToolContext) => {
-    if (definition.additionalScopes?.some(scope => !ctx.scopes.includes(scope))) throw new ToolRefusal('insufficient_scope')
+    if (definition.additionalScopes?.some(scope => !ctx.scopes.includes(scope))) throw refused('insufficient_scope')
   }
   const tool: ToolDefinition = {
     name: definition.name, title: definition.title, description: definition.description, scope: definition.scope,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { PennyRuntime } from '@/core/app/runtime'
-import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { guardedDatabase } from '../integrations/guarded-database'
 import { sourceId } from '../helpscout/configuration'
 import { replyTargets } from '../helpscout/reply-targets'
@@ -63,7 +63,7 @@ export function replyTools(runtime: PennyRuntime) {
         threadId: { type: ['integer', 'null'] }, body: { type: 'string' }, revision: { type: 'string' },
         draftRevision: { type: 'integer' }, reason: { type: 'string' } }, required: ['outcome', 'destination'] },
       summary: async (input, { db }, ctx) => {
-        if (!ctx.consent || ctx.door !== 'mcp') throw new ToolRefusal('insufficient_scope')
+        if (!ctx.consent || ctx.door !== 'mcp') throw refused('insufficient_scope')
         const { item } = await draftTarget(runtime, db, ctx.person.id, input)
         return { target: { id: item.evidenceId, name: item.request.slug },
           items: ['Help Scout unsent draft', input.operation, item.destination?.url ?? 'No connected conversation',
@@ -78,7 +78,7 @@ export function replyTools(runtime: PennyRuntime) {
       run: async (input, native, ctx) => {
         // Combine the door's native transaction guard with durable Business
         // Stop and policy expiry, including after every remote round trip.
-        if (!ctx.consent || ctx.door !== 'mcp') throw new ToolRefusal('insufficient_scope')
+        if (!ctx.consent || ctx.door !== 'mcp') throw refused('insufficient_scope')
         const db = guardedDatabase(native.db, {
           sql: `EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)
             AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.exp')>unixepoch())`,

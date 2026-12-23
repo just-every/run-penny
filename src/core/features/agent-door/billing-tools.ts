@@ -1,4 +1,4 @@
-import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
+import { refused } from '../../../../base/modules/agent-door/answers.ts'
 import { affectedRequests, caseQuery, supportCaseReport, receiptAccount, receiptInput, receiptQuery, recordReceipt } from '../accounts/billing'
 import { caseQueue, reportedCases } from '../accounts/reported-cases'
 import { caseChange, changeCase, listCases } from '../evidence/case-service'
@@ -73,7 +73,7 @@ export const billingTools = [
     }, required: ['items', 'next'] },
     run: (query, { db, actor }, ctx) => {
       if (!query.reportedCharges) return listCases(db, actor, query)
-      if (!ctx.scopes.includes('workspace:read')) throw new ToolRefusal('insufficient_scope')
+      if (!ctx.scopes.includes('workspace:read')) throw refused('insufficient_scope', { scope: 'workspace:read' })
       return reportedCases(db, actor, query)
     },
   }),
@@ -95,7 +95,7 @@ export const billingTools = [
     scope: 'evidence:read', readOnly: true, clauses: ['EVID-002', 'EVID-004', 'EVID-005', 'EVID-006'],
     input: caseQuery, output: caseResult,
     run: (query, { db }, ctx) => {
-      if (!ctx.scopes.includes('workspace:read')) throw new ToolRefusal('insufficient_scope')
+      if (!ctx.scopes.includes('workspace:read')) throw refused('insufficient_scope', { scope: 'workspace:read' })
       return supportCaseReport(db, query)
     },
   }),
