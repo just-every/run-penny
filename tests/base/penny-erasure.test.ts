@@ -8,6 +8,7 @@ import { providerMessages } from './provider-messages'
 import { canonical,planErasure,readErasureJournal,type Archive,type ErasureJournal } from '@/core/features/data/archive'
 import { eraseEntity } from '@/core/features/data/operations'
 import { digest } from '@/core/features/auth/native-tokens'
+import { listStops,takeStops } from '@/core/features/notifications/stops'
 import { LEASE_MS } from '@/core/features/data/runner/claims'
 import { barrier } from './review-race-storage'
 
@@ -262,14 +263,20 @@ it('[DATA-003 BASE-DATA-003] a removed operator is erased: identity, sign-in and
  const native=(await env.DB.prepare('SELECT id FROM oa_operators WHERE email=?').bind(email).first<{id:string}>())!
  const active=await call('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator);expect(active.status).toBe(409);expect(await active.json()).toEqual({error:'erasure_operator_active'})
  expect((await call(`/api/operator/settings/operators/${native.id}`,{},g.operator,'DELETE')).status).toBe(200)
+ // Somebody else, whose address only ends like theirs, said stop.
+ const longer='the-'+email,stop=(email:string)=>takeStops(env.DB,'agent',[{email,at:'2026-03-31',said_to:'Buoy, a reply to a letter'}])
+ await stop(longer)
  const saved=await good<{archive:Archive;journal:ErasureJournal}>('/api/operator/data/export',undefined,g.operator)
  const owner=await env.DB.prepare('SELECT * FROM operators WHERE id<>?').bind(former.id).all(),notes=await rows('request_notes'),others=(await rows('request_comments')).filter(row=>row.operator_id!==former.id)
  const preview=await good<Preview>('/api/operator/data/erasure/preview',{table:'operators',id:former.id},g.operator)
  expect(preview.blockedCopies).toEqual([]);expect(preview.counts).toMatchObject({operators:1,oa_operators:1,'request_comments:public_author_display_name':1})
  expect((await good('/api/operator/data/erasure',{table:'operators',id:former.id,planHash:preview.planHash},g.operator)).status).toBe('complete')
+ // A stop another tool brings later counts without bringing the address back.
+ expect((await stop(email)).answer).toMatchObject({taken:1})
+ expect(await listStops(env.DB)).toMatchObject({stops:[{email:longer}],address_unknown:1})
  // No table, product or installation, keeps the address or the name.
  for(const {name} of (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results){
-  const dump=JSON.stringify(await rows(name));expect(dump,name).not.toContain(email);expect(dump,name).not.toContain(JSON.stringify(former.display_name))
+  const dump=JSON.stringify(await rows(name)).replaceAll(longer,'');expect(dump,name).not.toContain(email);expect(dump,name).not.toContain(JSON.stringify(former.display_name))
  }
  expect(await env.DB.prepare('SELECT display_name FROM operators WHERE id=?').bind(former.id).first('display_name')).toBe('Erased operator')
  expect(await rows('request_notes')).toEqual(notes)

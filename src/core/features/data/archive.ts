@@ -17,6 +17,7 @@ import { createUlid } from '@/core/shared/ulid'
 import { nextCaseStatus, supportCase } from '../evidence/support-case'
 import inventory from './schema-inventory.json'
 import {hostErasureStatements} from '../auth/host-custody'
+import {erasedAddresses} from '../notifications/stops'
 import {admitFlatImportErasure} from '../imports/erasure-admission'
 import {importCopyHolds,prepareCopyScope,readCopyPage} from '../imports/erasure-scope'
 import {copySnapshot,readCopyFence,resumeCopyScan,scanCopyPages,deferCopyScan,type CopyScanOptions,type CopyCheckpoint} from '../imports/copy-scan'
@@ -322,7 +323,7 @@ export async function abortRestore(db:D1Database,bucket:R2Bucket,id:string,autho
  try{const payload=JSON.parse(operation.payload_json) as {keys:string[];r2Owned?:boolean};if(payload.r2Owned===true){await assertDataAuthority(db,authority);await deleteFiles(bucket,payload.keys)}await bucket.delete(restoreStagingKey(id));await finish(db,id,'aborted',authority)}catch(error){await releaseRunner(db,id,'running','pending');throw error}
 }
 const roots=new Set(['requesters','requests','evidence_items','accounts'])
-type ErasurePlan={table:string;id:string;planHash:string;counts:Record<string,number>;files:string[];blockedCopies:BlockedCopy[];redactions:Redaction[];selected:Record<string,Row[]>;audit:Row[];sameName:number;tables:ErasureTable[];rows:Map<string,Row>;literals:string[]}
+type ErasurePlan={table:string;id:string;planHash:string;counts:Record<string,number>;files:string[];blockedCopies:BlockedCopy[];redactions:Redaction[];selected:Record<string,Row[]>;audit:Row[];erased:string[];sameName:number;tables:ErasureTable[];rows:Map<string,Row>;literals:string[]}
 type ErasureReview=Omit<ErasurePlan,'tables'|'rows'|'literals'>
 type CachedErasure={phase:'native';scope:NativeScope}|{phase:'prepare'|'copy';current:State;plan:Omit<ErasureReview,'planHash'>;literals?:string[];others?:string[]}
 const emptyCopy=()=>({jobs:[],identities:[],values:[],holds:[]})
@@ -449,6 +450,7 @@ export async function applyErasure(db:D1Database,id:string,payload:Partial<Erasu
    const columns=keyColumns(table),keys=plan.selected[table.name].slice(start,start+250).map(row=>columns.map(column=>row[column.name]))
    statements.push(db.prepare(`DELETE FROM ${ident(table.name)} WHERE EXISTS(SELECT 1 FROM json_each(?) selected WHERE ${columns.map((column,index)=>`${ident(table.name)}.${ident(column.name)} IS json_extract(selected.value,'$[${index}]')`).join(' AND ')})`).bind(JSON.stringify(keys)))
   }
+  statements.push(...await erasedAddresses(db,epoch,plan.erased))
   const anonymousReference=`erased:${crypto.randomUUID()}`
   // A system row's actor is the feature that acted (BASE-OPS-005), never a person; it stays.
   for(const row of plan.audit)statements.push(db.prepare("UPDATE audit_entries SET entity_id=?,actor_id=CASE WHEN actor_type='system' THEN actor_id END,details_json=NULL,updated_at=? WHERE id=?").bind(anonymousReference,new Date().toISOString(),row.id))

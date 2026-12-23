@@ -3,7 +3,7 @@ import {afterEach,beforeEach,expect,inject,it,vi} from 'vitest'
 import {createPennyRuntime} from '@/core/app/runtime'
 import {pennyAgentDoor} from '@/core/features/agent-door'
 import {pennyBusiness} from '@/core/features/agent-door/business'
-import {planErasure} from '@/core/features/data/archive'
+import {exportArchive,planErasure} from '@/core/features/data/archive'
 import {drainNotifications} from '@/core/features/notifications/delivery'
 import {runNotificationSchedule} from '@/core/features/notifications/scheduled'
 import {heldAnswer,heldLetter,listStops,takeStops} from '@/core/features/notifications/stops'
@@ -242,4 +242,32 @@ it('[NOTIFY-015] after erasure only a one-way mark holds the letters, and a stop
  expect(await holds()).toBe(0)
  expect(await listStops(env.DB,mark)).toMatchObject({stops:[],address_unknown:1})
  expect(await heldLetter(runtime(),email)).toBe('recipient_said_stop')
+
+ // Somebody who never said stop here and was erased does not come back through a stop another tool brings.
+ const erase=async(table:string,id:string)=>{
+  const plan=await (await call('/api/operator/data/erasure/preview',{table,id},g.operator)).json() as {id:string;planHash:string;blockedCopies:unknown[]}
+  expect(plan.blockedCopies).toEqual([])
+  expect((await call('/api/operator/data/erasure',{table,id:plan.id,planHash:plan.planHash},g.operator)).status).toBe(200)
+  return plan
+ }
+ const person=async(name:string)=>{await requester(name);return (await env.DB.prepare('SELECT a.email,a.requester_id AS requesterId FROM requester_addresses a JOIN requesters r ON r.id=a.requester_id WHERE r.display_name=?').bind(name).first<{email:string;requesterId:string}>())!}
+ const silent=await person('Never said stop'),bring=(who:string,day:string)=>takeStops(env.DB,actor,[{email:who,at:day,said_to:'Buoy, a reply to a letter'}])
+ await erase('requesters',silent.requesterId)
+ expect((await bring(silent.email,'2026-05-01')).answer).toMatchObject({taken:1})
+ expect(await heldLetter(runtime(),silent.email)).toBe('recipient_said_stop')
+ expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_entries WHERE instr(COALESCE(details_json,'')||entity_id||id,?)").bind(silent.email).first('n')).toBe(0)
+
+ // An address known only from a stop is erased by itself. The stop holds, now and when it is said again.
+ const only='known.only@example.test',older=await exportArchive(env.DB,env.FILES)
+ await bring(only,'2026-05-02')
+ expect((await call('/api/operator/data/erasure/preview',{table:'mail_stops',id:'nobody@example.test'},g.operator)).status).toBe(400)
+ const plan=await erase('mail_stops',only)
+ expect(plan.id).not.toContain(only)
+ expect((await bring(only,'2026-05-03')).answer).toMatchObject({taken:1})
+ expect(await heldLetter(runtime(),only)).toBe('recipient_said_stop')
+ const {archive,journal}=await exportArchive(env.DB,env.FILES)
+ expect(JSON.stringify([archive,journal])).not.toContain(only)
+ expect(journal.epoch).toBe(older.journal.epoch+1)
+ const known=await person('Known here');await bring(known.email,'2026-05-04')
+ expect(await (await call('/api/operator/data/erasure/preview',{table:'mail_stops',id:known.email},g.operator)).json()).toMatchObject({error:'erasure_known_person'})
 })

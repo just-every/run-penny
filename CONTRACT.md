@@ -2486,7 +2486,7 @@ commit together.
 2. Taking the same stop twice, an earlier one, or one in another spelling of the address, counts once. One said again at a later time counts again, for every reader and the relay. A stop older than the person's own later choice changes nothing and is listed in `newer_yes`; a newer one holds their letters.
 3. A thousand stops are taken in one call, an empty list is accepted, and reading on from each mark skips none, including an early stop that arrives late.
 4. A letter queued before the stop is not sent, and its delivery states when and where the person said stop. A stop only the relay knows holds it too, also when the relay names it in an unreadable form. A verification link still goes.
-5. After erasure the read shows no address and counts it as unknown, and the same stop taken again does not store the address.
+5. After erasure the read shows no address and counts it as unknown, and a stop taken again does not store the address, also when the erased person never said stop before. An address known only from a stop can be erased by itself, and the stop still holds.
 
 ### Measurement and reporting
 

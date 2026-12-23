@@ -23,6 +23,7 @@ const messages: Record<string, string> = {
   agent_call_in_progress: 'A company agent was still working, so nothing was removed. Wait a minute and erase again.',
   agent_records_secret_required: 'Set AUTH_SECRET to at least 32 characters first. Penny needs it to remove this person from the records of company agents.',
   erasure_plan_changed: 'The records changed. Preview erasure again.',
+  erasure_known_person: 'This address belongs to a person here. Choose them under Requesters and erase the person instead. Their stop still holds afterwards.',
   erasure_ambiguous_copies: 'Other records repeat this wording, so Penny cannot tell whether it came from this person. Preview erasure again to see which records, reword them, then erase.',
   erasure_rename_repeats: 'A new name still repeats this person’s words. Choose different wording.',
   erasure_crosses_operator_hold: 'This action includes a protected operator identity.',
@@ -70,7 +71,7 @@ export async function downloadPrivate(path: string, filename: string): Promise<v
   try { link.click() } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
 }
 export { recordWords } from './record-words'
-export const entityLabels: Record<string, string> = { requesters: 'Requesters', requests: 'Feedback', evidence_items: 'Evidence', accounts: 'Accounts', operators: 'Former operators' }
+export const entityLabels: Record<string, string> = { requesters: 'Requesters', requests: 'Feedback', evidence_items: 'Evidence', accounts: 'Accounts', operators: 'Former operators', mail_stops: 'Addresses known only from a stop' }
 export async function previewErasure(table:string,id:string):Promise<Plan>{
  let result=await mutate<Plan|{status:'pending';continuation:string}>('erasure/preview',{table,id})
  while('status' in result&&result.status==='pending')result=await mutate<Plan|{status:'pending';continuation:string}>('erasure/preview',{table,id,continuation:result.continuation})

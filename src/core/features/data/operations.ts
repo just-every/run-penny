@@ -2,6 +2,7 @@ import { NativeError } from '../auth/native-tokens'
 import { applyErasure, applyRestore, dataOperation, resumeErasure, startErasure, startRestore, state } from './archive'
 import type { DataAuthority } from './authority'
 import { applyOperatorErasure, startOperatorErasure, type AuditResolution, type OperatorErasurePayload } from './operator-erasure'
+import { applyStopErasure, STOP_ROOT, type StopErasurePayload } from './stop-erasure'
 import { runSteps, type StepOutcome } from './runner/drive'
 
 /** One bounded step of the erasure or restore that holds the data lock, run as
@@ -21,6 +22,7 @@ export async function operationStep(db: D1Database, bucket: R2Bucket, id: string
   if (operation.status === 'pending') {
    const payload = JSON.parse(operation.payload_json) as { table?: string }
    if (payload.table === 'operators') await applyOperatorErasure(db, id, payload as OperatorErasurePayload, authority, secret)
+   else if (payload.table === STOP_ROOT) await applyStopErasure(db, id, payload as StopErasurePayload, authority, secret)
    else await applyErasure(db, id, payload, authority, secret)
    // Saved-import cleanup steps each fill one request's budget: start them fresh.
    return (await dataOperation(db, id))?.status === 'pending_import' ? { state: 'more', fresh: true } : { state: 'more' }

@@ -94,7 +94,7 @@ Do not use raw database imports. They skip the journal and the other safeguards.
 
 ## Erase personal data
 
-You can erase a requester, a request, an evidence item or an account. Erasing an operator is not supported, and an erasure that would touch an operator stops.
+You can erase a requester, a request, an evidence item, an account or an address known only from a stop. Erasing an operator is not supported, and an erasure that would touch an operator stops.
 
 ```bash
 npm run data:erase-preview -- requesters <id> private/plan.json --origin http://localhost:15300 --session-file private/session.json
@@ -106,6 +106,10 @@ Preview shows how many rows and files would go, and any copies Penny cannot attr
 Penny will not guess. If wording that matches the person appears in records that are not theirs, erasure stops until you resolve it, rather than deleting unrelated business data. It checks exact copies, including names, filenames and source labels, not paraphrases. Wording you explicitly approved for the public, such as a published request title, can remain in a published release or status update. A very short name can match part of an ordinary word, such as “Ann” in “planned”.
 
 If a company agent worked with the person's records, erasure covers those too. Penny keeps which agent acted, when, with which tool and how it ended. The details about the person go. Loading a backup never brings an agent's access along: connect it again on purpose.
+
+**Someone who only said stop** has no record as a person. Choose their address under **Addresses known only from a stop** on the Data page, or run `npm run data:erase-preview -- mail_stops <address> private/plan.json`. The address goes and their stop still holds. Penny passes a stop to the company's mail relay within about a minute. If your agent carries stops between tools, let it do so before you erase, because afterwards nobody can read the address.
+
+After any erasure Penny keeps a one-way mark of the address. If another tool later passes on a stop from that person, Penny counts it and holds their letters without storing the address again.
 
 **Someone who came in with an import** is erased in the same way, with a few differences:
 

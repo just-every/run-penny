@@ -8,6 +8,7 @@ import { NativeError } from '@/core/features/auth/native-tokens'
 import { DATA_LIMITS,abortInterruptedExport,abortPendingErasure,abortRestore,dataOperation,exportArchive,planErasure,readErasureJournal,recoverInterruptedRunner,restoreStagingKey,startErasure,startRestore } from './archive'
 import { assertDataAuthority, type DataAuthority } from './authority'
 import { planOperatorErasure, startOperatorErasure } from './operator-erasure'
+import { planStopErasure, startStopErasure, stoppedAddresses, STOP_ROOT } from './stop-erasure'
 import { describeCopies } from './erasure-copy-places'
 import { runOperation } from './operations'
 import { registerWork } from './runner/claims'
@@ -65,7 +66,7 @@ export function registerDataRoutes(app:Hono<Environment>):void{
   const currentSession=await operatorAuth(c.get('runtime')).getSession(c.req.raw)
   if(await dataWorkDue(c.env.DB))keepAlive(c,advanceDataWork(c.env))
   const progress=operation&&operation.kind!=='export'?await operationProgress(c.env.DB,c.env.FILES,operation):null
-  return c.json({hosted,canExport:currentSession?.kind==='native'&&currentSession.operator.role==='owner',ownExport:await ownHostedExport(c.env.DB,operation,currentSession),targets:[...kinds.flatMap(([table],index)=>results[index].results.map(row=>({table,...row}))),...former.results.map(row=>({table:'operators',...row}))],operation:operation?{id:operation.id,kind:operation.kind,status:operation.status,progress}:null,recent:await recentOutcome(c.env.DB),epoch:journal.epoch})
+  return c.json({hosted,canExport:currentSession?.kind==='native'&&currentSession.operator.role==='owner',ownExport:await ownHostedExport(c.env.DB,operation,currentSession),targets:[...kinds.flatMap(([table],index)=>results[index].results.map(row=>({table,...row}))),...former.results.map(row=>({table:'operators',...row})),...(await stoppedAddresses(c.env.DB)).map(row=>({table:STOP_ROOT,...row}))],operation:operation?{id:operation.id,kind:operation.kind,status:operation.status,progress}:null,recent:await recentOutcome(c.env.DB),epoch:journal.epoch})
  })
  app.post('/api/operator/data/import',async c=>{
   const input=await parseInput(c.req.raw,z.object({archive:z.unknown(),journal:z.unknown(),resumeOperationId:z.string().optional()}).strict(),DATA_LIMITS.archiveBytes)
@@ -76,7 +77,7 @@ export function registerDataRoutes(app:Hono<Environment>):void{
   const input=await parseInput(c.req.raw,z.object({table:z.string(),id:z.string().min(1).max(160),continuation:z.string().max(PREVIEW_TOKEN_BYTES).optional()}).strict(),DATA_LIMITS.archiveBytes)
   const session=authority(c),secret=c.get('runtime').configuration.authSecret!
   try{
-   const plan=input.table==='operators'?await planOperatorErasure(c.env.DB,input.id):await planErasure(c.env.DB,input.table,input.id,{secret,subject:session.operatorId+':'+session.id,continuation:input.continuation})
+   const plan=input.table==='operators'?await planOperatorErasure(c.env.DB,input.id):input.table===STOP_ROOT?await planStopErasure(c.env.DB,input.id):await planErasure(c.env.DB,input.table,input.id,{secret,subject:session.operatorId+':'+session.id,continuation:input.continuation})
    // The import kit withdraws each touched import's whole saved original, for everyone in it.
    const imports=new Set((('selected' in plan?plan.selected.feedback_import_records:undefined)??[]).map(row=>row.namespace)).size
    // Records that stay without the person's words, by kind.
@@ -91,7 +92,7 @@ export function registerDataRoutes(app:Hono<Environment>):void{
   const input=await parseInput(c.req.raw,z.object({table:z.string(),id:z.string().min(1).max(160),planHash:z.string().length(64),auditCopies:z.array(z.object({id:z.string().min(1).max(160),resolution:z.enum(['unrelated','clear'])}).strict()).max(21).optional(),
    copies:z.array(z.object({table:z.string().max(80),key:z.string().max(400),resolution:z.enum(['redact','rename']),values:z.record(z.string().max(80),z.string().max(4000)).optional()}).strict()).max(200).optional()}).strict())
   if(input.auditCopies&&input.table!=='operators'||input.copies&&input.table==='operators')throw new NativeError('validation_failed',400)
-  const result=await confirmed(c,async()=>runHere(c,input.table==='operators'?await startOperatorErasure(c.env.DB,input.id,input.planHash,authority(c),input.auditCopies):await startErasure(c.env.DB,input.table,input.id,input.planHash,authority(c),input.copies)))
+  const result=await confirmed(c,async()=>runHere(c,input.table==='operators'?await startOperatorErasure(c.env.DB,input.id,input.planHash,authority(c),input.auditCopies):input.table===STOP_ROOT?await startStopErasure(c.env.DB,input.id,input.planHash,authority(c)):await startErasure(c.env.DB,input.table,input.id,input.planHash,authority(c),input.copies)))
   return c.json(result,result.status==='complete'?200:202)
  })
  app.get('/api/operator/data/operations/:id',async c=>{

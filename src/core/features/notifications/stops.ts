@@ -22,7 +22,13 @@ export type StopWay=keyof typeof ways
 const relayPlace='The company’s mail relay'
 interface Details {email:string;way?:StopWay;saidTo?:string}
 const place=({way,saidTo}:Details)=>way?ways[way]:saidTo!
-const stopKey=async(email:string)=>'mail-stop:'+await digest('penny.mail-stop:'+email)
+export const stopKey=async(email:string)=>'mail-stop:'+await digest('penny.mail-stop:'+email)
+/** The same mark, kept in the erasure journal for every erased address, also of a person who never said stop: a stop
+ * another tool brings later is counted and holds, and does not write the address back. */
+export async function erasedAddresses(db:D1Database,epoch:number,emails:readonly string[]):Promise<D1PreparedStatement[]>{
+ const marks=await Promise.all([...new Set(emails)].map(async email=>(await stopKey(email)).slice('mail-stop:'.length)))
+ return marks.map(mark=>db.prepare("INSERT OR IGNORE INTO data_tombstones(epoch,table_name,key_hash) VALUES(?,'audit_entries',?)").bind(epoch,mark))
+}
 
 // A yes is the person's own: all email turned on again, an email choice on a
 // request, the update subscription or the weekly summary. Permission that came
@@ -34,7 +40,7 @@ const yes=`(SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ',given_at)) FROM (
 const known=`given AS (SELECT json_extract(value,'$.email') AS email,json_extract(value,'$.key') AS key,json_extract(value,'$.at') AS at,json_extract(value,'$.details') AS details,json_extract(value,'$.today') AS today FROM json_each(?1)),
 known AS (SELECT given.*,a.requester_id AS requester,COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at),p.muted_at) AS muted,${yes} AS yes,
  (SELECT MAX(occurred_at) FROM audit_entries WHERE id>given.key||':' AND id<given.key||';') AS stopped,
- (a.id IS NULL AND EXISTS(SELECT 1 FROM audit_entries WHERE id>given.key||':' AND id<given.key||';' AND details_json IS NULL)) AS erased
+ (a.id IS NULL AND EXISTS(SELECT 1 FROM data_tombstones WHERE table_name='audit_entries' AND key_hash=substr(given.key,11))) AS erased
  FROM given LEFT JOIN requester_addresses a ON a.email=given.email LEFT JOIN requester_notification_preferences p ON p.requester_id=a.requester_id)`
 const stands="(muted IS NOT NULL OR stopped>=COALESCE(yes,''))"
 // Today without a time is counted up to now, so the same row given again has a later time but says nothing new.

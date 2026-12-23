@@ -1,5 +1,6 @@
 import { operatorAgentRecords, sponsorErasureStatements } from '../agent-door/custody'
 import { NativeError, digest } from '../auth/native-tokens'
+import { erasedAddresses } from '../notifications/stops'
 import { createUlid } from '@/core/shared/ulid'
 import { applyStart, audit, canonical, finish, hash, keyColumns, readErasureJournal, reserve, rowKey, schema, state, ERASURE_LIMITS, type Row } from './archive'
 import { assertDataAuthority, dataBatch, type DataAuthority } from './authority'
@@ -30,7 +31,9 @@ type Operator = { id: string; email: string; display_name: string }
 // only repeating their display name is someone else's record and blocks instead.
 const ownAudit = '(actor_id IN (?1,?2) OR entity_id IN (?1,?2))'
 const auditName = 'instr(details_json,?4)>0'
-const auditCleared = `((${ownAudit} AND (${auditName} OR instr(details_json,?3)>0)) OR instr(details_json,?3)>0)`
+// A stop names one address whole. The stop of a longer one that contains theirs is somebody else's.
+const auditAddress = "(instr(details_json,?3)>0 AND NOT (entity_type IS 'mail_stop' AND json_extract(details_json,'$.email')<>lower(?3)))"
+const auditCleared = `((${ownAudit} AND ${auditName}) OR ${auditAddress})`
 // Activity a company agent prepared for the operator, or that they approved, names
 // them beside their Base operator id. It keeps what the agent did under the label.
 const agentAudit = "(action='agent.tool' AND instr(details_json,?2)>0)"
@@ -136,7 +139,7 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
   const cleared = resolutions.filter(item => item.resolution === 'clear').map(item => item.id), confirmed = resolutions.filter(item => item.resolution === 'unrelated').map(item => item.id)
   const current = (await state(db))!, epoch = current.epoch + 1, journal = await readErasureJournal(db)
   const segmentRules = (await db.prepare('SELECT id FROM penny_segments WHERE internal_owner_id=? ORDER BY id').bind(id).all<{id:string}>()).results
-  if (journal.tombstones.length + 1 + segmentRules.length > ERASURE_LIMITS.rows) fail('journal_limit', 413)
+  if (journal.tombstones.length + 2 + segmentRules.length > ERASURE_LIMITS.rows) fail('journal_limit', 413)
   const anonymous = createUlid().toLowerCase(), email = `operator-${anonymous}@erased.invalid`, now = new Date().toISOString(), epochMs = Date.now()
   const subjectHashes = await Promise.all([operator.email, operator.email.toLowerCase(), operator.id, ...(native ? [native.id] : [])].map(digest))
   const operatorsTable = (await schema(db)).find(table => table.name === 'operators')!
@@ -184,6 +187,7 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
   if (await db.prepare("SELECT 1 present FROM sqlite_master WHERE type='table' AND name='rer_mail_development_outbox'").first()) statements.push(db.prepare("DELETE FROM rer_mail_development_outbox WHERE instr(lower(message),lower(?))>0").bind(operator.email))
   statements.push(
    db.prepare('INSERT INTO data_tombstones(epoch,table_name,key_hash) VALUES(?,?,?)').bind(epoch, 'operators', checkpoint),
+   ...await erasedAddresses(db, epoch, [operator.email.toLowerCase()]),
    audit(db, 'data.erased', operation, authority, JSON.stringify({ phase: 'operator_redacted', targetType: 'operators', targetReference: await hash([current.origin, 'operators', operator.id]), auditCopiesCleared: cleared, auditCopiesConfirmedUnrelated: confirmed })),
    db.prepare('DELETE FROM ik_d1_assertions'),
    db.prepare("UPDATE data_state SET epoch=?,phase='locked' WHERE singleton=1 AND lock_id=?").bind(epoch, operation),

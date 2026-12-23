@@ -244,9 +244,22 @@ mark of the address; its details hold the address and where the stop was said.
 `mail_stop_told` entries keep how far the mail relay was told. Archives carry both.
 Erasing a requester clears the details, so the address is gone, and the mark still
 holds letters to it: `penny.stops.read` counts it as `address_unknown`, and the
-same stop taken again does not write the address back. An address known only from
-a stop has no requester to erase; its entry stays, because it is what keeps the
-company from writing.
+same stop taken again does not write the address back. Every erased address, also
+of a person who never said stop, leaves the same mark in the erasure journal
+(`data_tombstones` under `audit_entries`), so a stop another tool brings later
+holds without bringing the address back. Somebody who comes back by their own hand
+is stored like anyone else.
+
+An address known only from a stop has no requester. It is its own erasure root
+`mail_stops`, chosen on the Data page or named by its address in
+`data:erase-preview -- mail_stops <address>`. Erasure clears the address from the
+stop, from audit details and agent records that name it and from unused sign-in
+links; the stop still holds. The plan, operation and audit carry only the mark.
+Any other record holding the address blocks it, and `erasure_known_person` says
+that the address belongs to a person here, who is erased instead. Every such
+erasure advances the journal, so an older archive is refused. The relay and other
+tools hear of a stop only while its address is readable: let a new stop be passed
+on before you erase it.
 
 A removed operator (`operators` root) is redacted in place so the work they
 attributed keeps one anonymous author: the product and Base operator rows keep

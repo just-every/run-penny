@@ -26,7 +26,12 @@ export async function startNativeScope(db:D1Database,tableName:string,id:string,
  data[tableName]=[root]
  if(!headers)checkClauseErasureEdges(tables)
  const selected:Record<string,number[]>=Object.fromEntries(tables.map(table=>[table.name,[]]));selected[tableName]=[0]
- return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:(await savedAddresses(db,[id])).get(id)??[],namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
+ return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:await importedAddresses(db,id),namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
+}
+/** Addresses a saved import holds for this person and for every record joined into theirs. */
+async function importedAddresses(db:D1Database,id:string):Promise<string[]>{
+ const {results}=await db.prepare('WITH RECURSIVE one(id) AS (SELECT ?1 UNION SELECT m.source_requester_id FROM requester_identity_merges m JOIN one ON one.id=m.target_requester_id) SELECT id FROM one').bind(id).all<{id:string}>()
+ return [...new Set([...(await savedAddresses(db,results.map(row=>row.id))).values()].flat())]
 }
 
 async function preparePhrases(db:D1Database,scope:NativeScope):Promise<void>{
@@ -130,7 +135,9 @@ export async function finishNativeScope(db:D1Database,scope:NativeScope){
  // marks a row for anonymizing. A literal inside longer text is ambiguous.
  const exact=(row:Row)=>strings(row.details_json).some(text=>ids.has(text)||literals.has(text))
  // A stop is kept under the address itself, also when only the saved import knew that address.
- const saved=new Set((scope.addresses??[]).flatMap(address=>stopAddress(address)??[])),stop=(row:Row)=>row.entity_type==='mail_stop'&&strings(row.details_json).some(text=>saved.has(text))
+ // An address somebody else here signs in with stays theirs.
+ const living=new Set(data.requester_addresses.filter(row=>!selected.requester_addresses.includes(row)).map(row=>String(row.email)))
+ const saved=new Set((scope.addresses??[]).flatMap(address=>stopAddress(address)??[]).filter(address=>!living.has(address))),stop=(row:Row)=>row.entity_type==='mail_stop'&&strings(row.details_json).some(text=>saved.has(text))
  const audits=data.audit_entries.filter(row=>ids.has(String(row.entity_id))||ids.has(String(row.actor_id))||exact(row)||stop(row))
  // Approved public wording has independent publication custody. Repeating an
  // explicitly approved public request/problem phrase does not turn that wording
@@ -154,7 +161,8 @@ export async function finishNativeScope(db:D1Database,scope:NativeScope){
  for(const row of data.audit_entries)if(!audits.includes(row)&&strings(row.details_json).some(text=>[...ids,...literals].some(literal=>text.includes(literal))))blockedCopies.push({table:'audit_entries',key:rowKey(tables.find(table=>table.name==='audit_entries')!,row),columns:['details_json']})
  const files=erasureFiles(selected)
  const counts=Object.fromEntries(tables.map(table=>[table.name,selected[table.name].length]).filter(([,count])=>count!==0));counts.audit_anonymized=audits.length
- const plan={table:tableName,id,counts,files,blockedCopies,redactions,selected,audit:audits,tables,rows}
+ const erased=[...new Set([...saved,...selected.requester_addresses.flatMap(row=>stopAddress(row.email)??[])])]
+ const plan={table:tableName,id,counts,files,blockedCopies,redactions,selected,audit:audits,erased,tables,rows}
  // `words` are removed wherever they repeat. `literals` also hold back a saved import of somebody else.
  return {plan:{...plan,sameName:people.size},literals:[...literals,...ids],words:[...literals,...ids,...addresses],others:scope.namesakes?.ids??[]}
 }
