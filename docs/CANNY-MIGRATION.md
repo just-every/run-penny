@@ -53,6 +53,10 @@ running until the last step.
    person there and can vote on the same request again, so read the names before you quote a
    vote count or add up what the askers pay.
 
+**If someone asks to be forgotten**, bring in what came late first. Erasing them on **Data** withdraws the
+saved files of the whole move, so those files cannot be applied again. If Canny held them under two
+accounts, erase both ([how erasing works](DATA.md#erase-personal-data)).
+
 *Owner, before customers arrive:* sending domain and postal address ([email](EMAIL.md)), whether voting
 subscribes people on each board, and the link on the company's site.
 

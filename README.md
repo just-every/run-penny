@@ -41,7 +41,8 @@ The public source repository is
 [just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.28](RELEASE.md).
 Before upgrading from 0.2.27, back up the stores and apply migration 0119. An agent can
 [move older requests in](docs/INBOX-MIGRATION.md) from support mail, a Trello board or a sheet and
-publish them with one approval. Every update mail names the company. You can
+publish them with one approval. A [move from Canny](docs/CANNY-MIGRATION.md#let-an-agent-do-the-move)
+keeps what customers pay, late records and private remarks. You can
 [delete a person](docs/DATA.md#erase-personal-data) and load a backup after an agent has connected.
 Read [how to undo it](OPERATIONS.md#undo-the-move-of-older-requests-and-agent-record-erasure) before going back to 0.2.27.
 From 0.2.23, keep migration 0118 in place. Refresh pending draft previews

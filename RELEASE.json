@@ -2,7 +2,7 @@
   "version": "0.2.28",
   "previousVersion": "0.2.27",
   "date": "2026-12-23",
-  "publicReleaseNotes": "A company can now move its older requests in with one approval, every update mail names the company, and a company that has connected an agent can still delete a person and load a backup. An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them in one call. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold. The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. Similar requests no longer match on filler words alone. Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. In an agent's records Penny finds IDs, addresses, full names and the person's own wording, but not a paraphrase, a first name or surname alone, or a one-word title. If other records repeat the person's words, the Data page still asks what to do with each. Mail that Penny already sent, and files that you exported, stay where they are.",
+  "publicReleaseNotes": "A company can now delete a person and load a backup after it has connected an agent. A company that moves in from Canny keeps what its customers pay, its late records and its private remarks as they were. Older requests move in with one approval, and every update mail names the company. An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them in one call. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold. The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. Similar requests no longer match on filler words alone. A company that moves in from Canny now keeps what its customers pay. Saved Canny companies become private accounts with their monthly spend, and each request shows how many accounts asked and what they pay. A company without a spend stays unknown, never zero. If you moved earlier without companies, prepare the same files again with the companies added: only the accounts and links are new. Votes, posts and comments that arrive in Canny while you move can now be added after publishing, in extra pages beside the first files. penny.moderation.publish_imported can also bring back the authors' names and the comments that customers could see. The approval page shows every one of those comments. Staff-only and private remarks stay private, and Moderation no longer shows them with an Approve button. To leave Penny, pnpm run feedback:take-out turns an exported workspace into CSV files another service can read. Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. A person who came in with an import can now be erased completely. Before, this could stop half-way when their request stayed for other voters, and a backup could be refused afterwards. Erasing them withdraws the saved files of the whole move, so bring in late records first. Their address is also found in notes. If somebody else has the same name, that person stays and the preview says so. A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. In an agent's records Penny finds IDs, addresses, full names and the person's own wording, but not a paraphrase, a first name or surname alone, or a one-word title. If other records repeat the person's words, the Data page still asks what to do with each. Mail that Penny already sent, and files that you exported, stay where they are.",
   "contractChanges": {
     "CAP-014": {
       "change": "changed",
@@ -14,13 +14,37 @@
       "change": "changed",
       "summary": "Erasure and restore work after an agent has connected.",
       "was": "Both were refused once a company agent had connected.",
-      "now": "Erasure also reduces the agent records that name the person to the agent, time, tool, action class and outcome. A backup loads into an empty Penny that has already met an agent, and brings no agent access with it."
+      "now": "Erasure also reduces the agent records that name the person to the agent, time, tool, action class and outcome. A backup loads into an empty Penny that has already met an agent, and brings no agent access with it. A person who came in with an import is erased from every saved file of that move, and a backup still loads."
     },
     "EVID-007": {
       "change": "changed",
       "summary": "Filler words do not make two requests similar.",
       "was": "A shared word such as \"for\" was enough to suggest a request.",
       "now": "English function words are left out of the comparison."
+    },
+    "IMP-001": {
+      "change": "changed",
+      "summary": "Saved companies come over with what they pay.",
+      "was": "Companies from the old product were left out, so no request showed what its askers pay.",
+      "now": "They become private accounts with the saved monthly amount, linked to the people the source names in them. An absent amount stays unknown."
+    },
+    "IMP-002": {
+      "change": "changed",
+      "summary": "Names and public comments can come back with one decision.",
+      "was": "Imported authors were shown as Requester, and every comment needed its own decision.",
+      "now": "The decision that publishes up to 50 requests can also show author names and publish the comments customers could see. The approver reads each one. Private remarks stay private."
+    },
+    "IMP-003": {
+      "change": "changed",
+      "summary": "Late records can be added after publishing.",
+      "was": "Once a move was published, adding late votes or posts was refused.",
+      "now": "New records saved beside the finished ones add only themselves."
+    },
+    "IMP-005": {
+      "change": "changed",
+      "summary": "Erasing a person withdraws every file of their move.",
+      "was": "A later import could keep the person in its saved files, and a backup could be refused after the erasure.",
+      "now": "All files saved for the same move are withdrawn, and the backup loads without the person."
     },
     "MEAS-006": {
       "change": "changed",
@@ -49,5 +73,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first. To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied. It has no penny.requests.askers, publishes only imported requests in bulk, and leaves the company name out of the footer. Return to 0.2.28 to delete a person."
+  "agentUpdateInstructions": "From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first. To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied. Anywhere, it refuses to make one after a person from an import was erased. It has no penny.requests.askers, publishes only imported requests in bulk and without their comments, adds no late records after a move is published, and leaves the company name out of the footer. Return to 0.2.28 to delete a person."
 }

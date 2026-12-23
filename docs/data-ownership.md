@@ -262,7 +262,17 @@ plans and original bodies are not loaded into JavaScript. Refusal limits are
 not consume the whole-product authenticated archive allowance. Import privacy
 cleanup withdraws the complete affected original bundle, then redacts normalized
 copies and installs opaque replay fences in bounded resumable steps. The workspace
-stays locked between steps. A receipt explicitly reports withdrawn originals.
+stays locked between steps. A receipt explicitly reports withdrawn originals. The
+bundles of every import in the same namespace are withdrawn, because files saved
+again for a later import name the same people. An archive with a withdrawn bundle
+is accepted only when that namespace holds an erased record.
+
+Two people under exactly the same name do not hold each other back: each one's own
+records and saved entries keep the name, and the preview counts the others as
+`sameName`. An address found only in the saved import is matched in records people
+write and in agent records. An account named like the person is the operator's
+choice, and its saved import record is erased with the person. Another member's
+saved record that names that company still blocks the erasure.
 
 New saved imports keep mapping inputs out of retained plans and use byte-bounded
 stream pages for larger normalized histories, including small record counts.

@@ -1022,11 +1022,11 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### IMP-001 — Saved records
 
-**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags. A mergeHistory summary whose complete post the source no longer lists becomes evidence on the surviving request, with exact wording and date and an unknown author.
+**Requirement.** A current native operator previews saved feedback boards, posts/status, individual votes/comments, explicitly supplied merge chains (saved post API mergeHistory with complete posts, or owner relationship sidecars) and private tags. A mergeHistory summary whose complete post the source no longer lists becomes evidence on the surviving request, with exact wording and date and an unknown author. Companies saved from the source become private accounts with the monthly amount the source held, linked to the people the source names in them. An absent amount stays unknown.
 
 **Acceptance.**
 1. Every mapped request receives one exact-provenance evidence item.
-2. Historical contributors have a non-authorizing provenance representation; imports cannot grant verified identity, consent, authority, an outreach audience or commercial context.
+2. Historical contributors have a non-authorizing provenance representation; imports cannot grant verified identity, consent, authority or an outreach audience. A person is tied to a company only where the source names it.
 
 #### IMP-002 — Review and mapping
 
@@ -1035,14 +1035,14 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 **Acceptance.**
 1. Unsupported fields, missing references and aggregate-only data are named before apply.
 2. Rejected mapping prevents application; no row is silently dropped or guessed. A blank the source documents (empty detail, deleted author, image-only comment) keeps its record and is named on the receipt. A post's ETA is imported only when the owner's reviewed mapping says customers could see it.
-3. Publication/moderation remains a distinct native decision. One decision can name up to 50 requests that are unchanged since import and belong to public boards; each keeps its own moderation record, and none sends mail.
+3. Publication/moderation remains a distinct native decision. One decision can name up to 50 requests that are unchanged since import and belong to public boards; each keeps its own moderation record, and none sends mail. On request, the same decision shows the imported author names and publishes the comments customers could see. The approver reads each comment. Staff-only and private comments stay private and are not shown as waiting for approval.
 
 #### IMP-003 — Durable custody
 
 **Requirement.** Native D1 changes, original custody, provenance and checkpoints commit atomically under current session/installation authority and maintenance fences.
 
 **Acceptance.**
-1. Identical sources repeat without duplication; changed identities conflict.
+1. Identical sources repeat without duplication; changed identities conflict. New records saved beside finished ones add only themselves, also after publication.
 2. Restart resumes the persisted plan rather than acquiring the source again.
 3. Imports never send or enqueue external effects. After a later native status update, an operator or agent can list the imported voters and authors Penny did not email, without gaining permission to email them.
 
@@ -1056,10 +1056,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### IMP-005 — Privacy precedence
 
-**Requirement.** Erasure purges affected retained originals/creation copies and records opaque target fences.
+**Requirement.** Erasure purges affected retained originals/creation copies, including every file saved for the same move, and records opaque target fences.
 
 **Acceptance.**
-1. Old imports cannot recreate erased effects.
+1. Old imports cannot recreate erased effects. A backup made after the erasure loads, without the erased person.
 2. Historical identity and import metadata participate in product archive and erasure classification; installation credentials remain non-portable.
 
 #### IMP-006 — Ideas aggregates

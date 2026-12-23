@@ -496,7 +496,8 @@ Going back to v0.2.27 on the same stores, in this order:
 1. Let any deletion or restore on the Data page finish while 0.2.28 is still
    running. v0.2.27 does not finish the part that covers agent records.
 2. Save a backup and the latest erasure journal. On RER Managed, v0.2.27 refuses
-   to make one while migration 0119 is applied.
+   to make one while migration 0119 is applied. Anywhere, it refuses to make one
+   after a person from an import was erased.
 3. Read `penny.requests.askers` for every shipped request whose askers you still
    have to tell. v0.2.27 does not have this list.
 4. Serve v0.2.27. Keep migration 0119 in place.
@@ -504,8 +505,10 @@ Going back to v0.2.27 on the same stores, in this order:
 Moved requests, their status, votes and published posts stay. A deleted person
 stays deleted, and the agent records keep only what is left of them. Once an
 agent has connected, v0.2.27 again refuses to delete a person or load a backup.
-Return to 0.2.28 for that. v0.2.27 publishes only imported requests in bulk and
-leaves the company name out of the footer.
+Return to 0.2.28 for that. v0.2.27 publishes only imported requests in bulk, without
+their comments, and leaves the company name out of the footer. Accounts, late
+records, names and comments that 0.2.28 brought in stay. v0.2.27 adds no more late
+records once a move is published.
 
 ## Undo a move from another product
 

@@ -157,13 +157,21 @@
 
 ## 0.2.28 — 2026-12-23
 
-A company can now move its older requests in with one approval, every update mail names the company, and a company that has connected an agent can still delete a person and load a backup.
+A company can now delete a person and load a backup after it has connected an agent. A company that moves in from Canny keeps what its customers pay, its late records and its private remarks as they were. Older requests move in with one approval, and every update mail names the company.
 
 An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them with one penny.moderation.publish_imported. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold.
 
 The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. It gives no permission to email anyone. Every customer update mail now names the company above its postal address. Similar requests no longer match on filler words alone.
 
+A company that moves in from Canny now keeps what its customers pay. Saved Canny companies become private accounts with their monthly spend, and each request shows how many accounts asked and what they pay. A company without a spend stays unknown, never zero. If you moved earlier without companies, prepare the same files again with the companies added: only the accounts and links are new.
+
+Votes, posts and comments that arrive in Canny while you move can now be added after publishing, in extra pages beside the first files. penny.moderation.publish_imported can also bring back the authors' names and the comments that customers could see. The approval page shows every one of those comments. Staff-only and private remarks stay private, and Moderation no longer shows them with an Approve button.
+
+To leave Penny, pnpm run feedback:take-out turns an exported workspace into CSV files another service can read.
+
 Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. If a recorded vote's source repeats the person's words, the Data page offers to remove or rename them.
+
+A person who came in with an import can now be erased completely. Before, this could stop half-way when their request stayed for other voters, and a backup could be refused afterwards. Erasing them withdraws the saved files of the whole move, so bring in late records first. Their address is also found in notes. If somebody else has the same name, that person stays and the preview says so.
 
 A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. A person deleted before the backup was made stays deleted.
 
@@ -171,7 +179,7 @@ In an agent's records Penny finds IDs, addresses, full names and the person's ow
 
 From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. The migration replaces four triggers and changes no table, column or row. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused.
 
-To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied.
+To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied. Anywhere, it refuses to make one after a person from an import was erased, so make your backups on 0.2.28. Accounts and late records that 0.2.28 imported stay.
 
 ## 0.2.27 — 2026-12-22
 

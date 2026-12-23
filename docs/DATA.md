@@ -107,6 +107,14 @@ Penny will not guess. If wording that matches the person appears in records that
 
 If a company agent worked with the person's records, erasure covers those too. Penny keeps which agent acted, when, with which tool and how it ended. The details about the person go. Loading a backup never brings an agent's access along: connect it again on purpose.
 
+**Someone who came in with an import** is erased in the same way, with a few differences:
+
+- Penny withdraws every file saved for that move, for everyone in it. The imported records of other people stay. Those files cannot be applied again, so bring in what is late before you erase.
+- An address that only the saved import knew is found in notes and in agent records too.
+- A company that carries the person's own name stays as an account. Choose its new name or remove the words. If another member of that company is still in the saved import, erase that member first.
+- If somebody else has exactly the same name, they stay, and the preview says so. The old product may have held one person twice: then erase both.
+- Penny keeps one opaque ID for each erased record, so that an old file cannot bring the person back.
+
 ## Honest limits
 
 - **Hosted proof is source-only, local TLS.** Current native operator authority, same-origin mutation, empty destination, current journal, maintenance and preview-hash fences still apply. Real hosted acceptance belongs to the owner.
