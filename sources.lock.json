@@ -5570,7 +5570,7 @@
       "executable": false
     },
     "src/core/features/agent-door/askers.ts": {
-      "sha256": "e4fba9aa799d20b9d6cf967aa75acab8acb87ee06ef2cd68b5b3c32a68f4d7c7",
+      "sha256": "f407df2f763b5ff8bbe0201acaebfe28c56bb99642537e5960fb759ef05aaf59",
       "executable": false
     },
     "src/core/features/agent-door/audience.ts": {
