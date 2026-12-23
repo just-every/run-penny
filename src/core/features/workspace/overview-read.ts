@@ -24,7 +24,7 @@ export async function overviewRead(database:DatabaseConnection, query:ListQuery,
     AND EXISTS (SELECT 1 FROM audit_entries WHERE action='installation.company_content_applied') AS canPost
    FROM boards WHERE archived_at IS NULL`).first<{count:number;canPost:number|null}>(),
  // Requester comments wait in Moderation's request controls; count them here so they are not missed.
- database.binding.prepare(`SELECT COUNT(*) AS count FROM request_comments c JOIN requests x ON x.id=c.request_id WHERE c.moderation_state='awaiting_review' AND ${currentModerationRequest('x')}`).first<{count:number}>(),
+ database.binding.prepare(`SELECT COUNT(*) AS count FROM request_comments c JOIN requests x ON x.id=c.request_id WHERE c.moderation_state='awaiting_review' AND c.historical_private=0 AND ${currentModerationRequest('x')}`).first<{count:number}>(),
  database.binding.prepare(`SELECT SUM(CASE WHEN x.state='ready' THEN 1 ELSE 0 END) AS ready, SUM(CASE WHEN x.state='review_due' THEN 1 ELSE 0 END) AS reviewDue FROM decisions x${decisionPredicate.sql}`).bind(...decisionPredicate.values).first<{ready:number|null;reviewDue:number|null}>(),
  loopHealthRead(database.binding,today),
  ])
