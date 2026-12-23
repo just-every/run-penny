@@ -48,7 +48,8 @@ mailbox, board and sheet keep working and are never written to.
    Repeat a write with the same `idempotency_key` and it changes nothing.
 9. **Let the owner read the wording and open the board.** *Owner:* under **Settings → Boards**, set
    Visibility to Public, turn on **Show every requester as Anonymous** if names should stay
-   hidden, and save. An agent cannot change a board. The list is still empty for customers.
+   hidden, and save. An agent cannot change a board. The list is still empty for customers. Also save
+   the company name and postal address now, or the page names Penny as its publisher.
 10. **Publish the list** with one `penny.moderation.publish_imported`, up to 50 requests. The
    approver reads every title, status and wording. Nobody is emailed. Leave out what should stay private.
 11. **Record promises** and who must not be contacted with `penny.notes.add` on each request.
