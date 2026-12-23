@@ -76,6 +76,14 @@ try {
   assert.equal(shown.published.length, account.posts.filter(post => !hidden.has(post.board.id)).length)
   assert.equal(shown.held.length, account.posts.filter(post => hidden.has(post.board.id)).length)
 
+  // What Canny had already merged stays attached when the request gets a new vote later.
+  const joined = account.posts.find(post => post.mergeHistory.length), kept = await one("SELECT r.id,r.slug FROM requests r JOIN feedback_import_records s ON s.target_kind='posts' AND s.target_id=r.id WHERE s.source_id=?", joined.id)
+  const attached = async () => (await one('SELECT COUNT(*) n FROM request_evidence_links WHERE request_id=?', kept.id)).n, links = await attached()
+  assert.equal(links, 1 + joined.mergeHistory.length)
+  const newcomer = await one('SELECT id FROM requesters WHERE id NOT IN (SELECT requester_id FROM request_votes WHERE request_id=?) LIMIT 1', kept.id)
+  await call('votes.record_proxy', { slug: kept.slug, requesterId: newcomer.id, source: 'Phone call' })
+  assert.equal(await attached(), links)
+
   // The promised feature ships. Penny mails nobody, and says exactly who still has to hear.
   const promise = account.posts.find(post => post.title.startsWith('Waitlist')), slug = held.find(item => item.title === promise.title).slug
   assert.equal((await call('requests.waiting', { slug })).latestUpdate, null)
