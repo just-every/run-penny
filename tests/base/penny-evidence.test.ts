@@ -155,6 +155,7 @@ it('[EVID-007][REQ-004] deterministic published-only suggestions rank lexical ov
   env.DB.prepare("UPDATE requests SET title='Project reports — CSV',public_title='Project reports — CSV' WHERE id='extra-3'"),
   env.DB.prepare("UPDATE requests SET title='Projector reporting CSVexport',public_title='Projector reporting CSVexport',description='No exact overlap',public_description='No exact overlap' WHERE id='extra-9'"),
   env.DB.prepare("UPDATE requests SET title='NAÏVE résumé',public_title='NAÏVE résumé',description='International wording',public_description='International wording' WHERE id='extra-10'"),
+  env.DB.prepare("UPDATE requests SET title='A list for my club',public_title='A list for my club',description='Print it for the people in the hall',public_description='Print it for the people in the hall' WHERE id='extra-12'"),
   env.DB.prepare("INSERT INTO requesters(id,display_name,blocked_at,created_at,updated_at) VALUES('synthetic-penny-2','Blocked requester',?,?,?)").bind(now,now,now),
   env.DB.prepare("UPDATE requests SET author_requester_id='synthetic-penny-2',title='Export project reports CSV',public_title='Export project reports CSV' WHERE id='extra-11'"),
  ])
@@ -198,6 +199,10 @@ it('[EVID-007][REQ-004] deterministic published-only suggestions rank lexical ov
  expect(await suggestionState()).toEqual(beforeSuggestions)
  expect(await json(call('/api/operator/requests/suggestions?title=project%20reports',undefined,g.operator))).toEqual(internal)
  expect(await suggestionState()).toEqual(beforeSuggestions)
+ // Filler words match nothing: a shared "for the" is not a shared wish.
+ const publicly=(title:string)=>json<RequestSuggestion[]>(call('/api/public/requests/suggestions?title='+encodeURIComponent(title)))
+ expect(await publicly('reports for the project in my')).toEqual((await publicly('reports project')))
+ expect(await publicly('for the')).toEqual([])
  for(const [path,headers] of [['/api/public/requests/suggestions',requester],['/api/operator/requests/suggestions',g.operator]] as const){
   const unicode=await json<RequestSuggestion[]>(call(path+'?title='+encodeURIComponent('naïve résumé'),undefined,headers))
   expect(unicode).toEqual([expect.objectContaining({slug:'extra-010',matchedTerms:['naïve','résumé']})])
