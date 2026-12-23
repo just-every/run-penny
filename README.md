@@ -38,12 +38,12 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.27](RELEASE.md).
-From 0.2.26 there is no migration. An agent can
-[move a Canny account in](docs/CANNY-MIGRATION.md#let-an-agent-do-the-move), publish what was public and
-[see who still has to hear](docs/AGENTS.md#move-feedback-in-from-another-product) when something ships.
-An import gives no permission to email anyone.
-Read [how to undo it](OPERATIONS.md#undo-a-move-from-another-product) before going back to 0.2.26.
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.28](RELEASE.md).
+Before upgrading from 0.2.27, back up the stores and apply migration 0119. An agent can
+[move older requests in](docs/INBOX-MIGRATION.md) from support mail, a Trello board or a sheet and
+publish them with one approval. Every update mail names the company. You can
+[delete a person](docs/DATA.md#erase-personal-data) and load a backup after an agent has connected.
+Read [how to undo it](OPERATIONS.md#undo-the-move-of-older-requests-and-agent-record-erasure) before going back to 0.2.27.
 From 0.2.23, keep migration 0118 in place. Refresh pending draft previews
 and review the full public update before choosing a concise reply.
 Before upgrading from 0.2.22, back up the database, original files and erasure

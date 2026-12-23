@@ -155,6 +155,24 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.28 — 2026-12-23
+
+A company can now move its older requests in with one approval, every update mail names the company, and a company that has connected an agent can still delete a person and load a backup.
+
+An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them with one penny.moderation.publish_imported. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold.
+
+The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. It gives no permission to email anyone. Every customer update mail now names the company above its postal address. Similar requests no longer match on filler words alone.
+
+Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. If a recorded vote's source repeats the person's words, the Data page offers to remove or rename them.
+
+A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. A person deleted before the backup was made stays deleted.
+
+In an agent's records Penny finds IDs, addresses, full names and the person's own wording, but not a paraphrase, a first name or surname alone, or a one-word title. An approval that names a deleted person is closed and must be asked again. Mail that Penny already sent, and files that you exported, stay where they are.
+
+From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. The migration replaces four triggers and changes no table, column or row. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused.
+
+To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied.
+
 ## 0.2.27 — 2026-12-22
 
 An agent can now move a full Canny account into Penny and see who still has to hear when something ships.

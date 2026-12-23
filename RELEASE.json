@@ -1,36 +1,53 @@
 {
-  "version": "0.2.27",
-  "previousVersion": "0.2.26",
-  "date": "2026-12-22",
-  "publicReleaseNotes": "An agent can now move a full Canny account into Penny and see who still has to hear when something ships. It checks the saved Canny pages offline with feedback:import check, which names every refused record, missing reference and vote total that differs. A signed-in owner still previews and applies the import on the Data page. Up to 400 files import at once. Gaps that Canny leaves itself, such as posts without details or author, picture-only comments and repeated vote rows, now go through and are counted. The receipt compares each post's votes with Canny and gives a reason for every difference. Estimated dates come across when the owner confirms that customers could see them. penny.moderation.publish_imported then puts back up to 50 public posts per call, with their wording and status. Private boards stay private and nobody is emailed. If customers of a request joined to a post would be emailed, that post is left for penny.moderation.decide. After a status update, penny.requests.waiting lists the imported voters and authors Penny did not email, the addresses it did, and any note of who was already told. An import gives no permission to email anyone. Penny never emails imported people, so the company tells those it may still contact from its own tool. Not carried over from Canny: changelog entries, status history and closing reasons, categories, companies, the names of staff who voted for customers, and old post links. Images stay on Canny, so save them before closing the account. Imported comments stay hidden until a person reviews them. Undo of an import works only until publishing starts. After that, or after other work on the imported records, it refuses and changes nothing. Accept the receipt before publishing.",
+  "version": "0.2.28",
+  "previousVersion": "0.2.27",
+  "date": "2026-12-23",
+  "publicReleaseNotes": "A company can now move its older requests in with one approval, every update mail names the company, and a company that has connected an agent can still delete a person and load a backup. An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them in one call. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold. The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. Similar requests no longer match on filler words alone. Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. In an agent's records Penny finds IDs, addresses, full names and the person's own wording, but not a paraphrase, a first name or surname alone, or a one-word title. If other records repeat the person's words, the Data page still asks what to do with each. Mail that Penny already sent, and files that you exported, stay where they are.",
   "contractChanges": {
-    "IMP-001": {
+    "CAP-014": {
       "change": "changed",
-      "summary": "A merged post that the source keeps only as a summary is imported.",
-      "was": "A merge imported only when both complete posts were supplied.",
-      "now": "A summary without its complete post becomes evidence on the surviving request, with exact wording and date and an unknown author."
+      "summary": "Everyone behind a request can be listed with who is to tell them.",
+      "was": "An agent could not read the unverified address of a customer it had recorded for a request.",
+      "now": "A granted agent can list them with the recorded address or source, whether Penny, the company or nobody is to tell them, and why. The read gives no permission to email anyone."
     },
-    "IMP-002": {
+    "DATA-003": {
       "change": "changed",
-      "summary": "Documented blanks import, and public posts can be published in lists.",
-      "was": "A post without details or author, or a comment with only images, was refused, and imported requests were published one at a time.",
-      "now": "Those records are kept and named on the receipt. Estimated dates import when the owner confirms customers saw them. One decision can publish up to 50 unchanged requests on public boards without sending mail."
+      "summary": "Erasure and restore work after an agent has connected.",
+      "was": "Both were refused once a company agent had connected.",
+      "now": "Erasure also reduces the agent records that name the person to the agent, time, tool, action class and outcome. A backup loads into an empty Penny that has already met an agent, and brings no agent access with it."
     },
-    "IMP-003": {
+    "EVID-007": {
       "change": "changed",
-      "summary": "Imported people whom Penny did not email can be listed.",
-      "was": "Nothing said which imported voters had not heard about an update.",
-      "now": "After a status update, an operator or agent can list them, without gaining permission to email them."
+      "summary": "Filler words do not make two requests similar.",
+      "was": "A shared word such as \"for\" was enough to suggest a request.",
+      "now": "English function words are left out of the comparison."
     },
-    "IMP-007": {
+    "MEAS-006": {
       "change": "changed",
-      "summary": "The receipt compares vote totals.",
-      "was": "The receipt counted votes but did not compare them with the source totals.",
-      "now": "For saved API posts, each source total is compared with the votes that arrived, with a reason for each difference."
+      "summary": "Loop health leaves out requests that arrived already shipped.",
+      "was": "A request brought in as shipped counted as shipped but not notified.",
+      "now": "It is left out of the share, because Penny cannot know who was told before the move."
+    },
+    "NOTIFY-001": {
+      "change": "changed",
+      "summary": "Every customer update mail names the company.",
+      "was": "An update sent for an agent named the agent and a person, but not the company.",
+      "now": "The footer names the company above its postal address."
+    },
+    "REQ-029": {
+      "change": "changed",
+      "summary": "The team's own older requests keep their status and can be published in lists.",
+      "was": "Each request needed one approval to publish it and another for its status.",
+      "now": "One decision can publish up to 50 unchanged requests. The approver sees each title, board, status, public date and wording. Nobody is emailed."
     }
   },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0119_agent_record_erasure.sql",
+      "buyerSteps": "Back up D1, original files and the latest erasure journal. Apply 0119_agent_record_erasure.sql once after 0118 before serving the new Worker. It replaces four triggers and changes no table, column or row. Keep it in place if you go back to v0.2.27."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "From 0.2.26 there is no migration, no new grant and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then publish imported posts in bulk, and one with workspace:read can list the imported people waiting. Publishing is external, so check that the company policy covers external actions first. To undo, return to v0.2.26 on the same stores. An import made by 0.2.27 stays: its posts, votes, people and dates remain, published posts stay public and private boards stay private. v0.2.26 finishes an import that is still running, shows its receipt without the vote comparison, and can undo it if nothing was published. It cannot preview those saved files again if they use publicEta or more than 30 files. It has neither new tool, so before going back read penny.requests.waiting for every update that people still have to hear about."
+  "agentUpdateInstructions": "From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first. To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied. It has no penny.requests.askers, publishes only imported requests in bulk, and leaves the company name out of the footer. Return to 0.2.28 to delete a person."
 }

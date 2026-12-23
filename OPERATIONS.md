@@ -487,6 +487,26 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the move of older requests and agent record erasure
+
+From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first.
+
+Going back to v0.2.27 on the same stores, in this order:
+
+1. Let any deletion or restore on the Data page finish while 0.2.28 is still
+   running. v0.2.27 does not finish the part that covers agent records.
+2. Save a backup and the latest erasure journal. On RER Managed, v0.2.27 refuses
+   to make one while migration 0119 is applied.
+3. Read `penny.requests.askers` for every shipped request whose askers you still
+   have to tell. v0.2.27 does not have this list.
+4. Serve v0.2.27. Keep migration 0119 in place.
+
+Moved requests, their status, votes and published posts stay. A deleted person
+stays deleted, and the agent records keep only what is left of them. Once an
+agent has connected, v0.2.27 again refuses to delete a person or load a backup.
+Return to 0.2.28 for that. v0.2.27 publishes only imported requests in bulk and
+leaves the company name out of the footer.
+
 ## Undo a move from another product
 
 From 0.2.26 there is no migration, no new grant and no new configuration. Update the Worker and client together on the same stores. An agent that already holds moderation:write can then publish imported posts in bulk, and one with workspace:read can list the imported people waiting. Publishing is external, so check that the company policy covers external actions first.

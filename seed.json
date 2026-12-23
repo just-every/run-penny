@@ -1,7 +1,7 @@
 {
   "id": "penny",
   "name": "Penny",
-  "version": "0.2.27",
+  "version": "0.2.28",
   "maturity": "requester-board-notification-candidate",
   "category": "feedback",
   "spine": {
