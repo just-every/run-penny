@@ -384,12 +384,13 @@ async function authenticateOperator(page, context, width) {
   const email = 'owner@penny.invalid'
   await visit(page, width, { route: 'operator-signin', path: '/signin', auth: 'anonymous', contains: `Sign in to ${installationName}` })
   await page.getByLabel('Operator email', { exact: true }).fill(email)
-  await page.getByRole('button', { name: 'Send sign-in link', exact: true }).click()
-  await page.getByText('If your address is allowed, check your email for a sign-in link.', { exact: true }).waitFor()
+  const { url: confirmationLink } = await runtime.signInMail(email, async () => {
+    await page.getByRole('button', { name: 'Send sign-in link', exact: true }).click()
+    await page.getByText('If your address is allowed, check your email for a sign-in link.', { exact: true }).waitFor()
+  })
   await capture(page, 'operator-signin-requested', page.url(), 200, 'anonymous', width)
   checks.push({ route: 'operator-signin-requested', requestedUrl: safeUrl(page.url()), finalUrl: safeUrl(page.url()), status: 200, auth: 'anonymous', contains: 'If your address is allowed, check your email for a sign-in link.' })
 
-  const confirmationLink = latestLink(email)
   await visit(page, width, { route: 'base-confirm-signin', path: confirmationLink, finalPath: '/auth/confirm', auth: 'sign-in-link', contains: 'Confirm sign-in' })
   await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await page.waitForURL((url) => ['/setup', '/app', '/app/'].includes(url.pathname))

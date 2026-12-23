@@ -70,11 +70,12 @@ test('the declared owner sign-in opens with an editable email and reaches the wo
         assert.equal(await input.inputValue(), 'jules@harbourphysio.example')
         await input.fill(email)
         await capture('signin-prefilled')
-        await page.getByRole('button', { name: 'Send sign-in link', exact: true }).click()
-        await page.getByRole('status').filter({ hasText: 'check your email' }).waitFor()
+        const message = await runtime.signInMail(email, async () => {
+          await page.getByRole('button', { name: 'Send sign-in link', exact: true }).click()
+          await page.getByRole('status').filter({ hasText: 'check your email' }).waitFor()
+        })
         await capture('signin-requested')
-        const message = runtime.outbox.at(-1)
-        assert.equal(message.email, email)
+        assert.equal(runtime.outbox.length, before + 1, 'one request sends one email')
         await page.goto(message.url)
         if (viewport === viewports[1]) {
           assert.equal(message.subject, `Your sign-in link for ${company}`)

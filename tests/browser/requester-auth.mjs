@@ -33,10 +33,10 @@ export async function requesterAuth(browser) {
   try {
    await page.goto(origin+'/signin')
    await page.getByRole('textbox',{name:'Operator email',exact:true}).fill('owner@penny.invalid')
-   await page.getByRole('button',{name:'Send sign-in link',exact:true}).click()
-   await page.getByRole('status').filter({hasText:'check your email'}).waitFor()
-   const message=runtime.outbox.findLast(message=>message.email==='owner@penny.invalid')
-   assert.ok(message,'synthetic mail edge received the operator link')
+   const message=await runtime.signInMail('owner@penny.invalid',async()=>{
+    await page.getByRole('button',{name:'Send sign-in link',exact:true}).click()
+    await page.getByRole('status').filter({hasText:'check your email'}).waitFor()
+   })
    await page.goto(message.url)
    await page.getByRole('button',{name:'Confirm',exact:true}).click()
    await page.waitForURL(url=>url.pathname==='/setup'||url.pathname.startsWith('/app'))
