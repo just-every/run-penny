@@ -2,13 +2,15 @@ import { feedbackMapping } from '../../src/core/features/imports/mapping'
 import { asObject } from '../../src/core/features/imports/mapping-support'
 import { detailsAccumulator, distinctRecords } from '../../src/core/features/imports/receipt-details'
 import { readSavedFeedback } from '../../src/core/features/imports/source'
+import { savedFeedbackInput } from '../../src/core/features/imports/source-schema'
 import { importBounds, type SavedFeedbackInput } from '../../src/core/features/imports/types'
 import type { ImportPlan } from '../../base/modules/import-kit/src/types'
 
 /** The same reader and mapping the owner's preview runs, over the saved files
  * alone: no installation, session or database. It writes nothing and proves no
  * more than the files do; the owner's preview still decides. */
-export async function checkSavedFeedback(input: SavedFeedbackInput) {
+export async function checkSavedFeedback(value: unknown) {
+  const input: SavedFeedbackInput = savedFeedbackInput(value)
   const source = await readSavedFeedback(input), mapping = feedbackMapping(source, 'offline-check')
   const { records, duplicates, differing } = distinctRecords(source.records)
   const entries = records.map(record => ({ source: record, identity: record.kind + '\0' + record.sourceId, unmapped: [], ...mapping.map(record) }))

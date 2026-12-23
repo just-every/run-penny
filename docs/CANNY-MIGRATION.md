@@ -315,7 +315,21 @@ columns and limit Shipped to 30, 90 or 365 days.
 Prepared bundles can copy the source's exact board and column choices in a
 `roadmap` mapping: `boardIds` lists supplied public source-board IDs, `columns`
 contains each of `under_review`, `planned`, `in_progress` and `shipped` with a
-`label` and `visible` flag, and `shippedDays` is `null`, `30`, `90` or `365`.
+`label` and `visible` flag, and `shippedDays` is `null`, `30`, `90` or `365`:
+
+```json
+"roadmap": {
+  "boardIds": ["SOURCE_BOARD_ID"],
+  "columns": [
+    { "status": "under_review", "label": "Under review", "visible": true },
+    { "status": "planned", "label": "Planned", "visible": true },
+    { "status": "in_progress", "label": "In progress", "visible": true },
+    { "status": "shipped", "label": "Shipped", "visible": false }
+  ],
+  "shippedDays": null
+}
+```
+
 The preview binds the current settings; a later change invalidates approval.
 Replay changes nothing. Undo restores the earlier settings before removing the
 imported boards, and refuses if the roadmap or imported records changed later.
