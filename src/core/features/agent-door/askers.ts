@@ -6,6 +6,7 @@ import { stoppedImports } from '../imports/stopped-people'
 import { stopAddress } from '../notifications/company-stops'
 import { eligibleRecipient } from '../notifications/eligibility'
 import { heldPeople } from '../notifications/stops'
+import { ownRecord } from '../requests/joined-records'
 import { mailState, type MailState } from './audience'
 
 export const askersPage = 100
@@ -21,7 +22,7 @@ const permission = `SELECT 1 FROM requester_update_permissions p JOIN requester_
   WHERE p.requester_id=n.requester_id AND p.request_id IN (SELECT origin_id FROM joined)`
 const people = `SELECT n.requester_id AS customerId,person.display_name AS name,n.since,n.part,person.blocked_at IS NOT NULL AS blocked,
  (SELECT json_object('email',own.email,'verified',own.verified_at IS NOT NULL) FROM requester_addresses own WHERE own.requester_id=n.requester_id AND own.email NOT LIKE '%@${returnLinkDomain}'
-   ORDER BY own.suppressed_at IS NOT NULL,own.verified_at IS NULL,own.verified_at DESC,own.id LIMIT 1) AS address,
+   ORDER BY ${ownRecord('own.id')} DESC,own.suppressed_at IS NOT NULL,own.verified_at IS NULL,own.verified_at DESC,own.id LIMIT 1) AS address,
  (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT account.id,account.name FROM accounts account WHERE account.id IN (
    SELECT account_id FROM requester_account_links WHERE requester_id=n.requester_id
    UNION SELECT e.account_id FROM penny_proxy_votes proxy JOIN evidence_items e ON e.id=proxy.evidence_id WHERE proxy.requester_id=n.requester_id AND proxy.request_id IN (SELECT origin_id FROM joined)) ORDER BY account.name,account.id)) AS accounts,
