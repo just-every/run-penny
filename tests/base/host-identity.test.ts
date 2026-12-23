@@ -19,8 +19,8 @@ function host(headers:Record<string,string>,body:unknown={},options=bindings()){
 async function snapshot(){
  // Only IP admission bookkeeping is excluded. Product rows, auth attempts and
  // the native/import revision witnesses must all remain byte-for-byte equal.
- const names=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations','penny_public_admission') ORDER BY name").all<{name:string}>()).results
- return (await env.DB.batch(names.map(({name})=>env.DB.prepare('SELECT * FROM "'+name+'" ORDER BY rowid')))).map(result=>result.results)
+ const names=(await env.DB.prepare("SELECT name,CASE WHEN sql LIKE '%WITHOUT ROWID%' THEN '1' ELSE 'rowid' END AS position FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations','penny_public_admission') ORDER BY name").all<{name:string;position:string}>()).results
+ return (await env.DB.batch(names.map(({name,position})=>env.DB.prepare('SELECT * FROM "'+name+'" ORDER BY '+position)))).map(result=>result.results)
 }
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 afterEach(()=>vi.restoreAllMocks())

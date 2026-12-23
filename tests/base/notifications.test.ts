@@ -237,7 +237,8 @@ it('[NOTIFY-002] Base providers send through public identity and Queue paths wit
  const app=createPennyApi(),requestLink=()=>app.fetch(new Request('https://penny.test/api/auth/magic-link',{method:'POST',headers:{Origin:'https://penny.test','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.64'},body:JSON.stringify({email:'owner@penny.invalid'})}),bindings)
  expect((await requestLink()).status).toBe(202)
  expect(requests[0].to).toBe('owner@penny.invalid');expect(requests[0].text).toContain('/auth/confirm?token=')
- const denied=await requestLink();expect(denied.status).toBe(503);expect(await denied.json()).toEqual({error:'mail_unavailable'})
+ // The answer does not tell whether the link left; the recorded attempt does.
+ const denied=await requestLink();expect(denied.status).toBe(202);expect(await denied.json()).toEqual({status:'accepted'})
  expect((await env.DB.prepare("SELECT outcome FROM penny_auth_mail_attempts WHERE transport='rer' ORDER BY started_at").all()).results.map(row=>row.outcome)).toEqual(['accepted','failed'])
  await g.status('Managed request update',3600001)
  const fixed=start+3660001,clock=vi.spyOn(Date,'now').mockReturnValue(fixed)
@@ -250,7 +251,7 @@ it('[NOTIFY-002] Base providers send through public identity and Queue paths wit
  clock.mockReturnValue(fixed+60000);await wake();expect(requests).toHaveLength(4)
  expect(requests[3]).toEqual(requests[2])
  expect(await batches()).toMatchObject([{state:'accepted'},{state:'accepted',provider:'rer'}])
- const redirected=await requestLink();expect(redirected.status).toBe(503);expect(requests).toHaveLength(5)
+ const redirected=await requestLink();expect(redirected.status).toBe(202);expect(requests).toHaveLength(5)
  expect(await env.DB.prepare("SELECT outcome FROM penny_auth_mail_attempts WHERE transport='rer' ORDER BY started_at DESC LIMIT 1").first()).toEqual({outcome:'failed'})
 })
 it('[NOTIFY-002] Queue transport drains before Cron and duplicate wakeups never resend',async()=>{
