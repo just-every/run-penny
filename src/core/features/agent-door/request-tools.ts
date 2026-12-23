@@ -132,7 +132,7 @@ export const requestTools = (runtime: PennyRuntime) => [
   nativeTool({
     name: 'penny.votes.record_proxy',
     title: 'Attach a customer who asked to a request',
-    description: 'Count a customer who asked elsewhere, once per request, and name them on their evidence. Pass requesterId, or contact with displayName and email from the support tool. An address Penny already knows selects that customer. Give source, such as the ticket, and evidenceId. This verifies no identity and grants no email permission.',
+    description: 'Count a customer who asked elsewhere, once per request, and name them on their evidence. Pass requesterId, or contact with displayName and email from the support tool. An address Penny already knows selects that customer. Give source, such as the ticket, and evidenceId. This verifies no identity and grants no email permission, so Penny will not email them. When the work ships, penny.requests.askers gives the address back.',
     scope: 'votes:write', clauses: ['CAP-014'], classes: ['standard', 'external'],
     input: z.object({ slug: id, requesterId: id.optional(), contact: z.object({ displayName: z.string().trim().min(1).max(160), email: z.email().max(254).optional() }).optional(),
       source: z.string().trim().min(1).max(2000), evidenceId: id.optional() }),

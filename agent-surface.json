@@ -493,6 +493,20 @@
       ]
     },
     {
+      "name": "penny.requests.askers",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CAP-014",
+        "REQ-026",
+        "NOTIFY-005",
+        "SURFACE-002"
+      ]
+    },
+    {
       "name": "penny.requests.waiting",
       "scope": "workspace:read",
       "readOnly": true,
@@ -1033,6 +1047,24 @@
         "updateId": {
           "$from": "set-status",
           "pointer": "/updateId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "askers",
+      "tool": "penny.requests.askers",
+      "args": {
+        "slug": {
+          "$fixture": "published",
+          "pointer": "/slug"
         }
       },
       "expect": [

@@ -1441,6 +1441,7 @@ commit together.
 3. Native proxy recording works from the inbox, the request page and the private Zendesk sidebar at the connector edge, proved with a network-edge fixture.
 4. Supporters imported from UserVoice (IMP-008) retain their historical proxy marks.
 5. A base test records proxy votes from the inbox, the request page and a Zendesk sidebar fixture: each counts once, collapses with the customer's own later vote, creates no permission record, and appears in the CSV export with its recorder.
+6. A granted agent can read everyone behind a request with the address or source that was recorded for them, whether Penny's own mail tells them, and if not why. Someone who objected to Penny's mail is named as not to be written to. The read changes nothing and gives no permission.
 
 #### CAP-015 — Automation platforms
 
@@ -2941,6 +2942,7 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | --- | --- | --- | --- | --- |
 | `penny.search` | Global search and the request queue, with every filter and sort the sponsor's role can use | OPS-004, REQ-028, OPS-006 | standard | browser only |
 | `penny.requests.get` | One request with its history, demand, voters, importance and linked evidence | REQ-026, REQ-035, SEG-007, REQ-016 | standard | API `requests:read` |
+| `penny.requests.askers` | Everyone behind a request, their recorded address or source, and whether Penny, the company or nobody is to tell them | CAP-014, REQ-026, NOTIFY-005 | standard | MCP `workspace:read` |
 | `penny.duplicates.suggest` | Lexical and semantic duplicate suggestions for a title or an inbox item | EVID-007, AI-001 | standard | browser only |
 | `penny.operators.list` | Find active native operator IDs and the sponsor's own ID for assignment | TRIAGE-001 | standard | MCP `workspace:read` |
 | `penny.triage.queue` | Page through the sponsor's own pending requests, evidence and comments | TRIAGE-001 | standard | MCP `workspace:read` |

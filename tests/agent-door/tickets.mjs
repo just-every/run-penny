@@ -74,6 +74,17 @@ try {
   assert.equal(list['T-4'].emailed, 'queued')
   assert.match(list['T-4'].handoff, /tell them twice/)
 
+  // One read says who asked, where to reach them and who tells them.
+  const asked = async of => {
+    const { people } = await call('requests.askers', { slug: of })
+    return Object.fromEntries(people.map(person => [person.email ?? person.name, person]))
+  }
+  const toWrite = people => Object.values(people).filter(person => person.whoTells === 'you' && person.email && !person.toldAt).map(person => person.email).sort()
+  let people = await asked(slug)
+  assert.deepEqual([people['ada@example.test'].reason, people['ada@example.test'].emailVerified, people['ada@example.test'].recorded[0].source], ['no_permission', false, 'desk T-1'])
+  assert.deepEqual([people['eve@example.test'].whoTells, people['eve@example.test'].emailed], ['penny', 'queued'])
+  assert.deepEqual(toWrite(people), ['ada@example.test', 'ben@example.test'])
+
   const report = { ...list['T-2'].supportCase, expectedRevision: 0, operation: 'respond', updateId, body: 'Reply accepted as desk-reply-7' }
   assert.match((await refused('cases.update', { ...report, updateId: 'unknown' })).reason, /updateId/)
   assert.equal((await refused('cases.update', { ...report, operation: 'close', body: undefined })).code, 'invalid_arguments')
@@ -107,5 +118,25 @@ try {
   for (const caseRef of ['D-2', 'D-3']) await write('cases.update', { ...list[caseRef].supportCase, expectedRevision: list[caseRef].case.revision,
     operation: 'respond', updateId: list[caseRef].request.updateId, body: 'Reply accepted' })
   assert.deepEqual(Object.values(await rows()).filter(item => item.handoff.startsWith('Answer')), [])
+  // The joined duplicate answers for the kept request, and every reported ticket counts.
+  people = await asked(duplicate.slug)
+  assert.deepEqual(Object.keys(people).sort(), ['ada', 'ben', 'eve', 'fay', 'gus'].map(name => name + '@example.test'))
+  assert.deepEqual(toWrite(people), [])
+
+  // A wish on an internal board. Penny tells nobody, and Eve has since asked for no more mail.
+  const muted = await fetch(origin + '/api/public/requester/notifications', { method: 'PATCH', body: JSON.stringify({ muted: true }),
+    headers: { Origin: origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } })
+  assert.equal(muted.status, 200)
+  await write('boards.create', { slug: 'wishes', name: 'Wishes', visibility: 'internal' })
+  const wish = await write('requests.create', { title: 'Timetable in phone calendars', description: 'Teachers miss changes.', boardSlug: 'wishes' })
+  for (const contact of [{ displayName: 'Tess', email: 'tess@example.test' }, { displayName: 'Eve', email: 'eve@example.test' }, { displayName: 'Caller' }])
+    await write('votes.record_proxy', { slug: wish.slug, contact, source: 'Mail from ' + contact.displayName })
+  people = await asked(wish.slug)
+  assert.deepEqual(Object.fromEntries(Object.entries(people).map(([key, { whoTells, reason }]) => [key, [whoTells, reason]])),
+    { 'tess@example.test': ['you', 'no_permission'], 'eve@example.test': ['nobody', 'unsubscribed'], Caller: ['you', 'no_address'] })
+  assert.equal(people.Caller.recorded[0].source, 'Mail from Caller')
+  assert.deepEqual(toWrite(people), ['tess@example.test'])
+  await write('notes.add', { slug: wish.slug, body: `Wrote to ${people['tess@example.test'].customerId} by letter.` })
+  assert.deepEqual(toWrite(await asked(wish.slug)), [])
   console.log('NOTIFY-007 tickets in an unconnected support tool: matched, attached once, told once, email followers not told twice.')
 } finally { await runtime.close() }

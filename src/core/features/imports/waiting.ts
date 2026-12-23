@@ -3,9 +3,12 @@
 export const waitingPage = 100
 const emailedLimit = 500
 
-const joined = 'joined AS (SELECT origin_id FROM request_canonical_roots WHERE canonical_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=?1))'
-const updates = `updates AS (SELECT id,public_status AS status,published_at AS publishedAt FROM request_status_updates WHERE request_id IN (SELECT origin_id FROM joined)
+export const joined = 'joined AS (SELECT origin_id FROM request_canonical_roots WHERE canonical_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=?1))'
+export const updates = `updates AS (SELECT id,public_status AS status,published_at AS publishedAt FROM request_status_updates WHERE request_id IN (SELECT origin_id FROM joined)
   UNION ALL SELECT h.id,v.public_status,v.published_at FROM roadmap_update_histories h JOIN roadmap_update_versions v ON v.id=h.version_id WHERE h.request_id IN (SELECT origin_id FROM joined))`
+/** Any update that announced the same status counts, so nobody hears it twice after a merge. */
+export const reportedNotes = `WITH ${joined},${updates} SELECT n.body,n.created_at AS at FROM request_notes n WHERE n.request_id IN (SELECT origin_id FROM joined)
+  AND EXISTS(SELECT 1 FROM updates u WHERE u.status=(SELECT status FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1) AND instr(n.body,u.id)>0) ORDER BY n.created_at,n.id LIMIT 50`
 // Someone who has since signed in here is reached by Penny's own email rules:
 // their imported identity is retired, or an intent already names them.
 const people = `people AS (SELECT person.id,person.display_name AS name,source.namespace,source.source_id AS sourceId,MIN(asked.at) AS since,MAX(asked.voted) AS voted
@@ -26,9 +29,7 @@ export async function importedWaiting(db: D1Database, requestId: string, page: n
     db.prepare(`WITH ${joined},${updates},${people} SELECT COUNT(*) AS n FROM people`).bind(requestId),
     db.prepare(`WITH ${joined},${updates} SELECT id AS updateId,status,publishedAt FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1`).bind(requestId),
     db.prepare(`WITH ${joined},${updates},${people} SELECT name,namespace,sourceId,since,voted FROM people ORDER BY since,id LIMIT ${waitingPage} OFFSET ?2`).bind(requestId, (page - 1) * waitingPage),
-    // Any update that announced the same status counts, so nobody hears it twice after a merge.
-    db.prepare(`WITH ${joined},${updates} SELECT n.body,n.created_at AS at FROM request_notes n WHERE n.request_id IN (SELECT origin_id FROM joined)
-      AND EXISTS(SELECT 1 FROM updates u WHERE u.status=(SELECT status FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1) AND instr(n.body,u.id)>0) ORDER BY n.created_at,n.id LIMIT 50`).bind(requestId),
+    db.prepare(reportedNotes).bind(requestId),
     // The same person may have signed in here since. Only an address can tell, and an import holds none.
     db.prepare(`WITH ${joined},${updates} SELECT DISTINCT person.display_name AS name,address.email FROM notification_intents i JOIN updates u ON u.id=i.event_id AND u.status=(SELECT status FROM updates ORDER BY publishedAt DESC,id DESC LIMIT 1)
       JOIN requesters person ON person.id=i.requester_id JOIN requester_addresses address ON address.id=i.address_id ORDER BY address.email LIMIT ${emailedLimit + 1}`).bind(requestId),

@@ -44,6 +44,17 @@ Read `penny.requests.get` before any public step. Its `wouldEmail` answers for t
 
 `mail` says whether customer mail can leave at all. With `ready` it can. With `owner_only`, `mail_off` or `mail_configuration_missing` no customer receives anything, whatever the counts say. With `postal_address_missing` mail waits until the owner saves an address in Settings. Tell those customers another way, or tell the owner that they will only see it in the portal. Choices are checked again when each message leaves, so someone who opts out first gets nothing. `authorMessages` lists the last ten private messages to the author, with their state.
 
+## Tell the people Penny does not
+
+A customer you attached with `penny.votes.record_proxy` never agreed to mail from Penny, so Penny does not write to them. It keeps the address you gave as unverified. `penny.requests.get` shows verified addresses only, so `email` is null there.
+
+1. When the work ships, publish the status first if the request is public. Then read `penny.requests.askers` (workspace:read) with the slug and follow `nextPage`. It covers voters, authors and followers, also those of joined duplicates. Someone named only on an excerpt is not listed until you attach them with `penny.votes.record_proxy`.
+2. Go by `whoTells`. With `penny`, Penny’s own mail covers them: do not write as well. With `nobody`, do not write: they unsubscribed, their permission was withdrawn, their address was stopped after a bounce or complaint, or they are blocked. With `you`, Penny will not tell them and `reason` says why.
+3. Write from your own tool to those with `whoTells` `you`, an `email` and no `toldAt`. Without an `email`, answer where `recorded` says they asked. This is not consent. Penny knows only the objections made to Penny, so first leave out anyone who asked your company to stop elsewhere.
+4. Call `penny.notes.add` (notes:write) with each `customerId`, the `updateId` from `latestUpdate` if there is one, and where you wrote. The next read then shows `toldAt`, so nobody is told twice. An answer reported with `penny.cases.update` counts too. `reported` lists earlier notes about this status, which may name people without their ID.
+
+On an internal board Penny publishes nothing and `latestUpdate` is null. Any note with the `customerId` then counts, so compare its date with what you want to tell them.
+
 ## Ask the customer for a missing detail
 
 1. Read `wouldEmail.author` with `penny.requests.get`. When `reachable` is false, use the `reason`: a visitor who posted with a return link gave no address, and one who did not agree to email or opted out must not be asked. An address ending in `@return-link.invalid` is a placeholder, not a mailbox. Decide from what they wrote or ask the owner.
@@ -237,6 +248,7 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.requests.get` | `workspace:read` | Read | standard | REQ-026, REQ-035, SEG-007, REQ-016, SURFACE-002, EVID-005 |
 | `penny.requests.merge` | `merges:write` | Write | standard, external | REQ-008, REQ-009, NOTIFY-012, SURFACE-003 |
 | `penny.requests.set_status` | `status:write` | Write | external | REQ-015, REQ-017, REQ-036, SURFACE-003 |
+| `penny.requests.askers` | `workspace:read` | Read | standard | CAP-014, REQ-026, NOTIFY-005, SURFACE-002 |
 | `penny.requests.waiting` | `workspace:read` | Read | standard | NOTIFY-005, IMP-001, SURFACE-002 |
 | `penny.search` | `workspace:read` | Read | standard | OPS-004, REQ-028, SURFACE-002 |
 | `penny.tags.apply` | `tags:write` | Write | standard | EVID-009 |
