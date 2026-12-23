@@ -100,10 +100,16 @@ try {
   // The person approving a list reads all that becomes public, and what stays as it is.
   const offline = (await write('requests.create', { title: 'Work offline', description: 'Keep drafts on the train.', boardSlug: 'feedback', status: 'planned' })).slug
   const list = { idempotency_key: randomUUID(), slugs: [offline, older, 'missing'] }
-  const shown = (await c.decideApproval(await c.tool('penny.moderation.publish_imported', list))).body.approval
-  assert.equal(shown.state, 'executed')
-  assert.deepEqual(shown.summary, { target: { name: '1 request' }, items: ['Publish as Requester with the wording they have now. No email',
-    'Work offline · Feedback · Planned. Keep drafts on the train.', 'Not published: Dark theme. Already published.', 'Not published: missing. No such request.'] })
+  const asked = await c.tool('penny.moderation.publish_imported', list)
+  const { approval: shown } = await c.personJson('/agents/api/approvals/' + asked.result._meta['com.runeditrun/approval'].id)
+  assert.equal(shown.state, 'pending')
+  const wording = ['Publish as Requester with the wording they have now. No email',
+    'Work offline · Feedback · Planned. Keep drafts on the train.', 'Not published: Dark theme. Already published.', 'Not published: missing. No such request.']
+  assert.deepEqual(shown.summary, { target: { name: '1 request' }, items: wording })
+  // Once decided, the record keeps what was done and says which name it no longer holds.
+  const decided = (await c.decideApproval(asked)).body.approval
+  assert.equal(decided.state, 'executed')
+  assert.deepEqual(decided.summary, { items: wording, withheld: ['target.name'] })
   assert.deepEqual((await call('moderation.publish_imported', list)).published, [offline])
   const { target, noticeRecipients } = await approved('requests.merge', await merge(duplicate, kept))
   assert.deepEqual([target.slug, noticeRecipients], [kept, 3])

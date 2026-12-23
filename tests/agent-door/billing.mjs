@@ -354,7 +354,7 @@ try {
   // A different Business is rejected by the transport before any tool decision.
   const foreign = await c.tool('penny.cases.list', reported, { token: await accessToken(c, { business: randomUUID() }) })
   assert.equal(foreign.status, 401)
-  assert.equal(errorCode(foreign), -32001)
+  assert.equal(errorCode(foreign), 'unauthenticated')
   assert.equal(foreign.result, undefined)
   assert.equal(foreign.headers.get('www-authenticate'), `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`)
   await denied('cases.list', reported, 'insufficient_scope', publicScope)
@@ -506,8 +506,9 @@ try {
   await denied('billing.get', refs, 'unauthenticated')
   await denied('evidence.by_case', east, 'unauthenticated', both)
   await denied('cases.list', reported, 'unauthenticated', both)
+  c.consent = randomUUID() // A withdrawn consent stays withdrawn: the owner gives a new one.
   await c.adopt(autonomousPolicy())
-  await denied('cases.update', reopen, 'approval_expired')
+  await denied('cases.update', reopen, 'approval_authority_lost') // The pause above closed the question that waited.
   assert.deepEqual(await read(), beforeStop)
   assert.deepEqual(await trace(), unlinked)
   const stop = await c.personRequest('/agents/api/agents/' + c.agentId + '/revoke', { method: 'POST', body: '{}' })

@@ -30,5 +30,19 @@ export async function authorize(runtime, cookie) {
   assert.equal(paired.status, 200)
   await paired.body.cancel()
   await c.adopt(autonomousPolicy())
+  // The setup link shows only that somebody holds the installation. Such a session reads, but gives no yes.
+  const refused = await c.personRequest('/agents/api/pause', { method: 'POST', body: JSON.stringify({ paused: false }) })
+  assert.deepEqual([refused.status, (await refused.json()).code], [403, 'person_proof_required'])
+  person.cookie = await runtime.signInByLink(person.email)
+  // An answer that can hold outside words says so. Check the notice here, so each journey compares only the record.
+  const tool = c.tool
+  c.tool = async (...args) => {
+    const answer = await tool(...args), content = answer.result?.structuredContent
+    if (content && '_notice' in content) {
+      assert.match(content._notice, /^This answer can hold words from people outside the company\./)
+      delete content._notice
+    }
+    return answer
+  }
   return c
 }

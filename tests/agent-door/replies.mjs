@@ -255,6 +255,7 @@ try {
   await denied(uncertain, 'agents_paused')
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } })
   await denied(uncertain, 'unauthenticated')
+  c.consent = randomUUID() // A withdrawn consent stays withdrawn: the owner gives a new one.
   await c.adopt(autonomousPolicy())
   loseResponse = true
   await publish(selected, 'in_progress', 'New work has started. ' + 'More context. '.repeat(300) + 'Only owners have access.')
@@ -414,10 +415,11 @@ try {
   assert.equal(writes.length, 5)
   // Revoke consent while the provider is serving the first GET. There
   // must be no further read, let alone a write, on that admission.
-  edge.onRead = async () => c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } })
+  edge.onRead = async () => c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [...c.adoptedPolicy.revoked.consents, c.consent] } })
   await denied({ ...prepare(choice), include }, 'integration_authority_changed')
   assert.equal(edge.calls.length, noMoreReads + 1)
   edge.onRead = async () => {}
+  c.consent = randomUUID()
   await c.adopt(autonomousPolicy())
   for (const mode of ['changed', 'wrong-recipient']) {
     edge.modes.set(101, mode)
@@ -485,7 +487,7 @@ try {
   await runtime.restart()
   const stoppedCall = await c.tool('penny.replies.draft', { ...prepare(active), idempotency_key: randomUUID() })
   assert.equal(stoppedCall.status, 401)
-  assert.equal(errorCode(stoppedCall), -32001)
+  assert.equal(errorCode(stoppedCall), 'unauthenticated')
   assert.equal(stoppedCall.result, undefined)
   assert.equal(edge.calls.length, reads + 1)
   assert.equal(writes.length, 8)
