@@ -19,7 +19,8 @@ export function retainErasureWork(db:D1Database,operation:string,records:Row[]):
  const statements:D1PreparedStatement[]=[]
  for(let start=0;start<records.length;start+=250){const chunk=records.slice(start,start+250).map((row,index)=>({ordinal:start+index,kind:row.target_kind,id:row.target_id,namespace:row.namespace,keys:row.row_keys_json,target:targetIdentity('penny-feedback',String(row.target_kind),String(row.target_id))}))
   statements.push(db.prepare("INSERT INTO feedback_import_erasure_work(operation_id,ordinal,target_kind,target_id,namespace,row_keys_json) SELECT ?,json_extract(value,'$.ordinal'),json_extract(value,'$.kind'),json_extract(value,'$.id'),json_extract(value,'$.namespace'),json_extract(value,'$.keys') FROM json_each(?)").bind(operation,JSON.stringify(chunk)))
-  const affected="SELECT DISTINCT p.stream_id FROM ik_d1_stream_pages p JOIN ik_d1_plan_index i ON i.job_id=p.job_id WHERE i.target_identity IN (SELECT json_extract(value,'$.target') FROM json_each(?))"
+  // Files saved for one move name the same people again, also beside later records of others.
+  const affected="SELECT p.stream_id FROM ik_d1_stream_pages p JOIN ik_d1_plan_index i ON i.job_id=p.job_id WHERE i.target_identity IN (SELECT json_extract(value,'$.target') FROM json_each(?1)) UNION SELECT s.id FROM ik_d1_streams s WHERE s.destination='penny-feedback' AND s.namespace IN (SELECT json_extract(value,'$.namespace') FROM json_each(?1))"
   statements.push(db.prepare(`DELETE FROM feedback_import_original_chunks WHERE bundle_id IN (${affected})`).bind(JSON.stringify(chunk)))
   statements.push(db.prepare(`UPDATE feedback_import_bundles SET originals_json='[]',receipt_json='{}',originals_state='withdrawn' WHERE id IN (${affected})`).bind(JSON.stringify(chunk)))
  }

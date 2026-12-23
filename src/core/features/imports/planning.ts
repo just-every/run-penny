@@ -59,7 +59,9 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  const retainedSource={records:source.records,artifacts:source.artifacts,diagnostics:source.diagnostics}
  const artifacts=source.artifacts,diagnostics=[...source.diagnostics]
  if(distinct.differing.length)throw new FeedbackSourceError(`Saved history holds two different versions of ${distinct.differing.length} ${distinct.differing.length===1?'record':'records'}: the source changed while its pages were being saved. Save these again and keep one version of each. No history was applied.`,distinct.differing.map(item=>`${item.kind} ${item.sourceId}`))
- if(source.records.length<=200){
+ // A late import saves files that also name people who came earlier. Its originals are kept
+ // as a bundle, which erasing any of those people withdraws (erasure-work.ts).
+ if(source.records.length<=200&&!alreadyHere.size){
   ordinary=await planD1Import(retainedSource,mapping,context)
   if(!policy.enabled)legacyFingerprint=planFingerprint({...ordinary,source:{...ordinary.source,options:input} as typeof ordinary.source})
   // Base's stream partitioner bounds expanded pages at this working-set size.

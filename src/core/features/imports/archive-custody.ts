@@ -24,7 +24,7 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
  if((data.ik_d1_erasure_progress??[]).some(row=>row.phase!=='complete'))refuse()
  try{validateStreamArchive(data)}catch{refuse()}
  const expectedCopies:unknown[]=[],expectedIndex:unknown[]=[],expectedOriginals:unknown[]=[],expectedOriginalChunks:unknown[]=[],expectedPlans:unknown[]=[]
- const streamPlans=new Map<string,{ordinal:number;plan:ImportPlan}[]>()
+ const streamPlans=new Map<string,{ordinal:number;plan:ImportPlan}[]>(),erasedMoves=new Set<string>()
  // An erasure that can be resumed seals with the ID of its recorded, completed operation.
  // One without an operation key seals with a UUID.
  const completedErasures=new Set((data.ik_d1_erasure_progress??[]).map(row=>row.id))
@@ -36,6 +36,7 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
   const page=(data.ik_d1_stream_pages??[]).find(row=>row.job_id===job.id),stream=!!page
   const plan:ImportPlan=(()=>{try{let body=String(job.plan_json),marker=JSON.parse(body);if(marker?.d1Plan===1){body=parts.map(p=>p.body).join('');if(parts.length!==marker.chunks||parts.some((part,index)=>part.ordinal!==index)||new TextEncoder().encode(body).length!==marker.size||sha256(body)!==marker.sha256)return refuse();marker=JSON.parse(body)}return marker.d1Plan?expandCompressedPlan(body):marker}catch{return refuse()}})()
   if(planFingerprint(plan)!==job.fingerprint||plan.fingerprint!==job.fingerprint||plan.principalId!==job.principal_id||plan.destination!==job.destination||plan.namespace!==job.namespace||plan.mappingVersion!==job.mapping_version||plan.entries.length!==job.total)refuse()
+  if(plan.entries.some(entry=>entry.erased))erasedMoves.add(plan.namespace)
   if(stream){const page=(data.ik_d1_stream_pages??[]).find(row=>row.job_id===job.id)!,bundle=(data.feedback_import_bundles??[]).find(row=>row.id===page.stream_id);if(!bundle)refuse();const metadata=JSON.parse(String(bundle!.originals_json));if(bundle!.originals_state!=='withdrawn')equal(plan.source.artifacts.map(({name,sha256,size})=>({name,sha256,size})),metadata.map(({name,sha256,size}:Record<string,unknown>)=>({name,sha256,size})));const plans=streamPlans.get(String(page.stream_id))??[];plans.push({ordinal:Number(page.ordinal),plan});streamPlans.set(String(page.stream_id),plans)}
   const encoded=stream?{body:String(job.plan_json),chunks:parts}:encodePlan(plan,String(job.id));equal(job.plan_json,encoded.body);equal(parts,encoded.chunks)
   expectedPlans.push(...encoded.chunks)
@@ -61,7 +62,9 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
    if(rows.length!==1||!Number.isSafeInteger(rows[0].revision)||Number(rows[0].revision)<0||(name==='ik_d1_custody_revisions'&&rows[0].seal!==null&&!(creationSeal!==undefined&&rows[0].seal===creationSeal)&&!(plan.erasure&&plan.entries.some(entry=>entry.erased)&&erasureSeal(rows[0].seal))))refuse()
   }
  }
- for(const [id,plans]of streamPlans){const bundle=data.feedback_import_bundles.find(row=>row.id===id)!;if(bundle.originals_state==='withdrawn'){if(!plans.some(({plan})=>plan.entries.some(entry=>entry.erased)))refuse()}else equal(bundle.receipt_json,canonicalJson(feedbackReceipt(plans.sort((a,b)=>a.ordinal-b.ordinal).map(row=>row.plan))))}
+ // Erasing a person withdraws every file saved for their move, also one of a later import
+ // whose own records are all other people's (erasure-work.ts).
+ for(const [id,plans]of streamPlans){const bundle=data.feedback_import_bundles.find(row=>row.id===id)!;if(bundle.originals_state==='withdrawn'){if(!plans.some(({plan})=>erasedMoves.has(plan.namespace)))refuse()}else equal(bundle.receipt_json,canonicalJson(feedbackReceipt(plans.sort((a,b)=>a.ordinal-b.ordinal).map(row=>row.plan))))}
  equal(sorted(data.ik_d1_creation_plans??[]),sorted(expectedCopies))
  equal(sorted(data.ik_d1_plan_chunks??[]),sorted(expectedPlans))
  equal(sorted(data.ik_originals??[]),sorted(expectedOriginals))
