@@ -175,10 +175,10 @@ Every requester email carries a link to unsubscribe from all requester email, an
 
 Someone who stops all email here has told your company, not only Penny. The unsubscribe link for all requester email, turning off all email on **Your feedback**, an unsubscribe or a spam report from your mail provider, and a refusal from the company's mail relay all count. Muting one request, or turning off only the weekly summary or the Updates subscription, does not: that stays a choice inside Penny.
 
-- **Through RER's mail relay**, Penny passes each stop on within about a minute, tries again if the relay does not answer, and asks the relay before each letter whether the person said stop to another of your tools.
+- **Through RER's mail relay**, Penny passes each stop on within about a minute, tries again if the relay does not answer, and asks the relay before each letter whether the person said stop to another of your tools. If the relay names somebody in a form Penny cannot read, the letter is held and the delivery says so.
 - **With your own mail provider**, your agent carries stops between your tools with `penny.stops.read` and `penny.stops.take`. [For agents](AGENTS.md#somebody-says-stop) explains the round.
 
-A letter that was already queued is held too. The request's delivery list and the notifications list then say when and where the person said stop, and that nothing was sent. Sign-in and verification links still go, because the person asks for them.
+A stop said again later is passed on again, because the person may have said yes to another tool in between. A letter that was already queued is held too. The request's delivery list and the notifications list then say when and where the person said stop, and that nothing was sent. Sign-in and verification links still go, because the person asks for them.
 
 Only the person can lift their stop: they turn email on again in **Your feedback**. A stop that reaches Penny late, said before they last chose email on a request, subscribed to Updates or the weekly summary or turned email on, changes nothing. The relay keeps its own stop, so it can still refuse a letter after that; Penny says so on the delivery.
 

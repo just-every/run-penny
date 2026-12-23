@@ -93,7 +93,7 @@ On an internal board Penny publishes nothing and \`latestUpdate\` is null. Any n
 
 A person who tells any tool of the company not to write to them gets no more letters from any of them. A letter is every message except a sign-in code or link: status updates, replies, merge notices, release notes, the weekly summary, a rejection reason and a question about a missing detail.
 
-1. When somebody says stop to you or to the owner, call \`penny.stops.take\` (stops:write) with their address, the day and where they said it. It needs no approval, works for an address Penny has never seen, and holds letters that are already queued.
+1. When somebody says stop to you or to the owner, call \`penny.stops.take\` (stops:write) with their address, the day and where they said it. It needs no approval, works for an address Penny has never seen, and holds letters that are already queued. Take it again each time they say it: a later stop counts again and reaches every tool, also one they said yes to in between. A day alone that is today counts up to the moment you pass it on.
 2. \`penny.stops.read\` (stops:read) lists who said stop, when and where, in the order Penny learned of it. Keep the returned \`mark\` and pass it as \`since\` next time. When \`more\` is true, read again at once. After a restore a mark starts over, so some stops come twice and none is missed.
 3. An installation that sends through the company's mail relay tells it every stop within about a minute and asks it before each letter. Without that relay, carry the stops yourself: give each tool's new stops to every other tool with \`stops.take\` and \`since\`, before letters go out and at least once each day.
 

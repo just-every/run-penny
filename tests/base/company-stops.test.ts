@@ -23,7 +23,7 @@ const runtime=()=>createPennyRuntime(bindings,source)
 interface Told {email:string;at:string}
 /** The company's mail relay at the network edge: what it was told, asked and given to send. */
 function relay(){
- const edge={down:false,refuse:false,known:new Map<string,string>(),told:[] as Told[][],asked:[] as string[][],letters:[] as Record<string,unknown>[]}
+ const edge={down:false,refuse:false,odd:undefined as unknown,known:new Map<string,string>(),told:[] as Told[][],asked:[] as string[][],letters:[] as Record<string,unknown>[]}
  vi.mocked(fetch).mockImplementation(async(input,init)=>{
   const url=new URL(String(input)),body=JSON.parse(String(init?.body)) as Record<string,unknown>
   if(url.origin!==relayOrigin)throw new Error('Unexpected outbound request')
@@ -32,6 +32,7 @@ function relay(){
   if(url.pathname==='/api/managed-mail/outside/status'){
    const emails=body.emails as string[];edge.asked.push(emails)
    const stopped=emails.filter(email=>edge.known.has(email))
+   if(edge.odd!==undefined)return Response.json({opted_out:edge.odd,opt_outs:[]})
    return Response.json({opted_out:stopped,opt_outs:stopped.map(email=>({email,at:edge.known.get(email)}))})
   }
   edge.letters.push(body)
@@ -58,15 +59,29 @@ it('[NOTIFY-015] every way to stop all email is read with its day and place and 
 
  edge.down=true;await cron(1);expect(edge.told).toEqual([])
  edge.down=false;await cron(2);expect(edge.told).toEqual([told])
- await unsubscribe(g.recipient,'all');await cron(3);expect(edge.told).toEqual([told])
+ await cron(3);expect(edge.told).toEqual([told])
+ // The same link used again later is a stop said again: another tool may have had a yes since.
+ await unsubscribe(g.recipient,'all');await cron(4)
+ const again=(await listStops(env.DB,heard.mark))
+ expect(again.stops).toEqual([{email:g.recipient.email,at:expect.any(String),said_to:'Penny, the stop link in a message'}])
+ expect(again.stops[0].at>told[0].at).toBe(true)
+ expect(edge.told).toEqual([told,[{email:g.recipient.email,at:again.stops[0].at}]])
 
  // Somebody who turned all email off before stops were kept is told once too, with that day.
  const before=await address('Old mute'),day='2026-03-31T08:00:00.000Z'
  expect(old).toBeDefined()
  await env.DB.prepare('INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at) VALUES(?1,?2,?2,?2) ON CONFLICT(requester_id) DO UPDATE SET muted_at=excluded.muted_at,updated_at=excluded.updated_at').bind(before.id,day).run()
  await cron(10);await cron(20)
- expect(edge.told).toEqual([told,[{email:before.email,at:day}]])
- expect((await listStops(env.DB,heard.mark)).stops).toEqual([{email:before.email,at:day,said_to:'Penny, all email turned off'}])
+ expect(edge.told.slice(2)).toEqual([[{email:before.email,at:day}]])
+ expect((await listStops(env.DB,again.mark)).stops).toEqual([{email:before.email,at:day,said_to:'Penny, all email turned off'}])
+
+ // The same person's other address is told too, each time they say it.
+ const second='old.mute.home@example.test',later='2026-04-08T09:00:00.000Z'
+ await env.DB.prepare('INSERT INTO requester_addresses(id,requester_id,email,verified_at,created_at,updated_at) VALUES(?1,?2,?3,?4,?4,?4)').bind(crypto.randomUUID(),before.id,second,day).run()
+ await cron(30)
+ await takeStops(env.DB,'agent',[{email:before.email,at:later,said_to:'Buoy, a reply to a letter'}])
+ await cron(40);await cron(50)
+ expect(edge.told.slice(3).flat()).toEqual([{email:second,at:day},{email:before.email,at:later},{email:second,at:later}])
 })
 
 it('[NOTIFY-015] the door takes stops said elsewhere once, keeps a later yes and hands out every stop without a gap',async()=>{
@@ -130,6 +145,24 @@ it('[NOTIFY-015] the door takes stops said elsewhere once, keeps a later yes and
  const all=await read(),tail=await read(all.mark)
  expect([all.stops.length,all.more,tail.stops.length,tail.more]).toEqual([1000,true,3,false])
 
+ // Ann stops here on the 1st, says yes to another tool on the 5th and says stop to it again on the 8th. The 8th comes
+ // after every mark given out, so a third tool that still holds her yes hears of it. The 8th again, or the 3rd, is nothing new.
+ const ann=(day:string)=>({email:'ann@example.test',at:`2026-04-${day}T09:00:00.000Z`,said_to:'Buoy, a reply to a letter'})
+ expect(await take([ann('01')])).toMatchObject({taken:1})
+ const held=await read(tail.mark);expect(held.stops).toEqual([ann('01')])
+ expect(await take([ann('08')],held.mark)).toMatchObject({taken:1,already:0,stops:[]})
+ expect(await take([ann('08')])).toMatchObject({taken:0,already:1})
+ // Whoever gives only the 3rd is told of the 8th, which it does not have yet.
+ expect(await take([ann('03')],held.mark)).toMatchObject({taken:0,already:1,stops:[ann('08')]})
+ expect(await read(held.mark)).toMatchObject({stops:[ann('08')],more:false})
+ expect(await heldAnswer(env.DB,[ann('08').email],'2026-04-05T00:00:00.000Z')).toBe('They said stop on 2026-04-08 (Buoy, a reply to a letter).')
+
+ // Today without a time is one stop, however often the same row comes. Said somewhere else it is another one.
+ const today={email:'today@example.test',at:new Date().toISOString().slice(0,10),said_to:'Dial, by phone'}
+ expect(await take([today])).toMatchObject({taken:1,already:0})
+ expect(await take([today])).toMatchObject({taken:0,already:1})
+ expect(await take([{...today,said_to:'Buoy, by chat'}])).toMatchObject({taken:1,already:0})
+
  // An older support conversation gets no letter. A question asked after the stop gets its answer.
  expect(await heldAnswer(env.DB,['late.reader@example.test'],'2026-03-01T00:00:00.000Z')).toBe('They said stop on 2026-03-31 (Buoy, a reply to a letter).')
  expect(await heldAnswer(env.DB,['late.reader@example.test'],'2026-04-02T00:00:00.000Z')).toBeNull()
@@ -172,6 +205,20 @@ it('[NOTIFY-015] a letter already queued is held at sending and says when and wh
  expect((await batches()).at(-1)).toEqual(['suppressed','relay_stop_after_yes'])
  expect((await explained()).map(row=>row.stopped)).toContain(`They said stop on ${day} (The company’s mail relay). Their later yes to Penny stays, but the relay cannot lift a stop and refuses the letter. Nothing was sent.`)
 
+ // A stop the relay names in a form nobody can read is one too: the letter waits for a person, and no stop is made up from it.
+ await release();edge.refuse=false
+ const before=(await listStops(env.DB)).stops.length
+ for(const [index,odd] of [[{address:g.recipient.email}],[42],'somebody'].entries()){
+  edge.odd=odd
+  await g.publish(0,'Named oddly '+index,(index+3)*3_600_000);await drain((index+3)*3_600_000+60_000)
+  expect((await batches()).at(-1)).toEqual(['suppressed','relay_stop_unreadable'])
+ }
+ expect(edge.letters).toHaveLength(1)
+ expect((await listStops(env.DB)).stops).toHaveLength(before)
+ expect((await explained()).map(row=>row.stopped)).toContain('The company’s mail relay named a stop in a form Penny cannot read, so it may be theirs. Nothing was sent.')
+ edge.odd=[];await g.publish(0,'Nobody named',21_600_000);await drain(21_660_000)
+ expect(edge.letters).toHaveLength(2)
+
  await takeStops(env.DB,g.recipient.requesterId,[{email:g.recipient.email,at:new Date().toISOString(),said_to:'Buoy, a reply to a letter'}])
  mockMail()
  const count=messages.length
@@ -190,5 +237,9 @@ it('[NOTIFY-015] after erasure only a one-way mark holds the letters, and a stop
  const actor=(await env.DB.prepare('SELECT id FROM operators').first<string>('id'))!
  expect((await takeStops(env.DB,actor,[{email,at:'2026-03-31',said_to:'Buoy, a reply to a letter'}])).answer).toEqual({taken:0,already:1,newer_yes:[],unreadable:[]})
  expect(await holds()).toBe(0)
+ // Said again on a later day it counts, still without the address.
+ expect((await takeStops(env.DB,actor,[{email,at:new Date().toISOString(),said_to:'Buoy, a reply to a letter'}])).answer).toMatchObject({taken:1,already:0})
+ expect(await holds()).toBe(0)
+ expect(await listStops(env.DB,mark)).toMatchObject({stops:[],address_unknown:1})
  expect(await heldLetter(runtime(),email)).toBe('recipient_said_stop')
 })

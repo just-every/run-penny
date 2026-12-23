@@ -64,7 +64,7 @@ export const STOP_CALLS = {
   },
   take: {
     title: 'Take stops said elsewhere',
-    description: 'Give this tool the people who told the company, or another tool, not to write to them. From then on it sends them no letter, also none that is already prepared, approved or queued. Their own bills, receipts, sign-in codes, orders and appointments still go. It only ever adds a stop. The same stop again changes nothing, and a yes the person gave to this tool after the stop stays and is listed in newer_yes. Works for addresses this tool has never seen. An empty list is fine. Give since as well to get, in the same answer, the stops this tool learned of since that mark, without those you just gave: then one call to each tool is the whole round. When an answer brings a stop that an earlier tool does not have, call that tool once more. If a tool does not answer, keep its mark and repeat later: nothing is lost and nothing counts twice.',
+    description: 'Give this tool the people who told the company, or another tool, not to write to them. From then on it sends them no letter, also none that is already prepared, approved or queued. Their own bills, receipts, sign-in codes, orders and appointments still go. It only ever adds a stop. The same stop again, or an earlier one, changes nothing. A stop said again at a later time counts again and is handed on to every tool, because another tool may have had a yes in between. A yes the person gave to this tool after the stop stays and is listed in newer_yes. Works for addresses this tool has never seen. An empty list is fine. Give since as well to get, in the same answer, the stops this tool learned of since that mark, without those you just gave: then one call to each tool is the whole round. When an answer brings a stop that an earlier tool does not have, call that tool once more. If a tool does not answer, keep its mark and repeat later: nothing is lost and nothing counts twice.',
     input: closed({ stops: { type: 'array', maxItems: STOPS_AT_ONCE, items: stopRow }, since: mark }, ['stops']),
     output: closed({ taken: count, already: count, newer_yes: { type: 'array', items: closed({ email: text, yes_at: text }) },
       unreadable: { type: 'array', items: closed({ row: count, why: { enum: ['address', 'day', 'said_to'] } }) }, ...heard }, ['taken', 'already', 'newer_yes', 'unreadable']),
@@ -81,8 +81,9 @@ export type RelayProblem = { problem: 'key' | 'absent' | 'unreachable' | 'wait';
 export interface RelayStops {
   /** Tell it stops this tool heard. The same stop with the same time changes nothing there, so a repeat after a lost answer is safe. */
   tell(stops: readonly { email: string; at: string }[]): Promise<{ invalid: string[] } | RelayProblem>
-  /** Who of these said stop to any tool, and when. The time is null where the relay names none. It lists nobody it was not asked about. */
-  ask(emails: readonly string[]): Promise<{ stopped: Map<string, string | null> } | RelayProblem>
+  /** Who of these said stop to any tool, and when. The time is null where the relay names none. It lists nobody it was not
+   * asked about, so a name it gives that cannot be read is one of these: `unreadable`. */
+  ask(emails: readonly string[]): Promise<{ stopped: Map<string, string | null>; unreadable: boolean } | RelayProblem>
 }
 interface RelayEnv { MAIL_PROVIDER?: string; MAIL_RELAY_URL?: string; MAIL_API_KEY?: string; RER_DEMO?: string }
 
@@ -118,13 +119,17 @@ export function relayStops(env: RelayEnv): RelayStops | undefined {
     async ask(emails) {
       const answer = await post('outside/status', { emails })
       if (failed(answer)) return answer
-      if (!names(answer.opted_out)) return { problem: 'absent' }
-      const times = new Map<string, string>()
-      if (Array.isArray(answer.opt_outs)) for (const item of answer.opt_outs as (Record<string, unknown> | null)[]) {
-        const email = stopAddress(item?.email), at = item?.at
-        if (email && typeof at === 'string' && !Number.isNaN(Date.parse(at))) times.set(email, new Date(at).toISOString())
+      const given = [answer.opted_out, answer.opt_outs].filter(value => value !== undefined && value !== null)
+      if (!given.length) return { problem: 'absent' }
+      const asked = new Set(emails.map(stopAddress)), stopped = new Map<string, string | null>()
+      let unreadable = false
+      for (const item of given.flatMap<unknown>(value => Array.isArray(value) ? value : [value])) {
+        const row = (item !== null && typeof item === 'object' ? item : { email: item }) as Record<string, unknown>, email = stopAddress(row.email)
+        if (!email || !asked.has(email)) { unreadable = true; continue }
+        const at = typeof row.at === 'string' && !Number.isNaN(Date.parse(row.at)) ? new Date(row.at).toISOString() : null, known = stopped.get(email) ?? null
+        stopped.set(email, at && known ? (at > known ? at : known) : at ?? known)
       }
-      return { stopped: new Map(answer.opted_out.flatMap(value => { const email = stopAddress(value); return email ? [[email, times.get(email) ?? null] as const] : [] })) }
+      return { stopped, unreadable }
     },
   }
 }

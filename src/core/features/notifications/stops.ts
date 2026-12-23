@@ -31,46 +31,48 @@ const yes=`(SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ',given_at)) FROM (
  SELECT updated_at AS given_at FROM requester_notification_preferences WHERE requester_id=a.requester_id AND muted_at IS NULL
  UNION ALL SELECT granted_at FROM requester_update_permissions WHERE requester_id=a.requester_id AND grant_origin='explicit' AND revoked_at IS NULL AND suppressed_at IS NULL
  UNION ALL SELECT granted_at FROM penny_weekly_choices WHERE requester_id=a.requester_id AND subscribed=1 AND revoked_at IS NULL))`
-const known=`given AS (SELECT json_extract(value,'$.email') AS email,json_extract(value,'$.key') AS key,json_extract(value,'$.at') AS at,json_extract(value,'$.details') AS details FROM json_each(?1)),
-known AS (SELECT given.*,a.requester_id AS requester,p.muted_at AS muted,${yes} AS yes,
- (SELECT MAX(occurred_at) FROM audit_entries WHERE id>given.key||':' AND id<given.key||';') AS stopped
+const known=`given AS (SELECT json_extract(value,'$.email') AS email,json_extract(value,'$.key') AS key,json_extract(value,'$.at') AS at,json_extract(value,'$.details') AS details,json_extract(value,'$.today') AS today FROM json_each(?1)),
+known AS (SELECT given.*,a.requester_id AS requester,COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at),p.muted_at) AS muted,${yes} AS yes,
+ (SELECT MAX(occurred_at) FROM audit_entries WHERE id>given.key||':' AND id<given.key||';') AS stopped,
+ (a.id IS NULL AND EXISTS(SELECT 1 FROM audit_entries WHERE id>given.key||':' AND id<given.key||';' AND details_json IS NULL)) AS erased
  FROM given LEFT JOIN requester_addresses a ON a.email=given.email LEFT JOIN requester_notification_preferences p ON p.requester_id=a.requester_id)`
 const stands="(muted IS NOT NULL OR stopped>=COALESCE(yes,''))"
-const verdict=`CASE WHEN ${stands} THEN 'already' WHEN yes>at THEN 'newer_yes' ELSE 'taken' END`
+// Today without a time is counted up to now, so the same row given again has a later time but says nothing new.
+const repeated=`(today IS 1 AND EXISTS(SELECT 1 FROM audit_entries WHERE id=known.key||':'||stopped AND substr(occurred_at,1,10)=substr(at,1,10) AND details_json IS CASE WHEN erased THEN NULL ELSE details END))`
+/** Said again on a later day counts again: another tool may have had a yes in between. */
+const later=`(at>COALESCE(stopped,muted,'') AND NOT ${repeated})`
+const verdict=`CASE WHEN ${stands} THEN CASE WHEN ${later} THEN 'taken' ELSE 'already' END WHEN yes>at THEN 'newer_yes' ELSE 'taken' END`
 
-interface Said {email:string;at:string;details:Details}
+interface Said {email:string;at:string;details:Details;today?:boolean}
 const spoken=async(rows:Said[])=>JSON.stringify(await Promise.all(rows.map(async row=>({...row,key:await stopKey(row.email),details:JSON.stringify(row.details)}))))
-/** The first entry of a stop keeps its day and words. */
+/** Every time a stop was said is one entry, which keeps its day and words. An erased address is not written back. */
 function record(db:D1Database,json:string,action:'heard'|'taken'|'learned',now:string,actor?:string,which=`${verdict}='taken'`){
  return db.prepare(`WITH ${known} INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at)
-  SELECT key||':'||at,?2,?3,?4,'mail_stop',key,at,details,?5,?5 FROM known WHERE ${which} ON CONFLICT(id) DO NOTHING`)
+  SELECT key||':'||at,?2,?3,?4,'mail_stop',key,at,CASE WHEN erased THEN NULL ELSE details END,?5,?5 FROM known WHERE ${which} ON CONFLICT(id) DO NOTHING`)
   .bind(json,actor?'operator':'system',actor??'notifications.stops','mail.stop_'+action,now)
 }
-/** Mute the people Penny knows whose stop stands. Only their own hand unmutes them. */
+/** Mute the people Penny knows whose stop stands, since they last said it. Only their own hand unmutes them. */
 function mute(db:D1Database,json:string,now:string){
  return db.prepare(`WITH ${known} INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at)
-  SELECT requester,MAX(stopped),?2,?2 FROM known WHERE requester IS NOT NULL AND muted IS NULL AND stopped>=COALESCE(yes,'') GROUP BY requester
+  SELECT requester,MAX(stopped),?2,?2 FROM known WHERE requester IS NOT NULL AND (stopped>muted OR muted IS NULL AND stopped>=COALESCE(yes,'')) GROUP BY requester
   ON CONFLICT(requester_id) DO UPDATE SET muted_at=excluded.muted_at,updated_at=excluded.updated_at`).bind(json,now)
 }
 
-/** The entry for a stop said to Penny itself. Run it before the mute it belongs to, in the same batch: said again while
- * muted, it changes nothing. */
+/** The entry for a stop said to Penny itself. Run it before the mute it belongs to, in the same batch, so that the mute
+ * does not count as an earlier stop. */
 export async function heardStop(db:D1Database,email:string,way:StopWay,at:string,now=at):Promise<D1PreparedStatement>{
- const address=isReturnLinkEmail(email)?null:stopAddress(email),key=await stopKey(address??''),details:Details={email:address??'',way}
- return db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at)
-  SELECT ?1||':'||?2,'system','notifications.stops','mail.stop_heard','mail_stop',?1,?2,?3,?4,?4 WHERE ?5 IS NOT NULL
-  AND NOT EXISTS(SELECT 1 FROM requester_addresses a JOIN requester_notification_preferences p ON p.requester_id=a.requester_id WHERE a.email=?5 AND p.muted_at IS NOT NULL)
-  ON CONFLICT(id) DO NOTHING`).bind(key,at,JSON.stringify(details),now,address)
+ const address=isReturnLinkEmail(email)?null:stopAddress(email)
+ return record(db,await spoken(address?[{email:address,at,details:{email:address,way}}]:[]),'heard',now,undefined,later)
 }
 export async function takeStops(db:D1Database,actor:string,rows:readonly unknown[],now=Date.now()){
- const {stops,unreadable}=readStops(rows,now),at=new Date(now).toISOString()
- const json=await spoken(stops.map(({email,at,said_to})=>({email,at,details:{email,saidTo:said_to}})))
+ const {stops,unreadable}=readStops(rows,now),at=new Date(now).toISOString(),timed=rows.some(row=>(row as {at?:unknown}|null)?.at===at)
+ const json=await spoken(stops.map(stop=>({email:stop.email,at:stop.at,details:{email:stop.email,saidTo:stop.said_to},today:stop.at===at&&!timed})))
  const [answers]=stops.length?await db.batch<{email:string;verdict:string;yes:string}>([
   db.prepare(`WITH ${known} SELECT email,yes,${verdict} AS verdict FROM known`).bind(json),
   record(db,json,'taken',at,actor),mute(db,json,at),
  ]):[{results:[]}]
  const count=(name:string)=>answers.results.filter(row=>row.verdict===name).length
- return {given:new Set(stops.map(stop=>stop.email)),answer:{taken:count('taken'),already:count('already'),
+ return {given:new Map(stops.map(stop=>[stop.email,stop.at])),answer:{taken:count('taken'),already:count('already'),
   newer_yes:answers.results.filter(row=>row.verdict==='newer_yes').map(row=>({email:row.email,yes_at:row.yes})),unreadable}}
 }
 
@@ -85,13 +87,14 @@ async function entries(db:D1Database,since:string){
  const page=found.slice(0,STOPS_AT_ONCE),last=page.at(-1)
  return {page,more:found.length>page.length,mark:last?`${last.row}.${last.id.slice(10,22)}.${restored}`:after?since:'0'}
 }
-export async function listStops(db:D1Database,since='',without:ReadonlySet<string>=new Set()){
+/** `given` are the stops the caller already has: only a later one by the same person is news to it. */
+export async function listStops(db:D1Database,since='',given:ReadonlyMap<string,string>=new Map()){
  const {page,more,mark}=await entries(db,since),stops:Stop[]=[]
  let unknown=0
  for(const {at,details} of page){
   if(!details){unknown++;continue}
   const said=JSON.parse(details) as Details
-  if(!without.has(said.email))stops.push({email:said.email,at,said_to:place(said)})
+  if(at>(given.get(said.email)??''))stops.push({email:said.email,at,said_to:place(said)})
  }
  return {stops,mark,more,address_unknown:unknown}
 }
@@ -122,18 +125,18 @@ export async function carryStops(runtime:PennyRuntime,scheduledTime:number){
   if(!next.more)return
  }
 }
-/** People muted before stops were recorded, or by a merge of two identities. */
+/** People muted before stops were recorded, or by a merge of two identities, and every other address of somebody who said stop, each time they say it. */
 async function recordMuted(db:D1Database,now:string){
  const rows=(await db.prepare(`SELECT a.email,strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at) AS at FROM requester_notification_preferences p JOIN requester_addresses a ON a.requester_id=p.requester_id
-  WHERE p.muted_at IS NOT NULL AND a.email NOT LIKE '%@${returnLinkDomain}'
-  AND a.email NOT IN(SELECT json_extract(details_json,'$.email') FROM audit_entries WHERE entity_type='mail_stop' AND details_json IS NOT NULL)
+  LEFT JOIN (SELECT json_extract(details_json,'$.email') AS email,MAX(occurred_at) AS stopped FROM audit_entries WHERE entity_type='mail_stop' AND details_json IS NOT NULL GROUP BY 1) said ON said.email=a.email
+  WHERE p.muted_at IS NOT NULL AND a.email NOT LIKE '%@${returnLinkDomain}' AND (said.stopped IS NULL OR said.stopped<strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at))
   ORDER BY p.muted_at,a.id LIMIT ${STOPS_AT_ONCE}`).all<{email:string;at:string|null}>()).results
  const said=rows.flatMap(row=>{const email=stopAddress(row.email);return email?[{email,at:row.at??now,details:{email,way:'muted' as const}}]:[]})
- if(said.length)await record(db,await spoken(said),'heard',now,undefined,'stopped IS NULL').run()
+ if(said.length)await record(db,await spoken(said),'heard',now,undefined,"at>COALESCE(stopped,'')").run()
 }
 
 /** Reason codes of a held letter. `stopWords` says when and where. */
-export const heldReasons=['recipient_said_stop','relay_stop_after_yes'] as const
+export const heldReasons=['recipient_said_stop','relay_stop_after_yes','relay_stop_unreadable'] as const
 type Held=typeof heldReasons[number]
 async function learned(db:D1Database,email:string,said:string|null):Promise<Held>{
  const now=new Date(),probe=await spoken([{email,at:now.toISOString(),details:{email}}])
@@ -163,7 +166,8 @@ export async function heldLetter(runtime:PennyRuntime,email:string):Promise<Held
  if(!relay)return null
  const answer=await relay.ask([address])
  if('problem' in answer){silent.add(runtime);return null}
- return answer.stopped.has(address)?learned(db,address,answer.stopped.get(address)??null):null
+ if(answer.stopped.has(address))return learned(db,address,answer.stopped.get(address)??null)
+ return answer.unreadable?'relay_stop_unreadable':null
 }
 /** The relay's own refusal of a sent letter counts as a stop too. */
 export async function refusedLetter(runtime:PennyRuntime,email:string,result:{status:string;code?:string|null}):Promise<Held|null>{
@@ -196,6 +200,7 @@ export async function explainStops<T extends {email?:unknown;reason?:unknown;fai
  const people=await saidBy(db,rows.flatMap(row=>address(row)??[]))
  return rows.map(row=>{
   const {email:_email,...shown}=row,person=people.get(address(row)??'')
+  if((row.reason??row.failureReason)==='relay_stop_unreadable')return {...shown,stopped:`${relayPlace} named a stop in a form Penny cannot read, so it may be theirs. Nothing was sent.`}
   if(person)return {...shown,stopped:`${person.said}${person.held?'':' Their later yes to Penny stays, but the relay cannot lift a stop and refuses the letter.'} Nothing was sent.`}
   return heldReasons.some(held=>held===(row.reason??row.failureReason))?{...shown,stopped:`They said stop to the company (${relayPlace}, which names no day). Nothing was sent.`}:shown
  })
