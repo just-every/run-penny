@@ -22,7 +22,8 @@ it('[BASE-ACCESS-001 BASE-ACCESS-003 REQ-023] both identities use the provider t
  expect(owner.status).toBe(303)
  expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(202)
  expect((await call('/api/public/identity/email',{email:'local-requester@example.test',displayName:'Local requester'})).status).toBe(202)
- const messages=await providerMessages(runtime())!.list();expect(messages).toHaveLength(2)
+ // The operator's link leaves after the answer.
+ const messages=await vi.waitFor(async()=>{const sent=await providerMessages(runtime())!.list();expect(sent).toHaveLength(2);return sent})
  const operator=messages.find(m=>m.message.to[0]==='owner@penny.invalid')!
  expect(operator.message.html).toContain('Penny');expect(operator.message.text).toContain('Penny')
  const url=new URL(operator.message.text!.match(/https?:\/\/\S+/)![0]),token=url.searchParams.get('token')!
@@ -53,7 +54,7 @@ it('[BASE-ACCESS-002 OPS-002] branded invitation is multipart and cancelled iden
  const invite=()=>call(management,{email:'invitee@example.test'},owner)
  const invitation=await invite();expect(invitation.status,await invitation.clone().text()).toBe(202)
  const first=(await providerMessages()!.list())[0]
- expect(first.message.subject).toBe("You're invited to Penny");expect(first.message.text).toContain('Penny');expect(first.message.html).toContain('Penny')
+ expect(first.message.subject).toBe('Owner invites you to Penny');expect(first.message.text).toContain('Penny');expect(first.message.html).toContain('Penny')
  const person=await env.DB.prepare('SELECT id,role FROM oa_operators WHERE email=?').bind('invitee@example.test').first<{id:string;role:string}>()
  expect((await call(`${management}/${person!.id}`,{},owner,bindings(),'DELETE')).status).toBe(200)
  expect(await env.DB.prepare('SELECT status FROM oa_operators WHERE id=?').bind(person!.id).first()).toEqual({status:'inactive'})

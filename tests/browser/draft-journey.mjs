@@ -58,8 +58,8 @@ export async function draftJourney({page,context,runtime,width,output,axe,expect
  await runtime.configure({}, {worker:askProvider})
  await runtime.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,'synthetic-penny-member@example.test','Fixture member','member','active',?)").bind(crypto.randomUUID(),Date.now()).run()
  async function signInAs(email){
-  const magic=await context.request.post(origin+'/api/auth/magic-link',{headers:{Origin:origin},data:{email,returnTo:'/app/ask'}});assert.equal(magic.status(),202)
-  const token=new URL(runtime.outbox.findLast(m=>m.email===email).url).searchParams.get('token')
+  const mail=await runtime.signInMail(email,async()=>{const magic=await context.request.post(origin+'/api/auth/magic-link',{headers:{Origin:origin},data:{email,returnTo:'/app/ask'}});assert.equal(magic.status(),202)})
+  const token=new URL(mail.url).searchParams.get('token')
   const signed=await context.request.post(origin+'/auth/confirm',{headers:{Origin:origin},data:{token},maxRedirects:0});assert.equal(signed.status(),303)
  }
  await signInAs('synthetic-penny-member@example.test')

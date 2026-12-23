@@ -17,6 +17,12 @@ let ip=0
 export function call(path:string, body?:unknown, headers:Record<string,string>={}, method=body===undefined?'GET':'POST') {
  return exports.default.fetch(new Request(origin+path,{method,redirect:'manual',headers:{Host:'penny.test',Origin:origin,'CF-Connecting-IP':`198.18.${Math.floor(ip / 254) % 256}.${++ip % 254 + 1}`,...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}))
 }
+/** Asks for a sign-in link and waits for its mail, which leaves after the answer. */
+export async function signInMail(email:string) {
+ const before=messages.length,response=await call('/api/auth/magic-link',{email})
+ expect(response.status,await response.clone().text()).toBe(202)
+ return vi.waitFor(()=>{const message=messages.slice(before).find(m=>m.to===email);expect(message).toBeDefined();return message!})
+}
 export function uploadRequestAttachment(slug:string,file:File,identity:Record<string,string>){
  const body=new FormData();body.set('file',file)
  return exports.default.fetch(new Request(origin+`/api/public/requests/${slug}/attachments`,{method:'POST',headers:{Origin:origin,...identity},body}))

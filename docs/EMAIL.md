@@ -4,7 +4,7 @@ Penny sends email so that people can sign in and so that the customers who asked
 
 ## What Penny sends
 
-- **Operator sign-in links.** A single-use link to sign in to the operator app.
+- **Operator sign-in links.** A single-use link to sign in to the operator app. The sign-in page gives everybody the same answer at once and the link leaves afterwards, so the answer tells nobody who has an account. A link that could not be sent never works, and the Worker logs `Sign-in mail not sent`.
 - **Requester verification links.** A single-use link, valid for 30 minutes, that proves a visitor owns their address.
 - **Request updates.** An email to followers when you publish a status update on a request, decline it, publish a roadmap status update mapped to it, post a public reply or approve a requester's comment.
 - **Private messages to one author.** The reason a post was not approved, when the person or agent deciding chooses to send it, and a question about a missing detail. Both go only to an author who agreed to email about that request, and the author answers by editing it.
@@ -31,7 +31,8 @@ Penny uses Base's relay adapter from pinned rer 0.2.22. It sends the recipient, 
 
 The relay mails only the Business owner's verified address. That is the hosting's rule for every Business tool, not
 a setting, and it applies to Cloudflare Email Sending through `mail.domain` too: Run Edit Run gives a Business tool
-only `recipients: "owner"`. Penny therefore cannot send a customer a verification link. On this hosting, and
+only `recipients: "owner"`. Another operator gets no sign-in link there, and Penny refuses an invitation with
+`teammate_mail_off` instead of recording one that cannot arrive. Penny also cannot send a customer a verification link. On this hosting, and
 wherever Penny's email is off, customers post with a **return link** instead (`/health` reports
 `customerPosting: "return_link"`; it is `"email"` where Penny can email customers):
 

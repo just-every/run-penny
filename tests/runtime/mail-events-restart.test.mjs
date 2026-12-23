@@ -47,13 +47,18 @@ async function managedRelay(mf,configuration,restart){
  assert.equal(boot.status,303,await boot.text())
  const cookie=boot.headers.get('set-cookie').split(';')[0]
  assert.equal((await mf.dispatchFetch(origin+'/setup',{method:'POST',redirect:'manual',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({confirm:'yes',companyName:'Relay fixture business',postalAddress:'1 Test Street',timezone,quietEnabled:'yes',quietStart:'20',quietEnd:'8'}).toString()})).status,303)
- const signIn=()=>call('/api/auth/magic-link',{email:owner})
- assert.equal((await signIn()).status,202);assert.equal(requests.length,1)
- assert.equal(requests[0].to,owner);assert.ok(requests[0].text.includes(origin+'/auth/confirm?token='))
- for(const status of [401,302]){
-  const failed=await signIn();assert.equal(failed.status,503);assert.deepEqual(await failed.json(),{error:'mail_unavailable'})
-  assert.equal(requests.length,status===401?2:3)
+ // The answer is the same whether or not the link left: it goes to the relay afterwards. Wait until each attempt is settled.
+ const finished=()=>db.prepare("SELECT count(*) n FROM penny_auth_mail_attempts WHERE transport='rer' AND phase='finished'").first('n')
+ const signIn=async attempt=>{
+  const answer=await call('/api/auth/magic-link',{email:owner});assert.equal(answer.status,202);assert.deepEqual(await answer.json(),{status:'accepted'})
+  for(let tries=0;tries<100&&await finished()<attempt;tries++)await new Promise(done=>setTimeout(done,50))
+  assert.equal(await finished(),attempt);assert.equal(requests.length,attempt)
  }
+ await signIn(1)
+ assert.equal(requests[0].to,owner);assert.ok(requests[0].text.includes(origin+'/auth/confirm?token='))
+ // Refused with 401, then redirected: neither link can ever be used.
+ await signIn(2);await signIn(3)
+ for(let tries=0;tries<100&&(await db.prepare('SELECT count(*) n FROM oa_tokens WHERE revoked_at IS NOT NULL').first('n'))<2;tries++)await new Promise(done=>setTimeout(done,50))
  assert.deepEqual((await db.prepare("SELECT outcome,phase FROM penny_auth_mail_attempts WHERE transport='rer' ORDER BY rowid").all()).results,[{outcome:'accepted',phase:'finished'},{outcome:'failed',phase:'finished'},{outcome:'failed',phase:'finished'}])
  assert.equal((await db.prepare('SELECT count(*) n FROM oa_tokens WHERE revoked_at IS NOT NULL').first()).n,2)
  const stamp=new Date().toISOString()

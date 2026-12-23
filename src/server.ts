@@ -18,6 +18,8 @@ import { createPennyApp } from './core/app/worker'
 import { pennyRequest, requestContext } from './core/app/request-context.server'
 import { preloadOperatorModules } from './core/app/operator-preloads'
 import { withLocalOrigin } from './core/app/local-origin'
+import { expireSignInRows } from '../base/modules/operator-auth/index.mjs'
+import { expireSignInLimits } from './core/features/auth/operator'
 import { firstRunDocument } from './core/features/auth/first-run'
 import { initializeCompany } from './core/features/auth/company-first-run'
 import type { AppBindings } from './core/shared/bindings'
@@ -40,12 +42,21 @@ const worker = withDemo({
     }
   },
   async scheduled(controller: ScheduledController, bindings: AppBindings): Promise<void> {
-    await advanceRedactionWork(withDemoBindings(bindings))
-    try { await runNotificationSchedule(controller, withDemoBindings(bindings)) } catch (error) {
-      // The failed invocation stays visible; its log and error carry no values.
-      console.error('Penny scheduled work failed', JSON.stringify(failureSummary(error)))
-      throw new Error('scheduled_work_failed')
+    const env = withDemoBindings(bindings)
+    let failed = false
+    // Each job runs whatever another one did. The failed invocation stays visible; its log and error carry no values.
+    for (const job of [
+      () => advanceRedactionWork(env),
+      () => runNotificationSchedule(controller, env),
+      () => expireSignInRows(env.DB),
+      () => expireSignInLimits(createPennyRuntime(env)),
+    ]) {
+      try { await job() } catch (error) {
+        failed = true
+        console.error('Penny scheduled work failed', JSON.stringify(failureSummary(error)))
+      }
     }
+    if (failed) throw new Error('scheduled_work_failed')
   },
   async fetch(request: Request, bindings: AppBindings, execution: ExecutionContext): Promise<Response> {
     try { return await respond(request, bindings, execution) } catch (error) {
@@ -77,7 +88,8 @@ async function respond(request: Request, bindings: AppBindings, execution: Execu
   }
   await initializeCompany(request, bindings)
   const operatorDocument = request.method === 'GET' && bindings.RER_DEMO !== '1' && (url.pathname === '/app' || url.pathname.startsWith('/app/')) ? { request } : undefined
-  return pennyRequest.run({ bindings, operatorDocument }, async () => {
+  const waitUntil = execution ? (work: Promise<unknown>) => execution.waitUntil(work) : undefined
+  return pennyRequest.run({ bindings, operatorDocument, waitUntil }, async () => {
     const runtime = createPennyRuntime(bindings, requestContext().configuration)
     if (['/api/rer/business-settings','/rer-business-logo','/rer-business.css'].includes(url.pathname)) {
       const business = await pennyBusiness(runtime).handle(request)

@@ -6,7 +6,7 @@ import { createPennyApi } from '../../src/core/app/api'
 import { createDatabaseConnection } from '../../src/core/platform/database'
 import { importPennySample } from '../../src/core/features/sample-data/service'
 import sample from '../../sample-data/penny.v1.json'
-import { call,env,owner,mockMail,messages,origin } from './support'
+import { call,env,owner,mockMail,messages,origin,signInMail } from './support'
 import { observeD1 } from './review-race-storage'
 import { createOpaqueToken, sign } from '../../src/core/features/auth/tokens'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'));mockMail()})
@@ -29,7 +29,8 @@ it('[BASE-ACCESS-001/002/004] Base bootstrap, real cookie, private API and gener
 it('[BASE-ACCESS-001/003] SendGrid mail uses Base, admission does not enumerate, GET preview cannot consume, confirmation races once',async()=>{
  await owner()
  for(const email of ['unknown@example.test','owner@penny.invalid']){const r=await call('/api/auth/magic-link',{email,returnTo:'/app'});expect(r.status).toBe(202);expect(await r.json()).toEqual({status:'accepted'})}
- expect(messages).toHaveLength(1);const url=new URL(messages[0].url),token=url.searchParams.get('token')!
+ // The link leaves after the answer, so the answer's timing tells nobody who has an account.
+ await vi.waitFor(()=>expect(messages).toHaveLength(1));const url=new URL(messages[0].url),token=url.searchParams.get('token')!
  expect(url.pathname).toBe('/auth/confirm');expect((await call(url.pathname+url.search)).status).toBe(200)
  expect(await env.DB.prepare('SELECT consumed_at FROM oa_tokens').first()).toEqual({consumed_at:null})
  expect((await call('/auth/confirm',{token},{Origin:'https://evil.test'})).status).toBe(403)
@@ -75,8 +76,8 @@ it('proves the deployed sender once to the configured owner', async () => {
  expect(recorded).toEqual([env.OPERATOR_EMAIL])
 })
 it('[BASE-ACCESS-001/002] expired links and expired sessions deny access; membership survives configuration changes',async()=>{
- const cookie=await owner();await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
- const token=new URL(messages[0].url).searchParams.get('token')!
+ const cookie=await owner()
+ const token=new URL((await signInMail('owner@penny.invalid')).url).searchParams.get('token')!
  await env.DB.prepare('UPDATE oa_tokens SET expires_at=1').run();expect((await call('/auth/confirm',{token})).status).toBe(400)
  const app=createPennyApi({runtimeConfiguration:{operatorAllowlist:['other@example.test'],workspaceTimezone:'UTC',publicOriginAllowlist:[origin]}});const response=await app.fetch(new Request(origin+'/api/auth/session',{headers:cookie}),{...env,OPERATOR_EMAIL:'other@example.test'})
  expect(response.status).toBe(200)
@@ -95,7 +96,7 @@ it('[BASE-ACCESS-001 REQ-023] unconfirmed sends invalidate operator sign-in, inv
  const cookie=await owner();vi.mocked(fetch).mockResolvedValue(new Response(null,{status:503}))
  // The answer is the same whether or not the mail left, so it tells nobody who has an account. The link that did not leave never works.
  expect((await call('/api/auth/magic-link',{email:'owner@penny.invalid'})).status).toBe(202)
- expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)})
+ await vi.waitFor(async()=>expect(await env.DB.prepare('SELECT revoked_at FROM oa_tokens').first()).toMatchObject({revoked_at:expect.any(Number)}))
  const refused=await call('/api/public/identity/email',{email:'recipient@example.test',displayName:'Recipient'})
  expect(refused.status).toBe(503);expect(await refused.json()).toEqual({error:'mail_unavailable'})
  expect(await env.DB.prepare('SELECT id FROM native_magic_links').first()).toBeNull()
@@ -162,8 +163,7 @@ it('[OPS-001/002] equal native invitees operate and manage peers; removal revoke
  const issued=await call('/api/operator/integrations/keys',{name:'Peer key',scopes:['requests:read']},peer.cookie)
  expect(issued.status).toBe(201);const key=await issued.json() as {token:string}
  expect((await call('/api/v1/requests',undefined,{Authorization:`Bearer ${key.token}`})).status).toBe(200)
- await call('/api/auth/magic-link',{email:'peer@example.test'})
- const staleToken=new URL(messages.findLast(m=>m.to==='peer@example.test')!.url).searchParams.get('token')!
+ const staleToken=new URL((await signInMail('peer@example.test')).url).searchParams.get('token')!
  expect((await call(management,{email:'pending@example.test'},peer.cookie)).status).toBe(202)
  const pendingToken=new URL(messages.findLast(m=>m.to==='pending@example.test')!.url).searchParams.get('token')!
  expect((await call(`${management}/${peer.id}`,{}, {...first,Origin:'https://evil.test'},'DELETE')).status).toBe(403)
@@ -179,7 +179,9 @@ it('[OPS-001/002] equal native invitees operate and manage peers; removal revoke
  const deniedBody=JSON.stringify(denied);expect(deniedBody).not.toContain(privateName);expect(deniedBody).not.toContain(privateHealth);expect(deniedBody).not.toContain('/api/operator/')
  expect((await call('/api/v1/requests',undefined,{Authorization:`Bearer ${key.token}`})).status).toBe(401)
  for(const token of [staleToken,pendingToken,peer.token])expect((await call('/auth/confirm',{token})).status).toBe(400)
- const before=messages.length;expect((await call('/api/auth/magic-link',{email:'peer@example.test'})).status).toBe(202);expect(messages.length).toBe(before)
+ const before=messages.length;expect((await call('/api/auth/magic-link',{email:'peer@example.test'})).status).toBe(202)
+ // A later link has arrived, and still none for the removed peer.
+ await signInMail('owner@penny.invalid');expect(messages.slice(before).map(m=>m.to)).toEqual(['owner@penny.invalid'])
  const audit=(await env.DB.prepare('SELECT actor_id,action,entity_id,details_json FROM audit_entries WHERE entity_type=?').bind('operator').all()).results
  expect(audit).toEqual(expect.arrayContaining([expect.objectContaining({actor_id:initial.id,action:'operator.removed',entity_id:peer.id}),expect.objectContaining({actor_id:initial.id,action:'operator.invitation_issued',entity_id:peer.id}),expect.objectContaining({action:'operator.invitation_delivery',entity_id:peer.id})]))
  const serialized=JSON.stringify(audit);expect(serialized).not.toContain(staleToken);expect(serialized).not.toContain(key.token);expect(serialized).not.toContain('peer@example.test')
@@ -195,15 +197,14 @@ it('[OPS-002] initial owner self-removal requires a verified successor and survi
  const peer=await invited(first,'successor@example.test')
  const issued=await call('/api/operator/integrations/keys',{name:'Successor key',scopes:['requests:read']},peer.cookie)
  expect(issued.status).toBe(201);const key=await issued.json() as {token:string}
- await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
- const held=new URL(messages.findLast(m=>m.to==='owner@penny.invalid')!.url).searchParams.get('token')!
+ const held=new URL((await signInMail('owner@penny.invalid')).url).searchParams.get('token')!
  expect((await call(`${management}/${initial.id}`,{successorId:peer.id},first,'DELETE')).status).toBe(200)
  expect((await call(management,undefined,first)).status).toBe(401)
  expect((await call('/auth/confirm',{token:held})).status).toBe(400)
  expect((await call('/auth/bootstrap',{token:'synthetic-base-setup-token-for-worker-tests',displayName:'Reclaim'})).status).toBe(409)
- const count=messages.length;await call('/api/auth/magic-link',{email:'owner@penny.invalid'});expect(messages.length).toBe(count)
- await call('/api/auth/magic-link',{email:'successor@example.test'})
- const token=new URL(messages.findLast(m=>m.to==='successor@example.test')!.url).searchParams.get('token')!
+ const count=messages.length;await call('/api/auth/magic-link',{email:'owner@penny.invalid'})
+ const token=new URL((await signInMail('successor@example.test')).url).searchParams.get('token')!
+ expect(messages.slice(count).map(m=>m.to)).toEqual(['successor@example.test'])
  const response=await call('/auth/confirm',{token});expect(response.status).toBe(303)
  const successor={Cookie:response.headers.get('Set-Cookie')!.split(';')[0]}
  expect((await call(management,undefined,successor)).status).toBe(200)
@@ -222,8 +223,8 @@ it('[OPS-002] ownership moves only by the owner handing over to a successor they
  expect((await call(`${management}/${initial.id}`,{successorId:named.id},first,'DELETE')).status).toBe(200)
  const role=(id:string)=>env.DB.prepare('SELECT role FROM oa_operators WHERE id=?').bind(id).first<string>('role')
  expect(await role(named.id)).toBe('owner');expect(await role(earlier.id)).toBe('member')
- await call('/api/auth/magic-link',{email:'earlier@example.test'})
- const member={Cookie:(await call('/auth/confirm',{token:new URL(messages.findLast(m=>m.to==='earlier@example.test')!.url).searchParams.get('token')!})).headers.get('Set-Cookie')!.split(';')[0]}
+ const link=await signInMail('earlier@example.test')
+ const member={Cookie:(await call('/auth/confirm',{token:new URL(link.url).searchParams.get('token')!})).headers.get('Set-Cookie')!.split(';')[0]}
  // A member can neither depose the current owner nor name themselves as successor.
  expect((await call(`${management}/${named.id}`,{},member,'DELETE')).status).toBe(403)
  expect((await call(`${management}/${named.id}`,{successorId:earlier.id},member,'DELETE')).status).toBe(403)

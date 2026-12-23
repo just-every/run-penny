@@ -3,7 +3,7 @@ import type { Session, MailSender } from '../../../../base/modules/operator-auth
 import { createOperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
 import { brandedOperatorMail, operatorMailName } from './operator-mail'
 import { authConfig, authenticateOperator, operatorAuth } from './operator'
-import { authMail } from './mail'
+import { authMail, teamMail } from './mail'
 import { NativeError } from './native-tokens'
 import { sessionGuard } from '../integrations/keys'
 import { guardedDatabase } from '../integrations/guarded-database'
@@ -44,6 +44,7 @@ function audit(db:D1Database,actor:string,action:string,target:string,details:Re
 export async function inviteOperator(runtime:PennyRuntime, request:Request, input:{email:string}, session:Session) {
   const db=runtime.database.binding, sender=authMail(runtime)
   if (!sender) throw new NativeError('mail_unavailable',503)
+  if (!teamMail(runtime)) throw new NativeError('teammate_mail_off',403,'Email from this Penny reaches only its owner, so an invitation cannot arrive.')
   const guarded=invitationDatabase(guardedDatabase(db,managementGuard(session)))
   // Base owns issuance, dev provenance, confirmation and token/issuer races.
   // Record the transport result independently of raw mail/credential content.

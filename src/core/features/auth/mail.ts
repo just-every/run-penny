@@ -1,6 +1,7 @@
 import {mailIdentity,identityHeaders} from '../settings/mail-identity'
 import { linkedCompanyName } from '../settings/company-name'
 import { createMailSender, type NotificationMessage, type PennyMailSender } from '../../../base-mail'
+import type { AuthHooks } from '../../../../base/modules/operator-auth/index.mjs'
 import type { PennyRuntime } from '@/core/app/runtime'
 
 /** Shared Base owns all provider serialization, validation and transport. */
@@ -41,9 +42,22 @@ export function customerMail(runtime: PennyRuntime): CustomerMail {
   if (!mailReady(runtime)) return 'unavailable'
   return runtime.configuration.mailProvider === 'rer' && !suppressesMail(runtime) ? 'owner_only' : 'ready'
 }
+function isOwnerAddress(runtime: PennyRuntime, email: string): boolean {
+  return email.trim().toLowerCase() === runtime.configuration.ownerEmail?.trim().toLowerCase()
+}
 /** The relay refused this message because it mails only the owner: retrying can never deliver it. */
 export function relayOwnerOnlyRefusal(runtime: PennyRuntime, status: string, to: string): boolean {
-  return status === 'rejected' && customerMail(runtime) === 'owner_only' && to.trim().toLowerCase() !== runtime.configuration.ownerEmail?.trim().toLowerCase()
+  return status === 'rejected' && customerMail(runtime) === 'owner_only' && !isOwnerAddress(runtime, to)
+}
+/** Where mail reaches only the owner, any other operator's address is answered like an unknown one: no link, no send. */
+export function operatorMailHooks(runtime: PennyRuntime): AuthHooks {
+  if (customerMail(runtime) !== 'owner_only') return {}
+  const reaches = ({ email }: { email: string }) => isOwnerAddress(runtime, email)
+  return { beforeMagicLink: reaches, mailReaches: reaches }
+}
+/** Whether an operator other than the owner can be mailed, which an invitation needs. */
+export function teamMail(runtime: PennyRuntime): boolean {
+  return customerMail(runtime) === 'ready'
 }
 export function mailTransport(runtime: PennyRuntime): string {
   if (!mailReady(runtime)) return 'unavailable'

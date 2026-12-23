@@ -9,7 +9,9 @@ interface OperatorDocumentReads {
   firstRun?: Promise<boolean>
 }
 
-export const pennyRequest = new AsyncLocalStorage<{ bindings: AppBindings; configuration?: RuntimeConfigurationSource; operatorDocument?: OperatorDocumentReads }>()
+export const pennyRequest = new AsyncLocalStorage<{ bindings: AppBindings; configuration?: RuntimeConfigurationSource; operatorDocument?: OperatorDocumentReads
+  /** Finishes work after the answer has gone. Absent where nothing would keep the Worker alive for it. */
+  waitUntil?(work: Promise<unknown>): void }>()
 
 /** Only a single read-only app document may share admission with its internal reads. */
 export function operatorDocumentReads(request: Request, bindings: AppBindings): OperatorDocumentReads | undefined {

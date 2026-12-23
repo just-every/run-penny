@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { call, env, messages, origin } from './support'
+import { call, env, messages, origin, signInMail } from './support'
 import { createPennyRuntime } from '@/core/app/runtime'
 import { pennyAgentDoor } from '@/core/features/agent-door'
 import { pennyBusiness } from '@/core/features/agent-door/business'
@@ -11,8 +11,7 @@ export async function json<T>(response: Promise<Response>, status = 200): Promis
   return result.json() as Promise<T>
 }
 export async function signIn(email: string) {
-  await json(call('/api/auth/magic-link', { email }), 202)
-  const token = new URL(messages.findLast(message => message.to === email)!.url).searchParams.get('token')
+  const token = new URL((await signInMail(email)).url).searchParams.get('token')
   const response = await call('/auth/confirm', { token })
   expect(response.status).toBe(303)
   return { Cookie: response.headers.get('Set-Cookie')!.split(';')[0] }

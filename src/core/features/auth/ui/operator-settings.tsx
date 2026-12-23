@@ -7,10 +7,10 @@ import { useMailSuppressed } from '@/core/features/releases/ui/delivery-counts'
 const endpoint='/api/operator/settings/operators'
 const button='min-h-11 rounded-lg border border-penny-accent/50 px-4 py-2 text-sm font-semibold text-penny-accent hover:bg-penny-accent/5 disabled:opacity-50'
 export function OperatorSettings() {
-  const [resource,refresh]=usePublicResource<{operators:ManagedOperator[]}>(endpoint)
+  const [resource,refresh]=usePublicResource<{operators:ManagedOperator[];teamMail:boolean}>(endpoint)
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(false),[removing,setRemoving]=useState<string|null>(null),[successorId,setSuccessorId]=useState('')
   const mailSuppressed=useMailSuppressed()
-  const operators=resource.kind==='ready'?resource.data.operators:[]
+  const operators=resource.kind==='ready'?resource.data.operators:[],noTeamMail=resource.kind==='ready'&&!resource.data.teamMail
   async function invite(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();const form=event.currentTarget
     setBusy(true);setMessage('');setError(false)
@@ -31,9 +31,10 @@ export function OperatorSettings() {
       <form onSubmit={invite} className="mt-5 border-t border-penny-line pt-5">
         <h3 className="font-bold">Invite by email</h3>
         <div className="mt-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
-          <label className="min-w-0 flex-1 text-sm font-medium">Email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="name@example.com" disabled={busy||resource.kind!=='ready'} className="mt-1.5 block min-h-11 w-full rounded-lg border border-penny-line bg-transparent px-3 text-base" /></label>
-          <button disabled={busy||resource.kind!=='ready'} className="min-h-11 rounded-lg bg-penny-accent px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy?'Working…':'Invite operator'}</button>
+          <label className="min-w-0 flex-1 text-sm font-medium">Email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="name@example.com" disabled={busy||noTeamMail||resource.kind!=='ready'} className="mt-1.5 block min-h-11 w-full rounded-lg border border-penny-line bg-transparent px-3 text-base" /></label>
+          <button disabled={busy||noTeamMail||resource.kind!=='ready'} className="min-h-11 rounded-lg bg-penny-accent px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy?'Working…':'Invite operator'}</button>
         </div>
+        {noTeamMail?<p className="mt-3 text-sm text-penny-muted">Email from this Penny cannot reach other people yet, so an invitation would not arrive. Set up email for your team first.</p>:null}
       </form>
     </div>
     <p role={error?'alert':'status'} className={`text-sm empty:hidden ${error?'text-penny-danger':'text-penny-moss'}`}>{message}</p>

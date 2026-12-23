@@ -381,7 +381,8 @@ it('[AI-009 AI-006 EVID-006] answers and drafts resolve citations, enforce cost 
  // A native member is the current no-commercial role; custom roles inherit ROLE-001.
  await env.DB.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,'synthetic-penny-member@example.test','Fixture member','member','active',?)").bind(crypto.randomUUID(),Date.now()).run()
  await json(call('/api/auth/magic-link',{email:'synthetic-penny-member@example.test',returnTo:'/app/ask'}),202)
- const memberMail=(await providerMessages().list()).map(row=>row.message).findLast(m=>m.to.includes('synthetic-penny-member@example.test'))!
+ // The link leaves after the answer.
+ const memberMail=await vi.waitFor(async()=>{const mail=(await providerMessages().list()).map(row=>row.message).findLast(m=>m.to.includes('synthetic-penny-member@example.test'));expect(mail).toBeDefined();return mail!})
  const memberToken=new URL(memberMail.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')
  const memberSignIn=await call('/auth/confirm',{token:memberToken});expect(memberSignIn.status).toBe(303)
  const member={Cookie:memberSignIn.headers.get('set-cookie')!.split(';')[0]}

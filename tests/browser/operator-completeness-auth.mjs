@@ -61,8 +61,7 @@ export async function invitePeer({page,browser,origin,width,capture,runtime,emai
    await peer.getByRole('button',{name:'Confirm removal',exact:true}).click();assert.equal((await cancelled).status(),200,'[OPS-002] invited operator can remove peer')
   }
   // Hold a second unconsumed native magic link, alongside the active cookie.
-  assert.equal((await api(peer,'/api/auth/magic-link',{email,returnTo:'/app'})).status(),202)
-  const staleLink=runtime.outbox.findLast(message=>message.email===email)?.url
+  const {url:staleLink}=await runtime.signInMail(email,async()=>assert.equal((await api(peer,'/api/auth/magic-link',{email,returnTo:'/app'})).status(),202))
   assert.ok(staleLink)
   return {peer,peerContext,invitee,staleLink,confirmation,generatedPath,close:()=>peerContext.close()}
  }catch(error){await peerContext.close();throw error}

@@ -4,12 +4,12 @@ import { operatorMailName, brandedOperatorMail } from './operator-mail'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
 import type { AppBindings } from '@/core/shared/bindings'
-import { authMail, providerMail } from './mail'
+import { authMail, operatorMailHooks, providerMail } from './mail'
 import { auditedIdentityMail } from './mail-audit'
 import { createUlid } from '@/core/shared/ulid'
 import { NativeError } from './native-tokens'
 import branding from '@/branding.json'
-import { operatorDocumentReads } from '@/core/app/request-context.server'
+import { operatorDocumentReads, pennyRequest } from '@/core/app/request-context.server'
 import { ownerMailProofPath } from '@/core/app/mail-proof-path'
 import { fontDocumentResponse } from '@/base/font-response'
 import { pennyDocumentFonts } from '@/core/ui/brand/font-head'
@@ -37,8 +37,16 @@ export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
   const c = runtime.configuration
   return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime, operatorMailName),
   mailSender: brandedOperatorMail(runtime, auditedIdentityMail(runtime,'operator_magic_link')), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
+  hooks: operatorMailHooks(runtime),
+  // A sign-in link goes out after the answer, so neither the answer nor its timing tells who is an operator.
+  waitUntil: pennyRequest.getStore()?.waitUntil,
   // Penny operators are equals. Base still preserves the last active owner.
   rolePolicy: () => true })
+}
+/** Scheduled: removes the attempt counters of earlier hours. Before sign-in is configured there are none. */
+export async function expireSignInLimits(runtime: PennyRuntime): Promise<void> {
+  const { appOrigin, authSecret, ownerEmail } = runtime.configuration
+  if (appOrigin && authSecret && ownerEmail) await operatorAuth(runtime).expireLimits()
 }
 export async function hasOperatorSession(runtime: PennyRuntime, request: Request): Promise<boolean> {
   if (!request.headers.get('Cookie')) return false

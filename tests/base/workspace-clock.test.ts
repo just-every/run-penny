@@ -1,7 +1,7 @@
 import {applyD1Migrations,reset} from 'cloudflare:test'
 import {exports} from 'cloudflare:workers'
 import {beforeEach,afterEach,vi,expect,inject,it} from 'vitest'
-import {call,env,owner,mockMail,origin,finishFirstRun,messages} from './support'
+import {call,env,owner,mockMail,origin,finishFirstRun,messages,signInMail} from './support'
 import {graph,provider} from './notification-regression-fixture'
 import {createPennyRuntime} from '@/core/app/runtime'
 import {drainNotifications} from '@/core/features/notifications/delivery'
@@ -37,8 +37,7 @@ it('[OPS-008][OPS-005] requires an IANA timezone before setup commits, retains i
  expect(await env.DB.prepare('SELECT * FROM penny_workspace_clock').first()).toEqual(before)
  await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE email='clock-admin@example.test'").run()
  expect((await save(peer,{...clock,timezone:'UTC'})).status).toBe(401)
- expect((await call('/api/auth/magic-link',{email:'clock-admin@example.test'})).status).toBe(202)
- const adminToken=new URL(messages.findLast(message=>message.to==='clock-admin@example.test')!.url).searchParams.get('token')
+ const adminToken=new URL((await signInMail('clock-admin@example.test')).url).searchParams.get('token')
  const admin=await call('/auth/confirm',{token:adminToken})
  expect(admin.status).toBe(303)
  expect((await save({Cookie:admin.headers.get('Set-Cookie')!.split(';')[0]},{...clock,timezone:'UTC'})).status).toBe(200)

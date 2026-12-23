@@ -218,8 +218,7 @@ try{
  const beforeRevokedSend=edge.calls.length
  assert.equal((await act(authoritySide.token,{action:'send',replyId:authorityDraft.id,text:'Additional export controls are planned.',reviewed:true},401)).error,'integration_authority_changed')
  await runtime.schedule();assert.equal(edge.calls.length,beforeRevokedSend,'Changed owner authority never sends or reads provider data')
- await send('/api/auth/magic-link',{email:'successor@example.test'},{},'POST',202)
- const login=runtime.outbox.findLast(m=>m.email==='successor@example.test'),signedIn=await send('/auth/confirm',{token:new URL(login.url).searchParams.get('token')},{},'POST',303),successor={Cookie:signedIn.headers.get('set-cookie').split(';')[0]}
+ const login=await runtime.signInMail('successor@example.test',()=>send('/api/auth/magic-link',{email:'successor@example.test'},{},'POST',202)),signedIn=await send('/auth/confirm',{token:new URL(login.url).searchParams.get('token')},{},'POST',303),successor={Cookie:signedIn.headers.get('set-cookie').split(';')[0]}
  // R12/R18: disconnect a still-live excerpt, retain it until the purge drain,
  // then scrub every version and reply without any remaining provider credential.
  const retainedBefore=(await json('/api/operator/evidence',undefined,successor)).items.find(e=>e.id===anonymous.id);assert.match(retainedBefore.wording,/scheduled CSV/)
