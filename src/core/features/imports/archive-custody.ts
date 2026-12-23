@@ -25,6 +25,10 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
  try{validateStreamArchive(data)}catch{refuse()}
  const expectedCopies:unknown[]=[],expectedIndex:unknown[]=[],expectedOriginals:unknown[]=[],expectedOriginalChunks:unknown[]=[],expectedPlans:unknown[]=[]
  const streamPlans=new Map<string,{ordinal:number;plan:ImportPlan}[]>()
+ // An erasure that can be resumed seals with the ID of its recorded, completed operation.
+ // One without an operation key seals with a UUID.
+ const completedErasures=new Set((data.ik_d1_erasure_progress??[]).map(row=>row.id))
+ const erasureSeal=(seal:unknown)=>typeof seal==='string'&&(completedErasures.has(seal)||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(seal))
  const jobs=new Set((data.ik_jobs??[]).map(job=>job.id))
  for(const [name,rows] of Object.entries(data))if(name.startsWith('ik_')&&name!=='ik_jobs')for(const row of rows)if('job_id' in row&&!jobs.has(row.job_id))refuse()
  for(const job of data.ik_jobs??[]) {
@@ -50,11 +54,11 @@ export function validateFeedbackArchive(data:Record<string,Row[]>):void {
   // an ordinary job cannot use this publication witness as custody authority.
   const parent=page&&(data.ik_d1_streams??[]).find(row=>row.id===page.stream_id)
   const creationSeal=page&&parent?.state==='applying'&&job.state==='queued'&&job.checkpoint===0&&!plan.erasure&&job.operation_key===`${page.stream_id}:${page.ordinal}`?page.stream_id:undefined
-  // Completed bounded erasure retains its own UUID seal. Private staging and
+  // Completed bounded erasure retains its own seal. Private staging and
   // publication rows must already be absent for either lifecycle.
   for(const name of ['ik_d1_custody_revisions','ik_d1_custody_states']){
    const rows=(data[name]??[]).filter(row=>row.job_id===job.id)
-   if(rows.length!==1||!Number.isSafeInteger(rows[0].revision)||Number(rows[0].revision)<0||(name==='ik_d1_custody_revisions'&&rows[0].seal!==null&&!(creationSeal!==undefined&&rows[0].seal===creationSeal)&&!(plan.erasure&&plan.entries.some(entry=>entry.erased)&&typeof rows[0].seal==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(rows[0].seal))))refuse()
+   if(rows.length!==1||!Number.isSafeInteger(rows[0].revision)||Number(rows[0].revision)<0||(name==='ik_d1_custody_revisions'&&rows[0].seal!==null&&!(creationSeal!==undefined&&rows[0].seal===creationSeal)&&!(plan.erasure&&plan.entries.some(entry=>entry.erased)&&erasureSeal(rows[0].seal))))refuse()
   }
  }
  for(const [id,plans]of streamPlans){const bundle=data.feedback_import_bundles.find(row=>row.id===id)!;if(bundle.originals_state==='withdrawn'){if(!plans.some(({plan})=>plan.entries.some(entry=>entry.erased)))refuse()}else equal(bundle.receipt_json,canonicalJson(feedbackReceipt(plans.sort((a,b)=>a.ordinal-b.ordinal).map(row=>row.plan))))}
