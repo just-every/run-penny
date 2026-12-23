@@ -78,7 +78,7 @@ async function deliver(runtime:PennyRuntime,batch:Batch,identity:MailIdentity,cl
   }
   const sender=providerMail(runtime)
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
-  const footer=await requesterMailFooter(runtime,identity.postalAddress,batch.requesterId,batch.addressId,recipient.requestId)
+  const footer=await requesterMailFooter(runtime,identity,batch.requesterId,batch.addressId,recipient.requestId)
   const requestLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},recipient.requestId)
   const globalLink=await unsubscribeUrl(runtime,{...batch,email:recipient.email},'all')
   // This claim made no provider call: retain its audit and sealed membership,

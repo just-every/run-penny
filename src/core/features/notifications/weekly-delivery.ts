@@ -42,7 +42,7 @@ async function deliver(runtime:PennyRuntime,row:Pending,identity:MailIdentity,cl
   if(!sender){await finish('failed',mailMissingReason(runtime));return}
   const headers=identityHeaders(identity,runtime.configuration.mailFrom!),items=JSON.parse(initial.items) as {title:string;body:string;path:string}[]
   const requestSlugs=items.filter(item=>item.path.startsWith('/portal/feedback/')).map(item=>item.path.slice('/portal/feedback/'.length))
-  const footer=await requesterMailFooter(runtime,identity.postalAddress,row.requesterId,row.addressId,undefined,requestSlugs),link=await unsubscribeUrl(runtime,{...row,email:initial.email},'all')
+  const footer=await requesterMailFooter(runtime,identity,row.requesterId,row.addressId,undefined,requestSlugs),link=await unsubscribeUrl(runtime,{...row,email:initial.email},'all')
   if(await requesterQuietHours(runtime,new Date(clock()))){await finish('queued','quiet_hours',null,'suppressed',true);return}
   const admission=await admitWeekly(db,row.id,claim,initial.email,initial.verificationEpoch)
   if(!admission.owned||!admission.content){await finish('suppressed','eligibility_changed');return}
