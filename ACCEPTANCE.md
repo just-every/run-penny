@@ -8,10 +8,10 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 79 | 110 | 69 | 258 |
+| Core | 80 | 110 | 69 | 259 |
 | Agent surface | 0 | 17 | 4 | 21 |
 | Later | 0 | 0 | 2 | 2 |
-| Full target | 79 | 127 | 75 | 281 |
+| Full target | 80 | 127 | 75 | 282 |
 
 Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6c7` (23 October 2026). REQ-032 additionally proved from code and tests at commit `1101045f75c39bc8d64aed3ac4fa4a5ae8870ddb` (5 November 2026); REQ-010 additionally proved from code and tests at commit `f83300f869afb058bf9fa2d671cf17f445e4c5cb` (5 November 2026); other judgments are retained. Field proof register: 17 rows; 0 passed, 0 failed, 17 not run.
 
@@ -597,14 +597,17 @@ Core · published · **partial**
 
 Core · published · **partial**
 
-**Requirement.** An operator can merge two requester identities.
+**Requirement.** The owner can join two records of one person, such as an imported voter who later signed in. An equal name or address is never taken as proof, so only the owner decides, on the page or by approving an agent's call.
 
 **Acceptance.**
-1. The survivor keeps both verified addresses and all requests, comments, follows, permission records, and suppression state; votes for the same request collapse to one; and the merge is recorded.
-2. A merge creates no new vote and no new permission record.
+1. The person who stays keeps all requests, votes, comments, follows, companies, evidence, notes, addresses, permission records, waiting letters and suppression state of both; votes for the same request collapse to one; a stop of either holds for both; and the join is recorded.
+2. A join creates no new vote and no new permission record.
+3. Before the yes the owner reads who stays, what moves and that it cannot be undone. A record that changed since is refused and shown again.
+4. Nobody gains a sign-in, a right or a private view. The person who signs in stays, the sessions of the record that ends stop and its addresses sign nobody in, and a signed-in person neither sees nor changes what came from the other record.
+5. The same import file applied again changes nothing, a later file adds to the person who stayed, and erasing that person erases what came from both.
 
-**Evidence.** `tests/base/notifications.test.ts`
-**Gap.** The survivor keeping both verified addresses and all requests, comments, follows and permission records, votes collapsing to one, the recorded merge, and no new vote or permission record have no passing assertion; carried mutes and preferences and working old links are asserted.
+**Evidence.** `tests/base/notifications.test.ts`; `tests/base/penny-releases.test.ts`; `tests/agent-door/journey.mjs`; `tests/agent-door/canny-move.mjs`; `tests/browser/requester-blocking.mjs`
+**Gap.** Moved companies and evidence, a later file that brings the joined person's vote again, and erasing a joined person after an import, have no passing assertion.
 
 #### REQ-025 — Requester activity
 
@@ -1047,7 +1050,7 @@ Core · published · **done**
 
 Core · published · **partial** · Cites BASE-MAIL-001
 
-**Requirement.** A hard bounce or a spam complaint suppresses the address: no further Penny email reaches it until the requester verifies it again, and its permission records are marked suppressed rather than deleted.
+**Requirement.** A hard bounce or a spam complaint suppresses the address: no further Penny email reaches it until the requester verifies it again, and its permission records are marked suppressed rather than deleted. A spam complaint also turns off all requester email until the requester turns it on again (NOTIFY-015).
 
 **Acceptance.**
 1. A soft bounce marks that one delivery failed and suppresses nothing.
@@ -3176,6 +3179,22 @@ Core · target · **partial** · From NOTIFY-013
 
 **Evidence.** `tests/base/mail-identity.test.ts` — setup and legacy postal admission journey; `tests/base/weekly-summary-flow.ts` — proveWeeklySummary; `tests/browser/weekly-summary-choice.mjs` — weeklySummaryChoice via `tests/browser/workspace-clock.mjs`; `visual/requester-subscriptions/NOTIFY-013/`; `visual/requester-subscriptions/OPS-005/`
 **Gap.** Setup records a supplied address. Subscriber mail waits for it, and Settings and the owner Overview show the delivery status. Postal footers and automatic-subscription admission are implemented. The weekly digest refuses a missing postal address with its reason, changes no settings, audit, permissions or notifications, and enables after native business-settings confirmation, with route and mounted owner-form proof at 1440 and 390. Recovery records one owner-attributed settings audit without granting permission, scheduling notification or sending mail; the native journey also refuses a removed operator and rolls back a failed settings audit. Remaining: MIG-007 carry-over and NOTIFY-009 captured-contact postal refusals; point 4's author-subscription and new-board obligations are outside this weekly-digest slice. R-6 live provider and mailbox qualification and all existing external holds remain open.
+
+#### NOTIFY-015 — Stop everywhere
+
+Core · target · **done** · Cites BASE-MAIL-001
+
+**Requirement.** A person who tells one tool of the company not to write to them gets no more letters from any of its tools. A letter is every message Penny sends except operator sign-in and invitation, address verification and the owner's own sender test. Turning off all requester email (NOTIFY-002), an unsubscribe or a spam complaint reported by the provider (REL-011), and an opt-out refusal by the company's mail relay are stops to the company; muting one request and turning off only the weekly summary (NOTIFY-010) or the update subscription (REL-012) are not. Penny keeps each stop with its time and where it was said, for any address, known to Penny or not. When Penny sends through the company's relay, it tells the relay each stop it heard or took, retries until the relay answers, and asks it before each letter; without an answer the letter goes on and the relay still refuses it. The agent door reads stops in the order Penny learned of them and takes stops said elsewhere. Taking only adds: the person's own later choice of email stays and is reported, and only their own hand lifts a stop. A stop said again at a later time is a new stop, because another tool may have had a yes in between: it is kept, listed after every mark given out so far and told to the relay again. A stop the relay names in a form Penny cannot read holds the letter. After erasure (DATA-003) a one-way mark of the address remains.
+
+**Acceptance.** A base test:
+1. Turning off all requester email appears in `penny.stops.read` with its time and place, and the relay is told once with that same time, also after it was unreachable. Muting one request appears nowhere.
+2. Taking the same stop twice, an earlier one, or one in another spelling of the address, counts once. One said again at a later time counts again, for every reader and the relay. A stop older than the person's own later choice changes nothing and is listed in `newer_yes`; a newer one holds their letters.
+3. A thousand stops are taken in one call, an empty list is accepted, and reading on from each mark skips none, including an early stop that arrives late.
+4. A letter queued before the stop is not sent, and its delivery states when and where the person said stop. A stop only the relay knows holds it too, also when the relay names it in an unreadable form. A verification link still goes.
+5. After erasure the read shows no address and counts it as unknown, and a stop taken again does not store the address, also when the erased person never said stop before. An address known only from a stop can be erased by itself, and the stop still holds.
+
+**Evidence.** `tests/base/company-stops.test.ts`; `tests/base/notifications.test.ts`; `tests/agent-door/journey.mjs`
+**Gap.** None.
 
 ### Measurement and reporting
 

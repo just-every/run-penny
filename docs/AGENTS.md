@@ -12,8 +12,8 @@ You need no Business account for this. Sign in as the owner, open **Feedback set
 
 | Choice | What the agent may do |
 | --- | --- |
-| Look only | Read requests, evidence, decisions, views and the activity record. A tool that changes anything answers 403. |
-| Look and work | Also capture and review evidence, prepare unpublished requests, assign, note, tag, work private cases and accounts, and keep decisions, hierarchy and views. |
+| Look only | Read requests, evidence, decisions, views, the activity record and who said stop. A tool that changes anything answers 403. |
+| Look and work | Also capture and review evidence, prepare unpublished requests, assign, note, tag, work private cases and accounts, keep decisions, hierarchy and views, bring stops said to another tool, and hand you the page to join two records of one person. |
 
 No key publishes, updates a status, asks a customer, merges, records a vote, creates a board or writes a Help Scout draft: those reach customers or the public portal, and without a company policy nothing would hold them for your yes. Use a Business agent for them. **Look and work** changes run under the policy on `/agents`; one it asks about waits there for you.
 
@@ -37,7 +37,7 @@ Follow [Move saved Canny feedback into Penny](CANNY-MIGRATION.md#let-an-agent-do
 
 1. List held requests with `penny.search` and `{ "moderation": "awaiting_review" }`. Put the ones that were public back with `penny.moderation.publish_imported` (moderation:write) and up to 50 `slugs`. It is one external action whose measure is the number of requests and of comments published with them, it keeps the imported wording and status, shows each author as Requester and sends no mail. With `names: true` it shows the imported author names, and with `comments: true` it also publishes the comments that were public, with their own dates and up to 100 per call. Ask the owner before you use either. It also publishes requests your team wrote from its own records. The approver reads the title, board, status, public date and full wording of each request, every comment and any name shown, and which requests stay as they are. If that is too much wording for one approval, the call is refused: send fewer at a time. A post a customer wrote here is reviewed one at a time. `held` names each request it left alone and why.
 2. `penny.requests.get` shows `imported` with the old product's namespace and record ID. History from the old product is not evidence that Penny did or sent anything.
-3. After you publish a status, read `penny.requests.waiting` (workspace:read) with the slug and follow `nextPage`. It lists the imported voters and authors Penny did not email, including those of joined duplicates, each with the ID to look up in the saved users file. An import gives no email permission: tell only people the company may still contact, from its own tool. Then call `penny.notes.add` with the `updateId`, who was told and where. `reported` returns those notes, so nobody is told twice. When `latestUpdate` is null, nothing was published here since the move: send nothing.
+3. After you publish a status, read `penny.requests.waiting` (workspace:read) with the slug and follow `nextPage`. It lists the imported voters and authors Penny did not email, including those of joined duplicates, each with the ID to look up in the saved users file. An import gives no email permission: tell only people the company may still contact, from its own tool. `stopped` marks somebody whose imported address [said stop](#somebody-says-stop): do not write to them. Then call `penny.notes.add` with the `updateId`, who was told and where. `reported` returns those notes, so nobody is told twice. When `latestUpdate` is null, nothing was published here since the move: send nothing.
 
 ## Follow a request through delivery
 
@@ -73,10 +73,29 @@ A customer you attached with `penny.votes.record_proxy` never agreed to mail fro
 
 1. When the work ships, publish the status first if the request is public. Then read `penny.requests.askers` (workspace:read) with the slug and follow `nextPage`. It covers voters, authors and followers, also those of joined duplicates. Someone named only on an excerpt is not listed until you attach them with `penny.votes.record_proxy`.
 2. Go by `whoTells`. With `penny`, Penny’s own mail covers them: do not write as well. With `nobody`, do not write: they unsubscribed, their permission was withdrawn, their address was stopped after a bounce or complaint, or they are blocked. With `you`, Penny will not tell them and `reason` says why.
-3. Write from your own tool to those with `whoTells` `you`, an `email` and no `toldAt`. Without an `email`, answer where `recorded` says they asked. This is not consent. Penny knows only the objections made to Penny, so first leave out anyone who asked your company to stop elsewhere.
+3. Write from your own tool to those with `whoTells` `you`, an `email` and no `toldAt`. Without an `email`, answer where `recorded` says they asked. This is not consent. Penny knows only the stops said or [brought](#somebody-says-stop) to it, so first bring those your other tools hold.
 4. Call `penny.notes.add` (notes:write) with each `customerId`, the `updateId` from `latestUpdate` if there is one, and where you wrote. The next read then shows `toldAt`, so nobody is told twice. An answer reported with `penny.cases.update` counts too. `reported` lists earlier notes about this status, which may name people without their ID.
 
 On an internal board Penny publishes nothing and `latestUpdate` is null. Any note with the `customerId` then counts, so compare its date with what you want to tell them.
+
+## One person has two records
+
+Somebody who voted in the old tool and later signed in is listed twice in `penny.requests.askers`, and both votes count. Only the owner can say that the two are one person. An equal name or address is a hint, never proof.
+
+1. Call `penny.people.join_preview` (workspace:read) with the two `customerId`s. It shows who stays, what moves, whether one of them said stop, and `words` you can read to the owner. The person who signs in stays, whichever ID you give first.
+2. Tell the owner why you think it is one person, what moves, and that it cannot be undone.
+3. Call `penny.people.join` (people:write) with both IDs and the `planHash`. When your rules ask the owner for approval, their yes joins the two and the answer has `joined` true. Otherwise nothing changes, `joined` is false, and `ownerPage` is the page where the owner reads the same words and says yes. If something changed in between, the call is refused: read the preview again.
+4. From then on use the ID of the person who stayed. Notes that named the other ID name this one.
+
+## Somebody says stop
+
+A person who tells any tool of the company not to write to them gets no more letters from any of them. A letter is every message except a sign-in code or link: status updates, replies, merge notices, release notes, the weekly summary, a rejection reason and a question about a missing detail.
+
+1. When somebody says stop to you or to the owner, call `penny.stops.take` (stops:write) with their address, the day and where they said it. It needs no approval, works for an address Penny has never seen, and holds letters that are already queued. Take it again each time they say it: a later stop counts again and reaches every tool, also one they said yes to in between. A day alone that is today counts up to the moment you pass it on.
+2. `penny.stops.read` (stops:read) lists who said stop, when and where, in the order Penny learned of it. Keep the returned `mark` and pass it as `since` next time. When `more` is true, read again at once. After a restore a mark starts over, so some stops come twice and none is missed.
+3. An installation that sends through the company's mail relay tells it every stop within about a minute and asks it before each letter. Without that relay, carry the stops yourself: give each tool's new stops to every other tool with `stops.take` and `since`, before letters go out and at least once each day.
+
+Penny counts the unsubscribe link in any letter, turning off all email in **Your feedback**, an unsubscribe or spam report from the mail provider and a refusal from the relay. Muting one request, or turning off only the weekly summary or the update subscription, stays with Penny. Only the person lifts a stop, by turning email on again, choosing email on a request, or subscribing. Such a later yes is listed in `newer_yes` and is not undone. When a stop holds a letter, its `stopped` text says when and where it was said and that nothing was sent. A support ticket written before the stop gets no update either: its `handoff` says so. Answer a ticket written after it.
 
 ## Ask the customer for a missing detail
 
@@ -261,6 +280,8 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.notes.add` | `notes:write` | Write | standard | REQ-032, TRIAGE-004, SURFACE-002 |
 | `penny.notes.search` | `workspace:read` | Read | standard | REQ-032, OPS-004, SURFACE-002 |
 | `penny.operators.list` | `workspace:read` | Read | standard | TRIAGE-001 |
+| `penny.people.join` | `people:write` | Write | external | REQ-024 |
+| `penny.people.join_preview` | `workspace:read` | Read | standard | REQ-024 |
 | `penny.portal.requests.get` | `requests:read` | Read | standard | REQ-026, API-001 |
 | `penny.replies.draft` | `drafts:write` and `evidence:read` and `workspace:read` | Write | external | NOTIFY-007, CAP-006, EVID-006 |
 | `penny.replies.list` | `evidence:read` and `workspace:read` | Read | standard | NOTIFY-007, CAP-006, EVID-006 |
@@ -274,6 +295,8 @@ Business owner_id and team ids bind to current native operator ids. The native o
 | `penny.requests.askers` | `workspace:read` | Read | standard | CAP-014, REQ-026, NOTIFY-005, SURFACE-002 |
 | `penny.requests.waiting` | `workspace:read` | Read | standard | NOTIFY-005, IMP-001, SURFACE-002 |
 | `penny.search` | `workspace:read` | Read | standard | OPS-004, REQ-028, SURFACE-002 |
+| `penny.stops.read` | `stops:read` | Read | standard | NOTIFY-015 |
+| `penny.stops.take` | `stops:write` | Write | standard | NOTIFY-015 |
 | `penny.tags.apply` | `tags:write` | Write | standard | EVID-009 |
 | `penny.tags.create` | `tags:write` | Write | standard | EVID-009 |
 | `penny.triage.queue` | `workspace:read` | Read | standard | TRIAGE-001 |
