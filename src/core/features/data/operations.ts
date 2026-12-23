@@ -7,9 +7,10 @@ import { runSteps, type StepOutcome } from './runner/drive'
 /** One bounded step of the erasure or restore that holds the data lock, run as
  * the holder of its claim (`db` is fenced to it). An erasure first applies its
  * one transaction over the records, then saved-import cleanup step by step,
- * then deletes original files; a restore applies its staged backup. Exports
- * are driven by their own download flow and are never stepped here. */
-export async function operationStep(db: D1Database, bucket: R2Bucket, id: string, authority?: DataAuthority): Promise<StepOutcome> {
+ * then removes the person from agent records, then deletes original files; a
+ * restore applies its staged backup. Exports are driven by their own download
+ * flow and are never stepped here. */
+export async function operationStep(db: D1Database, bucket: R2Bucket, id: string, authority?: DataAuthority, secret?: string): Promise<StepOutcome> {
  const operation = await dataOperation(db, id)
  if (!operation || ['complete', 'aborted'].includes(operation.status) || operation.kind === 'export' || (await state(db))?.lock_id !== id) return { state: 'done' }
  try {
@@ -19,15 +20,15 @@ export async function operationStep(db: D1Database, bucket: R2Bucket, id: string
   }
   if (operation.status === 'pending') {
    const payload = JSON.parse(operation.payload_json) as { table?: string }
-   if (payload.table === 'operators') await applyOperatorErasure(db, id, payload as OperatorErasurePayload, authority)
-   else await applyErasure(db, id, payload, authority)
+   if (payload.table === 'operators') await applyOperatorErasure(db, id, payload as OperatorErasurePayload, authority, secret)
+   else await applyErasure(db, id, payload, authority, secret)
    // Saved-import cleanup steps each fill one request's budget: start them fresh.
    return (await dataOperation(db, id))?.status === 'pending_import' ? { state: 'more', fresh: true } : { state: 'more' }
   }
-  const result = await resumeErasure(db, bucket, id, authority)
+  const result = await resumeErasure(db, bucket, id, authority, secret)
   if (result.status === 'complete') return { state: 'done' }
   if (result.status === 'pending_r2' && operation.status === 'pending_r2') return { state: 'stalled', code: 'files_unavailable' }
-  return operation.status === 'pending_import' ? { state: 'more', fresh: true } : { state: 'more' }
+  return operation.status === 'pending_import' || result.status === 'pending_agents' ? { state: 'more', fresh: true } : { state: 'more' }
  } catch (error) {
   // A refused operation has ended (nothing more runs); its caller hears why.
   if (!(error instanceof NativeError && error.code === 'data_runner_superseded') && ['complete', 'aborted'].includes((await dataOperation(db, id))?.status ?? '')) return { state: 'done', error }
@@ -36,9 +37,10 @@ export async function operationStep(db: D1Database, bucket: R2Bucket, id: string
 }
 
 /** Runs an operation's steps in this invocation, up to a step that needs a
- * fresh one; the server's runner continues whatever is left (runner/advance.ts). */
-export async function runOperation(db: D1Database, bucket: R2Bucket, id: string, authority?: DataAuthority): Promise<{ operationId: string; status: string }> {
- await runSteps(db, id, claim => operationStep(claim.db, bucket, id, authority))
+ * fresh one; the server's runner continues whatever is left (runner/advance.ts).
+ * `secret` is needed once a company agent has recorded something about the person. */
+export async function runOperation(db: D1Database, bucket: R2Bucket, id: string, authority?: DataAuthority, secret?: string): Promise<{ operationId: string; status: string }> {
+ await runSteps(db, id, claim => operationStep(claim.db, bucket, id, authority, secret))
  return { operationId: id, status: (await dataOperation(db, id))?.status ?? 'aborted' }
 }
 

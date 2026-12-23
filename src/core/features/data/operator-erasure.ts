@@ -1,4 +1,4 @@
-import { assertAgentCustodyClear } from '../agent-door/custody'
+import { operatorAgentRecords, sponsorErasureStatements } from '../agent-door/custody'
 import { NativeError, digest } from '../auth/native-tokens'
 import { createUlid } from '@/core/shared/ulid'
 import { applyStart, audit, canonical, finish, hash, keyColumns, readErasureJournal, reserve, rowKey, schema, state, ERASURE_LIMITS, type Row } from './archive'
@@ -31,6 +31,18 @@ type Operator = { id: string; email: string; display_name: string }
 const ownAudit = '(actor_id IN (?1,?2) OR entity_id IN (?1,?2))'
 const auditName = 'instr(details_json,?4)>0'
 const auditCleared = `((${ownAudit} AND (${auditName} OR instr(details_json,?3)>0)) OR instr(details_json,?3)>0)`
+// Activity a company agent prepared for the operator, or that they approved, names
+// them beside their Base operator id. It keeps what the agent did under the label.
+const agentAudit = "(action='agent.tool' AND instr(details_json,?2)>0)"
+const agentNamed = `(sponsor_native_id=?2 OR instr(approvers_json,?2)>0 OR ${agentAudit})`
+const relabelPeople = (list: string) => `(SELECT json_group_array(json(CASE WHEN json_extract(value,'$.id')=?1 THEN json_set(value,'$.name','${LABEL}') ELSE value END)) FROM json_each(${list}))`
+const agentAttribution = (db: D1Database, nativeId: string, now: string) => [
+ db.prepare(`UPDATE audit_entries SET prepared_by=agent_name||' for ${LABEL}',updated_at=?2 WHERE sponsor_native_id=?1`).bind(nativeId, now),
+ db.prepare(`UPDATE audit_entries SET approvers_json=${relabelPeople('approvers_json')},updated_at=?2 WHERE instr(approvers_json,?1)>0`).bind(nativeId, now),
+ db.prepare(`UPDATE audit_entries SET details_json=json_set(details_json,'$.preparedBy.for.name','${LABEL}','$.preparedBy.label',json_extract(details_json,'$.preparedBy.agent.name')||' for ${LABEL}'),updated_at=?2
+  WHERE action='agent.tool' AND json_extract(details_json,'$.preparedBy.for.id')=?1`).bind(nativeId, now),
+ db.prepare(`UPDATE audit_entries SET details_json=json_set(details_json,'$.approvers',json(${relabelPeople("json_extract(details_json,'$.approvers')")})),updated_at=?2 WHERE action='agent.tool' AND instr(json_extract(details_json,'$.approvers'),?1)>0`).bind(nativeId, now),
+]
 const auditValues = (operator: Operator, native: Native) => [operator.id, native?.id ?? operator.id, operator.email, JSON.stringify(operator.display_name)]
 type Native = { id: string; version: number; status: string } | null
 /** A blocked copy. A name-only audit row also carries its action and time and is
@@ -59,7 +71,7 @@ async function counts(db: D1Database, { operator, native }: { operator: Operator
   ['mail_event_records', db.prepare('SELECT count(*) n FROM mail_event_records WHERE operator_id=?').bind(operator.id)],
   ['native_magic_links', db.prepare('SELECT count(*) n FROM native_magic_links WHERE lower(email)=lower(?)').bind(operator.email)],
   ['local_auth_outbox', db.prepare('SELECT count(*) n FROM local_auth_outbox WHERE lower(recipient)=lower(?)').bind(operator.email)],
-  ['audit_entries', db.prepare(`SELECT count(*) n FROM audit_entries WHERE ${auditCleared}`).bind(...auditValues(operator, native))],
+  ['audit_entries', db.prepare(`SELECT count(*) n FROM audit_entries WHERE ${auditCleared} OR ${agentNamed}`).bind(...auditValues(operator, native))],
   ...attributions.map(({ table, column, owner }) => [`${table}:${column}`, db.prepare(`SELECT count(*) n FROM ${table} WHERE ${owner} AND ${column}=?`).bind(operator.id, operator.display_name)] as [string, D1PreparedStatement]),
   ...attempts.map(table => [table, db.prepare(`SELECT count(*) n FROM ${table} WHERE lower(recipient_email)=lower(?)`).bind(operator.email)] as [string, D1PreparedStatement]),
   ...(native ? [['oa_external_identities', db.prepare('SELECT count(*) n FROM oa_external_identities WHERE operator_id=?').bind(native.id)] as [string, D1PreparedStatement]] : []),
@@ -74,7 +86,7 @@ async function counts(db: D1Database, { operator, native }: { operator: Operator
 // guess whether such a copy is the person's data or a business record.
 async function copies(db: D1Database, operator: Operator, native: Native): Promise<BlockedCopy[]> {
  const blocked: BlockedCopy[] = []
- const audits = (await db.prepare(`SELECT id,action,occurred_at FROM audit_entries WHERE ${auditName} AND NOT ${auditCleared} ORDER BY occurred_at,id LIMIT 21`).bind(...auditValues(operator, native)).all<{ id: string; action: string; occurred_at: string }>()).results
+ const audits = (await db.prepare(`SELECT id,action,occurred_at FROM audit_entries WHERE ${auditName} AND NOT ${auditCleared} AND NOT ${agentAudit} ORDER BY occurred_at,id LIMIT 21`).bind(...auditValues(operator, native)).all<{ id: string; action: string; occurred_at: string }>()).results
  for (const row of audits) blocked.push({ table: 'audit_entries', key: canonical([row.id]), columns: ['details_json'], action: row.action, occurredAt: row.occurred_at, ...(audits.length <= 20 ? { resolvable: true as const } : {}) })
  for (const table of (await schema(db)).filter(table => !handled.has(table.name))) {
   const columns = table.columns.map(column => column.name), ident = (name: string) => '"' + name + '"'
@@ -89,7 +101,6 @@ async function copies(db: D1Database, operator: Operator, native: Native): Promi
 }
 
 export async function planOperatorErasure(db: D1Database, id: string): Promise<OperatorErasurePlan> {
- await assertAgentCustodyClear(db)
  const found = await subject(db, id), current = (await state(db))!
  const planned = { counts: await counts(db, found), files: [] as string[], blockedCopies: await copies(db, found.operator, found.native) }
  const segmentRules = (await db.prepare('SELECT * FROM penny_segments WHERE internal_owner_id=? ORDER BY id').bind(id).all<Row>()).results
@@ -116,11 +127,12 @@ export async function startOperatorErasure(db: D1Database, id: string, planHash:
  return reserve(db, 'erase', { table: 'operators', id, planHash, resolutions } satisfies OperatorErasurePayload, authority)
 }
 /** The redaction's one transaction, inside the lock; file cleanup follows. */
-export async function applyOperatorErasure(db: D1Database, operation: string, { id, planHash, resolutions }: OperatorErasurePayload, authority?: DataAuthority): Promise<void> {
+export async function applyOperatorErasure(db: D1Database, operation: string, { id, planHash, resolutions }: OperatorErasurePayload, authority?: DataAuthority, secret?: string): Promise<void> {
  try {
   const found = await subject(db, id), { operator, native } = found
   const plan = await planOperatorErasure(db, id)
   if (plan.planHash !== planHash || !resolved(plan, resolutions)) fail('erasure_plan_changed')
+  const agents = await operatorAgentRecords(db, [operator.id, operator.email, ...(native ? [native.id] : [])], secret)
   const cleared = resolutions.filter(item => item.resolution === 'clear').map(item => item.id), confirmed = resolutions.filter(item => item.resolution === 'unrelated').map(item => item.id)
   const current = (await state(db))!, epoch = current.epoch + 1, journal = await readErasureJournal(db)
   const segmentRules = (await db.prepare('SELECT id FROM penny_segments WHERE internal_owner_id=? ORDER BY id').bind(id).all<{id:string}>()).results
@@ -136,6 +148,7 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
   const statements: D1PreparedStatement[] = [...applyStart(db, operation),
    guard('EXISTS(SELECT 1 FROM operators WHERE id=? AND email=? AND display_name=?)', operator.id, operator.email, operator.display_name),
    native ? guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND status='inactive')", native.id, native.version) : guard('NOT EXISTS(SELECT 1 FROM oa_operators WHERE lower(email)=lower(?))', operator.email),
+   ...(native ? [...await sponsorErasureStatements(db, operation, native.id, now), ...agentAttribution(db, native.id, now)] : []),
    db.prepare('UPDATE operators SET email=?,display_name=?,updated_at=? WHERE id=?').bind(email, LABEL, now, operator.id),
    // A saved rule must never continue matching the erased person's opaque ID.
    ...await Promise.all(segmentRules.map(async row => db.prepare('INSERT INTO data_tombstones(epoch,table_name,key_hash) VALUES(?,?,?)').bind(epoch, 'penny_segments', await hash([current.origin, 'penny_segments', canonical([row.id])])))),
@@ -174,7 +187,7 @@ export async function applyOperatorErasure(db: D1Database, operation: string, { 
    audit(db, 'data.erased', operation, authority, JSON.stringify({ phase: 'operator_redacted', targetType: 'operators', targetReference: await hash([current.origin, 'operators', operator.id]), auditCopiesCleared: cleared, auditCopiesConfirmedUnrelated: confirmed })),
    db.prepare('DELETE FROM ik_d1_assertions'),
    db.prepare("UPDATE data_state SET epoch=?,phase='locked' WHERE singleton=1 AND lock_id=?").bind(epoch, operation),
-   db.prepare("UPDATE data_operations SET status='pending_r2',payload_json=?,updated_at=? WHERE id=?").bind(canonical({ keys: [] }), now, operation),
+   db.prepare("UPDATE data_operations SET status='pending_r2',payload_json=?,updated_at=? WHERE id=?").bind(canonical({ keys: [], ...(agents ? { agents } : {}) }), now, operation),
   )
   try { await dataBatch(db, statements, authority) }
   catch (error) { if (String(error).includes('IMPORT_ATOMIC_GUARD')) fail('erasure_plan_changed'); throw error }

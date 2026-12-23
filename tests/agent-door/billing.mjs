@@ -439,11 +439,11 @@ try {
   assert.deepEqual(correctedQueue.queueTotals,
     [usd(3, '37035', String(12345 + currentRefund), String(24690 - currentRefund))])
   assert.deepEqual(correctedQueue.items[0].totals, unowned.items[0].totals)
-  const blocked = await c.personRequest('/api/operator/data/erasure/preview', {
+  const erasable = await c.personRequest('/api/operator/data/erasure/preview', {
     method: 'POST', body: JSON.stringify({ table: 'evidence_items', id: shared.id }),
   })
-  assert.equal(blocked.status, 409)
-  assert.equal((await blocked.json()).error, 'agent_retained_evidence_requires_review')
+  assert.equal(erasable.status, 200)
+  assert.equal((await erasable.json()).counts.evidence_items, 1)
   const backup = await c.personJson('/api/operator/data/export')
   const { archive } = backup
   assert.deepEqual(archive.tables.penny_support_cases.filter(row => row.source === east.source && row.case_ref === east.caseRef)

@@ -9,11 +9,10 @@ mailbox, board and sheet keep working and are never written to.
 
 *Owner.* Do these first, in this order.
 
-1. **Carry out every open erasure request**, in the old records and in Penny. Once an agent has
-   connected, even only to read the tool list, Penny
-   [refuses to erase a person](AGENTS.md#access-and-authority) and refuses to restore an archive
-   into this installation. Keep people who asked to be forgotten out of the move, and people who
-   may ask soon if you can.
+1. **Carry out every open erasure request**, in the old records and in Penny, and
+   keep people who asked to be forgotten out of the move. You can still
+   [erase someone later](DATA.md#erase-personal-data). That also covers what the agent recorded
+   about them here, but not the old records.
 2. **List who must never be contacted.** Penny has no contact list for people it cannot email.
 3. **Leave the postal address empty until the board exists** if voting should not subscribe people
    to updates. A board created after the address is saved subscribes them. Saving it later
@@ -86,8 +85,8 @@ Nothing was taken out of the old records, but they stop on the day you moved. To
 2. **Ask the agent for the rest** as CSV files: customers and amounts, each customer's own words
    with date and case, who was answered and when, and the notes. There is no single export of
    these for a spreadsheet. Follow every `nextPage`, then compare the counts with Penny.
-3. *Owner:* also [export your data](DATA.md). Only Penny reads that archive, and once an agent has
-   connected it can be restored only into another, empty installation.
+3. *Owner:* also [export your data](DATA.md). Only Penny reads that archive, and it can be
+   restored only into another, empty installation.
 4. **Settle what is open** before you stop: held posts, undelivered replies and promises.
 5. *Owner:* stop the agent, then remove the installation and its backups. Customer data stays there until you do.
 

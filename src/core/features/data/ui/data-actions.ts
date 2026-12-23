@@ -20,6 +20,8 @@ const messages: Record<string, string> = {
   data_busy: 'Another data operation is in progress. Complete it before starting another.',
   data_operation_mismatch: 'Resume with the same backup and journal used to start this restore.',
   data_runner_busy: 'This operation is already running. Wait for it to finish.',
+  agent_call_in_progress: 'A company agent was still working, so nothing was removed. Wait a minute and erase again.',
+  agent_records_secret_required: 'Set AUTH_SECRET to at least 32 characters first. Penny needs it to remove this person from the records of company agents.',
   erasure_plan_changed: 'The records changed. Preview erasure again.',
   erasure_ambiguous_copies: 'Other records repeat this wording, so Penny cannot tell whether it came from this person. Preview erasure again to see which records, reword them, then erase.',
   erasure_rename_repeats: 'A new name still repeats this person’s words. Choose different wording.',

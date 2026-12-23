@@ -30,7 +30,7 @@ function authority(c:Context<Environment>):DataAuthority{
  * (runner/advance.ts). */
 async function runHere(c:Context<Environment>,id:string):Promise<{operationId:string;status:string}>{
  await queueDataWork(c.env.JOBS,10)
- return runOperation(c.env.DB,c.env.FILES,id,authority(c))
+ return runOperation(c.env.DB,c.env.FILES,id,authority(c),c.get('runtime').configuration.authSecret)
 }
 export function registerDataRoutes(app:Hono<Environment>):void{
  registerPortabilityRoutes(app)

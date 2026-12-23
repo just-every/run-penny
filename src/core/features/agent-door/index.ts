@@ -2,6 +2,7 @@ import { createAgentDoor, operatorAuthPeople } from '../../../../base/modules/ag
 import type { PennyRuntime } from '../../app/runtime'
 import { operatorAuth, authenticateOperator } from '../auth/operator'
 import { localCredential, currentScopes } from './credentials'
+import { doorErasure } from './custody'
 import { pennyTrust } from './trust'
 import { billingTools } from './billing-tools'
 import { importTools } from './import-tools'
@@ -27,6 +28,7 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
       if (session) await authenticateOperator(runtime, request)
       return session
     } }),
+    ...doorErasure(runtime.database.binding, runtime.configuration.authSecret),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
     tools: [...billingTools, ...readTools(runtime), ...triageTools, ...requestTools(runtime), ...importTools, ...replyTools(runtime), ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
   })

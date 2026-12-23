@@ -692,6 +692,12 @@
       "name": "0118_helpscout_drafts.sql",
       "sha256": "842e80b262f162ee694434e6474d58d82bde5a6d644db10f0c0f5d232b17019a",
       "sql": "-- Local sidebar delivery stays held once a remote draft might exist.\n-- A receipt belongs to the same evidence, public revision and erasure graph.\nALTER TABLE penny_helpscout_replies ADD COLUMN remote_state TEXT NOT NULL DEFAULT 'none'\n CHECK(remote_state IN ('none','unknown','verified','refused','restored'));\nALTER TABLE penny_helpscout_replies ADD COLUMN remote_thread_id INTEGER CHECK(remote_thread_id>0);\nALTER TABLE penny_helpscout_replies ADD COLUMN draft_revision INTEGER NOT NULL DEFAULT 0 CHECK(draft_revision>=0);\nALTER TABLE penny_helpscout_replies ADD COLUMN draft_source TEXT;\n\n-- Only the existing connector custody row establishes an original ticket.\nINSERT INTO penny_support_cases(evidence_id,source,case_ref)\n SELECT h.evidence_id,'helpscout:'||h.connection_id,h.conversation_id\n FROM penny_helpscout_captures h JOIN evidence_items e ON e.id=h.evidence_id\n WHERE e.source_type='support_conversation' AND h.source_state='current'\n AND NOT EXISTS(SELECT 1 FROM penny_support_cases k WHERE k.evidence_id=h.evidence_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0119_agent_record_erasure.sql",
+      "sha256": "0bdba38027d10d897d5e5dea42e91f83b2ad23310ae323c42ca1af23924c9d9f",
+      "sql": "-- Erasure now removes a person's details from the agent door's records and a\n-- restore keeps those records, so their presence no longer refuses either one.\n-- Triggers only: no table, column or row changes.\nDROP TRIGGER IF EXISTS penny_agent_erasure_fence;\nDROP TRIGGER IF EXISTS penny_agent_identity_erasure_fence;\nDROP TRIGGER IF EXISTS penny_agent_restore_custody;\nDROP TRIGGER IF EXISTS penny_agent_release_bootstrap_binding;\n-- A restore replaces the product actor of a signed-in operator. The actor that\n-- arrives with the same sign-in is bound again by penny_agent_bind_product_actor.\nCREATE TRIGGER penny_agent_release_bootstrap_binding BEFORE DELETE ON operators\n BEGIN DELETE FROM penny_agent_people WHERE actor_id=OLD.id; END;\n"
     }
   ],
   "compatibilityDate": "2026-08-31",

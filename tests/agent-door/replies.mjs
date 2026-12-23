@@ -276,11 +276,11 @@ try {
   assert.equal(refused.outcome, 'handoff')
   assert.match(refused.reason, /403/)
   assert.equal((await list()).find(t => t.evidenceId === first.evidenceId).lastReceipt.state, 'refused')
-  const protectedEvidence = await c.personRequest('/api/operator/data/erasure/preview', {
+  const erasable = await c.personRequest('/api/operator/data/erasure/preview', {
     method: 'POST', body: JSON.stringify({ table: 'evidence_items', id: first.evidenceId }),
   })
-  assert.equal(protectedEvidence.status, 409)
-  assert.equal((await protectedEvidence.json()).error, 'agent_retained_evidence_requires_review')
+  assert.equal(erasable.status, 200)
+  assert.equal((await erasable.json()).counts.evidence_items, 1)
   const { archive } = await c.personJson('/api/operator/data/export')
   assert.equal(Object.hasOwn(archive.tables, 'penny_helpscout_secrets'), false)
   const receipts = archive.tables.penny_helpscout_replies.filter(row => row.draft_revision > 0)

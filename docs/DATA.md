@@ -91,7 +91,9 @@ npm run data:erase -- private/plan.json --journal-out private/latest-journal.jso
 
 Preview shows how many rows and files would go, and any copies Penny cannot attribute. Erase checks the preview again, removes dependent histories and personal records, anonymises surviving audit references, deletes original files and records journal tombstones. It reports complete only after the files are gone. Save the updated journal. If it is interrupted, `npm run data:resume-erasure` carries on. The local Data screen has this erasure flow. Hosted Data shows operation state and exact CLI commands for restore and erasure; these have no destructive screen button. Hosted browser exports use the separate workflow above.
 
-Penny will not guess. If wording that matches the person appears in records that are not theirs, erasure stops until you resolve it, rather than deleting unrelated business data. It checks exact copies, including names, filenames and source labels, not paraphrases. Wording you explicitly approved for the public, such as a published request title, can remain in a published release or status update.
+Penny will not guess. If wording that matches the person appears in records that are not theirs, erasure stops until you resolve it, rather than deleting unrelated business data. It checks exact copies, including names, filenames and source labels, not paraphrases. Wording you explicitly approved for the public, such as a published request title, can remain in a published release or status update. A very short name can match part of an ordinary word, such as “Ann” in “planned”.
+
+If a company agent worked with the person's records, erasure covers those too. Penny keeps which agent acted, when, with which tool and how it ended. The details about the person go. Loading a backup never brings an agent's access along: connect it again on purpose.
 
 ## Honest limits
 

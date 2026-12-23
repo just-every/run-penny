@@ -46,7 +46,7 @@ existing agent custody hold below applies to support evidence too.
 
 Migration 0118 adds the remote state, thread ID, local draft revision and source digest to `penny_helpscout_replies`. It adds case pairs for current Help Scout captures with retained evidence and no case. Existing sidebar history stays in place. A draft attempt holds the sidebar slot before the network write. Its body may be proposed wording only. Use a fresh agent verification to confirm the provider copy.
 
-The same product archive, evidence and request erasure edges apply. Restored remote receipts stay held. No credentials travel. Native erasure still refuses while Base retains agent evidence. Purging a removed source clears the draft text and remote reference. Penny cannot erase a copy already in Help Scout. The owner must review it there and apply that system’s retention and erasure process separately.
+The same product archive, evidence and request erasure edges apply. Restored remote receipts stay held. No credentials travel. Purging a removed source clears the draft text and remote reference. Penny cannot erase a copy already in Help Scout. The owner must review it there and apply that system’s retention and erasure process separately.
 
 ## Supplied receipts
 
@@ -57,8 +57,8 @@ mappings, charges and links. Erasing one evidence item removes its links and
 leaves the account’s charges available for other complaints. Ordinary request
 unlinking changes the affected request list immediately.
 
-The existing agent custody hold still applies. After agent activity, native
-erasure and restore refuse with `agent_retained_evidence_requires_review`.
+Agent records about an erased account or evidence item are
+[reduced in the same operation](#company-agent-retained-evidence).
 Keep the archive, latest erasure journal, audit trail and replay records private.
 
 ## Confirmed work finishes on the server
@@ -628,12 +628,37 @@ approval, audit and replay stores. They are classified in the inventory and
 excluded from portable archives. Native product activity retains agent/preparer,
 sponsor and approver identifiers as historical attribution.
 
-Base does not yet supply client-scoped erasure across retained agent outcomes,
-arguments, approval summaries and decision evidence. Once those stores contain
-agent evidence, native erasure refuses before mutation with
-`agent_retained_evidence_requires_review`; its reservation transaction has the
-same fence. Do not erase retained evidence or retry keys manually. Export still
-works under its existing owner authority. This is an explicit custody limit,
-not a promise that native record deletion removes an agent's retained copies.
+Erasing a customer, account, request or evidence item also covers these stores.
+Inside the data lock, Penny finds each decision and event that names a removed
+record by ID, address, full name or its own wording, together with the approval,
+execution and replay of the same decision. It saves only their record IDs in the
+operation, then reduces them in groups of 50 before the original files are
+deleted. A reduced record keeps the agent, time, tool, action class and outcome,
+with an erasure marker. All other records stay unchanged. The agent door refuses
+calls while an erasure holds the lock, and a call that is still running stops the
+erasure with `agent_call_in_progress` before anything is removed. An interrupted
+operation resumes where it stopped.
 
-Archive restore also refuses once agent decision evidence is retained, so it cannot displace a stable sponsor binding. A pristine destination can replace its bootstrap actor before any agent is admitted.
+A retry of a call whose record was reduced answers `subject_erased` and does not
+run again. Its key is kept as a keyed hash, which needs an `AUTH_SECRET` of at
+least 32 characters; without one the erasure refuses before it starts with
+`agent_records_secret_required`. After a changed `AUTH_SECRET`, Penny no longer
+recognises keys reduced earlier. An approval that names the person is closed.
+
+Erasing a former operator ends the access of the agents they connected, removes
+their name from agent records, activity and approvals, and retires their
+references in company policy. The activity itself stays, under the name
+“Erased operator”.
+
+The match is literal. A paraphrase, one part of a name alone and a one-word title
+are not found. Another person with the same full name can lose details from a
+record that names them. The names of the colleague and approver in a record are not
+matched against a customer's name. Do not reduce these records or retry keys by hand.
+
+Archive restore still needs an empty destination, and may run after an agent has
+connected there. Agent records, connections and keys are not in an archive, so the
+restored workspace admits no agent of the source. The destination owner's own
+sign-in is bound to the restored operator. The latest erasure journal keeps an
+older archive from bringing an erased person back.
+
+Migration 0119 replaces four triggers and changes no table, column or row.

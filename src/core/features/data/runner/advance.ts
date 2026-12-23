@@ -39,7 +39,7 @@ export async function advanceDataWork(bindings: AppBindings, budgetMs = 20_000):
   const authority = await standing(db, row)
   try {
    const result = await runSteps(db, row.work_id, claim => authority === 'lost' ? Promise.resolve({ state: 'stopped', code: 'operator_authority_changed' } as const)
-    : row.kind === 'operation' ? operationStep(claim.db, bindings.FILES, row.work_id, authority)
+    : row.kind === 'operation' ? operationStep(claim.db, bindings.FILES, row.work_id, authority, bindings.AUTH_SECRET)
      : importStep(createPennyRuntime(bindings), claim, authority!))
    // A step that needed a fresh invocation continues in the next one.
    if (result === 'more') { later(0); break }

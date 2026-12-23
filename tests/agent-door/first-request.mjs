@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
-import { autonomousPolicy } from '../../base/modules/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy } from '../../base/modules/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../../base/modules/agent-door/conformance/protocol.mjs'
 import { startBrowserRuntime } from '../browser/base-runtime.mjs'
 import { authorize, ownerCookie } from './company.mjs'
@@ -165,5 +165,49 @@ try {
   assert.equal((await write('requests.merge', await merge(print, pdf))).noticeRecipients, 1)
   await c.adopt(autonomousPolicy(), { paused: true })
   assert.deepEqual(await send(), [])
-  console.log('First request passed: joined duplicates, reviewed audience, reasoned refusal, one message each, delivered loop health and Pause.')
+
+  // A customer asks to be forgotten after the agent worked with their records.
+  await c.adopt(autonomousPolicy())
+  const marigold = await customer('marigold'), choir = (await marigold('', { title: 'Choir seating chart', description: 'Our altos never know where to sit.', boardSlug: 'feedback', ...subscribe, idempotencyKey: randomUUID() })).slug
+  await write('moderation.decide', { slug: choir, revision: (await get(choir)).revision, verdict: 'approved', title: 'Seating charts', description: 'Reviewed.' })
+  await write('notes.add', { slug: choir, body: 'marigold@example.test wants to hear by phone.' })
+  await call('search', { q: 'altos never know' })
+  const { id: requesterId } = await runtime.db.prepare("SELECT requester_id AS id FROM requester_addresses WHERE email='marigold@example.test'").first()
+  const traces = ['marigold', 'altos never know', requesterId]
+  const everywhere = async db => JSON.stringify(await Promise.all((await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all()).results
+    .map(async ({ name }) => (await db.prepare(`SELECT * FROM "${name}"`).all()).results)))
+  const found = async db => { const text = await everywhere(db); return traces.filter(trace => text.includes(trace)) }
+  assert.deepEqual(await found(runtime.db), traces)
+  const owner = { Cookie: cookie }, records = async () => (await runtime.db.prepare('SELECT id,at,agent FROM agent_door_audit ORDER BY sequence').all()).results
+  const agentRecords = await records()
+  const plan = await http('/api/operator/data/erasure/preview', { table: 'requesters', id: requesterId }, owner)
+  let step = await http('/api/operator/data/erasure', { table: 'requesters', id: requesterId, planHash: plan.planHash, copies: plan.blockedCopies.map(({ table, key }) => ({ table, key, resolution: 'redact' })) }, owner)
+  for (let turn = 0; step.status !== 'complete'; turn++) {
+    assert.ok(turn < 60, JSON.stringify(step))
+    await runtime.schedule()
+    step = await http('/api/operator/data/operations/' + step.operationId, undefined, owner)
+  }
+  assert.deepEqual(await found(runtime.db), [])
+  assert.deepEqual(await records(), agentRecords)
+  // The backup made afterwards loads into a new store that has met an agent of its own.
+  // The person stays gone and the first agent has no access there.
+  const backup = await http('/api/operator/data/export', undefined, owner), token = await accessToken(c), nextSetup = randomUUID()
+  const next = await startBrowserRuntime({ bindings: { SETUP_TOKEN: nextSetup } })
+  try {
+    const nextOwner = await ownerCookie(next.origin, nextSetup)
+    await (await authorize(next, nextOwner)).tool('penny.search', { q: 'invoice' })
+    const nextHttp = async (path, body) => (await fetch(next.origin + path, { method: body ? 'POST' : 'GET', headers: { Origin: next.origin, Cookie: nextOwner, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).json()
+    let loaded = await nextHttp('/api/operator/data/import', backup)
+    for (let turn = 0; loaded.status !== 'complete'; turn++) {
+      assert.ok(turn < 60 && loaded.operationId, JSON.stringify(loaded))
+      await next.schedule()
+      loaded = await nextHttp('/api/operator/data/operations/' + loaded.operationId)
+    }
+    for (const [table, rows] of Object.entries(backup.archive.tables)) assert.equal(await next.db.prepare(`SELECT count(*) n FROM "${table}"`).first('n'), rows.length + (table === 'audit_entries' ? 1 : 0), table)
+    assert.deepEqual(await found(next.db), [])
+    const refused = await fetch(next.origin + '/mcp', { method: 'POST', headers: { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) })
+    assert.equal(refused.status, 401)
+  } finally { await next.close() }
+  console.log('First request passed: joined duplicates, reviewed audience, reasoned refusal, one message each, delivered loop health, Pause, a customer erased and the backup loaded.')
 } finally { await runtime.close() }

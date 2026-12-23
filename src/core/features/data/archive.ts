@@ -1,5 +1,5 @@
 import { validateSegmentArchive } from '../segments/archive'
-import { assertAgentCustodyClear } from '../agent-door/custody'
+import { customerAgentRecords, nextAgentRecords, type AgentRecords } from '../agent-door/custody'
 import {validateSurveyArchive} from '../surveys/archive'
 import {validateHelpScoutArchive} from '../helpscout/archive'
 import {validateBrowserArchive} from '../browser-capture/archive'
@@ -153,7 +153,7 @@ export async function reserve(db:D1Database,kind:'export'|'restore'|'erase',payl
  // A confirmed erasure or restore is server work from here (runner/advance.ts).
  const work=kind==='export'?[]:[registerWork(db,id,'operation',authority,undefined,{sql:'EXISTS(SELECT 1 FROM data_state WHERE lock_id=?)',params:[id]})]
  let result:D1Result[]
- try {result=await dataBatch(db,[db.prepare("UPDATE data_state SET phase='locked',lock_id=? WHERE singleton=1 AND phase='idle' RETURNING 1").bind(id),db.prepare("INSERT INTO data_operations(id,kind,status,payload_json,created_at,updated_at) SELECT ?,?,'pending',?,?,? WHERE EXISTS(SELECT 1 FROM data_state WHERE lock_id=?)").bind(id,kind,canonical(payload),now,now,id),...work],authority)}catch(error){if(String(error).includes('agent_retained_evidence_requires_review'))fail('agent_retained_evidence_requires_review');if(String(error).includes('attachment_writer_active'))fail('attachment_writer_active');if(String(error).includes('notification_writer_active'))fail('notification_writer_active');throw error}
+ try {result=await dataBatch(db,[db.prepare("UPDATE data_state SET phase='locked',lock_id=? WHERE singleton=1 AND phase='idle' RETURNING 1").bind(id),db.prepare("INSERT INTO data_operations(id,kind,status,payload_json,created_at,updated_at) SELECT ?,?,'pending',?,?,? WHERE EXISTS(SELECT 1 FROM data_state WHERE lock_id=?)").bind(id,kind,canonical(payload),now,now,id),...work],authority)}catch(error){if(String(error).includes('attachment_writer_active'))fail('attachment_writer_active');if(String(error).includes('notification_writer_active'))fail('notification_writer_active');throw error}
  if(result[0].results.length!==1)fail('data_busy');return id
 }
 export async function finish(db:D1Database,id:string,status:'complete'|'aborted',authority?:DataAuthority):Promise<void>{
@@ -254,7 +254,6 @@ export async function startRestore(db:D1Database,bucket:R2Bucket,value:unknown,j
  if(resumeId&&(!existing||existing.kind!=='restore'))fail('invalid_data_operation',400)
  if(existing?.status==='complete')return existing.id
  if(existing?.status==='aborted')fail('data_operation_aborted')
- await assertAgentCustodyClear(db)
  const {archive,journal,tables}=await validated(db,value,journalValue)
  validateReferences(tables,archive.tables)
  const payload={archiveHash:archive.sha256,journalHash:journal.sha256,keys:archive.files.map(file=>file.key)}
@@ -348,7 +347,6 @@ async function advancePreview(db:D1Database,saved:CopyCheckpoint<CachedErasure>,
 export function planErasure(db:D1Database,tableName:string,id:string):Promise<ErasurePlan>
 export function planErasure(db:D1Database,tableName:string,id:string,copyScan:CopyScanOptions):Promise<ErasureReview>
 export async function planErasure(db:D1Database,tableName:string,id:string,copyScan?:CopyScanOptions):Promise<ErasurePlan|ErasureReview>{
- await assertAgentCustodyClear(db)
  if(!roots.has(tableName))fail('unsupported_erasure_entity',400)
  const context=copyScan?{...copyScan,table:tableName,id}:undefined
  if(copyScan?.continuation)return advancePreview(db,await resumeCopyScan<CachedErasure>(db,context!,copyScan.continuation),context!)
@@ -373,7 +371,10 @@ export async function planErasure(db:D1Database,tableName:string,id:string,copyS
 async function deleteFiles(bucket:R2Bucket,keys:string[]):Promise<void>{
  for(let start=0;start<keys.length;start+=1000)await bucket.delete(keys.slice(start,start+1000))
 }
-export async function resumeErasure(db:D1Database,bucket:R2Bucket,id:string,authority?:DataAuthority):Promise<{operationId:string;status:string}>{
+/** What is left once the records are gone: agent records that name the person, then original files. */
+export type ErasureRest={keys:string[];agents?:AgentRecords}
+const agentStepChunks=10
+export async function resumeErasure(db:D1Database,bucket:R2Bucket,id:string,authority?:DataAuthority,secret?:string):Promise<{operationId:string;status:string}>{
  let operation=await dataOperation(db,id)
  if(!operation||operation.kind!=='erase')fail('invalid_data_operation',400)
  if(operation.status==='complete')return {operationId:id,status:'complete'}
@@ -383,8 +384,19 @@ export async function resumeErasure(db:D1Database,bucket:R2Bucket,id:string,auth
   operation=(await dataOperation(db,id))!
  }
  if(operation.status!=='pending_r2'||(await state(db))?.lock_id!==id)fail('invalid_data_operation')
- const payload=JSON.parse(operation.payload_json) as {keys:string[]}
+ const payload=JSON.parse(operation.payload_json) as ErasureRest
  await claimRunner(db,id,'pending_r2','running_r2',authority)
+ if(payload.agents){
+  let agents:AgentRecords|undefined=payload.agents
+  try{
+   for(let done=0;agents&&done<agentStepChunks;done++){
+    const next=await nextAgentRecords(db,id,agents,secret)
+    await dataBatch(db,[...next.statements,db.prepare('UPDATE data_operations SET payload_json=?,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM data_state WHERE lock_id=?)').bind(canonical({keys:payload.keys,...(next.left?{agents:next.left}:{})}),new Date().toISOString(),id,id)],authority)
+    agents=next.left
+   }
+  }catch(error){await releaseRunner(db,id,'running_r2','pending_r2');throw error}
+  if(agents){await releaseRunner(db,id,'running_r2','pending_r2',authority);return {operationId:id,status:'pending_agents'}}
+ }
  try{
   await assertDataAuthority(db,authority);await deleteFiles(bucket,payload.keys)
   await finish(db,id,'complete',authority);return {operationId:id,status:'complete'}
@@ -406,7 +418,7 @@ export async function startErasure(db:D1Database,tableName:string,entityId:strin
  return reserve(db,'erase',{table:tableName,id:entityId,planHash,admission,resolutions} satisfies ErasurePayload,authority)
 }
 /** The erasure's one transaction over the product graph, inside the lock. */
-export async function applyErasure(db:D1Database,id:string,payload:Partial<ErasurePayload>,authority?:DataAuthority):Promise<void>{
+export async function applyErasure(db:D1Database,id:string,payload:Partial<ErasurePayload>,authority?:DataAuthority,secret?:string):Promise<void>{
  const {table:tableName,id:entityId,planHash,admission:importAdmission,resolutions=[]}=payload
  // Started by an earlier version that kept no plan: nothing was erased yet.
  if(!tableName||!entityId||!planHash||!importAdmission){await finish(db,id,'aborted');fail('erasure_not_started')}
@@ -414,6 +426,7 @@ export async function applyErasure(db:D1Database,id:string,payload:Partial<Erasu
   const plan=await planErasure(db,tableName,entityId)
   if(plan.planHash!==planHash)fail('erasure_plan_changed')
   checkCopyResolutions(plan.blockedCopies,resolutions,plan.literals)
+  const agents=await customerAgentRecords(db,plan,secret)
   const current=(await state(db))!,epoch=current.epoch+1,journal=await readErasureJournal(db)
   if(journal.tombstones.length+Object.values(plan.selected).reduce((n,rows)=>n+rows.length,0)>ERASURE_LIMITS.rows)fail('journal_limit',413)
   const statements=[...applyStart(db,id),...importAdmission.map(query=>db.prepare(query.sql).bind(...query.params??[])),db.prepare('DELETE FROM ik_d1_assertions'),...await portabilityErasureStatements(db),...redactionStatements(db,plan.tables,plan,resolutions,plan.literals)]
@@ -439,7 +452,7 @@ export async function applyErasure(db:D1Database,id:string,payload:Partial<Erasu
   const anonymousReference=`erased:${crypto.randomUUID()}`
   // A system row's actor is the feature that acted (BASE-OPS-005), never a person; it stays.
   for(const row of plan.audit)statements.push(db.prepare("UPDATE audit_entries SET entity_id=?,actor_id=CASE WHEN actor_type='system' THEN actor_id END,details_json=NULL,updated_at=? WHERE id=?").bind(anonymousReference,new Date().toISOString(),row.id))
-  statements.push(audit(db,'data.erased',id,authority,JSON.stringify({phase:'native_rows_erased',targetType:tableName,targetReference:await hash([current.origin,tableName,entityId]),recordsKeptWithoutWords:plan.redactions.length,copiesRedacted:resolutions.filter(item=>item.resolution==='redact').length,copiesRenamed:resolutions.filter(item=>item.resolution==='rename').length})),db.prepare('UPDATE data_state SET epoch=?,phase=\'locked\' WHERE singleton=1 AND lock_id=?').bind(epoch,id),db.prepare("UPDATE data_operations SET status=?,payload_json=?,updated_at=? WHERE id=?").bind(plan.selected.feedback_import_records.length?'pending_import':'pending_r2',canonical({keys:plan.files}),new Date().toISOString(),id))
+  statements.push(audit(db,'data.erased',id,authority,JSON.stringify({phase:'native_rows_erased',targetType:tableName,targetReference:await hash([current.origin,tableName,entityId]),recordsKeptWithoutWords:plan.redactions.length,copiesRedacted:resolutions.filter(item=>item.resolution==='redact').length,copiesRenamed:resolutions.filter(item=>item.resolution==='rename').length})),db.prepare('UPDATE data_state SET epoch=?,phase=\'locked\' WHERE singleton=1 AND lock_id=?').bind(epoch,id),db.prepare("UPDATE data_operations SET status=?,payload_json=?,updated_at=? WHERE id=?").bind(plan.selected.feedback_import_records.length?'pending_import':'pending_r2',canonical({keys:plan.files,...(agents?{agents}:{})}),new Date().toISOString(),id))
   await dataBatch(db,statements,authority)
  }catch(error){
   const operation=await dataOperation(db,id)
