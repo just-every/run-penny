@@ -12,8 +12,8 @@ An agent can do everything here except the steps marked for the owner. Keep Cann
 running until the last step.
 
 1. **Ask the owner once for four things.** A folder with the saved API responses
-   (boards, tags, posts, users, votes, comments, and `status_changes`, `entries`,
-   `categories` and `companies` for reference), 100 records per page. The five
+   (boards, tags, posts, users, companies, votes, comments, and `status_changes`, `entries`
+   and `categories` for reference), 100 records per page. The five
    participation settings of each board, the public roadmap's columns and whether customers
    could see estimated dates, read off the Canny screens, because no export carries them.
    The list of people who unsubscribed from Canny mail. Any promises kept outside Canny.
@@ -46,8 +46,8 @@ subscribes people on each board, and the link on the company's site.
 **Switch Canny off** when the receipt matches, the public requests are visible, open promises
 are noted, and the images customers added are saved: Penny keeps their Canny links, not the files.
 Turn off Canny's own status email before the first status update in Penny, so nobody hears twice.
-Not carried: changelog entries, status history and closing reasons, categories, companies,
-proxy-voter names and old post links. Keep the saved responses for those.
+Not carried: changelog entries, status history and closing reasons, categories, company custom
+fields, proxy-voter names and old post links. Keep the saved responses for those.
 
 ## Which Canny export do I have?
 
@@ -55,7 +55,7 @@ proxy-voter names and old post links. Keep the saved responses for those.
 | --- | --- | --- |
 | Classic board CSV (`classic-csv`) | One held request and exact-wording evidence per row; explicit status, board visibility and whole-cell tag mappings | Individual votes/comments, matched author identity, follows/consent, revenue, attachments or prior status history from aggregate cells |
 | Ideas view CSV (`ideas-csv`) | One held request and exact-wording evidence per idea, with an operator-mapped supplied idea ID/URL, status and destination board | Individual insights, voters/comments or companies from totals; hierarchy, owner authority, scoring behavior, custom-field semantics or linked portal history |
-| Saved API responses | Supplied boards/posts/tags v1 and users/votes/comments v2, complete-post merge history or explicit relationship sidecars | Missing pagination pages, absent relationships, company/MRR context, live verification/consent or subscriptions |
+| Saved API responses | Supplied boards/posts/tags v1 and users/votes/comments v2, complete-post merge history or explicit relationship sidecars; saved companies v2 with their monthly spend, linked to the people who name them | Missing pagination pages, absent relationships, a spend Canny did not hold, live verification/consent or subscriptions |
 
 ### Official references, read 2026-10-13 (Australia/Brisbane)
 
@@ -97,17 +97,27 @@ number. A users or voters export (an idea's Impact Overview, or the classic vote
 lists up to 10 companies per user, with a Company Count and MRR/ARR column. Penny reads
 neither: supply individual votes through saved API JSON. The API reference now also
 documents Ideas, Groups, Insights and Opportunities objects, which the saved API reader
-does not read; it keeps reading boards, posts and tags (v1) and users, votes and comments (v2).
+does not read; it keeps reading boards, posts and tags (v1) and companies, users, votes and
+comments (v2).
 If the supplied Ideas file has no stable idea ID/URL, stop:
 Penny refuses it rather than inventing a key from title, position or count.
 
 ## Choose the saved source family
 
-**Saved API JSON:** supply boards/posts/tags v1, and users/votes/comments v2.
-The collection fields are `boards`, `posts`, `tags`, `users`, and `items` for both
+**Saved API JSON:** supply boards/posts/tags v1, and companies/users/votes/comments v2.
+The collection fields are `boards`, `posts`, `tags`, `companies`, `users`, and `items` for both
 votes and comments. Root arrays also work. Save all pages; a kind whose last page is
 missing produces a partial-history warning. Remove credential/share-token
 fields in a safe copy before import; Penny retains that copy exactly.
+
+Each saved company becomes a private account under **Customers**, and each person is linked to
+the companies their saved user object names. A request then shows how many accounts asked for it
+and what they pay. `monthlySpend` becomes the account's revenue as it stands: Canny keeps a
+monthly amount without a currency and Penny shows US dollars, so keep later figures monthly too.
+A company without a spend stays unknown, never zero, and Canny's figure can be older than your
+billing: check the accounts that matter against it. These links give nobody a login. If you
+moved without companies, prepare the same files again with `companies` added, in the same
+namespace: only the accounts and links are new.
 
 A post's `mergeHistory` supplies entries with `created` and a `post` summary. Penny
 imports each as a merge into the containing post when both complete post
