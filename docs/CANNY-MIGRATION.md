@@ -30,7 +30,10 @@ running until the last step.
    records, makes undo refuse, so ask the owner to accept the receipt first.
 6. **Publish what was public** with `penny.moderation.publish_imported`, up to 50 requests per
    call, listed with `penny.search` and `{"moderation":"awaiting_review"}`. Requests on
-   internal boards stay private. Imported comments stay held until a person reviews them.
+   internal boards stay private. Each call can need one approval from the owner. Ask first whether
+   Canny showed who wrote what: `"names": true` keeps the authors' names, otherwise everyone is
+   shown as Requester. `"comments": true` brings back the comments that were public, under their
+   own dates. Staff-only and private comments stay private.
 7. **Record promises** kept outside Canny with `penny.notes.add` on each request. Do not publish
    an old date or status again to copy it over: `penny.requests.set_status` is news to customers.
 8. **When something ships**, publish the status. Penny emails only people who subscribed

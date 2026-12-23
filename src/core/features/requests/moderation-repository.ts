@@ -41,12 +41,14 @@ export async function moderateRequest(db: DatabaseConnection, input: VerdictInpu
   ])
 }
 
-export async function moderateComment(db: DatabaseConnection, input: VerdictInput & {readonly commentId:string; readonly publicAuthorDisplayName?:string}): Promise<void> {
+/** `asWritten` puts back a comment that was public before a move: under its own date, and only while nobody follows the request, so no one is emailed. */
+export const nobodyFollows = "NOT EXISTS(SELECT 1 FROM request_follows follower WHERE follower.request_id=r.id AND follower.muted_at IS NULL)"
+export async function moderateComment(db: DatabaseConnection, input: VerdictInput & {readonly commentId:string; readonly publicAuthorDisplayName?:string; readonly asWritten?:string}): Promise<void> {
   const query = `SELECT comment.id,comment.request_id AS requestId,comment.requester_id AS requesterId,comment.operator_id AS operatorId,
     comment.public_author_display_name AS publicAuthorDisplayName,comment.moderation_state AS moderationState,comment.body,comment.historical_private AS historicalPrivate,
     r.author_requester_id AS requestAuthorId,${lastModeration('comment','comment.id')} AS lastVerdict
     FROM request_comments comment JOIN requests r ON r.id=comment.request_id
-    WHERE comment.id=? AND ${currentModerationRequest('r')} AND ${activeModerationAuthor('comment.requester_id')}`
+    WHERE comment.id=? AND ${currentModerationRequest('r')} AND ${activeModerationAuthor('comment.requester_id')}${input.asWritten?` AND ${nobodyFollows}`:''}`
   const comment = await db.binding.prepare(query).bind(input.commentId).first<{id:string;requestId:string;requesterId:string|null;operatorId:string|null;publicAuthorDisplayName:string|null;moderationState:string;body:string;requestAuthorId:string|null;lastVerdict:string|null;historicalPrivate:number}>()
   if (!comment) throw new RequestLifecycleError(404,'not_found','The comment does not exist.')
   if(input.verdict==='approved'&&comment.historicalPrivate)throw new RequestLifecycleError(409,'historical_comment_private','This imported internal or private comment cannot be published.')
@@ -59,7 +61,7 @@ export async function moderateComment(db: DatabaseConnection, input: VerdictInpu
     db.binding.prepare(`UPDATE request_comments SET body=COALESCE(?,body),moderation_state=?,rejection_reason=?,published_at=?,
       public_author_display_name=CASE WHEN ?='approved' THEN ? ELSE public_author_display_name END,
       public_author_kind=CASE WHEN ?='approved' THEN ? ELSE public_author_kind END,updated_at=? WHERE id=? AND ${claim.gate}`)
-      .bind(input.body??null,input.verdict,input.verdict==='rejected'?input.reason:null,input.verdict==='approved'?input.now:null,input.verdict,name,input.verdict,comment.requesterId===null?'operator':'requester',input.now,comment.id,claim.id),
+      .bind(input.body??null,input.verdict,input.verdict==='rejected'?input.reason:null,input.verdict==='approved'?input.asWritten??input.now:null,input.verdict,name,input.verdict,comment.requesterId===null?'operator':'requester',input.now,comment.id,claim.id),
     ...rejectionNotice(db,input,'comment',comment.id,comment.requesterId,claim.id),
   ])
 }

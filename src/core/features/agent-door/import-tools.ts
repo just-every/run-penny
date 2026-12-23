@@ -3,7 +3,7 @@ import { ToolRefusal } from '../../../../base/modules/agent-door/index.ts'
 import { id, nativeTool, objectResult } from './definition'
 import { requestRecord } from './read-tools'
 import { importedWaiting, waitingPage } from '../imports/waiting'
-import { publishImported } from '../imports/publish'
+import { countPublicComments, publishImported } from '../imports/publish'
 import { lastSafePage } from '../workspace/list-query'
 
 const slugs = z.array(id).min(1).max(50)
@@ -23,16 +23,19 @@ export const importTools = [
   nativeTool({
     name: 'penny.moderation.publish_imported',
     title: 'Publish imported requests as they stood',
-    description: 'Put up to 50 imported requests back on the public boards they came from, with their imported title, wording and status, shown as Requester. Sends no mail. List them with penny.search moderation=awaiting_review. A request that changed after the import, is private, merged, already decided or would email customers of a request joined to it is not published and is returned in held with the reason.',
+    description: 'Put up to 50 imported requests back on the public boards they came from, with their imported title, wording and status, shown as Requester. Set names=true only if the old service showed customers who wrote what; authors then keep their imported names. Set comments=true to bring back the comments that were public there, under their own dates, also on imported requests already published: up to 100 a call, with what is left in comments.stillHeld. Staff-only and private comments are never published, nor comments on a request someone here follows, because that would email them. Sends no mail. List requests with penny.search moderation=awaiting_review. A request that changed after the import, is private, merged, already decided or would email customers of a request joined to it is not published and is returned in held with the reason.',
     scope: 'moderation:write', clauses: ['IMP-002', 'REQ-005', 'SURFACE-003'], classes: ['external'],
-    input: z.object({ slugs }), output: objectResult,
-    classify: async ({ slugs }) => [{ class: 'external', facts: { measure: new Set(slugs).size, counterparty: 'public' } }],
-    summary: async ({ slugs }, { db }) => {
-      const found = await heldTitles(db, [...new Set(slugs)])
+    input: z.object({ slugs, names: z.boolean().default(false), comments: z.boolean().default(false) }), output: objectResult,
+    classify: async ({ slugs, comments }, { db }) => [{ class: 'external', facts: { measure: new Set(slugs).size + (comments ? await countPublicComments(db, [...new Set(slugs)]) : 0), counterparty: 'public' } }],
+    summary: async ({ slugs, names, comments }, { db }) => {
+      const named = [...new Set(slugs)], found = await heldTitles(db, named)
       if (!found.length) throw new ToolRefusal('resource_unavailable')
+      const count = comments ? await countPublicComments(db, named) : 0
       return { target: { name: `${found.length} imported request${found.length === 1 ? '' : 's'}` },
-        items: ['Publish as Requester with the imported wording. No email', ...found.map(item => `${item.title} · ${item.board}`)] }
+        items: [`Publish ${names ? 'under their authors’ imported names' : 'as Requester'} with the imported wording. No email`,
+          ...(comments ? [`${count} comment${count === 1 ? '' : 's'} that ${count === 1 ? 'was' : 'were'} public in the old service. Staff-only and private comments stay private`] : []),
+          ...found.map(item => `${item.title} · ${item.board}`)] }
     },
-    run: async ({ slugs }, { db, actor }) => publishImported(db, actor, [...new Set(slugs)]),
+    run: async ({ slugs, names, comments }, { db, actor }) => publishImported(db, actor, [...new Set(slugs)], { names, comments }),
   }),
 ]
