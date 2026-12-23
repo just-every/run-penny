@@ -4,7 +4,7 @@
 export const site = {
   brand: 'Penny',
   nav: { label: 'Main navigation', docs: 'Docs', contract: 'Contract', portal: 'Public board', source: 'Source', signIn: 'Sign in' },
-  footer: { label: 'Footer navigation', credit: 'Powered by Penny · ', creditLink: 'runeditrun.com' },
+  footer: { label: 'Footer navigation', credit: 'Powered by Penny · ', creditLink: 'runeditrun.com', maker: 'Part of JustEvery' },
 } as const
 
 export const siteLinks = {
@@ -14,4 +14,5 @@ export const siteLinks = {
   signIn: '/signin',
   source: 'https://github.com/just-every/run-penny',
   credit: 'https://runeditrun.com',
+  maker: 'https://justevery.com/penny/',
 } as const
