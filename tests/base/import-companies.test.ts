@@ -2,7 +2,10 @@ import {applyD1Migrations,reset} from 'cloudflare:test'
 import {beforeEach,expect,inject,it} from 'vitest'
 import {Buffer} from 'node:buffer'
 import {call,env,owner} from './support'
-import {apply,complete,importPath,preview} from './feedback-import-fixture'
+import {apply,complete,erasurePreview,importPath,preview} from './feedback-import-fixture'
+import {decodeCopyPlanPage,readCopyPlanPage} from '@/core/features/imports/copy-plan'
+import {exportArchive} from '@/core/features/data/archive'
+import {restoreArchive} from '@/core/features/data/operations'
 import {stableFeedbackId} from '@/core/features/imports/mapping-support'
 import {publishImported} from '@/core/features/imports/publish'
 import {requestBusiness} from '@/core/features/requests/business'
@@ -62,3 +65,44 @@ it('[REQ-035 IMP-004] after publishing, companies and what customers still did i
  expect(await all()).toEqual({people:5,requests:3,votes:5,links:0})
  expect(await published()).toEqual(before)
 })
+
+it('[DATA-003 IMP-005] someone who moved in with their own company is erased with no trace, also from a later import, and the backup loads',async()=>{
+ let operator=await owner()
+ const firm={id:'solo',name:'Ada Byron',monthlySpend:40,created,domain:'',memberCount:1},email='ada@byron.example'
+ const ada={id:'ada-1',name:'Ada Byron',email,created,companies:[{id:firm.id,name:firm.name,created}]},ben={id:'ben-1',name:'Ben Ode',email:'ben@mill.example',created}
+ // Long profiles make this a paged import, as any real move is.
+ const others=Array.from({length:6},(_,i)=>({id:'other-'+i,name:'Historical other '+i,created,profile:'Saved profile. '.repeat(7000)}))
+ const first:SavedFeedbackInput={namespace,statuses:{open:'open'},boards:[{id:'board',name:'Ideas',isPrivate:false,created}],files:[
+  saved('users.json','users','v2',{users:[ada,ben,...others],hasNextPage:false}),saved('companies.json','companies','v2',{companies:[firm],hasNextPage:false}),
+  saved('posts.json','posts','v1',{posts:[{id:'paper',title:'Export to paper',details:'Print the weekly list for the wall.',status:'open',board:'board',author:ada,created},{id:'quiet',title:'Quiet hours',details:'No sounds after nine.',status:'open',board:'board',author:ben,created}]}),
+  saved('votes.json','votes','v2',{items:[{id:'v1',post:'paper',voter:ben,created}],hasNextPage:false}),
+ ]}
+ await apply(first,operator)
+ await apply({...first,files:[...first.files,saved('votes-late.json','votes','v2',{items:[{id:'v2',post:'quiet',voter:ben,created}],hasNextPage:false})]},operator)
+ const slug=(await env.DB.prepare("SELECT slug FROM requests WHERE title='Quiet hours'").first<string>('slug'))!
+ expect((await call('/api/operator/requests/'+slug+'/notes',{body:`Told ${email} by hand.`},operator)).status).toBe(201)
+
+ const person=stableFeedbackId(namespace,'users','ada-1'),plan=await(await erasurePreview('requesters',person,operator)).json() as {planHash:string;blockedCopies:{table:string;key:string}[]}
+ expect(plan.blockedCopies.map(copy=>copy.table).sort()).toEqual(['accounts','request_notes'])
+ let step=await call('/api/operator/data/erasure',{table:'requesters',id:person,planHash:plan.planHash,copies:plan.blockedCopies.map(({table,key})=>({table,key,resolution:'redact'}))},operator),result=await step.json() as {operationId:string;status:string}
+ for(let n=0;n<60&&result.status!=='complete';n++){step=await call('/api/operator/data/operations/'+result.operationId+'/resume',{},operator);expect([200,202],await step.clone().text()).toContain(step.status);result=await step.json() as typeof result}
+ expect(result.status).toBe('complete')
+
+ const everything=async()=>{
+  const tables=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results
+  const texts=await Promise.all(tables.map(async({name})=>JSON.stringify((await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results)))
+  const pages=(await env.DB.prepare('SELECT job_id FROM ik_d1_stream_pages').all<{job_id:string}>()).results
+  return [...texts,...await Promise.all(pages.map(async page=>JSON.stringify(decodeCopyPlanPage(await readCopyPlanPage(env.DB,page.job_id)))))].join('\n')
+ }
+ const traces=async()=>{const text=await everything();return ['Ada Byron',email,'Export to paper','Print the weekly list'].filter(word=>text.includes(word))}
+ expect(await traces()).toEqual([])
+ // Both saved sets of files are gone, the request stays for the person who voted on it, and nobody else is touched.
+ expect(await env.DB.prepare("SELECT COUNT(*) n FROM feedback_import_bundles WHERE originals_state='withdrawn'").first('n')).toBe(2)
+ expect(await env.DB.prepare('SELECT COUNT(*) n FROM requests').first('n')).toBe(2);expect(await env.DB.prepare('SELECT COUNT(*) n FROM request_votes').first('n')).toBe(2)
+ expect(await env.DB.prepare('SELECT COUNT(*) n FROM requesters').first('n')).toBe(1+others.length)
+
+ const backup=await exportArchive(env.DB,env.FILES)
+ await reset();await applyD1Migrations(env.DB,inject('migrations'));operator=await owner()
+ expect((await restoreArchive(env.DB,env.FILES,backup.archive,backup.journal)).status).toBe('complete')
+ expect(await traces()).toEqual([]);expect(await env.DB.prepare('SELECT COUNT(*) n FROM requests').first('n')).toBe(2)
+},60000)
