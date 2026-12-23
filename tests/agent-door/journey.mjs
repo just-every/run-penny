@@ -14,6 +14,11 @@ export async function afterStep({ phase, step, args, result, tool, request, orig
   assert(said.length === 1 && said[0].at === '2026-03-31T23:59:59.999Z' && said[0].said_to === 'Another tool, the stop link in a message', 'A stop taken in both phases must read back once with its day and place');
   assert(result.mark && result.more === false && result.address_unknown === 0, 'The stops must end with a mark to read on from');
  }
+ if (step.id === 'join') {
+  const db = await database('DB'), votes = await db.prepare('SELECT COUNT(*) AS n FROM request_votes WHERE requester_id IN (?,?)').bind(args.customerId, args.otherCustomerId).first('n');
+  if (phase === 'held') assert(result.joined === true && result.id === args.customerId && result.moves.sameVotes === 1 && votes === 1, 'The owner’s yes joins the two people and their vote counts once');
+  else assert(result.joined === false && result.ownerPage === `${origin}/app/customers?directory=requesters&item=${args.customerId}&join=${args.otherCustomerId}` && votes === 2, 'Without the owner’s yes nothing is joined, whatever the agent may do alone');
+ }
  if (step.id === 'snooze' || step.id === 'unsnooze') {
   const db = await database('DB');
   const peers = (await db.prepare('SELECT id FROM evidence_items WHERE source_label=? ORDER BY id').bind('Synthetic triage ' + phase).all()).results;

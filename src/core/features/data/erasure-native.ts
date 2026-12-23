@@ -26,12 +26,7 @@ export async function startNativeScope(db:D1Database,tableName:string,id:string,
  data[tableName]=[root]
  if(!headers)checkClauseErasureEdges(tables)
  const selected:Record<string,number[]>=Object.fromEntries(tables.map(table=>[table.name,[]]));selected[tableName]=[0]
- return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:await importedAddresses(db,id),namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
-}
-/** Addresses a saved import holds for this person and for every record joined into theirs. */
-async function importedAddresses(db:D1Database,id:string):Promise<string[]>{
- const {results}=await db.prepare('WITH RECURSIVE one(id) AS (SELECT ?1 UNION SELECT m.source_requester_id FROM requester_identity_merges m JOIN one ON one.id=m.target_requester_id) SELECT id FROM one').bind(id).all<{id:string}>()
- return [...new Set([...(await savedAddresses(db,results.map(row=>row.id))).values()].flat())]
+ return {table:tableName,id,tables,data,selected,kept:{},literals:[],ids:[],approvedPhrases:[],prepared:false,...(tableName==='requesters'?{name:String(root.display_name),addresses:(await savedAddresses(db,[id])).get(id)??[],namesakes:await namesakes(db,id)}:{}),...(headers?{schema:headers.map(({name})=>({name}))}:{})}
 }
 
 async function preparePhrases(db:D1Database,scope:NativeScope):Promise<void>{

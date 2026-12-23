@@ -38,7 +38,7 @@ export function listPredicate(entity: ListEntity, query: ListQuery): { sql: stri
  }
  else if(entity==='roadmap'){if(query.status)add('x.status=?',query.status);if(query.active)add("x.status IN ('planned','in_progress')")}
  else if(entity==='releases'){if(query.status)add('x.state=?',query.status)}
- else if(entity==='requesters') {if(query.account)add('EXISTS(SELECT 1 FROM requester_account_links l JOIN accounts a ON a.id=l.account_id WHERE l.requester_id=x.id AND (a.id=? OR a.slug=?))',query.account),values.push(query.account)}
+ else if(entity==='requesters') {clauses.push('NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=x.id)');if(query.account)add('EXISTS(SELECT 1 FROM requester_account_links l JOIN accounts a ON a.id=l.account_id WHERE l.requester_id=x.id AND (a.id=? OR a.slug=?))',query.account),values.push(query.account)}
  else if(entity!=='requests' && (query.status || query.account)) throw new ListQueryError('Unsupported filter for this list')
  return {sql:clauses.length?` WHERE ${clauses.join(' AND ')}`:'',values}
 }

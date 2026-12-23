@@ -1,5 +1,4 @@
 import {addInternalNote} from '../discussion/service'
-import { mergeRequesterIdentities } from './identity-merge'
 import { moderateRequest, moderateComment, moderateAttachment } from './moderation-repository'
 import { moderateRequestEdit, moderateCommentEdit } from './edit-moderation'
 import type { DatabaseConnection } from '@/core/platform/database'
@@ -67,10 +66,6 @@ export class RequestOperatorRepository {
         SELECT ?,'operator',?,?,'requester',?,?,?,? WHERE changes()>0`).bind(createRequestId(),operatorId,blocked?'requester.blocked':'requester.unblocked',requesterId,now,now,now),
     ])
     if(results[0].results.length!==1)throw new RequestLifecycleError(404,'not_found','The requester does not exist.')
-  }
-
-  async mergeRequesters(sourceRequesterId: string, targetRequesterId: string, operatorId: string, now: string): Promise<void> {
-    return mergeRequesterIdentities(this.connection, sourceRequesterId, targetRequesterId, operatorId, now)
   }
 
   async moveRequest(slug: string, boardSlug: string, now: string, actorId:string): Promise<void> {

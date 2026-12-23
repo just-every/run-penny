@@ -5,6 +5,7 @@ import {createUlid} from '@/core/shared/ulid'
 import {parseInput,clientIp} from './native-routes'
 import {digest,NativeError,opaqueToken,takeRateLimit} from './native-tokens'
 import {oauthProvider,oauthEndpoints,oauthCredential,oauthEnabled,oauthIdentity} from './oauth-provider'
+import {closedAddress} from '../requests/joined-records'
 import {bindPendingRequesterActions} from '../requests/pending-actions'
 import {issueNativeLink} from './native-service'
 import {mintVerifiedRequester} from './verified-requester'
@@ -51,11 +52,12 @@ export function registerOAuthRoutes(app:Hono<OperatorMutationEnvironment>){
     return c.json({fallback:true,emailLinkSent:!!identity.email},202)
    }
    const email=identity.email!
-   if(await db.prepare('SELECT 1 FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=? AND r.blocked_at IS NOT NULL').bind(email).first())throw new NativeError('requester_blocked',403)
+   const closed=await db.prepare(closedAddress).bind(email).first<string>('code')
+   if(closed)throw new NativeError(closed,403)
    const pendingEmailHash=state.pendingToken?await digest(`${state.pendingToken}:${email}`):null
    if(state.pendingToken&&await bindPendingRequesterActions(runtime.database,state.pendingToken,pendingEmailHash!,now)==='identity_mismatch')throw new NativeError('pending_identity_mismatch',409)
    const gate='EXISTS(SELECT 1 FROM penny_requester_oauth_states WHERE state_hash=? AND claim_id=? AND completed=1)'
-   const update=db.prepare(`UPDATE penny_requester_oauth_states SET completed=1 WHERE state_hash=? AND claim_id=? AND completed=0 AND expires_at>? AND EXISTS(SELECT 1 FROM penny_requester_oauth WHERE provider=? AND enabled=1) AND NOT EXISTS(SELECT 1 FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=? AND r.blocked_at IS NOT NULL) RETURNING 1`).bind(hash,claim,new Date().toISOString(),provider,email)
+   const update=db.prepare(`UPDATE penny_requester_oauth_states SET completed=1 WHERE state_hash=? AND claim_id=? AND completed=0 AND expires_at>? AND EXISTS(SELECT 1 FROM penny_requester_oauth WHERE provider=? AND enabled=1) AND (${closedAddress}) IS NULL RETURNING 1`).bind(hash,claim,new Date().toISOString(),provider,email)
    return c.json(await mintVerifiedRequester(runtime,{email,displayName:identity.displayName,pendingHash:state.pendingToken?await digest(state.pendingToken):null,pendingEmailHash},gate,[hash,claim],update))
   }finally{await db.prepare('DELETE FROM penny_requester_oauth_states WHERE state_hash=? AND claim_id=?').bind(hash,claim).run()}
  })

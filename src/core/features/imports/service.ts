@@ -10,6 +10,7 @@ import { authenticateOperator } from '../auth/operator'
 import { importAuthority,importAuthorityPredicate,IMPORT_OWNER_PRINCIPAL } from './job-authority'
 import { NativeError } from '../auth/native-tokens'
 import { feedbackTargets } from './native-targets'
+import { joinedPeople } from './joined-people'
 import { nativeDependencies } from './native-relations'
 import { feedbackMappingVersion } from './mapping'
 import { type SavedFeedbackInput } from './types'
@@ -44,7 +45,7 @@ export async function requestPrincipal(runtime:PennyRuntime,request:Request):Pro
 export async function importContext(runtime:PennyRuntime,principal:ImportPrincipal,namespace:string,reversing=false,jobPrincipal=IMPORT_OWNER_PRINCIPAL):Promise<{context:D1ImportContext;actor:string}> {
  const db=runtime.database.binding
  const context:D1ImportContext={destination:'penny-feedback',namespace,mappingVersion:feedbackMappingVersion,batchSize:10,maxBatches:1,
-  storage:{database:withoutLiveEffects(principal.database),targets:feedbackTargets(namespace,await nativeDependencies(db),reversing,principal.actorId)},
+  storage:{database:withoutLiveEffects(principal.database),targets:feedbackTargets(namespace,await nativeDependencies(db),reversing,principal.actorId,(await joinedPeople(db))?.survivors)},
   authorization:{principalId:jobPrincipal,predicate:principal.predicate}}
  return {context:reserveReturn(requestContext(context),32),actor:principal.actorId}
 }

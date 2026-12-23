@@ -2,6 +2,7 @@ import {mintVerifiedRequester} from './verified-requester'
 import { mailReady, relayOwnerOnlyRefusal } from './mail'
 import { auditedIdentityMail } from './mail-audit'
 import { bindPendingRequesterActions } from '@/core/features/requests/pending-actions'
+import { closedAddress, ownRecord } from '@/core/features/requests/joined-records'
 import type { PennyRuntime } from '@/core/app/runtime'
 import { companyName } from '../settings/company-name'
 import { createUlid } from '@/core/shared/ulid'
@@ -48,11 +49,11 @@ export async function consumeNativeLink(runtime: PennyRuntime, purpose: 'request
   const link=await db.prepare('SELECT email,display_name AS displayName,pending_token_hash AS pendingHash,pending_email_hash AS pendingEmailHash FROM native_magic_links WHERE purpose=? AND token_hash=? AND consumed_at IS NULL AND expires_at>?').bind(purpose,hash,now).first<{email:string; displayName:string|null;pendingHash:string|null;pendingEmailHash:string|null}>()
   if (!link) throw new NativeError('invalid_magic_link',401)
   if (purpose==='requester') {
-    const blocked=await db.prepare('SELECT r.blocked_at AS blocked FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=?').bind(link.email).first<{blocked:string|null}>()
-    if (blocked?.blocked) throw new NativeError('requester_blocked',403)
+    const closed=await db.prepare(closedAddress).bind(link.email).first<string>('code')
+    if (closed) throw new NativeError(closed,403)
   }
   const claim=createUlid(),gate='EXISTS(SELECT 1 FROM native_magic_links WHERE token_hash=? AND claim_id=?)'
-  const update=db.prepare(`UPDATE native_magic_links SET claim_id=?,consumed_at=?,updated_at=? WHERE token_hash=? AND purpose=? AND consumed_at IS NULL AND expires_at>? AND NOT EXISTS(SELECT 1 FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=? AND r.blocked_at IS NOT NULL) RETURNING 1 AS affected`).bind(claim,now,now,hash,purpose,now,link.email)
+  const update=db.prepare(`UPDATE native_magic_links SET claim_id=?,consumed_at=?,updated_at=? WHERE token_hash=? AND purpose=? AND consumed_at IS NULL AND expires_at>? AND (${closedAddress}) IS NULL RETURNING 1 AS affected`).bind(claim,now,now,hash,purpose,now,link.email)
   try{return await mintVerifiedRequester(runtime,link,gate,[hash,claim],update)}catch(error){if(error instanceof NativeError&&error.code==='verification_claim_refused')throw new NativeError('invalid_magic_link',401);throw error}
 }
 
@@ -61,7 +62,7 @@ export async function authenticateNativeRequester(runtime: PennyRuntime, token: 
   const db=runtime.database.binding, now=new Date().toISOString()
   const identity=await db.prepare(`SELECT r.id,r.display_name AS displayName,a.id AS addressId,a.email,r.blocked_at AS blocked,s.id AS sessionId
     FROM native_requester_sessions s JOIN requesters r ON r.id=s.requester_id JOIN requester_addresses a ON a.id=s.address_id
-    WHERE s.token_hash=? AND s.expires_at>? AND s.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.requester_id=r.id`).bind(await digest(token),now).first<RequesterIdentity & {blocked:string|null;sessionId:string}>()
+    WHERE s.token_hash=? AND s.expires_at>? AND s.revoked_at IS NULL AND a.verified_at IS NOT NULL AND a.requester_id=r.id AND ${ownRecord('a.id')}`).bind(await digest(token),now).first<RequesterIdentity & {blocked:string|null;sessionId:string}>()
   if(!identity) throw new NativeError('requester_verification_required',401)
   if(identity.blocked) throw new NativeError('requester_blocked',403)
   await db.prepare('UPDATE native_requester_sessions SET last_used_at=?,updated_at=?,expires_at=MAX(expires_at,?) WHERE id=?').bind(now,now,new Date(Date.now()+30*day).toISOString(),identity.sessionId).run()

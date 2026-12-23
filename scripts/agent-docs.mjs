@@ -89,6 +89,15 @@ A customer you attached with \`penny.votes.record_proxy\` never agreed to mail f
 
 On an internal board Penny publishes nothing and \`latestUpdate\` is null. Any note with the \`customerId\` then counts, so compare its date with what you want to tell them.
 
+## One person has two records
+
+Somebody who voted in the old tool and later signed in is listed twice in \`penny.requests.askers\`, and both votes count. Only the owner can say that the two are one person. An equal name or address is a hint, never proof.
+
+1. Call \`penny.people.join_preview\` (workspace:read) with the two \`customerId\`s. It shows who stays, what moves, whether one of them said stop, and \`words\` you can read to the owner. The person who signs in stays, whichever ID you give first.
+2. Tell the owner why you think it is one person, what moves, and that it cannot be undone.
+3. Call \`penny.people.join\` (people:write) with both IDs and the \`planHash\`. When your rules ask the owner for approval, their yes joins the two and the answer has \`joined\` true. Otherwise nothing changes, \`joined\` is false, and \`ownerPage\` is the page where the owner reads the same words and says yes. If something changed in between, the call is refused: read the preview again.
+4. From then on use the ID of the person who stayed. Notes that named the other ID name this one.
+
 ## Somebody says stop
 
 A person who tells any tool of the company not to write to them gets no more letters from any of them. A letter is every message except a sign-in code or link: status updates, replies, merge notices, release notes, the weekly summary, a rejection reason and a question about a missing detail.

@@ -250,6 +250,17 @@ of a person who never said stop, leaves the same mark in the erasure journal
 holds without bringing the address back. Somebody who comes back by their own hand
 is stored like anyone else.
 
+Joining two records of one person writes one `requester_identity_merges` row and moves
+the feedback, custody and preference rows to the person who stays, in one transaction.
+Sealed history keeps its original recipient: release snapshots, their outcomes and
+published roadmap updates are read through the join. Every moved row that a sign-in
+could show or change is marked by an `audit_entries` row: `requester_joined` for a post,
+comment, edit, appeal or address, `requester_joined_vote` and `requester_joined_follow`
+for a vote or follow, and `requester_joined_stop` for an address that only a saved import
+holds. The person who stays signs in without seeing or changing marked rows, and a marked
+address signs nobody in. Marks name no address. Archives carry them, and the erasure
+root of the person who stays includes every record joined into it.
+
 An address known only from a stop has no requester. It is its own erasure root
 `mail_stops`, chosen on the Data page or named by its address in
 `data:erase-preview -- mail_stops <address>`. Erasure clears the address from the

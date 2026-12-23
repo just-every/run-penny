@@ -1,5 +1,6 @@
 import { nativeAdditiveDefaults } from './native-additions'
 import {createUlid} from '@/core/shared/ulid'
+import {markImported} from '../requests/joined-records'
 import { canonicalJson,sha256 } from '../../../../base/modules/import-kit/src/d1/index.ts'
 import type { D1Database as KitDatabase, D1TargetAdapter, D1Sql } from '../../../../base/modules/import-kit/src/d1/index.ts'
 import type { Json, TargetRow } from '../../../../base/modules/import-kit/src/types.ts'
@@ -18,7 +19,7 @@ function conjunction(parts:string[]):string {
  const middle=Math.floor(parts.length/2)
  return '('+conjunction(parts.slice(0,middle))+' AND '+conjunction(parts.slice(middle))+')'
 }
-export function feedbackTargets(namespace:string,dependencies:NativeDependency[],reversing:boolean,actorId:string):D1TargetAdapter {
+export function feedbackTargets(namespace:string,dependencies:NativeDependency[],reversing:boolean,actorId:string,survivors:ReadonlySet<string>=new Set()):D1TargetAdapter {
  const records='feedback_import_records'
  const removal=new Map<string,NativeKey[]>()
  const columns=new Map(dependencies.map(dependency=>[dependency.table,dependency.columns]))
@@ -70,6 +71,11 @@ export function feedbackTargets(namespace:string,dependencies:NativeDependency[]
    const statements:D1Sql[]=value.rows.map(part=>({sql:`INSERT INTO ${quote(part.table)}(${Object.keys(part.values).map(quote).join(',')}) VALUES(${Object.keys(part.values).map(()=>'?').join(',')})`,params:Object.values(part.values)}))
    statements.push({sql:`INSERT INTO ${records}(target_kind,target_id,namespace,source_id,artifact_hash,source_hash,revision,row_keys_json,attribution) VALUES(?,?,?,?,?,?,?,?,'historical-unverified')`,params:[row.targetKind,row.targetId,namespace,origin.sourceId,origin.artifactHash,origin.payloadHash,row.revision,canonicalJson(keys)]})
    for(const part of value.rows.filter(p=>p.table==='request_vote_contributions'))statements.push(...voteProjection(String(part.values.request_id)))
+   // The old service says who wrote this. A sign-in of the person it was joined into proves nothing about it.
+   for(const part of value.rows){
+    const person=String(part.values.requester_id??part.values.author_requester_id??'')
+    if(survivors.has(person))statements.push(...markImported(part.table,part.values,person,actorId))
+   }
    return statements
   },
   remove(_destination,kind,id){

@@ -1,13 +1,15 @@
 import { returnLinkDomain } from '../auth/return-link-address'
+import { joinedAt } from '../requests/joined-records'
 import { authorAgentRefusal, authorAgentSender } from './agent-delivery'
 
 /** Private messages to the author of one request, never to its followers. */
 export const authorNoticeTypes = "('moderation_rejected','reporter_question')"
-/** The verified address a private message uses. Prefers one with permission for this request. */
-export const authorAddress = (requester: string, request: string) => `(SELECT a.id FROM requester_addresses a
+/** The verified address a private message about `subject` uses. Prefers one with permission for this request. Where two
+ * records of one person were joined, only an address of the record that wrote it: nobody proved that the other is theirs. */
+export const authorAddress = (requester: string, request: string, subject: string) => `(SELECT a.id FROM requester_addresses a
  LEFT JOIN requester_update_permissions p ON p.requester_address_id=a.id AND p.requester_id=a.requester_id
   AND p.request_id=${request} AND p.revoked_at IS NULL AND p.suppressed_at IS NULL
- WHERE a.requester_id=${requester} AND a.verified_at IS NOT NULL ORDER BY p.granted_at IS NULL,a.verified_at DESC,a.id LIMIT 1)`
+ WHERE a.requester_id=${requester} AND a.verified_at IS NOT NULL AND ${joinedAt('a.id')} IS ${joinedAt(subject)} ORDER BY p.granted_at IS NULL,a.verified_at DESC,a.id LIMIT 1)`
 /** What an operator asked, kept on the request as a private note. */
 export const questionPrefix = 'Asked the customer by email:\n'
 /** This private author-only notice deliberately does not use public follower
@@ -48,7 +50,7 @@ export const rejectionContextSql=authorContext(`SELECT id,event_type,subject_id,
 /** Whether a private message could reach the author now. Takes the request slug. */
 export const authorReachSql=authorContext(`SELECT 'preview' AS id,'preview' AS event_type,target.id AS subject_id,target.author_requester_id AS requester_id,
  chosen.id AS address_id,json_object('requestId',target.id,'addressEpoch',chosen.verification_epoch) AS payload_json
- FROM requests target LEFT JOIN requester_addresses chosen ON chosen.id=${authorAddress('target.author_requester_id','target.id')} WHERE target.slug=?`)
+ FROM requests target LEFT JOIN requester_addresses chosen ON chosen.id=${authorAddress('target.author_requester_id','target.id','target.id')} WHERE target.slug=?`)
 export interface RejectionContext {id:string;eventType:string;displayName:string|null;sender:string|null;email:string|null;addressId:string|null;requesterId:string|null;requestId:string|null;reason:string|null;suppressionReason:string|null}
 export function rejectionContext(db:D1Database,id:string){return db.prepare(rejectionContextSql).bind(id).first<RejectionContext>()}
 export async function admitRejection(db:D1Database,id:string,claim:string,email:string,now:string){

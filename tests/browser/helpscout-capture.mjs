@@ -93,9 +93,10 @@ try{
  const blockedSide=await sidebar(109);await act(blockedSide.token,{action:'link',requestId:existing.id});assert.equal((await act(blockedSide.token,{action:'vote',source:'Blocked customer conversation',reviewed:true},409)).error,'helpscout_customer_unmapped')
  await send(`/api/operator/requesters/${person.requester_id}/block`,undefined,operator,'DELETE',204)
  const retired=await json(`/api/operator/requests/${existing.slug}/proxy-votes`,{contact:{displayName:'Retired Customer',email:'retired@example.test'},source:'Prior support conversation'},operator)
- await json(`/api/operator/requesters/${retired.requesterId}/merge`,{targetRequesterId:person.requester_id},operator)
+ const joinPath=`/api/operator/requesters/${person.requester_id}/join`,joinPlan=await json(`${joinPath}?other=${retired.requesterId}`,undefined,operator)
+ await json(joinPath,{otherId:retired.requesterId,planHash:joinPlan.planHash},operator)
  // Retain a legacy address pointing at the retired endpoint as the mapping precondition.
- // Native merges ordinarily transfer addresses to the survivor.
+ // A join ordinarily transfers addresses to the person who stays.
  await runtime.db.prepare("UPDATE requester_addresses SET requester_id=? WHERE email='retired@example.test'").bind(retired.requesterId).run()
  assert.equal(await runtime.db.prepare('SELECT target_requester_id FROM requester_identity_merges WHERE source_requester_id=?').bind(retired.requesterId).first('target_requester_id'),person.requester_id)
  const retiredCapture=await capture(110);assert.equal(retiredCapture.requester,null);assert.match(retiredCapture.wording,/scheduled CSV/)

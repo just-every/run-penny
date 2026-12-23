@@ -589,11 +589,14 @@ The primary journey: customers post, vote and follow on the owner's branded boar
 
 #### REQ-024 — Requester identity merge
 
-**Requirement.** An operator can merge two requester identities.
+**Requirement.** The owner can join two records of one person, such as an imported voter who later signed in. An equal name or address is never taken as proof, so only the owner decides, on the page or by approving an agent's call.
 
 **Acceptance.**
-1. The survivor keeps both verified addresses and all requests, comments, follows, permission records, and suppression state; votes for the same request collapse to one; and the merge is recorded.
-2. A merge creates no new vote and no new permission record.
+1. The person who stays keeps all requests, votes, comments, follows, companies, evidence, notes, addresses, permission records, waiting letters and suppression state of both; votes for the same request collapse to one; a stop of either holds for both; and the join is recorded.
+2. A join creates no new vote and no new permission record.
+3. Before the yes the owner reads who stays, what moves and that it cannot be undone. A record that changed since is refused and shown again.
+4. Nobody gains a sign-in, a right or a private view. The person who signs in stays, the sessions of the record that ends stop and its addresses sign nobody in, and a signed-in person neither sees nor changes what came from the other record.
+5. The same import file applied again changes nothing, a later file adds to the person who stayed, and erasing that person erases what came from both.
 
 #### REQ-025 — Requester activity
 
@@ -2966,6 +2969,8 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.billing.get` | Find affected requests and private totals by exact account and optional charge reference | EVID-005, EVID-006 | standard | MCP `workspace:read` |
 | `penny.stops.read` | Read who said stop to the company, when and where, since a mark | NOTIFY-015 | standard | MCP `stops:read` |
 | `penny.stops.take` | Take stops said to the company or to another tool, so no letter goes to those people | NOTIFY-015 | standard | MCP `stops:write` |
+| `penny.people.join_preview` | Read what joining two records of one person would move | REQ-024 | standard | MCP `workspace:read` |
+| `penny.people.join` | Join two records of one person after the owner's yes; without it nothing changes and the answer names the owner's page | REQ-024 | external | MCP `people:write` |
 | `penny.people.get` | A person or account view: requests, votes, evidence, permissions, outcomes and value | OPS-007, EVID-005 | standard | browser only |
 | `penny.overview.get` | The operator home, loop health, connector and tracker health, aging and insight reports | OPS-003, MEAS-004, MEAS-005, MEAS-006, CAP-016, DELIV-008, TRIAGE-002 | standard | browser only |
 | `penny.audit.list` | Search and export the audit log | ROLE-004 | standard | paged MCP activity via `audit:read` |
@@ -2988,7 +2993,7 @@ In the Risk class column, a single class is always declared, *a or b* means one 
 | `penny.notes.search` | Search internal notes | REQ-032, OPS-004 | standard | MCP `workspace:read` |
 | `penny.requests.ask` | Ask a request's author for a missing detail by email | REQ-030, REQ-032, NOTIFY-004 | external | MCP `questions:write` |
 | `penny.votes.record_proxy` | Record a proxy vote for a customer, with its source and importance | CAP-014 | standard or external | MCP and API `votes:write`; importance through the API only |
-| `penny.requesters.manage` | Block or unblock a requester, or merge two requester identities | REQ-022, REQ-024 | standard (+ destructive) | browser only |
+| `penny.requesters.manage` | Block or unblock a requester | REQ-022 | standard | browser only |
 | `penny.decisions.update` | Create and edit a decision brief: question, owner, bets, evidence, accounts, confidence, review date | DEC-001, DEC-002, DEC-003, AGENT-001 | standard | browser only |
 | `penny.decisions.commit` | Commit, revise or record the review of a decision | DEC-004, DEC-005, DEC-006, DEC-007, LEARN-003, AGENT-005 | standard | browser only |
 | `penny.roadmap.update` | Create and move roadmap items, release plans and dependencies | ROAD-001, ROAD-002, ROAD-009, ROAD-011 | standard or external | browser only |
@@ -3354,7 +3359,7 @@ Judged from the code and tests at commit `4249757c7f9914e47903ec3d53b68298317ed6
 | `REQ-021` | Requester withdrawal | published | done | `tests/base/request-withdrawal.test.ts`; `tests/browser/request-withdrawal.mjs`; `tests/agent-door/visitor.mjs` |  |
 | `REQ-022` | Blocking a requester | published | done | `tests/base/requester-blocking.test.ts`; `tests/browser/requester-blocking.mjs` |  |
 | `REQ-023` | Email verification | published | partial | `tests/base/auth.test.ts`; `tests/browser/no-mail-journey.mjs` | The verified session expiring after 30 days without use, and a held action discarded after 24 hours without verification, have no passing assertion; held actions applied on verification are asserted. |
-| `REQ-024` | Requester identity merge | published | partial | `tests/base/notifications.test.ts` | The survivor keeping both verified addresses and all requests, comments, follows and permission records, votes collapsing to one, the recorded merge, and no new vote or permission record have no passing assertion; carried mutes and preferences and working old links are asserted. |
+| `REQ-024` | Requester identity merge | published | partial | `tests/base/notifications.test.ts`; `tests/base/penny-releases.test.ts`; `tests/agent-door/journey.mjs`; `tests/agent-door/canny-move.mjs`; `tests/browser/requester-blocking.mjs` | Moved companies and evidence, a later file that brings the joined person's vote again, and erasing a joined person after an import, have no passing assertion. |
 | `REQ-025` | Requester activity | published | partial | `tests/base/penny-releases.test.ts`; `tests/browser/requester-activity.mjs` | The current moderation state and public status of the requester's own requests in the view have no passing assertion; the view's counts of their requests, votes, follows and comments including held and rejected ones, and unfollow, mute and subscription changes from it, are asserted. |
 | `REQ-026` | Demand attribution | published | partial | `tests/base/request-demand.test.ts`; `tests/base/feedback-import-uservoice.test.ts`; `tests/browser/request-demand.mjs` | The vote date in the private supporter view, and the first 50 supporters on expansion with Show more revealing 50 more at a time, have no passing assertion (the browser check clicks Show more until it is gone and counts only the full history); the separate vote, linked-evidence and distinct-account figures with no score, the supporter view's names, addresses, accounts, proxy marks and per-account totals, the complete history with no 100-person cap, and the portal showing none of it are asserted. |
 | `REQ-027` | Portal embedding | published | done | `tests/browser/operator-completeness-security.mjs`; `tests/base/board.test.ts` |  |

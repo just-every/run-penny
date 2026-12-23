@@ -29,42 +29,33 @@ const latest=`NOT EXISTS(SELECT 1 FROM release_outcomes newer JOIN requester_roo
  AND root.requester_id=(SELECT requester_id FROM requester_roots WHERE origin_id=o.requester_id)
  AND (newer.updated_at>o.updated_at OR (newer.updated_at=o.updated_at AND
  (newer.revision_number>o.revision_number OR (newer.revision_number=o.revision_number AND newer.id>o.id)))))`
-function recipientQuery(versionId:string,identity:RequesterIdentity,targetId:string|null){
- // Merges combine current answers without rewriting either publication history.
- // The most recently changed answer wins, and later revisions retain its original
- // recipient key/context. An unanswered target starts at the first snapshot.
- return {sql:`${identities} SELECT s.id,s.requester_id AS requesterId FROM release_recipient_snapshots s
- JOIN requester_roots root ON root.origin_id=s.requester_id
- LEFT JOIN release_outcomes o ON o.release_version_id=s.release_version_id AND o.requester_id=s.requester_id
-  AND o.roadmap_item_id=? AND ${latest}
- WHERE s.release_version_id=? AND root.requester_id=? ORDER BY (o.id IS NOT NULL) DESC,s.created_at,s.id LIMIT 1`,
- values:[targetId,versionId,identity.requesterId]}
-}
-async function publicationRecipient(db:D1Database,versionId:string,identity:RequesterIdentity,targetId:string|null=null){
- const query=recipientQuery(versionId,identity,targetId)
- const recipient=await db.prepare(query.sql).bind(...query.values).first<{id:string;requesterId:string}>()
+// The owner's report combines the answers of joined records: the most recently changed one wins, and neither
+// publication history is rewritten. A signed-in person sees and changes only the answers of their own record.
+const ownRecipient='SELECT id FROM release_recipient_snapshots WHERE release_version_id=? AND requester_id=?'
+async function publicationRecipient(db:D1Database,versionId:string,identity:RequesterIdentity){
+ const recipient=await db.prepare(ownRecipient).bind(versionId,identity.requesterId).first<{id:string}>()
  if(!recipient)throw new MutationError(404,'You were not a recipient of this release.')
  return recipient
 }
 export async function requesterOutcomes(db:D1Database,slug:string,identity:RequesterIdentity):Promise<RequesterReleaseOutcomes>{
  const version=await publication(db,slug)
  await publicationRecipient(db,version.id,identity)
- const targets=await db.prepare(`${identities} SELECT t.roadmap_item_id AS targetId,t.public_title AS title,o.outcome,o.revision_number AS revisionNumber
+ const targets=await db.prepare(`SELECT t.roadmap_item_id AS targetId,t.public_title AS title,o.outcome,o.revision_number AS revisionNumber
  FROM (${publicationTargets}) t
- LEFT JOIN release_outcomes o ON o.release_version_id=t.version_id AND o.roadmap_item_id=t.roadmap_item_id
- AND o.requester_id IN(SELECT origin_id FROM requester_roots WHERE requester_id=?) AND ${latest}
+ LEFT JOIN release_outcomes o ON o.release_version_id=t.version_id AND o.roadmap_item_id=t.roadmap_item_id AND o.requester_id=?
+ AND NOT EXISTS(SELECT 1 FROM release_outcomes newer WHERE newer.release_version_id=o.release_version_id AND newer.requester_id=o.requester_id AND newer.roadmap_item_id=o.roadmap_item_id AND newer.revision_number>o.revision_number)
  WHERE t.version_id=? ORDER BY t.roadmap_item_id`).bind(identity.requesterId,version.id).all<RequesterReleaseOutcomes['targets'][number]>()
  return {prompt:version.prompt||'Have you adopted this update?',targets:targets.results}
 }
 export async function recordOutcome(database:DatabaseConnection,slug:string,identity:RequesterIdentity,input:OutcomeInput){
  const db=database.binding,version=await publication(db,slug),now=new Date().toISOString()
- const recipient=await publicationRecipient(db,version.id,identity,input.targetId),query=recipientQuery(version.id,identity,input.targetId)
- const scope={sql:`EXISTS(SELECT 1 FROM (${query.sql}) s JOIN (${publicationTargets}) t ON t.version_id=? WHERE s.id=? AND t.roadmap_item_id=?)`,values:[...query.values,version.id,recipient.id,input.targetId]}
+ const recipient=await publicationRecipient(db,version.id,identity)
+ const scope={sql:`EXISTS(SELECT 1 FROM (${ownRecipient}) s JOIN (${publicationTargets}) t ON t.version_id=? WHERE s.id=? AND t.roadmap_item_id=?)`,values:[version.id,identity.requesterId,version.id,recipient.id,input.targetId]}
  if(!await db.prepare(`SELECT 1 WHERE ${scope.sql}`).bind(...scope.values).first())throw new MutationError(404,'This release target is not in your publication snapshot.')
  await requesterWrite(database,identity,[db.prepare(`${identities} INSERT INTO release_outcomes(id,release_version_id,requester_id,roadmap_item_id,outcome,revision_number,created_at,updated_at)
- SELECT ?,?,?,?,?,COALESCE((SELECT MAX(revision_number) FROM release_outcomes WHERE release_version_id=? AND requester_id IN(SELECT origin_id FROM requester_roots WHERE requester_id=?) AND roadmap_item_id=?),0)+1,?,
+ SELECT ?,?,?,?,?,COALESCE((SELECT MAX(revision_number) FROM release_outcomes WHERE release_version_id=? AND requester_id=? AND roadmap_item_id=?),0)+1,?,
  MAX(?,COALESCE((SELECT MAX(updated_at) FROM release_outcomes WHERE release_version_id=? AND requester_id IN(SELECT origin_id FROM requester_roots WHERE requester_id=?) AND roadmap_item_id=?),?))
- WHERE COALESCE((SELECT outcome FROM release_outcomes WHERE release_version_id=? AND requester_id=? AND roadmap_item_id=? ORDER BY revision_number DESC LIMIT 1),'')!=?`).bind(createUlid(),version.id,recipient.requesterId,input.targetId,input.outcome,version.id,identity.requesterId,input.targetId,now,now,version.id,identity.requesterId,input.targetId,now,version.id,recipient.requesterId,input.targetId,input.outcome)],scope)
+ WHERE COALESCE((SELECT outcome FROM release_outcomes WHERE release_version_id=? AND requester_id=? AND roadmap_item_id=? ORDER BY revision_number DESC LIMIT 1),'')!=?`).bind(createUlid(),version.id,identity.requesterId,input.targetId,input.outcome,version.id,identity.requesterId,input.targetId,now,now,version.id,identity.requesterId,input.targetId,now,version.id,identity.requesterId,input.targetId,input.outcome)],scope)
  return requesterOutcomes(db,slug,identity)
 }
 export async function releaseOutcomeReport(db:D1Database,slug:string):Promise<ReleaseOutcomeReport>{

@@ -68,4 +68,23 @@ await moderationJourney('requester-blocking',async({origin,operator,json,send,pe
  await card.getByRole('alert').filter({hasText:/session.*sign in again/i}).waitFor()
  await capture(owner,'operator-session-ended',card)
  await send(`/api/public/requests/${shared.slug}/vote`,{},identity,'POST',204)
+ // The owner says that both are one person: reads what moves, joins them, and the two votes count once.
+ const noorId=(await json('/api/operator/requesters?q=noor',undefined,operator)).items[0].id,joining=await pageFor({cookie:operator.Cookie})
+ await joining.goto(origin+'/app/customers?directory=requesters&q=Noor',{waitUntil:'networkidle'})
+ const stays=joining.locator(`#requesters-${noorId}`)
+ await stays.getByRole('button',{name:'Same person as…',exact:true}).click()
+ await stays.getByLabel('Name or address',{exact:true}).fill('eli@example.test');await stays.getByRole('button',{name:'Find',exact:true}).click()
+ await stays.getByRole('button',{name:'Eli Wong · eli@example.test',exact:true}).click()
+ await stays.getByText('This cannot be undone. Make a backup first if you are not sure.',{exact:true}).waitFor()
+ for(const words of ['Noor Ahmed (noor@example.test) stays.','Both voted for 1 request. The two votes then count once.'])assert.equal(await stays.getByText(words,{exact:true}).count(),1,words)
+ await capture(joining,'join-review',stays)
+ // The link an agent gives the owner opens the same review.
+ await joining.goto(origin+`/app/customers?directory=requesters&item=${noorId}&join=${id}`,{waitUntil:'networkidle'})
+ await stays.getByRole('button',{name:'Yes, join them',exact:true}).click()
+ await joining.getByText('Eli Wong was joined into Noor Ahmed.',{exact:true}).waitFor()
+ await capture(joining,'requesters-joined')
+ assert.equal((await json(`/api/public/requests/${shared.slug}`)).voteCount,1)
+ // Looking for the address that moved finds the person who stayed.
+ assert.deepEqual((await json('/api/operator/requesters?q=eli@example.test',undefined,operator)).items.map(row=>row.displayName),['Noor Ahmed'])
+ await send(`/api/public/requests/${shared.slug}/vote`,{},identity,'POST',401)
 })

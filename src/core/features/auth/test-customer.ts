@@ -1,4 +1,5 @@
 import type { PennyRuntime } from '@/core/app/runtime'
+import { closedAddress } from '@/core/features/requests/joined-records'
 import { createUlid } from '@/core/shared/ulid'
 import { digest, NativeError, opaqueToken } from './native-tokens'
 
@@ -15,8 +16,8 @@ export function testCustomersAvailable(runtime: PennyRuntime): boolean {
 export async function addTestCustomer(runtime: PennyRuntime, email: string, displayName: string): Promise<{ token: string; displayName: string }> {
   if (!testCustomersAvailable(runtime)) throw new NativeError('not_found', 404)
   const db = runtime.database.binding, now = new Date().toISOString(), token = opaqueToken()
-  const blocked = await db.prepare('SELECT r.blocked_at AS blocked FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=?').bind(email).first<{ blocked: string | null }>()
-  if (blocked?.blocked) throw new NativeError('requester_blocked', 403)
+  const closed = await db.prepare(closedAddress).bind(email).first<string>('code')
+  if (closed) throw new NativeError(closed, 403)
   const requesterId = createUlid()
   await db.batch([
     db.prepare('INSERT INTO requesters(id,display_name,created_at,updated_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM requester_addresses WHERE email=?)').bind(requesterId, displayName, now, now, email),

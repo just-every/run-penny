@@ -2,6 +2,7 @@ import type { PennyRuntime } from '@/core/app/runtime'
 import { createUlid } from '@/core/shared/ulid'
 import {NativeError} from './native-tokens'
 import {hostEmailHash} from './host-custody'
+import { closedAddress } from '@/core/features/requests/joined-records'
 import { requesterWrite } from '@/core/features/requests/write-admission'
 import { RequestLifecycleError } from '@/core/features/requests/lifecycle-types'
 
@@ -15,11 +16,11 @@ export interface HostClaim {
 /** Called only after signature, schema and freshness verification. */
 export async function verifyHostRequester(runtime: PennyRuntime, claim: HostClaim, existing?: ExistingHostIdentity): Promise<VerifiedRequester> {
   const db = runtime.database.binding, now = new Date().toISOString()
-  const blocked = await db.prepare('SELECT r.blocked_at AS blocked FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=?').bind(claim.email).first<{blocked:string|null}>()
-  if (blocked?.blocked) throw new NativeError('requester_blocked', 403)
+  const closed = await db.prepare(closedAddress).bind(claim.email).first<string>('code')
+  if (closed) throw new NativeError(closed, 403)
   const emailHash=await hostEmailHash(claim.email),guardId=createUlid()
   const gate=`NOT EXISTS(SELECT 1 FROM host_identity_tombstones WHERE email_hash=?)
-    AND NOT EXISTS(SELECT 1 FROM requesters r JOIN requester_addresses a ON a.requester_id=r.id WHERE a.email=? AND (r.blocked_at IS NOT NULL OR EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=r.id)))
+    AND (${closedAddress}) IS NULL
     AND NOT EXISTS(SELECT 1 FROM host_identity_claims WHERE email_hash=? AND (issued_at>? OR (issued_at=? AND claim_hash!=?)))`
   const gateValues=[emailHash,claim.email,emailHash,claim.issuedAt,claim.issuedAt,claim.claimHash]
   const admitted=()=>db.prepare(`INSERT INTO requester_write_guards(id,permitted) VALUES(?,CASE WHEN ${gate} THEN 1 ELSE 0 END)`).bind(guardId,...gateValues)

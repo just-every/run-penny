@@ -1,4 +1,5 @@
 import { requestStatusExpression } from './status-sql'
+import { ownRecord } from './joined-records'
 import type { DatabaseConnection } from '@/core/platform/database'
 import type { RequesterReference } from './lifecycle-types'
 import { RequestLifecycleError } from './lifecycle-types'
@@ -13,7 +14,7 @@ export function requesterAdmission(identity: RequesterReference) {
       AND (? IS NULL OR address.id=?)
       AND (? IS NULL OR address.verified_at=?)
       AND (? IS NULL OR (SELECT count(*) FROM native_requester_sessions WHERE address_id=address.id)=?)
-      AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=actor.id)
+      AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=actor.id) AND ${ownRecord('address.id')}
       AND (? IS NULL OR EXISTS(SELECT 1 FROM native_requester_sessions session
         WHERE session.id=? AND session.requester_id=actor.id AND session.address_id=address.id
           AND session.revoked_at IS NULL AND session.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))
@@ -31,7 +32,7 @@ export const publishedAdmission = `EXISTS(SELECT 1 FROM requests r JOIN boards b
   AND b.visibility='public' AND r.public_state NOT IN ('unpublished','withdrawn') AND (author.id IS NULL OR author.blocked_at IS NULL))`
 export const votingAdmission = `${publishedAdmission} AND EXISTS(SELECT 1 FROM requests r WHERE r.id=? AND ${requestStatusExpression} IN ('open','under_review','planned','in_progress'))`
 export const ownRequestAdmission = `EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=?
-  AND withdrawn_at IS NULL AND merged_into_request_id IS NULL)`
+  AND withdrawn_at IS NULL AND merged_into_request_id IS NULL AND ${ownRecord('requests.id')})`
 
 /** The transient assertion and all effects execute in one D1 transaction. */
 export async function requesterWrite(database: DatabaseConnection, identity: RequesterReference,

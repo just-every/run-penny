@@ -92,6 +92,20 @@ An old runner that genuinely stopped can be released with `npm run data:recover-
 
 Do not use raw database imports. They skip the journal and the other safeguards.
 
+## Two records of one person
+
+Someone who voted in your old tool and later signs in to Penny has two records, and their two votes for the same request count twice. As the owner you can join them. Open **Accounts**, then **Requesters**, choose **Same person as…** on one of them and find the other. Your agent can prepare this and send you the page, or ask for your approval. It cannot join people without your yes.
+
+Before you confirm, Penny shows who stays, what moves, whether one of them said stop and which sign-ins end. The person who signs in is the one who stays.
+
+- **Everything moves**: posts, votes, comments, followed requests, companies, excerpts, notes that name them, custom fields, waiting letters and addresses. Two votes for the same request become one. Where both have a value for a custom field, the value of the person who stays is kept.
+- **A stop of either holds for both.** Only the person can turn email on again, and from then on their letters go to the address they sign in with. The other record's address stays quiet.
+- **Nobody gains access.** An equal name or address does not prove that two sign-ins are one person. So the other record's sign-ins end, its address no longer signs anybody in, and the person who stays does not see the other record's private feedback as their own. Ask them to use the address that stays.
+- **A saved import still fits.** Applying the same file again changes nothing. What a later file adds for the old record goes to the person who stayed.
+- **Erasing that person erases what came from both.**
+
+While an import that names one of the two is still running, Penny asks you to wait until it is finished. A join cannot be undone. Make a backup first if you are not sure. An import whose people were joined since cannot be undone either.
+
 ## Erase personal data
 
 You can erase a requester, a request, an evidence item, an account or an address known only from a stop. Erasing an operator is not supported, and an erasure that would touch an operator stops.
@@ -116,7 +130,7 @@ After any erasure Penny keeps a one-way mark of the address. If another tool lat
 - Penny withdraws every file saved for that move, for everyone in it. The imported records of other people stay. Those files cannot be applied again, so bring in what is late before you erase.
 - An address that only the saved import knew is found in notes and in agent records too.
 - A company that carries the person's own name stays as an account. Choose its new name or remove the words. If another member of that company is still in the saved import, erase that member first.
-- If somebody else has exactly the same name, they stay, and the preview says so. The old product may have held one person twice: then erase both.
+- If somebody else has exactly the same name, they stay, and the preview says so. The old product may have held one person twice: then erase both, or [join them](#two-records-of-one-person) first.
 - Penny keeps one opaque ID for each erased record, so that an old file cannot bring the person back.
 
 ## Honest limits

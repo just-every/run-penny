@@ -1,4 +1,5 @@
 import seed from '../../../../seed.json'
+import { ownRecord } from './joined-records'
 import { requesterAdmission, ownRequestAdmission } from './write-admission'
 import { fileDigest,finishAttachment,putReservedAttachment,type UploadRecord } from './attachment-upload'
 import type { BlobStore } from '@/core/platform/blobs'
@@ -26,7 +27,7 @@ export class RequestAttachmentService {
       throw new RequestLifecycleError(400, 'attachment_invalid', 'The attachment does not meet the portal file limits.')
     }
     const request = await this.database.binding.prepare(`
-      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL LIMIT 1
+      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL AND ${ownRecord('requests.id')} LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
     const id = createRequestId()

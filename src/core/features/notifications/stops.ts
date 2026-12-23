@@ -3,6 +3,7 @@ import {createUlid} from '@/core/shared/ulid'
 import {digest} from '../auth/native-tokens'
 import {mailTransport} from '../auth/mail'
 import {isReturnLinkEmail,returnLinkDomain} from '../auth/return-link-address'
+import {joinedAt} from '../requests/joined-records'
 import {RELAY_STOPS,STOPS_AT_ONCE,readStops,relayStops,stopAddress,stopTime,type Stop} from './company-stops'
 
 /** Who told Penny, or another tool of the company, not to write to them.
@@ -32,16 +33,24 @@ export async function erasedAddresses(db:D1Database,epoch:number,emails:readonly
 
 // A yes is the person's own: all email turned on again, an email choice on a
 // request, the update subscription or the weekly summary. Permission that came
-// automatically with a vote or a post is not one.
-const yes=`(SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ',given_at)) FROM (
- SELECT updated_at AS given_at FROM requester_notification_preferences WHERE requester_id=a.requester_id AND muted_at IS NULL
- UNION ALL SELECT granted_at FROM requester_update_permissions WHERE requester_id=a.requester_id AND grant_origin='explicit' AND revoked_at IS NULL AND suppressed_at IS NULL
- UNION ALL SELECT granted_at FROM penny_weekly_choices WHERE requester_id=a.requester_id AND subscribed=1 AND revoked_at IS NULL))`
+// automatically with a vote or a post is not one. For an address that came with a
+// joined record only a yes given with it before that day counts: nobody proved that
+// whoever says yes later is the one who said stop there.
+const yes=(joined:'person.joined'|'NULL')=>`(SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ',given_at)) FROM (
+ SELECT updated_at AS given_at FROM requester_notification_preferences WHERE requester_id=person.requester AND muted_at IS NULL AND (${joined} IS NULL OR updated_at<=${joined})
+ UNION ALL SELECT granted_at FROM requester_update_permissions WHERE requester_id=person.requester AND grant_origin='explicit' AND revoked_at IS NULL AND suppressed_at IS NULL AND (${joined} IS NULL OR requester_address_id=person.address)
+ UNION ALL SELECT granted_at FROM penny_weekly_choices WHERE requester_id=person.requester AND subscribed=1 AND revoked_at IS NULL AND (${joined} IS NULL OR address_id=person.address)))`
+// The person an address belongs to: whoever has it here, or who an imported person with it was joined into.
+const joinedStop="FROM audit_entries WHERE entity_type='requester_joined_stop' AND entity_id=given.key"
 const known=`given AS (SELECT json_extract(value,'$.email') AS email,json_extract(value,'$.key') AS key,json_extract(value,'$.at') AS at,json_extract(value,'$.details') AS details,json_extract(value,'$.today') AS today FROM json_each(?1)),
-known AS (SELECT given.*,a.requester_id AS requester,COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at),p.muted_at) AS muted,${yes} AS yes,
- (SELECT MAX(occurred_at) FROM audit_entries WHERE id>given.key||':' AND id<given.key||';') AS stopped,
- (a.id IS NULL AND EXISTS(SELECT 1 FROM data_tombstones WHERE table_name='audit_entries' AND key_hash=substr(given.key,11))) AS erased
- FROM given LEFT JOIN requester_addresses a ON a.email=given.email LEFT JOIN requester_notification_preferences p ON p.requester_id=a.requester_id)`
+person AS (SELECT given.*,a.id AS address,
+ COALESCE(a.requester_id,(SELECT json_extract(details_json,'$.requesterId') ${joinedStop} AND details_json IS NOT NULL ORDER BY occurred_at DESC LIMIT 1)) AS requester,
+ CASE WHEN a.id IS NULL THEN (SELECT MIN(occurred_at) ${joinedStop}) ELSE ${joinedAt('a.id')} END AS joined
+ FROM given LEFT JOIN requester_addresses a ON a.email=given.email),
+known AS (SELECT person.*,COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ',p.muted_at),p.muted_at) AS muted,${yes('person.joined')} AS yes,${yes('NULL')} AS person_yes,
+ (SELECT MAX(occurred_at) FROM audit_entries WHERE id>person.key||':' AND id<person.key||';') AS stopped,
+ (person.address IS NULL AND EXISTS(SELECT 1 FROM data_tombstones WHERE table_name='audit_entries' AND key_hash=substr(person.key,11))) AS erased
+ FROM person LEFT JOIN requester_notification_preferences p ON p.requester_id=person.requester)`
 const stands="(muted IS NOT NULL OR stopped>=COALESCE(yes,''))"
 // Today without a time is counted up to now, so the same row given again has a later time but says nothing new.
 const repeated=`(today IS 1 AND EXISTS(SELECT 1 FROM audit_entries WHERE id=known.key||':'||stopped AND substr(occurred_at,1,10)=substr(at,1,10) AND details_json IS CASE WHEN erased THEN NULL ELSE details END))`
@@ -60,8 +69,20 @@ function record(db:D1Database,json:string,action:'heard'|'taken'|'learned',now:s
 /** Mute the people Penny knows whose stop stands, since they last said it. Only their own hand unmutes them. */
 function mute(db:D1Database,json:string,now:string){
  return db.prepare(`WITH ${known} INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at)
-  SELECT requester,MAX(stopped),?2,?2 FROM known WHERE requester IS NOT NULL AND (stopped>muted OR muted IS NULL AND stopped>=COALESCE(yes,'')) GROUP BY requester
+  SELECT requester,MAX(stopped),?2,?2 FROM known WHERE requester IS NOT NULL AND (stopped>muted OR muted IS NULL AND stopped>=COALESCE(person_yes,'')) GROUP BY requester
   ON CONFLICT(requester_id) DO UPDATE SET muted_at=excluded.muted_at,updated_at=excluded.updated_at`).bind(json,now)
+}
+/** Two records become one person: a stop that holds either now holds the person, whatever the other said yes to. An
+ * address only a saved import holds has no row here, so its mark names the person from now on. Run it before anything moves. */
+export async function joinStops(db:D1Database,{emails,saved,stays,operatorId,now}:{emails:readonly string[];saved:readonly string[];stays:string;operatorId:string;now:string}):Promise<D1PreparedStatement[]>{
+ const said=(rows:readonly string[])=>spoken([...new Set(rows.flatMap(email=>stopAddress(email)??[]))].map(email=>({email,at:now,details:{email}})))
+ return [
+  db.prepare(`WITH ${known} INSERT INTO requester_notification_preferences(requester_id,muted_at,created_at,updated_at)
+   SELECT ?2,MAX(COALESCE(muted,stopped)),?3,?3 FROM known WHERE ${stands} HAVING COUNT(*)>0
+   ON CONFLICT(requester_id) DO UPDATE SET muted_at=COALESCE(muted_at,excluded.muted_at),updated_at=excluded.updated_at`).bind(await said([...emails,...saved]),stays,now),
+  db.prepare(`WITH ${known} INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at)
+   SELECT lower(hex(randomblob(16))),'operator',?2,'requester.stop_joined','requester_joined_stop',key,?3,json_object('requesterId',?4),?3,?3 FROM known`).bind(await said(saved),operatorId,now,stays),
+ ]
 }
 
 /** The entry for a stop said to Penny itself. Run it before the mute it belongs to, in the same batch, so that the mute
@@ -146,7 +167,7 @@ export const heldReasons=['recipient_said_stop','relay_stop_after_yes','relay_st
 type Held=typeof heldReasons[number]
 async function learned(db:D1Database,email:string,said:string|null):Promise<Held>{
  const now=new Date(),probe=await spoken([{email,at:now.toISOString(),details:{email}}])
- const person=await db.prepare(`WITH ${known} SELECT yes FROM known`).bind(probe).first<{yes:string|null}>()
+ const person=await db.prepare(`WITH ${known} SELECT person_yes AS yes FROM known`).bind(probe).first<{yes:string|null}>()
  // Without a day nobody can tell whether the person's yes came later. It stays, and so does the relay's refusal.
  if(!said&&person?.yes)return 'relay_stop_after_yes'
  const at=stopTime(said,now.getTime())??now.toISOString(),json=await spoken([{email,at,details:{email,saidTo:relayPlace}}])

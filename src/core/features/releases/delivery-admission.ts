@@ -6,7 +6,7 @@ export const releaseContentSql=`SELECT DISTINCT a.email,CASE WHEN ${eligibleReci
  LEFT JOIN release_recipient_contexts c ON c.snapshot_id=s.id JOIN release_versions v ON v.id=n.subject_id AND COALESCE(v.original_publication_version_id,v.id)=s.release_version_id
  JOIN releases release ON release.id=v.release_id JOIN requester_addresses a ON a.id=n.address_id
  LEFT JOIN requests r ON r.id=c.request_id LEFT JOIN boards b ON b.id=r.board_id LEFT JOIN requesters author ON author.id=r.author_requester_id
- WHERE n.id=? AND release.state='published' AND s.requester_id=n.requester_id AND s.requester_address_id=a.id
+ WHERE n.id=? AND release.state='published' AND a.requester_id=n.requester_id AND s.requester_address_id=a.id
  AND a.email=s.recipient_email AND a.verified_at IS NOT NULL AND a.suppressed_at IS NULL
  AND EXISTS(SELECT 1 FROM requesters WHERE id=n.requester_id AND blocked_at IS NULL)
  AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=n.requester_id)

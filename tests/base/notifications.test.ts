@@ -15,6 +15,9 @@ import { loadRuntimeConfiguration } from '@/core/platform/configuration'
 import { authMail } from '@/core/features/auth/mail'
 import type { AppBindings } from '@/core/shared/bindings'
 import type { PublicRequestDetail } from '@/core/shared/api/public'
+import { heldLetter,heldPeople } from '@/core/features/notifications/stops'
+import { authorReachSql,type RejectionContext } from '@/core/features/notifications/rejection-admission'
+import type { JoinPlan } from '@/core/features/requests/identity-join-plan'
 import {explicitConsentBoard} from './explicit-consent-board'
 import {proveWeeklySummary} from './weekly-summary-flow'
 const start=Date.parse('2026-10-07T09:00:00.000Z'),time=(offset=0)=>new Date(start+offset).toISOString()
@@ -286,13 +289,36 @@ it('[REQ-024 NOTIFY-002] identity merge preserves global and request mute, accep
  const target=(await env.DB.prepare('SELECT id FROM requesters WHERE id!=?').bind(g.requesterId).first<{id:string}>())!
  await call('/api/public/requester/notifications',{muted:true},g.person,'PATCH')
  await env.DB.prepare('INSERT INTO request_notification_mutes(requester_id,request_id,created_at,updated_at) VALUES(?,?,?,?)').bind(g.requesterId,g.requestId,time(),time()).run()
- await new RequestOperatorRepository(runtime().database).mergeRequesters(g.requesterId,target.id,g.operatorId,time(100))
+ const path=`/api/operator/requesters/${target.id}/join`
+ // An import that still writes for one of them finishes first.
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO ik_jobs(id,destination,namespace,mapping_version,principal_id,fingerprint,operation_key,plan_json,state,total) VALUES('running','penny-feedback','old-tool','1','owner','f','k','{}','running',1)"),
+  env.DB.prepare("INSERT INTO feedback_import_records(target_kind,target_id,namespace,source_id,artifact_hash,source_hash,revision,row_keys_json,attribution) VALUES('users',?,'old-tool','1','a','s','r','[]','historical-unverified')").bind(g.requesterId),
+ ])
+ expect((await call(`${path}?other=${g.requesterId}`,undefined,g.operator)).status).toBe(409)
+ await env.DB.prepare("UPDATE ik_jobs SET state='completed' WHERE id='running'").run()
+ const plan=await (await call(`${path}?other=${g.requesterId}`,undefined,g.operator)).json() as JoinPlan
+ expect(plan).toMatchObject({stays:{id:target.id,stopped:false},leaves:{id:g.requesterId,stopped:true},moves:{posts:1,follows:1},signInsEnding:1,canUndo:false})
+ expect((await call(path,{otherId:g.requesterId,planHash:'0'.repeat(64)},g.operator)).status).toBe(409)
+ expect((await call(path,{otherId:g.requesterId,planHash:plan.planHash},g.operator)).status).toBe(200)
  expect(await env.DB.prepare('SELECT muted_at FROM requester_notification_preferences WHERE requester_id=?').bind(target.id).first()).toMatchObject({muted_at:expect.any(String)})
  expect(await env.DB.prepare('SELECT request_id FROM request_notification_mutes WHERE requester_id=?').bind(target.id).first()).toEqual({request_id:g.requestId})
  expect((await call(new URL(oldLink).pathname+new URL(oldLink).search,{},{})).status).toBe(200)
  const sent=capture();await drainNotifications(runtime(),()=>start+3600000)
  expect(sent).toHaveLength(0);expect(await batches()).toMatchObject([{state:'suppressed'}])
- expect((await call('/api/public/requester/activity',undefined,targetSession)).status).toBe(200)
+ // Nobody proved that both sign-ins are one person's: the other one ends, and its post is not shown to the one who stays.
+ expect((await call('/api/public/requester/activity',undefined,g.person)).status).toBe(401)
+ const activity=await call('/api/public/requester/activity',undefined,targetSession);expect(activity.status).toBe(200)
+ expect(await activity.text()).not.toContain('Private original title')
+ // So a private question about that post goes to the address that wrote it, or to nobody. And the yes of the one who
+ // stays opens letters to their own address only: the other one said stop and never took it back.
+ expect((await env.DB.prepare(authorReachSql).bind(g.slug).first<RejectionContext>())!.addressId).toBe(g.addressId)
+ const own=(await env.DB.prepare('SELECT email FROM requester_addresses WHERE requester_id=? AND id<>?').bind(target.id,g.addressId).first<string>('email'))!
+ expect((await call('/api/public/requester/notifications',{muted:false},targetSession,'PATCH')).status).toBe(200)
+ expect([...(await heldPeople(env.DB,[g.email,own])).keys()]).toEqual([g.email])
+ expect(await heldLetter(runtime(),g.email)).toBe('recipient_said_stop')
+ expect(await env.DB.prepare('SELECT muted_at FROM requester_notification_preferences WHERE requester_id=?').bind(target.id).first()).toEqual({muted_at:null})
+ expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM requester_update_permissions WHERE requester_address_id=? AND revoked_at IS NULL').bind(g.addressId).first('n')).toBe(0)
 })
 it('[NOTIFY-002 REQ-008/009] request-scoped mute follows canonical resolution and survives unmerge',async()=>{
  const g=await setup();await g.follow()

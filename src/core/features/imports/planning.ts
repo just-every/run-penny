@@ -6,6 +6,7 @@ import type { SourceRecord } from '../../../../base/modules/import-kit/src/types
 import { sourceIdentity } from '../../../../base/modules/import-kit/src/provenance/identity'
 import { canonicalSize } from '../../../../base/modules/import-kit/src/provenance/canonical-stream'
 import {importRoadmapRecord} from './status-roadmap'
+import { joinedPeople, repeatedByJoin } from './joined-people'
 import { feedbackMapping } from './mapping'
 import { withoutLabelNamespace, withoutMergedContribution } from './mapping-support'
 import { readSavedFeedback } from './source'
@@ -42,17 +43,24 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
   const {results}=await context.storage.database.prepare('SELECT identity,source_hash,mapping_version,effects_hash FROM ik_sources WHERE identity IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all<{identity:string;source_hash:string;mapping_version:string;effects_hash:string}>()
   for(const row of results)claims.set(row.identity,row)
  }
+ const claimed=(record:SourceRecord)=>claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId))
+ const joined=await joinedPeople(context.storage.database as unknown as D1Database)
+ const repeated=joined?await repeatedByJoin(context.storage.database as unknown as D1Database,joined,source.records.filter(record=>!claimed(record)),record=>nativeMapping.map(record).effects):new Set<string>()
  const mapping={version:nativeMapping.version,map:(record:typeof source.records[number])=>{
-  const mapped=nativeMapping.map(record),prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId))
-  if(!prior||prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
-  // A job applied by an earlier version keeps the rows and the evidence label it was applied with.
-  const withoutContribution=withoutMergedContribution(mapped.effects)
-  for(const earlier of [withoutLabelNamespace(mapped.effects,context.namespace),withoutContribution,withoutLabelNamespace(withoutContribution,context.namespace)])if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(earlier)))return {...mapped,effects:earlier}
+  const mapped=nativeMapping.map(record),prior=claimed(record)
+  if(!prior)return joined?{...mapped,effects:joined.redirect(mapped.effects)}:mapped
+  if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(mapped.effects)))return mapped
+  // A job applied by an earlier version, or before a later join of its people, keeps the rows and the evidence label it was applied with.
+  const withoutContribution=withoutMergedContribution(mapped.effects),joins=joined&&!mapped.rejection?Array.from({length:joined.longest},(_,step)=>joined.redirect(mapped.effects,step+1)):[]
+  for(const earlier of [withoutLabelNamespace(mapped.effects,context.namespace),withoutContribution,withoutLabelNamespace(withoutContribution,context.namespace),...joins])if(prior.source_hash===record.payloadHash&&prior.mapping_version===nativeMapping.version&&prior.effects_hash===sha256(canonicalJson(earlier)))return {...mapped,effects:earlier}
   return {effects:[],rejection:'Previously imported source identity changed. Automatic updates are refused.'}
  }}
  let ordinary:ImportPlan|undefined,stream:ImportStreamPlan|undefined,legacyFingerprint:string|undefined
  const distinct=distinctRecords(source.records)
- const alreadyHere=await finishedRecords(distinct.records,record=>{const prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId));return Boolean(prior)&&!mapping.map(record).rejection},context)
+ const isRepeated=(record:SourceRecord)=>repeated.has(record.kind+'\0'+record.sourceId)
+ const alreadyHere=await finishedRecords(distinct.records.filter(record=>!isRepeated(record)),record=>Boolean(claimed(record))&&!mapping.map(record).rejection,context)
+ // What a joined person already has is left out whole: a saved plan would keep their name and address where erasing them finds no record.
+ for(const record of repeated)alreadyHere.add(record)
  if(alreadyHere.size){const late=(record:typeof source.records[number])=>!alreadyHere.has(record.kind+'\0'+record.sourceId);source.records=source.records.filter(late);distinct.records=distinct.records.filter(late)}
  // Mapping input belongs to the mapper only. Base persists the entire supplied
  // source object, including unknown properties, so construct its public shape.

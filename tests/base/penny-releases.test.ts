@@ -16,10 +16,15 @@ import { canonical,type Archive,type ErasureJournal } from '@/core/features/data
 import { digest } from '@/core/features/auth/native-tokens'
 import type { ReleaseVersion } from '@/core/features/releases/versioning'
 import type { ReleaseOutcomeReport,RequesterReleaseOutcomes } from '@/core/features/releases/outcomes'
+import type { JoinPlan } from '@/core/features/requests/identity-join-plan'
 import type { DecisionHistory,DecisionPostRelease } from '@/core/features/decisions/history'
 beforeEach(async()=>{await reset();await applyD1Migrations(env.DB,inject('migrations'))})
 afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks()})
 async function json<T>(response:Response,status=200):Promise<T>{expect(response.status,await response.clone().text()).toBe(status);return response.json() as Promise<T>}
+async function joinPeople(operator:Record<string,string>,stays:string,otherId:string){
+ const path=`/api/operator/requesters/${stays}/join`,plan=await json<JoinPlan>(await call(`${path}?other=${otherId}`,undefined,operator))
+ expect(plan.stays.id).toBe(stays);await json(await call(path,{otherId,planHash:plan.planHash},operator))
+}
 const publish=(g:Awaited<ReturnType<typeof releaseGraph>>)=>call(`/api/operator/releases/${g.draft.slug}/publish`,{},g.operator)
 const correction=(g:Awaited<ReturnType<typeof releaseGraph>>,expectedVersionId=g.draft.versionId)=>call(`/api/operator/releases/${g.draft.slug}/corrections`,{expectedVersionId,title:'Corrected release',body:'Corrected customer wording.',outcomePrompt:'Have you adopted this update?'},g.operator)
 async function votedReleaseGraph(){
@@ -209,15 +214,16 @@ it('[REL-008 REL-009 DEC-008 DATA-003] original snapshot members retain revision
  const authorSnapshot=snapshots.find(row=>row.requester_id===g.recipient.requesterId)!,subscriberSnapshot=snapshots.find(row=>row.request_id===null)!,followerSnapshot=snapshots.find(row=>row.requester_id===followerId)!
  expect(subscriberSnapshot).toMatchObject({request_id:null,evidence_id:null})
  expect(followerSnapshot.request_id).toBe(g.requests[0].id)
- await json(await call(`/api/operator/requesters/${g.recipient.requesterId}/merge`,{targetRequesterId:survivorId},g.operator))
- await json(await call(`/api/operator/requesters/${survivorId}/merge`,{targetRequesterId:lastId},g.operator))
- for(const session of [g.person,survivor,last])expect(await json<RequesterReleaseOutcomes>(await call(endpoint,undefined,session))).toMatchObject({targets:[{targetId:'release-item',outcome:'adopted',revisionNumber:1},{targetId:'second-item',outcome:null,revisionNumber:null}]})
- await json(await put('adopted'));expect(await rows('release_outcomes')).toHaveLength(1)
  await json(await put('partly_adopted'));expect(await rows('release_outcomes')).toHaveLength(2)
- await json(await put('partly_adopted',last));expect(await rows('release_outcomes')).toHaveLength(2)
  expect((await rows('release_outcomes')).every(r=>r.release_version_id===g.draft.versionId)).toBe(true)
  expect((await rows('release_outcomes')).every(r=>r.requester_id===g.recipient.requesterId)).toBe(true)
  expect(await json<RequesterReleaseOutcomes>(await call(endpoint,undefined,g.person))).toMatchObject({targets:[{targetId:'release-item',outcome:'partly_adopted',revisionNumber:2},{targetId:'second-item',outcome:null,revisionNumber:null}]})
+ await joinPeople(g.operator,survivorId,g.recipient.requesterId)
+ await joinPeople(g.operator,lastId,survivorId)
+ // The records that ended sign nobody in, and the one who stayed neither reads nor changes their answers.
+ for(const session of [g.person,survivor]){expect((await call(endpoint,undefined,session)).status).toBe(401);expect((await put('adopted',session)).status).toBe(401)}
+ expect((await call(endpoint,undefined,last)).status).toBe(404);expect((await put('adopted',last)).status).toBe(404)
+ expect(await rows('release_outcomes')).toHaveLength(2)
  expect(await rows('release_recipient_snapshots')).toEqual(snapshots);expect(await rows('release_recipient_contexts')).toEqual(contexts);expect(await rows('release_target_snapshots')).toEqual(targets)
  await json(await call(endpoint,{targetId:'second-item',outcome:'adopted'},subscriber,'PUT'))
  await json(await put('not_yet',follower))
@@ -340,18 +346,20 @@ it('[REL-009] coverage state table counts current responses over original recipi
   if(report.responses.length)expect(report.responses.find(r=>r.requesterId===g.recipient.requesterId)?.contexts[0].requestId).toBe(g.requests[0].id)
  }
  const snapshots=await rows('release_recipient_snapshots'),secondId=String(snapshots.find(row=>row.requester_id!==g.recipient.requesterId)!.requester_id)
- await json(await call(`/api/operator/requesters/${g.recipient.requesterId}/merge`,{targetRequesterId:secondId},g.operator))
- const endpoint=`/api/public/releases/${g.draft.slug}/outcomes`
- for(const session of [g.person,second])expect((await json<RequesterReleaseOutcomes>(await call(endpoint,undefined,session))).targets.find(target=>target.targetId==='second-item')).toMatchObject({outcome:'adopted',revisionNumber:2})
+ await joinPeople(g.operator,secondId,g.recipient.requesterId)
+ const endpoint=`/api/public/releases/${g.draft.slug}/outcomes`,own=async()=>(await json<RequesterReleaseOutcomes>(await call(endpoint,undefined,second))).targets.find(target=>target.targetId==='second-item')
+ // The report counts one person's newest answer once. Signed in, the one who stayed still sees only their own.
+ expect((await call(endpoint,undefined,g.person)).status).toBe(401)
+ expect(await own()).toMatchObject({outcome:'partly_adopted',revisionNumber:1})
  const afterMerge=await json<ReleaseOutcomeReport>(await call(`/api/operator/releases/${g.draft.slug}/outcomes`,undefined,g.operator))
  expect(afterMerge.whole).toMatchObject({adopted:2,partlyAdopted:0,notYet:0,responses:2,snapshotRecipients:2,coverage:1})
  for(let repeat=0;repeat<2;repeat++)await json(await call(endpoint,{targetId:'second-item',outcome:'not_yet'},second,'PUT'))
  const mergedReport=await json<ReleaseOutcomeReport>(await call(`/api/operator/releases/${g.draft.slug}/outcomes`,undefined,g.operator))
  expect(mergedReport.whole).toMatchObject({adopted:1,partlyAdopted:0,notYet:1,responses:2,snapshotRecipients:2,coverage:1})
  expect(mergedReport.responses.filter(response=>response.targetId==='second-item')).toEqual([
-  expect.objectContaining({requesterId:g.recipient.requesterId,outcome:'not_yet',revisionNumber:3}),
+  expect.objectContaining({requesterId:secondId,outcome:'not_yet',revisionNumber:2}),
  ])
- for(const session of [g.person,second])expect((await json<RequesterReleaseOutcomes>(await call(endpoint,undefined,session))).targets.find(target=>target.targetId==='second-item')).toMatchObject({outcome:'not_yet',revisionNumber:3})
+ expect(await own()).toMatchObject({outcome:'not_yet',revisionNumber:2})
  expect(await rows('release_outcomes')).toHaveLength(5)
  expect(await rows('release_recipient_snapshots')).toEqual(snapshots)
 })

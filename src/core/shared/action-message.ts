@@ -1,6 +1,7 @@
 const messages: Record<string, string> = {
   requester_blocked: 'Your feedback access is blocked. Contact the workspace owner for help.',
-  requester_identity_required: 'Verify your email again before taking part.',
+  requester_joined: 'Your feedback here was joined with another of your sign-ins. Sign in with your other address. If that is not you, contact the workspace owner.',
+  requester_identity_required:'Verify your email again before taking part.',
   requester_verification_required: 'Verify your email before taking part.',
   rate_limited: 'Too many attempts. Wait a moment, then try again.',
   not_found: 'This record is no longer available. Refresh the page to continue.',

@@ -13,6 +13,7 @@ import { requireRequesterIdentity } from '@/core/features/auth/requester'
 import { authenticateOperator } from '@/core/features/auth/operator'
 import { parseInput } from '@/core/features/auth/native-routes'
 import { requesterWrite } from '@/core/features/requests/write-admission'
+import { ownRecord } from '@/core/features/requests/joined-records'
 import { applyUnsubscribe, globalMuteStatement, readUnsubscribe } from './unsubscribe'
 import { explainStops, heardStop } from './stops'
 import { preferencePage, unsubscribeEndpoint } from './unsubscribe-page'
@@ -39,7 +40,11 @@ export function registerNotificationRoutes(app:Hono<Environment>){
   const runtime=c.get('runtime'),identity=await requireRequesterIdentity(runtime,c.req.raw)
   const input=await parseInput(c.req.raw,z.object({muted:z.boolean()}).strict())
   const db=runtime.database.binding,now=new Date().toISOString()
-  await requesterWrite(runtime.database,identity,[...(input.muted?[await heardStop(db,identity.verifiedEmail,'preferences',now)]:[]),globalMuteStatement(db,identity.requesterId,input.muted,now)])
+  // Nobody proved that an address of a joined record is theirs, so their yes is none for it. Their letters go to their own.
+  const change=input.muted?await heardStop(db,identity.verifiedEmail,'preferences',now)
+   :db.prepare(`UPDATE requester_update_permissions SET revoked_at=?2,updated_at=?2 WHERE requester_id=?1 AND revoked_at IS NULL AND NOT (${ownRecord('requester_address_id')})
+    AND EXISTS(SELECT 1 FROM requester_notification_preferences WHERE requester_id=?1 AND muted_at IS NOT NULL)`).bind(identity.requesterId,now)
+  await requesterWrite(runtime.database,identity,[change,globalMuteStatement(db,identity.requesterId,input.muted,now)])
   return c.json({muted:input.muted})
  })
  app.post('/api/operator/notifications/:id/dismiss',c=>loopMutation(c,async(actor,now)=>{

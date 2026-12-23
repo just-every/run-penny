@@ -1,6 +1,7 @@
 import {publicationFlags} from '../ai/drafts'
 import { registerVoteImportanceSettings } from './vote-importance-settings'
 import { registerProxyVoteRoutes } from './proxy-vote-routes'
+import { registerIdentityJoinRoutes } from './identity-join-routes'
 import { requestCategoryCsv } from '../categories/request-csv'
 import { CategoriesRepository } from '../categories/repository'
 import { statusPublicationSchema } from './status-schema'
@@ -35,11 +36,11 @@ const noteSchema = z.object({ body: text }).strict()
 const boardCreateSchema = z.object({ slug, name: z.string().trim().min(1).max(160), visibility: z.enum(['public', 'internal']) }).strict()
 const boardUpdateSchema = z.object({ categoryMode:z.enum(['off','optional','required']).optional(), postingPolicy:z.enum(['requesters','operators']).optional(), commentsAllowed:z.boolean().optional(), showVoteCounts:z.boolean().optional(), showVoters:z.boolean().optional(), anonymousRequesters:z.boolean().optional(), name: z.string().trim().min(1).max(160).optional(), visibility: z.enum(['public', 'internal']).optional(), position: z.number().int().min(0).optional(), archived: z.boolean().optional() }).strict()
 const mergeSchema = z.object({ targetSlug: slug, notifySubscribers:z.boolean().default(true) }).strict()
-const requesterMergeSchema = z.object({ targetRequesterId: identifier }).strict()
 const moveSchema = z.object({ boardSlug: slug }).strict()
 
 export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironment>): void {
   registerProxyVoteRoutes(app)
+  registerIdentityJoinRoutes(app)
   registerVoteImportanceSettings(app)
   app.get('/api/operator/requests/export.csv',async context=>operatorMutation(context,async()=>requestCategoryCsv(context.get('runtime').database)))
   const categorySchema=z.object({name:z.string().trim().min(1).max(160),parentId:identifier.nullable().optional(),position:z.number().int().min(0).optional(),archived:z.boolean().optional()}).strict()
@@ -224,16 +225,6 @@ export function registerRequestOperatorRoutes(app: Hono<OperatorMutationEnvironm
     return operatorMutation(context, async (operator) => {
       await new RequestOperatorRepository(context.get('runtime').database).setRequesterBlocked(requesterId.data, false, operator.id, now())
       return context.body(null, 204)
-    })
-  })
-
-  app.post('/api/operator/requesters/:requesterId/merge', async (context) => {
-    const input = await parseMutationBody(context, requesterMergeSchema)
-    const sourceRequesterId = identifier.safeParse(context.req.param('requesterId'))
-    if (!input || !sourceRequesterId.success) return invalid(context)
-    return operatorMutation(context, async (operator) => {
-      await new RequestOperatorRepository(context.get('runtime').database).mergeRequesters(sourceRequesterId.data, input.targetRequesterId, operator.id, now())
-      return context.json({ ok: true })
     })
   })
 

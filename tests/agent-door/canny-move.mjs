@@ -104,6 +104,42 @@ try {
   assert.equal((await call('requests.waiting', { slug })).reported.length, 1)
   await runtime.schedule()
   assert.equal(mail.length, 0)
+
+  // A Canny voter signs in to Penny and votes again, so one person counts twice until the owner joins the two.
+  const old = await one(`SELECT s.target_id id,s.source_id userId,r.slug FROM request_vote_contributions v JOIN requests r ON r.id=v.request_id JOIN penny_request_status t ON t.request_id=r.id
+    JOIN feedback_import_records s ON s.target_kind='users' AND s.target_id=v.requester_id WHERE t.status='open' AND r.published_at IS NOT NULL AND s.source_id!=? ORDER BY r.slug,s.source_id LIMIT 1`, quiet)
+  const oldId = old.id, known = account.users.find(user => user.id === old.userId)
+  const visitor = async (path, body, token) => { const response = await fetch(origin + '/api/public/' + path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }); assert.ok(response.ok, `${path} HTTP ${response.status}`); return response }
+  await visitor('identity/email', { email: known.email, displayName: known.name })
+  const { token } = await (await visitor('identity/email/verify', { token: mail.pop().match(/#token=([\w-]+)/)[1] })).json()
+  const voted = () => one('SELECT (SELECT COUNT(*) FROM request_votes WHERE request_id=r.id) n FROM requests r WHERE slug=?', old.slug), once = await voted()
+  await visitor(`requests/${old.slug}/vote`, {}, token)
+  assert.equal((await voted()).n, once.n + 1)
+  const newId = (await one('SELECT requester_id id FROM requester_addresses WHERE email=?', known.email.toLowerCase())).id
+  // The owner also wrote down things about the old record: a note and a custom field.
+  const operator = async (path, method, body) => { const response = await fetch(origin + '/api/operator/' + path, { method, headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); assert.ok(response.ok, `${path} HTTP ${response.status}`); return response.json() }
+  await call('notes.add', { slug: old.slug, body: `Asked ${oldId} by phone.` })
+  const field = await operator('settings/custom-fields', 'POST', { entityType: 'requester', name: 'Plan', fieldType: 'text' })
+  await operator(`custom-fields/requester/${field.id}/${oldId}`, 'PUT', { value: 'Team' })
+  const about = id => one(`SELECT (SELECT COUNT(*) FROM request_notes WHERE instr(body,?1)>0) notes,(SELECT COUNT(*) FROM custom_field_values WHERE entity_id=?1) fields,(SELECT COUNT(*) FROM requester_update_permissions) permissions`, id)
+  const whole = await about(oldId), nothing = { notes: 0, fields: 0, permissions: whole.permissions }
+  assert.deepEqual([whole.notes, whole.fields, await about(newId)], [1, 1, nothing])
+  // The agent reads what would move. Acting alone it joins nothing; the owner says yes on the page it names.
+  const pair = { customerId: oldId, otherCustomerId: newId }, plan = await call('people.join_preview', pair)
+  assert.deepEqual([plan.stays.id, plan.leaves.id, plan.leaves.imported.userId, plan.moves.sameVotes, plan.canUndo], [newId, oldId, known.id, 1, false])
+  const asks = await call('people.join', { ...pair, planHash: plan.planHash })
+  assert.equal(asks.joined, false)
+  assert.match(asks.ownerPage, new RegExp(`item=${oldId}&join=${newId}$`))
+  const yes = await fetch(`${origin}/api/operator/requesters/${oldId}/join`, { method: 'POST', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ otherId: newId, planHash: plan.planHash }) })
+  assert.equal(yes.status, 200)
+  assert.deepEqual(await voted(), once)
+  assert.equal((await one('SELECT COUNT(*) n FROM request_vote_contributions WHERE requester_id=?', oldId)).n, 0)
+  assert.deepEqual([await about(newId), await about(oldId)], [whole, nothing])
+  // The files of the move still count as applied, and nobody comes twice.
+  const joinedCount = await count()
+  await apply()
+  assert.deepEqual(await count(), joinedCount)
+  assert.equal(mail.length, 0)
   console.log(JSON.stringify({ posts: account.posts.length, votes: voters.size, comments: account.comments.length, explained: voteTotals.different, published: shown.published.length, waiting: asked.size, mail: mail.length }))
 } finally {
   await runtime.close()

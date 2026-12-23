@@ -8,7 +8,7 @@ const ordinaryContext=`SELECT a.email,r.public_title AS title,r.slug,r.id AS req
 const groupedContext=`SELECT DISTINCT a.email,c.title,c.slug,v.id AS version_id,v.body,c.request_id,c.request_id AS requestId
  FROM notification_batches n JOIN notification_intents i ON i.batch_id=n.id JOIN notification_events e ON e.id=i.event_id
  JOIN roadmap_update_versions v ON v.id=e.roadmap_update_version_id
- JOIN roadmap_update_contexts c ON c.version_id=v.id AND c.requester_id=n.requester_id AND c.address_id=n.address_id
+ JOIN roadmap_update_contexts c ON c.version_id=v.id AND c.address_id=n.address_id
  JOIN requester_addresses a ON a.id=c.address_id JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id
  LEFT JOIN requesters author ON author.id=r.author_requester_id
  WHERE n.id=? AND v.published_at IS NOT NULL AND ${eligibleRecipient} AND ${unmailedEvent}

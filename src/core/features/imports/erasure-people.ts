@@ -4,10 +4,13 @@ import type {Row} from '../data/archive'
 import {decodeCopyPlanPage,readCopyPlanPage} from './copy-plan'
 
 /** Addresses the old service held for imported people, by their ID here. Penny shows them nowhere,
- * so only the saved import knows that an address in somebody's note is one person's. */
+ * so only the saved import knows that an address in somebody's note is one person's. The addresses
+ * of records that were joined into theirs count as their own. */
 export async function savedAddresses(db:D1Database,requesters:readonly string[]):Promise<Map<string,string[]>>{
+ const {results:records}=await db.prepare(`WITH RECURSIVE one(person,id) AS (SELECT value,value FROM json_each(?) UNION SELECT one.person,m.source_requester_id FROM one JOIN requester_identity_merges m ON m.target_requester_id=one.id) SELECT person,id FROM one`).bind(JSON.stringify(requesters)).all<{person:string;id:string}>()
  // The plan index keeps each target under the hash of its identity.
- const people=new Map(requesters.map(id=>[sha256(targetIdentity('penny-feedback','users',id)),id]))
+ const people=new Map<string,string[]>()
+ for(const {person,id} of records){const key=sha256(targetIdentity('penny-feedback','users',id));people.set(key,[...(people.get(key)??[]),person])}
  const {results}=await db.prepare('SELECT job_id,source_identity,target_identity FROM ik_d1_plan_index WHERE target_identity IN (SELECT value FROM json_each(?)) ORDER BY job_id').bind(JSON.stringify([...people.keys()])).all<{job_id:string;source_identity:string;target_identity:string}>()
  const found=new Map<string,Set<string>>()
  let page:{id:string;entries:Map<string,ImportPlan['entries'][number]>}|undefined
@@ -15,9 +18,7 @@ export async function savedAddresses(db:D1Database,requesters:readonly string[])
   if(page?.id!==row.job_id)page={id:row.job_id,entries:new Map(decodeCopyPlanPage(await readCopyPlanPage(db,row.job_id)).entries.map(item=>[item.identity,item]))}
   const payload=page.entries.get(row.source_identity)?.source?.payload,email=payload!==null&&typeof payload==='object'&&!Array.isArray(payload)?payload?.email:undefined
   if(typeof email!=='string'||!email.includes('@'))continue
-  const person=people.get(row.target_identity)!,forms=found.get(person)??new Set()
-  for(const form of [email,email.toLowerCase()])forms.add(form)
-  found.set(person,forms)
+  for(const person of people.get(row.target_identity)!)found.set(person,new Set([...(found.get(person)??[]),email,email.toLowerCase()]))
  }
  return new Map([...found].map(([person,forms])=>[person,[...forms]]))
 }

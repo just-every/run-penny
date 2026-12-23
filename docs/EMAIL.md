@@ -180,6 +180,8 @@ Someone who stops all email here has told your company, not only Penny. The unsu
 
 A stop said again later is passed on again, because the person may have said yes to another tool in between. A letter that was already queued is held too. The request's delivery list and the notifications list then say when and where the person said stop, and that nothing was sent. Sign-in and verification links still go, because the person asks for them.
 
+When the owner [joins two records of one person](DATA.md#two-records-of-one-person), a stop of either holds for both.
+
 Only the person can lift their stop: they turn email on again in **Your feedback**. A stop that reaches Penny late, said before they last chose email on a request, subscribed to Updates or the weekly summary or turned email on, changes nothing. The relay keeps its own stop, so it can still refuse a letter after that; Penny says so on the delivery.
 
 ## Decision review reminders

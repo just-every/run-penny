@@ -13,7 +13,7 @@ export function rejectionNotice(database: DatabaseConnection, input: VerdictInpu
     (id,event_type,subject_id,event_version,requester_id,address_id,dedupe_key,payload_json,delivery_state,attempt_count,available_at,created_at,updated_at)
     SELECT ?,'moderation_rejected',?,1,?,selected.id,
       ?,json_object('subjectType',?,'eventId',event.id,'requestId',event.request_id,'addressEpoch',selected.verification_epoch),'queued',0,?,?,?
-    FROM request_moderation_events event LEFT JOIN requester_addresses selected ON selected.id=${authorAddress('?','event.request_id')} WHERE event.id=? AND event.verdict='rejected'`)
+    FROM request_moderation_events event LEFT JOIN requester_addresses selected ON selected.id=${authorAddress('?','event.request_id','event.subject_id')} WHERE event.id=? AND event.verdict='rejected'`)
     .bind(createUlid(),subjectId,requesterId,`moderation-rejected:${subjectType}:${subjectId}:${eventId}`,
       subjectType,input.now,input.now,input.now,requesterId,eventId)]
 }

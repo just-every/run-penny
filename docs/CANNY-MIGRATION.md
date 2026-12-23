@@ -50,12 +50,12 @@ running until the last step.
    `stopped` and everyone who unsubscribed in Canny, tell the rest from the company's own tool, and note who was told with the
    `updateId`. Penny cannot know what Canny already told them, so it reports nothing about
    statuses set before the move. Someone who voted in Canny and later signs in to Penny is a new
-   person there and can vote on the same request again, so read the names before you quote a
-   vote count or add up what the askers pay.
+   person there and can vote on the same request again. Read `penny.people.join_preview` for the two
+   and ask the owner to [join them](DATA.md#two-records-of-one-person), so that the vote counts once.
 
 **If someone asks to be forgotten**, bring in what came late first. Erasing them on **Data** withdraws the
 saved files of the whole move, so those files cannot be applied again. If Canny held them under two
-accounts, erase both ([how erasing works](DATA.md#erase-personal-data)).
+accounts, erase both, unless the owner joined them: then one erasure covers both ([how erasing works](DATA.md#erase-personal-data)).
 
 *Owner, before customers arrive:* sending domain and postal address ([email](EMAIL.md)), whether voting
 subscribes people on each board, and the link on the company's site.

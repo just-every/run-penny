@@ -6,6 +6,7 @@ import { doorErasure } from './custody'
 import { pennyTrust } from './trust'
 import { billingTools } from './billing-tools'
 import { importTools } from './import-tools'
+import { peopleTools } from './people-tools'
 import { planningTools } from './planning-tools'
 import { readTools } from './read-tools'
 import { replyTools } from './reply-tools'
@@ -44,6 +45,6 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
     ownKeys, imports: { setting: runtime.bindings.RER_IMPORT_DOOR },
     ...doorErasure(runtime.database.binding, runtime.configuration.authSecret),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
-    tools: [...billingTools, ...readTools(runtime), ...triageTools, ...requestTools(runtime), ...importTools, ...replyTools(runtime), ...planningTools, ...stopTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
+    tools: [...billingTools, ...readTools(runtime), ...triageTools, ...requestTools(runtime), ...importTools, ...replyTools(runtime), ...planningTools, ...stopTools, ...peopleTools(runtime)], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),
   })
 }

@@ -360,6 +360,28 @@
       ]
     },
     {
+      "name": "penny.people.join",
+      "scope": "people:write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "REQ-024"
+      ]
+    },
+    {
+      "name": "penny.people.join_preview",
+      "scope": "workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "REQ-024"
+      ]
+    },
+    {
       "name": "penny.portal.requests.get",
       "scope": "requests:read",
       "readOnly": true,
@@ -1833,6 +1855,78 @@
         "evidenceId": {
           "$from": "complaint",
           "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-voter",
+      "tool": "penny.votes.record_proxy",
+      "args": {
+        "slug": {
+          "$from": "request",
+          "pointer": "/slug"
+        },
+        "contact": {
+          "displayName": "Synthetic customer, second record"
+        },
+        "source": "Synthetic second interview"
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "join-preview",
+      "tool": "penny.people.join_preview",
+      "args": {
+        "customerId": {
+          "$from": "proxy-vote",
+          "pointer": "/requesterId"
+        },
+        "otherCustomerId": {
+          "$from": "same-voter",
+          "pointer": "/requesterId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "tool": "penny.people.join",
+      "args": {
+        "customerId": {
+          "$from": "proxy-vote",
+          "pointer": "/requesterId"
+        },
+        "otherCustomerId": {
+          "$from": "same-voter",
+          "pointer": "/requesterId"
+        },
+        "planHash": {
+          "$from": "join-preview",
+          "pointer": "/planHash"
         }
       },
       "expect": [

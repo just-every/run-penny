@@ -1,4 +1,5 @@
 import type { PennyRuntime } from '@/core/app/runtime'
+import { closedAddress } from '@/core/features/requests/joined-records'
 import { authenticateNativeRequester } from './native-service'
 import { NativeError } from './native-tokens'
 import { verifyHostRequester, type VerifiedRequester, type ExistingHostIdentity } from './host-identity'
@@ -18,11 +19,11 @@ export interface RequesterIdentity {
 }
 
 export class RequesterIdentityError extends Error {
-  readonly code: 'requester_identity_required' | 'requester_blocked' | 'auth_unavailable'
+  readonly code: 'requester_identity_required' | 'requester_blocked' | 'requester_joined' | 'auth_unavailable'
   readonly status: 401 | 403 | 503
 
   constructor(
-    code: 'requester_identity_required' | 'requester_blocked' | 'auth_unavailable',
+    code: 'requester_identity_required' | 'requester_blocked' | 'requester_joined' | 'auth_unavailable',
     status: 401 | 403 | 503,
   ) {
     super(code)
@@ -85,7 +86,7 @@ export async function existingVerifiedHostIdentity(runtime: PennyRuntime, reques
       (SELECT count(*) FROM native_requester_sessions WHERE address_id=a.id) AS verificationSessions
       FROM requester_addresses a JOIN requesters r ON r.id=a.requester_id
       WHERE a.email=? AND a.verified_at IS NOT NULL
-        AND NOT EXISTS(SELECT 1 FROM requester_identity_merges WHERE source_requester_id=r.id)`).bind(verified.email).first<ExistingHostIdentity>()
+        AND (${closedAddress}) IS NOT 'requester_joined'`).bind(verified.email,verified.email).first<ExistingHostIdentity>()
   }
   catch (error) { if (error instanceof RequesterIdentityError || (error instanceof NativeError && error.status===401)) return null; throw error }
 }
@@ -103,7 +104,7 @@ function fromVerifiedRequester(requester: VerifiedRequester, source: 'email' | '
 function requesterError(error: unknown): RequesterIdentityError {
   if (error instanceof RequesterIdentityError) return error
   if (error instanceof NativeError) {
-    if (error.code === 'requester_blocked') return new RequesterIdentityError('requester_blocked', 403)
+    if (error.code === 'requester_blocked' || error.code === 'requester_joined') return new RequesterIdentityError(error.code, 403)
     if (error.code === 'auth_unavailable') return new RequesterIdentityError('auth_unavailable', 503)
   }
   if(error instanceof NativeError && error.status===401)return new RequesterIdentityError('requester_identity_required',401)

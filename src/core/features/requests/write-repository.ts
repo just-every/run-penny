@@ -8,6 +8,7 @@ import { readRequesterActivity } from './activity-repository'
 import { publicRequestPredicate } from './publication-predicate'
 import { requesterWrite, publishedAdmission, votingAdmission, ownRequestAdmission } from './write-admission'
 import { projectContributions, contributionScope } from './contributions'
+import { ownAction, ownRecord } from './joined-records'
 import { submitNativeRequest } from './native-submission'
 import type { DatabaseConnection } from '@/core/platform/database'
 import { createRequestId } from './lifecycle-ids'
@@ -57,7 +58,7 @@ export class RequestWriteRepository {
     await checkImportance(this.connection.binding,request.boardId,importance)
     const priority=importanceAdmission(request.boardId,importance)
     await requesterWrite(this.connection,identity,importanceStatements(this.connection,request.id,identity.requesterId,importance,now),{
-      sql:`${publishedAdmission} AND EXISTS(SELECT 1 FROM request_votes WHERE request_id=? AND requester_id=?) AND ${priority.sql}`,
+      sql:`${publishedAdmission} AND EXISTS(SELECT 1 FROM request_vote_contributions own WHERE own.request_id IN (${contributionScope}) AND own.requester_id=? AND ${ownAction('vote','own')}) AND ${priority.sql}`,
       values:[request.id,request.id,identity.requesterId,...priority.values],
     })
   }
@@ -66,8 +67,8 @@ export class RequestWriteRepository {
     const request = await this.findPublicRequest(slug)
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The published request does not exist.')
     await requesterWrite(this.connection,identity,[
-      this.connection.binding.prepare(`DELETE FROM request_vote_contributions WHERE request_id IN (${contributionScope}) AND requester_id=?`).bind(request.id,identity.requesterId),
-      this.connection.binding.prepare(`UPDATE requester_update_permissions SET revoked_at=?,updated_at=? WHERE request_id IN (${contributionScope}) AND requester_id=? AND grant_origin='vote_subscription' AND revoked_at IS NULL`).bind(new Date().toISOString(),new Date().toISOString(),request.id,identity.requesterId),
+      this.connection.binding.prepare(`DELETE FROM request_vote_contributions WHERE request_id IN (${contributionScope}) AND requester_id=? AND ${ownAction('vote','request_vote_contributions')}`).bind(request.id,identity.requesterId),
+      this.connection.binding.prepare(`UPDATE requester_update_permissions SET revoked_at=?,updated_at=? WHERE request_id IN (${contributionScope}) AND requester_id=? AND grant_origin='vote_subscription' AND revoked_at IS NULL AND ${ownRecord('requester_address_id')}`).bind(new Date().toISOString(),new Date().toISOString(),request.id,identity.requesterId),
       ...projectContributions(this.connection,[request.id]),
     ],{sql:publishedAdmission,values:[request.id]})
   }
@@ -86,9 +87,10 @@ export class RequestWriteRepository {
     // A caller may manage an existing permission even after publication is removed.
     return this.connection.binding.prepare(`SELECT r.id AS id FROM requests r
       JOIN request_canonical_roots root ON root.origin_id=r.id WHERE r.slug=? AND (
-      EXISTS(SELECT 1 FROM request_follows f WHERE f.request_id=root.canonical_id AND f.requester_id=?) OR
+      EXISTS(SELECT 1 FROM request_follows f JOIN request_follow_contributions own ON own.requester_id=f.requester_id JOIN request_canonical_roots fr ON fr.origin_id=own.request_id AND fr.canonical_id=f.request_id
+        WHERE f.request_id=root.canonical_id AND f.requester_id=? AND ${ownAction('follow','own')}) OR
       EXISTS(SELECT 1 FROM requester_update_permissions p JOIN request_canonical_roots pr ON pr.origin_id=p.request_id
-        WHERE pr.canonical_id=root.canonical_id AND p.requester_id=? AND p.revoked_at IS NULL))`)
+        WHERE pr.canonical_id=root.canonical_id AND p.requester_id=? AND p.revoked_at IS NULL AND ${ownRecord('p.requester_address_id')}))`)
       .bind(slug,identity.requesterId,identity.requesterId).first<{id:string}>()
   }
 
@@ -96,6 +98,7 @@ export class RequestWriteRepository {
     const request = await this.followedRequest(identity,slug)
     if (!request) {await requesterWrite(this.connection,identity,[]);return} // Idempotent, but never a stale identity success.
     const now=new Date().toISOString()
+    // Somebody who wants no more letters about a request gets none, also not at the address of a joined record.
     await requesterWrite(this.connection,identity,[
       this.connection.binding.prepare(`DELETE FROM request_follow_contributions WHERE request_id IN (${contributionScope}) AND requester_id=?`).bind(request.id,identity.requesterId),
       this.connection.binding.prepare(`UPDATE requester_update_permissions SET revoked_at=?,updated_at=? WHERE request_id IN (${contributionScope}) AND requester_id=? AND revoked_at IS NULL`).bind(now,now,request.id,identity.requesterId),
@@ -132,7 +135,7 @@ export class RequestWriteRepository {
   async editOwnRequest(identity: RequesterReference, slug: string, input: RequestEditInput, now: string): Promise<PublicMutationResult> {
     const request = await this.connection.binding.prepare(`
       SELECT id
-      FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL
+      FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND merged_into_request_id IS NULL AND ${ownRecord('requests.id')}
       LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
@@ -159,19 +162,19 @@ export class RequestWriteRepository {
     const board=await this.connection.binding.prepare('SELECT b.comments_allowed FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id WHERE c.id=?').bind(commentId).first<{comments_allowed:number}>()
     if(board?.comments_allowed===0)throw new RequestLifecycleError(403,'comments_disabled','Requester comments are disabled on this board.')
     const comment = await this.connection.binding.prepare(`
-      SELECT id FROM request_comments WHERE id = ? AND requester_id = ? LIMIT 1
+      SELECT id FROM request_comments WHERE id = ? AND requester_id = ? AND ${ownRecord('request_comments.id')} LIMIT 1
     `).bind(commentId, identity.requesterId).first<{ id: string }>()
     if (!comment) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned comment does not exist.')
     await requesterWrite(this.connection,identity,[this.connection.binding.prepare(`
       INSERT INTO request_comment_edits (id, comment_id, requester_id, body, moderation_state, rejection_reason, approved_at, created_at, updated_at)
       VALUES (?, ?, ?, ?, 'awaiting_review', NULL, NULL, ?, ?)
-    `).bind(createRequestId(), comment.id, identity.requesterId, body, now, now)],{sql:'EXISTS(SELECT 1 FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id WHERE c.id=? AND c.requester_id=? AND b.comments_allowed=1)',values:[comment.id,identity.requesterId]})
+    `).bind(createRequestId(), comment.id, identity.requesterId, body, now, now)],{sql:`EXISTS(SELECT 1 FROM request_comments c JOIN requests r ON r.id=c.request_id JOIN boards b ON b.id=r.board_id WHERE c.id=? AND c.requester_id=? AND b.comments_allowed=1 AND ${ownRecord('c.id')})`,values:[comment.id,identity.requesterId]})
     return { moderationState: 'awaiting_review' }
   }
 
   async withdraw(identity: RequesterReference, slug: string, now: string): Promise<void> {
     const request = await this.connection.binding.prepare(`
-      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL LIMIT 1
+      SELECT id FROM requests WHERE slug = ? AND author_requester_id = ? AND withdrawn_at IS NULL AND ${ownRecord('requests.id')} LIMIT 1
     `).bind(slug, identity.requesterId).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The requester-owned request does not exist.')
     await requesterWrite(this.connection,identity,[
@@ -184,7 +187,7 @@ export class RequestWriteRepository {
       `).bind(now, now, request.id),
       ...projectContributions(this.connection,[request.id]),
       this.connection.binding.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,details_json,created_at,updated_at) VALUES(?,'system',?,'request.withdrawn','request',?,?,'{"actorType":"requester","feature":"portal.withdraw"}',?,?)`).bind(createRequestId(),identity.requesterId,request.id,now,now,now),
-    ],{sql:'EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=? AND withdrawn_at IS NULL)',values:[request.id,identity.requesterId]})
+    ],{sql:`EXISTS(SELECT 1 FROM requests WHERE id=? AND author_requester_id=? AND withdrawn_at IS NULL AND ${ownRecord('requests.id')})`,values:[request.id,identity.requesterId]})
   }
 
   async appeal(identity: RequesterReference, slug: string, subjectType: 'request' | 'request_edit' | 'comment' | 'comment_edit', subjectId: string, body: string, now: string): Promise<void> {
@@ -193,10 +196,10 @@ export class RequestWriteRepository {
     `).bind(slug).first<{ id: string }>()
     if (!request) throw new RequestLifecycleError(404, 'not_found', 'The appealed subject does not exist.')
     const subjects = {
-      request: 'SELECT id, id AS requestId FROM requests WHERE id = ? AND id = ? AND author_requester_id = ? AND moderation_state = \'rejected\'',
-      request_edit: 'SELECT id, request_id AS requestId FROM request_content_submissions WHERE id = ? AND request_id = ? AND requester_id = ? AND moderation_state = \'rejected\'',
-      comment: 'SELECT id, request_id AS requestId FROM request_comments WHERE id = ? AND ? IN (request_id, origin_request_id) AND requester_id = ? AND moderation_state = \'rejected\'',
-      comment_edit: 'SELECT e.id, c.request_id AS requestId FROM request_comment_edits e JOIN request_comments c ON c.id = e.comment_id WHERE e.id = ? AND ? IN (c.request_id, c.origin_request_id) AND e.requester_id = ? AND e.moderation_state = \'rejected\'',
+      request: `SELECT id, id AS requestId FROM requests WHERE id = ? AND id = ? AND author_requester_id = ? AND moderation_state = 'rejected' AND ${ownRecord('requests.id')}`,
+      request_edit: `SELECT id, request_id AS requestId FROM request_content_submissions edit WHERE id = ? AND request_id = ? AND requester_id = ? AND moderation_state = 'rejected' AND ${ownRecord('edit.id')}`,
+      comment: `SELECT id, request_id AS requestId FROM request_comments c WHERE id = ? AND ? IN (request_id, origin_request_id) AND requester_id = ? AND moderation_state = 'rejected' AND ${ownRecord('c.id')}`,
+      comment_edit: `SELECT e.id, c.request_id AS requestId FROM request_comment_edits e JOIN request_comments c ON c.id = e.comment_id WHERE e.id = ? AND ? IN (c.request_id, c.origin_request_id) AND e.requester_id = ? AND e.moderation_state = 'rejected' AND ${ownRecord('e.id')}`,
     } as const
     if (!await this.connection.binding.prepare(subjects[subjectType]).bind(subjectId, request.id, identity.requesterId).first()) {
       throw new RequestLifecycleError(404, 'not_found', 'The rejected subject is not owned by this requester on this request.')
