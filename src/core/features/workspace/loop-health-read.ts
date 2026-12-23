@@ -1,5 +1,5 @@
 import { currentModerationRequest } from '../requests/moderation-claim'
-import { requestStatusExpression } from '../requests/status-sql'
+import { requestStatusChangedAtExpression, requestStatusExpression } from '../requests/status-sql'
 import { readPlanning } from '../planning/repository'
 import { windowEnd } from '../planning/risk'
 import { PAGE_SIZE } from './list-query'
@@ -7,7 +7,9 @@ import type { LoopHealth,LoopHealthMetric,LoopHealthPage,LoopHealthRecord } from
 
 /** Both figures and drilldowns use these same cohorts. Published timestamps,
  * rather than comment capture timestamps, measure when a response became public.
- * People hear that a request shipped from a release or from its Shipped update. */
+ * People hear that a request shipped from a release or from its Shipped update.
+ * A request that arrived from older records as shipped has no status change here:
+ * Penny cannot know who was told then, so it is not counted as untold. */
 const cohorts=`WITH public_responses AS (
  SELECT request_id,published_at AS response_at FROM request_comments WHERE moderation_state='approved' AND published_at IS NOT NULL
  UNION ALL SELECT request_id,published_at FROM request_status_updates
@@ -27,6 +29,7 @@ const cohorts=`WITH public_responses AS (
  GROUP BY u.request_id,u.version_id HAVING COUNT(*)=SUM(COALESCE(f.state='delivered',0))
 ), current_requests AS (
  SELECT r.id,r.slug,r.title,r.created_at,o.operator_id AS owner_operator_id,owner.display_name AS owner_name,${requestStatusExpression} AS status,
+ (${requestStatusExpression}='shipped' AND ${requestStatusChangedAtExpression} IS NOT NULL) AS shipped_here,
  (SELECT MIN(response_at) FROM public_responses p WHERE p.request_id=r.id AND julianday(p.response_at)>=julianday(r.created_at)) AS first_response,
  (EXISTS(SELECT 1 FROM delivered_snapshots d WHERE d.request_id=r.id) OR EXISTS(SELECT 1 FROM delivered_updates d WHERE d.request_id=r.id)) AS notified
  FROM requests r LEFT JOIN penny_request_owners o ON o.request_id=r.id LEFT JOIN operators owner ON owner.id=o.operator_id
@@ -49,7 +52,7 @@ async function promiseRecords(db:D1Database,today:string):Promise<LoopHealthReco
 export async function loopHealthRead(db:D1Database,today:string):Promise<LoopHealth>{
  const [row,promises]=await Promise.all([
   db.prepare(`${cohorts} SELECT COUNT(*) AS total,COALESCE(SUM(owner_operator_id IS NOT NULL),0) AS owned,
-   COALESCE(SUM(status='shipped'),0) AS shipped,COALESCE(SUM(status='shipped' AND notified=1),0) AS notified,
+   COALESCE(SUM(shipped_here),0) AS shipped,COALESCE(SUM(shipped_here AND notified),0) AS notified,
    (SELECT COUNT(*) FROM responses) AS responded,(SELECT AVG(response_seconds) FROM responses WHERE position IN ((population+1)/2,(population+2)/2)) AS medianSeconds FROM measured`).first<{total:number;owned:number;shipped:number;notified:number;responded:number;medianSeconds:number|null}>(),
   promiseRecords(db,today),
  ])
@@ -62,7 +65,7 @@ export async function loopHealthRecords(db:D1Database,today:string,metric:LoopHe
   const records=await promiseRecords(db,today)
   return {metric,page,pageSize:PAGE_SIZE,total:records.length,items:records.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE)}
  }
- const where=metric==='response'?'WHERE first_response IS NOT NULL':metric==='notified'?"WHERE status='shipped'":''
+ const where=metric==='response'?'WHERE first_response IS NOT NULL':metric==='notified'?'WHERE shipped_here':''
  const detail=metric==='ownership'?"CASE WHEN owner_operator_id IS NULL THEN 'Unassigned' ELSE 'Owner: '||owner_name END":metric==='response'?"'First public response after '||printf('%.0f',response_seconds)||' seconds'":"CASE WHEN notified=1 THEN 'Fully delivered recipient snapshot' ELSE 'No fully delivered recipient snapshot' END"
  const [count,rows]=await db.batch([
   db.prepare(`${cohorts} SELECT COUNT(*) AS total FROM measured ${where}`),
