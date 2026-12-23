@@ -14,6 +14,7 @@ interface Preview {
   rows: { kind: string; sourceId: string; rejection: string | null; omissions: { field?: string; reason: string }[] }[]
   rowsTruncated?: boolean
   rowsTotal?: number
+  alreadyHere?: number
   erasedRecords?: number
   receipt: ImportReceipt
 }
@@ -187,6 +188,7 @@ export function ImportPanel({ disabled = false }: { disabled?: boolean }) {
           {Object.entries(preview.counts.byKind).map(([kind, count]) => <div key={kind} className="flex justify-between gap-4 text-sm"><dt>{kind}</dt><dd className="tabular-nums">{count}</dd></div>)}
         </dl>
         <p className="text-sm leading-6">{preview.counts.mapped} mapped; {preview.counts.rejected} rejected; {preview.counts.unmapped} records hold details Penny does not use, listed below. Those details stay in the originals.</p>
+        {preview.alreadyHere ? <p className="text-sm leading-6">{preview.alreadyHere} {preview.alreadyHere === 1 ? 'record' : 'records'} in these files came with an earlier import and {preview.alreadyHere === 1 ? 'stays as it is' : 'stay as they are'} here. Applying adds only the others.</p> : null}
         {preview.erasedRecords ? <p className="text-sm leading-6">{preview.erasedRecords} {preview.erasedRecords === 1 ? 'record' : 'records'} in this file {preview.erasedRecords === 1 ? 'was' : 'were'} erased earlier, so applying it will be refused. An erased person or request cannot be brought back from a saved file.</p> : null}
       </div>
 

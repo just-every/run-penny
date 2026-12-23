@@ -34,6 +34,12 @@ running until the last step.
    Canny showed who wrote what: `"names": true` keeps the authors' names, otherwise everyone is
    shown as Requester. `"comments": true` brings back the comments that were public, under their
    own dates. Staff-only and private comments stay private.
+   **Bring in what came later.** Customers keep using Canny until its boards are closed. Ask the
+   owner to close them, then save again and put only the new posts, votes and comments in extra
+   pages beside the *first* files, in the same namespace. `prepare` and apply as in step 4: the
+   finished records stay as they are here, published or not, and only the new ones are added.
+   Do not replace the first files: Canny changes a post's totals with every vote, and a changed
+   record is refused.
 7. **Record promises** kept outside Canny with `penny.notes.add` on each request. Do not publish
    an old date or status again to copy it over: `penny.requests.set_status` is news to customers.
 8. **When something ships**, publish the status. Penny emails only people who subscribed

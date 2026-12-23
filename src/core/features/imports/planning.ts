@@ -2,6 +2,7 @@ import { planD1Import,planD1ImportStream,canonicalJson,sha256 } from '../../../.
 import type { D1ImportContext,ImportPlan } from '../../../../base/modules/import-kit/src/d1/index'
 import type { ImportStreamPlan } from '../../../../base/modules/import-kit/src/d1/streams'
 import {planFingerprint} from '../../../../base/modules/import-kit/src/plan/index'
+import type { SourceRecord } from '../../../../base/modules/import-kit/src/types'
 import { sourceIdentity } from '../../../../base/modules/import-kit/src/provenance/identity'
 import { canonicalSize } from '../../../../base/modules/import-kit/src/provenance/canonical-stream'
 import {importRoadmapRecord} from './status-roadmap'
@@ -17,6 +18,17 @@ import { erasedPlanRecords } from './erasure-preview'
 import { NativeError } from '../auth/native-tokens'
 import {redactFeedbackSource,assertPrivateRoadmapSnapshot} from './redaction-source'
 import type {ImportRedactionPolicy} from './redaction-policy'
+
+/** Customers keep using the old service during a move. Saved files that hold new
+ * records beside finished ones import the new ones only: work done here on the
+ * finished ones, such as publishing them, is neither compared nor touched. A
+ * complete replay and an unfinished import keep their whole plan and its job. */
+async function finishedRecords(records:SourceRecord[],finished:(record:SourceRecord)=>boolean,context:D1ImportContext):Promise<Set<string>>{
+ const running=await context.storage.database.prepare("SELECT 1 found FROM ik_jobs WHERE destination=? AND namespace=? AND state NOT IN ('completed','undone','rolled_back') LIMIT 1").bind(context.destination,context.namespace).first()
+ if(running)return new Set()
+ const here=records.filter(finished)
+ return new Set(here.length===records.length?[]:here.map(record=>record.kind+'\0'+record.sourceId))
+}
 
 export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportContext,actor:string,policy:ImportRedactionPolicy){
  const source=redactFeedbackSource(await readSavedFeedback(input),policy)
@@ -39,11 +51,13 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
   return {effects:[],rejection:'Previously imported source identity changed. Automatic updates are refused.'}
  }}
  let ordinary:ImportPlan|undefined,stream:ImportStreamPlan|undefined,legacyFingerprint:string|undefined
+ const distinct=distinctRecords(source.records)
+ const alreadyHere=await finishedRecords(distinct.records,record=>{const prior=claims.get(sourceIdentity(context.destination,context.namespace,record.kind,record.sourceId));return Boolean(prior)&&!mapping.map(record).rejection},context)
+ if(alreadyHere.size){const late=(record:typeof source.records[number])=>!alreadyHere.has(record.kind+'\0'+record.sourceId);source.records=source.records.filter(late);distinct.records=distinct.records.filter(late)}
  // Mapping input belongs to the mapper only. Base persists the entire supplied
  // source object, including unknown properties, so construct its public shape.
  const retainedSource={records:source.records,artifacts:source.artifacts,diagnostics:source.diagnostics}
  const artifacts=source.artifacts,diagnostics=[...source.diagnostics]
- const distinct=distinctRecords(source.records)
  if(distinct.differing.length)throw new FeedbackSourceError(`Saved history holds two different versions of ${distinct.differing.length} ${distinct.differing.length===1?'record':'records'}: the source changed while its pages were being saved. Save these again and keep one version of each. No history was applied.`,distinct.differing.map(item=>`${item.kind} ${item.sourceId}`))
  if(source.records.length<=200){
   ordinary=await planD1Import(retainedSource,mapping,context)
@@ -66,7 +80,7 @@ export async function prepareFeedback(input:SavedFeedbackInput,context:D1ImportC
  for(const plan of ordinary?[ordinary]:planIterable(stream!.pages))for(const entry of plan.entries){if(entry.rejection?refusedRows++<200:rows.length<100)rows.push({kind:entry.source.kind,sourceId:entry.source.sourceId,applied:entry.effects.length,rejection:entry.rejection??null,omissions:entry.unmapped})}
  const metadata=ordinary??stream!.header
  const erasedRecords=await erasedPlanRecords(context.storage.database as unknown as D1Database,context.destination,ordinary?[ordinary]:planIterable(stream!.pages))
- return {erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,details,ordinary,stream,artifacts,legacyFingerprint}
+ return {alreadyHere:alreadyHere.size,erasedRecords,fingerprint:ordinary?.fingerprint??stream!.fingerprint,counts:metadata.counts,diagnostics:metadata.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE').slice(0,100),rows,rowsTruncated:metadata.counts.unique>rows.length,receipt,details,ordinary,stream,artifacts,legacyFingerprint}
 }
 export type PreparedFeedback=Awaited<ReturnType<typeof prepareFeedback>>
 export function previewResponse(value:PreparedFeedback){const {ordinary,stream,artifacts,legacyFingerprint,details,...response}=value;void ordinary;void stream;void artifacts;void legacyFingerprint;return {...response,receipt:{...response.receipt,...details}}}
