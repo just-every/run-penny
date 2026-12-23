@@ -8,13 +8,13 @@
 export const copy = {
   meta: {
     title: 'Penny — Every customer, heard.',
-    description: 'Collect requests, decide with real evidence, and tell everyone who asked when it ships. Open source. 100% free, open source alternative to Canny, UserVoice and Productboard.',
+    description: 'Collect requests, decide with real evidence, and email the customers who want to know when it ships. Open source. 100% free, open source alternative to Canny, UserVoice and Productboard.',
   },
   skip: 'Skip to content',
   hero: {
     title: 'Every customer, heard.',
     key: 'heard.',
-    sub: 'Collect requests, decide with real evidence, and tell everyone who asked when it ships. Open source.',
+    sub: 'Collect requests, decide with real evidence, and email the customers who want to know when it ships. Open source.',
     // Plain text for search and for people who need to know what Penny replaces; the owner's own wording (12 Oct 2026).
     alternative: { lead: '100% free, open source alternative to', names: ['Canny', 'UserVoice', 'Productboard'] },
     primary: 'Deploy your own',
@@ -25,7 +25,7 @@ export const copy = {
     title: 'A board your customers will actually use.',
     key: 'actually use.',
     body: 'Customers post requests, vote, follow and comment on a public board. Nothing goes public until you approve it.',
-    points: ['Duplicate suggestions before anyone posts', 'Email-verified votes, one per address', 'Statuses everyone understands'],
+    points: ['Duplicate suggestions before anyone posts', 'With email set up, customers verify their address to vote', 'Statuses everyone understands'],
   },
   evidence: {
     eyebrow: 'Evidence',
@@ -36,10 +36,10 @@ export const copy = {
   },
   loop: {
     eyebrow: 'Close the loop',
-    title: 'Tell everyone who asked.',
-    key: 'who asked.',
-    body: 'When the roadmap moves, followers hear about it. When it ships, the release note goes to every customer who asked — held during your quiet hours.',
-    points: ['Public roadmap and updates', 'Release notes in your own words', 'Email updates'],
+    title: 'Tell everyone who follows.',
+    key: 'who follows.',
+    body: 'When you publish a status update, followers hear about it. When it ships, the release note goes to every customer who chose updates — held during your quiet hours.',
+    points: ['Public roadmap and updates', 'Release notes in your own words', 'Email updates through your own mail account'],
   },
   privacy: {
     eyebrow: 'Private by default',
@@ -52,8 +52,8 @@ export const copy = {
     eyebrow: 'Yours',
     title: 'Yours to run, yours to change.',
     key: 'yours to change.',
-    body: 'Penny is MIT-licensed source. Download an archive of your business data from the operator app, and change anything with your own coding agent.',
-    points: ['One Worker', 'Download a data archive', 'No telemetry'],
+    body: 'Penny is MIT-licensed source. Download an archive of your business data, with up to 20 MiB of attached files, from the operator app, and change anything with your own coding agent.',
+    points: ['One Worker on your own Cloudflare account', 'Download a data archive', 'No telemetry'],
   },
   closing: {
     title: 'Give every customer an answer.',
@@ -111,10 +111,10 @@ export const copy = {
       note: ['Your context', 'stays with you.'],
     },
     yours: {
-      label: 'Drawing of a parcel tied with string and tagged MIT, beside a terminal note on paper running pnpm run setup, pnpm run dev and pnpm run deploy.',
+      label: 'Drawing of a parcel tied with string and tagged MIT, beside a terminal note on paper running rer setup, rer dev and rer deploy once rer is installed.',
       tag: 'MIT',
       prompt: '$',
-      commands: ['pnpm run setup', 'pnpm run dev', 'pnpm run deploy'],
+      commands: ['rer setup', 'rer dev', 'rer deploy'],
       note: ['Yours to keep.'],
     },
   },

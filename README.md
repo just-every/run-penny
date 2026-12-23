@@ -26,7 +26,7 @@
 
 <p align="center">
   <img src=".github/assets/media/screen-2.webp" width="800" alt="Penny's release detail for Export invoices to CSV: the published customer-safe update and its publication readiness, 13 recipients"><br>
-  <sub>Publish the release and tell everyone who asked.</sub>
+  <sub>Publish the release and email the customers who want to know.</sub>
 </p>
 
 # Penny

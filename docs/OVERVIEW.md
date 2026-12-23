@@ -12,7 +12,7 @@ Penny is built for a single software business listening to its own customers. On
 
 Penny is organised around one loop. Each step feeds the next.
 
-1. **Customers ask and vote.** Anyone can read your public board. To submit a request, vote, comment or follow, a visitor verifies their email address. Nothing a visitor submits becomes public until one of your operators approves it. See [The public portal](/docs/portal).
+1. **Customers ask and vote.** Anyone can read your public board. To submit a request, vote, comment or follow, a visitor verifies their email address; where Penny cannot email customers, they give a display name instead and cannot follow. Nothing a visitor submits becomes public until one of your operators approves it. See [The public portal](/docs/portal).
 2. **Your team records evidence.** Operators write down what they hear: a sales call, a support conversation, an interview, an email. Each item keeps its source, the original wording and when it was observed. Every portal submission also becomes an evidence item automatically.
 3. **A decision compares options.** An operator opens a decision with a question, adds candidate bets, links evidence to each one as supporting or contradicting, and compares the bets side by side on the same dimensions. Then they commit to one, with a rationale, an owner, a confidence level and a review date. Penny never scores or ranks the bets for you. See [The decision loop](/docs/decisions).
 4. **The roadmap and a customer-safe release follow.** Committing a decision creates an internal roadmap item. It stays private until you approve customer-safe wording and the requests it maps to. As the item moves from Exploring to Planned, In progress and Shipped, you publish status updates and, when it ships, a release.
@@ -39,7 +39,7 @@ Committing a decision publishes nothing. Publication is a separate, deliberate a
 
 ## What Penny does not do yet
 
-Penny does not read your helpdesk, CRM or call recordings. Your team records evidence by hand. It does not use AI to classify, summarise or rank anything. It does not measure whether a shipped change worked, and it does not yet ask requesters for a response after a release. Email can be delivered through SendGrid or Resend, and Penny is honest about the limits of that; see [Email and notifications](/docs/email).
+Penny does not read call recordings. Help Scout capture, AI summaries and reading chosen Orbit CRM records stay off until you connect them through an outbound relay you run. It does not measure whether a shipped change worked. After a release, its page asks the customers it was sent to whether they adopted it. Email can be delivered through SendGrid or Resend, and Penny is honest about the limits of that; see [Email and notifications](/docs/email).
 
 Penny is an early release. This documentation describes what it does today.
 

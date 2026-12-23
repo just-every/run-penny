@@ -3283,27 +3283,27 @@ Penny does the whole feedback-to-roadmap job; these neighboring jobs stay in the
 | # | Claim | Clauses |
 | --- | --- | --- |
 | 1 | 100% free, open source alternative to Canny, UserVoice and Productboard | MIG-001, MIG-002, MIG-004 |
-| 2 | Collect requests, decide with real evidence, and tell everyone who asked when it ships. | REQ-003, DEC-004, REL-002 |
+| 2 | Collect requests, decide with real evidence, and email the customers who want to know when it ships. | REQ-003, DEC-004, REL-002 |
 | 3 | Customers post requests, vote, follow and comment on a public board. | REQ-003, REQ-006, REQ-007, REQ-010 |
 | 4 | Nothing goes public until you approve it. | REQ-005, REQ-030 |
 | 5 | Duplicate suggestions before anyone posts | REQ-004, EVID-007 |
-| 6 | Email-verified votes, one per address | REQ-006, REQ-023 |
+| 6 | With email set up, customers verify their address to vote | REQ-006, REQ-023 |
 | 7 | Statuses everyone understands | REQ-016 |
 | 8 | Record what you hear on sales calls, in support conversations, in interviews and by email. | EVID-001 |
 | 9 | Every quote keeps its source | EVID-002 |
 | 10 | Compare your options against it, then commit to one and say why: options side by side, one accountable decision. | DEC-003, DEC-004 |
-| 11 | When the roadmap moves, followers hear about it. | ROAD-008, NOTIFY-001 |
-| 12 | When it ships, the release note goes to every customer who asked — held during your quiet hours. | REL-002, REL-004, NOTIFY-002 |
+| 11 | When you publish a status update, followers hear about it. | ROAD-008, NOTIFY-001 |
+| 12 | When it ships, the release note goes to every customer who chose updates — held during your quiet hours. | REL-002, REL-004, NOTIFY-002 |
 | 13 | Public roadmap and updates | ROAD-006, REL-002 |
 | 14 | Release notes in your own words | REL-001, REL-003 |
 | 15 | Account names, revenue, evidence sources and internal notes never reach a public page, an email or a search engine. | EVID-006, DATA-002 |
 | 16 | Customer-safe wording you approve | REQ-005, ROAD-004 |
 | 17 | Internal boards and notes | REQ-019, REQ-032 |
 | 18 | No tracking, no cookies on public pages | REQ-023, HOME-002 |
-| 19 | Download an archive of your business data from the operator app | DATA-001 |
+| 19 | Download an archive of your business data, with up to 20 MiB of attached files, from the operator app | DATA-001 |
 | 20 | Change anything with your own coding agent | EDIT-001 |
 | 21 | Customers see only what you publish. | REQ-003, REQ-005, EVID-006 |
-| 22 | One Worker | OPS-005 |
+| 22 | One Worker on your own Cloudflare account | OPS-005 |
 | 23 | No telemetry | HOME-002 |
 
 ## Status
