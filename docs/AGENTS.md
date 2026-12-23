@@ -8,7 +8,7 @@ The current specialist supports internal feedback triage and decision work: find
 
 ## Let your own agent in
 
-You need no Business account for this. Sign in as the owner, open **Feedback settings → Operators → Let your own agent in** (`/agents/keys`), name the agent, choose what it may do and how long the key lasts, then give it the key. The page shows the key once, with the lines to paste into Claude Code or Codex. A key outlives the browser session that made it, so where Penny can email you it first asks you to open a mailed link.
+You need no Business account for this. Sign in as the owner, open **Feedback settings → Your own agent → Let your own agent in** (`/agents/keys`), name the agent, choose what it may do and how long the key lasts, then give it the key. The page shows the key once, with the lines to paste into Claude Code or Codex. A key outlives the browser session that made it, so where Penny can email you it first asks you to open a mailed link.
 
 | Choice | What the agent may do |
 | --- | --- |
@@ -19,7 +19,17 @@ No key publishes, updates a status, asks a customer, merges, records a vote, cre
 
 **Pause agents** on `/agents` holds every agent, and **Stop** beside a key ends that key at once: its next call answers 401. A key also ends on its date, or when its maker is no longer the owner. Signing out does not end it. A backup carries no keys, so make new ones after a restore.
 
+## When a call waits for the owner's yes
+
+A held call answers `approval_required` with the approval's address and end date. In a copy linked to a Business it also carries `business_request`. Pass its `arguments`, unchanged, to the tool it names (`native_approval.reference`) at the Business, once: that puts the question on the owner's Today. Then wait. The yes itself is given in Penny.
+
+The owner needs no mail for the first yes. They open Penny from their Business, which signs them in and shows it is them. Someone who came in with the setup link, `rer signin` or the owner key can read and pause, and turn imports off. Approving, declining, reviewing, resuming, making a key or turning imports on answers `person_proof_required` until they open Penny from the Business or sign in by mail. This applies only to a linked copy.
+
+**Pausing closes the questions a Business agent has waiting.** After the owner resumes, ask again with a new `idempotency_key`.
+
 ## Move feedback in from another product
+
+In a copy linked to a Business, records can come in until the owner selects **Turn off** under **Records coming in** on `/agents`. Pausing agents closes imports too, until agents resume. While closed, `penny.requests.create` with a `status` answers `imports_closed`, and the Data page refuses to apply or resume a saved export. A new request, a preview, progress and an undo still work. An import that was running stops where it is; after the owner turns imports on again, resume it on the Data page. Loading the owner's own Penny backup is not an import and stays open. `RER_IMPORT_DOOR=off` at deploy closes imports for good.
 
 Requests in a mailbox, on a Trello board or in a sheet have no importer: follow [Move in from support mail, a Trello board and a sheet](INBOX-MIGRATION.md).
 
@@ -283,4 +293,4 @@ Penny does not find a paraphrase, a first name or surname alone, or a one-word t
 
 These records, agent connections, keys and native person bindings belong to the installation and stay out of portable archives. A backup loaded into an empty Penny therefore gives no agent access. The owner connects one again on purpose.
 
-Migrations 0100–0106 and 0119 are additive: apply them with the normal migration runner before starting this version. Keep the expanded schema on source rollback, and preserve pending approvals, signed policy and outcomes. Standalone installations use Base's local policy at revision zero until the owner saves one. The default lets scoped keys run standard calls under current native authority and requires owner approval for gated provider and money actions. Penny declares no spending. Business-paired installations require signed policy, and Business tokens require a current pairing, native sponsor and consent.
+Migrations 0100–0106 and 0119–0121 are additive: apply them with the normal migration runner before starting this version. Migration 0120 closes each Business question that was still waiting, with `approval_unbound`, because older versions did not save which authorization it rested on. Ask those again. Keep the expanded schema on source rollback, and preserve pending approvals, signed policy and outcomes. Standalone installations use Base's local policy at revision zero until the owner saves one. The default lets scoped keys run standard calls under current native authority and requires owner approval for gated provider and money actions. Penny declares no spending. Business-paired installations require signed policy, and Business tokens require a current pairing, native sponsor and consent.

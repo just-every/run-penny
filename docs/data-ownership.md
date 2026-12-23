@@ -672,3 +672,13 @@ sign-in is bound to the restored operator. The latest erasure journal keeps an
 older archive from bringing an erased person back.
 
 Migration 0119 replaces four triggers and changes no table, column or row.
+
+Migration 0120 adds two stores, for ended agent access and for an owner's lasting
+approvals, and closes each Business question that still waits: those have no saved
+authorization, so the agent asks again. Migration 0121 adds three sign-in stores,
+for the owner's mailbox, local mail and one-time Opens from the Business. All five
+belong to the installation and stay out of portable archives.
+
+After a return to v0.2.28 the workspace, sign-in and agents work, but that version
+does not know the new tables. It refuses to erase a person or write an archive
+(`unclassified_archive_schema`) until you update again. No row is lost either way.

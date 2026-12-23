@@ -137,6 +137,25 @@ serves built files through `staticAssetResponse` and answers `/health` with `dep
 `deploy.json` declares the vars `rer verify`'s hosted check needs. Local session and dev-gate
 cookies carry the port (`operator_session_local_8787`, `rer_dev_gate_8787`).
 
+## Agent door, sign-in and imports at rer 0.2.282 (23 December 2026)
+
+The pin moved from 0.2.223 to 0.2.282. `agent-door`, `operator-auth`, `owner-claim`, `import-kit`, `demo`,
+`business-settings`, `d1-transport` and the new `agent-access-revocation` are whole copies of Base
+`a4492b07312521036c1ae6f57fa4bc959d7721fc`; portability comes with the `rer` package. The mail copy did not move.
+
+- `import-kit/src/d1/atomic-prefix.ts` keeps Penny's explicit `AtomicPrefix` type. It is the one product change in these copies.
+- Migration 0120 holds Base's agent-door migrations 0049 and 0051–0053, and 0121 its sign-in migrations 0046, 0047 and
+  0050. Base's 0048 (`agent_door_installer_grants`) is Penny's 0114, and own keys now use it.
+- `src/core/features/auth/operator-mail.ts` drops the mail `kind`, which Penny's mail copy does not know.
+- `src/server.ts` serves `/agents/keys` with `Referrer-Policy: same-origin`. That page posts a plain form to
+  `/auth/step-up`, and under `no-referrer` a browser sends it with `Origin: null`, which sign-in refuses.
+- `src/core/app/api.ts` lets the Business's cross-origin form reach `/auth/business-open`. Operator auth checks its origin
+  and one-time grant.
+- Own keys open only what stays inside the workspace. The scopes that reach customers or the public portal are not offered.
+- `RER_IMPORT_DOOR` is optional, so `deploy.json` does not name it. Only the value `off` changes anything.
+
+This replaces what the next section says about `owner-claim` staying behind and about the installer door.
+
 ## Owner check at rer 0.2.223 (10 December 2026)
 
 `foundation/pin-move.mjs` moved the pin to 0.2.222 and then 0.2.223 and refreshed the agent door and demo copies to Base
