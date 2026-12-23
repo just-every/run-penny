@@ -1,77 +1,38 @@
 {
-  "version": "0.2.28",
-  "previousVersion": "0.2.27",
+  "version": "0.2.29",
+  "previousVersion": "0.2.28",
   "date": "2026-12-23",
-  "publicReleaseNotes": "A company can now delete a person and load a backup after it has connected an agent. A company that moves in from Canny keeps what its customers pay, its late records and its private remarks as they were. Older requests move in with one approval, and every update mail names the company. An agent can bring in wishes from support mail, a Trello board or a sheet with the status they already had, then publish up to 50 of them in one call. The approval page shows the title, board, status, public date and full wording of each request that becomes public, and names each one that stays as it is with the reason. Nobody is emailed. A request a customer wrote is still reviewed one at a time. Requests that arrived already shipped no longer count as customers left untold. The new read penny.requests.askers lists everyone behind a request with their recorded address or source, and says whether Penny, the company or nobody is to tell them. Similar requests no longer match on filler words alone. A company that moves in from Canny now keeps what its customers pay. Saved Canny companies become private accounts with their monthly spend, and each request shows how many accounts asked and what they pay. A company without a spend stays unknown, never zero. If you moved earlier without companies, prepare the same files again with the companies added: only the accounts and links are new. Votes, posts and comments that arrive in Canny while you move can now be added after publishing, in extra pages beside the first files. penny.moderation.publish_imported can also bring back the authors' names and the comments that customers could see. The approval page shows every one of those comments. Staff-only and private remarks stay private, and Moderation no longer shows them with an Approve button. To leave Penny, pnpm run feedback:take-out turns an exported workspace into CSV files another service can read. Deleting a person now also covers what company agents recorded about them. Penny keeps which agent acted, when, with which tool and how it ended, and the details about the person go. This covers a former colleague too: their agents lose access and their name leaves the activity. A person who came in with an import can now be erased completely. Before, this could stop half-way when their request stayed for other voters, and a backup could be refused afterwards. Erasing them withdraws the saved files of the whole move, so bring in late records first. Their address is also found in notes. If somebody else has the same name, that person stays and the preview says so. A backup loads into a new, empty Penny even after an agent has connected there. It never brings an agent's access along, so connect the agent again on purpose. In an agent's records Penny finds IDs, addresses, full names and the person's own wording, but not a paraphrase, a first name or surname alone, or a one-word title. If other records repeat the person's words, the Data page still asks what to do with each. Mail that Penny already sent, and files that you exported, stay where they are.",
+  "publicReleaseNotes": "Somebody who told any tool of your company not to write to them now gets no letter from Penny. You can join the two records of one person, so their vote counts once. And in a company linked to a Business, an agent's first question reaches the owner at once and can be answered without setting up mail. When a person turns off all email, unsubscribes or reports spam, that now counts for the whole company. A letter that was already waiting is held, and its delivery says when and where the person said stop. Sign-in and verification links still go. An agent reads who said stop with penny.stops.read and brings stops from other tools with penny.stops.take, also for addresses Penny has never seen and for people who came in with an import. A stop said again later counts again. Where Penny sends through RER's mail relay, it passes each stop on within about a minute and asks the relay before each letter. With your own mail account, your agent carries stops between your tools. Only the person can lift a stop. Somebody who voted in your old tool and later signed in has two records. Under Accounts, Requesters, choose Same person as… to join them. Penny first shows who stays, what moves, whether one of them said stop and which sign-ins end. Posts, votes, comments, companies, notes and addresses move, two votes for one request become one, and a stop of either holds for both. Nobody gains a sign-in or sees the other record's private feedback. The same import file changes nothing afterwards, and erasing the person erases what came from both. An agent can prepare a join with penny.people.join_preview, but nothing happens without your yes. A join cannot be undone, so make a backup first if you are not sure. You can now erase an address that Penny knows only from a stop. The address goes and the stop still holds. After any erasure, a stop that another tool passes on later does not bring the address back. In a copy linked to a Business, a call that waits for a yes now tells the agent how to put the question on the owner's Today. Opening Penny from the Business signs the owner in and is enough for that first yes. No mail account is needed. You can also let your own agent in without a Business. Under Feedback settings, Your own agent, make a key that may only look, or look and work, and give it to the agent. Penny shows it once. A key never publishes, updates a status, asks a customer or joins people. Pause holds every agent, and Stop ends one key at its next call. In a linked copy you can also turn off records coming in under Agents, and turn them on again. An address erased before Penny passed its stop on is unknown to your other tools, so let a new stop be carried first. After a join, the address of the record that ended signs nobody in. A stop given as today's date without a time counts up to the moment it was passed on.",
   "contractChanges": {
-    "CAP-014": {
+    "HOME-002": {
       "change": "changed",
-      "summary": "Everyone behind a request can be listed with who is to tell them.",
-      "was": "An agent could not read the unverified address of a customer it had recorded for a request.",
-      "now": "A granted agent can list them with the recorded address or source, whether Penny, the company or nobody is to tell them, and why. The read gives no permission to email anyone."
+      "summary": "The product page says only what Penny does.",
+      "was": "It said release notes reach everyone who asked, and did not say that email needs a mail account.",
+      "now": "It says they reach the customers who chose updates, that email uses your own mail account, and how much an archive holds."
     },
-    "DATA-003": {
-      "change": "changed",
-      "summary": "Erasure and restore work after an agent has connected.",
-      "was": "Both were refused once a company agent had connected.",
-      "now": "Erasure also reduces the agent records that name the person to the agent, time, tool, action class and outcome. A backup loads into an empty Penny that has already met an agent, and brings no agent access with it. A person who came in with an import is erased from every saved file of that move, and a backup still loads."
+    "NOTIFY-015": {
+      "change": "added",
+      "summary": "A stop said to one tool of the company holds in all of them.",
+      "now": "Penny records who said stop, when and where, for every address. It holds their letters, lists the stops for other tools, takes stops from them, and tells the company's mail relay where there is one."
     },
-    "EVID-007": {
+    "REQ-024": {
       "change": "changed",
-      "summary": "Filler words do not make two requests similar.",
-      "was": "A shared word such as \"for\" was enough to suggest a request.",
-      "now": "English function words are left out of the comparison."
-    },
-    "IMP-001": {
-      "change": "changed",
-      "summary": "Saved companies come over with what they pay.",
-      "was": "Companies from the old product were left out, so no request showed what its askers pay.",
-      "now": "They become private accounts with the saved monthly amount, linked to the people the source names in them. An absent amount stays unknown."
-    },
-    "IMP-002": {
-      "change": "changed",
-      "summary": "Names and public comments can come back with one decision.",
-      "was": "Imported authors were shown as Requester, and every comment needed its own decision.",
-      "now": "The decision that publishes up to 50 requests can also show author names and publish the comments customers could see. The approver reads each one. Private remarks stay private."
-    },
-    "IMP-003": {
-      "change": "changed",
-      "summary": "Late records can be added after publishing.",
-      "was": "Once a move was published, adding late votes or posts was refused.",
-      "now": "New records saved beside the finished ones add only themselves."
-    },
-    "IMP-005": {
-      "change": "changed",
-      "summary": "Erasing a person withdraws every file of their move.",
-      "was": "A later import could keep the person in its saved files, and a backup could be refused after the erasure.",
-      "now": "All files saved for the same move are withdrawn, and the backup loads without the person."
-    },
-    "MEAS-006": {
-      "change": "changed",
-      "summary": "Loop health leaves out requests that arrived already shipped.",
-      "was": "A request brought in as shipped counted as shipped but not notified.",
-      "now": "It is left out of the share, because Penny cannot know who was told before the move."
-    },
-    "NOTIFY-001": {
-      "change": "changed",
-      "summary": "Every customer update mail names the company.",
-      "was": "An update sent for an agent named the agent and a person, but not the company.",
-      "now": "The footer names the company above its postal address."
-    },
-    "REQ-029": {
-      "change": "changed",
-      "summary": "The team's own older requests keep their status and can be published in lists.",
-      "was": "Each request needed one approval to publish it and another for its status.",
-      "now": "One decision can publish up to 50 unchanged requests. The approver sees each title, board, status, public date and wording. Nobody is emailed."
+      "summary": "The owner can join two records of one person.",
+      "was": "An operator could merge two requesters without a preview, and the other sign-in went on.",
+      "now": "Only the owner decides, after reading what moves. Votes for one request count once, a stop of either holds for both, and nobody gains a sign-in or a private view. It cannot be undone."
     }
   },
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0119_agent_record_erasure.sql",
-      "buyerSteps": "Back up D1, original files and the latest erasure journal. Apply 0119_agent_record_erasure.sql once after 0118 before serving the new Worker. It replaces four triggers and changes no table, column or row. Keep it in place if you go back to v0.2.27."
+      "id": "0120_agent_door_authority.sql",
+      "buyerSteps": "Back up D1, original files and the latest erasure journal. Apply 0120_agent_door_authority.sql once after 0119 before serving the new Worker. It adds the tables for ended agent access and for lasting approvals, and closes Business questions that are still waiting: agents ask them again. Keep it in place if you go back to v0.2.28."
+    },
+    {
+      "id": "0121_owner_mailbox_business_open.sql",
+      "buyerSteps": "Apply 0121_owner_mailbox_business_open.sql once after 0120 and before serving the new Worker. It adds three sign-in tables and changes no operator. Keep it in place if you go back to v0.2.28."
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first. To undo, let any deletion or restore on the Data page finish while 0.2.28 is still running and save a backup with the latest journal. Then return to v0.2.27 on the same stores and keep migration 0119. Moved requests, votes and published posts stay, and a deleted person stays deleted. v0.2.27 again refuses to delete a person or load a backup once an agent has connected. On RER Managed it also refuses to make a backup while 0119 is applied. Anywhere, it refuses to make one after a person from an import was erased. It has no penny.requests.askers, publishes only imported requests in bulk and without their comments, adds no late records after a move is published, and leaves the company name out of the footer. Return to 0.2.28 to delete a person."
+  "agentUpdateInstructions": "From 0.2.28, back up the stores and the latest erasure journal, apply migrations 0120 and 0121 in that order, then update the Worker and client together on the same stores. They add five tables and change no request, vote or person. There is no new required configuration. Business questions that were still waiting are closed, so the agent asks them again with a new idempotency_key. To carry stops or prepare a join, an agent of the Business needs the new grants stops:read, stops:write and people:write. To undo, let any deletion, restore or import finish, save a backup and the latest erasure journal while 0.2.29 is still running, then return to v0.2.28 on the same stores and keep migrations 0120 and 0121. Requests, votes, joined people and email choices stay. Until you update again, v0.2.28 refuses to erase a person or make a backup, your own agents' keys answer 401, and stops from other tools are neither taken nor asked for, so do not send letters from there without checking them yourself. An address that was joined can sign in there as the person who stayed; that ends when you update again. Agents of a Business stop within about 15 minutes, because v0.2.28 refuses to renew the policy it finds, until the policy in the Business changes, for example by Pause and Resume."
 }

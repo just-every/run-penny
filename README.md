@@ -38,13 +38,13 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.28](RELEASE.md).
-Before upgrading from 0.2.27, back up the stores and apply migration 0119. An agent can
-[move older requests in](docs/INBOX-MIGRATION.md) from support mail, a Trello board or a sheet and
-publish them with one approval. A [move from Canny](docs/CANNY-MIGRATION.md#let-an-agent-do-the-move)
-keeps what customers pay, late records and private remarks. You can
-[delete a person](docs/DATA.md#erase-personal-data) and load a backup after an agent has connected.
-Read [how to undo it](OPERATIONS.md#undo-the-move-of-older-requests-and-agent-record-erasure) before going back to 0.2.27.
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.29](RELEASE.md).
+Before upgrading from 0.2.28, back up the stores and apply migrations 0120 and 0121. Somebody who
+[said stop](docs/EMAIL.md#a-stop-counts-for-the-whole-company) to any tool of your company gets no letter
+from Penny. You can [join two records of one person](docs/DATA.md#two-records-of-one-person), so their vote
+counts once, and [let your own agent in](docs/AGENTS.md#let-your-own-agent-in) with a key that may look, or look and work.
+Read [how to undo it](OPERATIONS.md#undo-company-stops-joined-people-and-own-agent-keys) before going back to 0.2.28.
+From 0.2.27, apply migration 0119 first and read [how to undo that step](OPERATIONS.md#undo-the-move-of-older-requests-and-agent-record-erasure).
 From 0.2.23, keep migration 0118 in place. Refresh pending draft previews
 and review the full public update before choosing a concise reply.
 Before upgrading from 0.2.22, back up the database, original files and erasure

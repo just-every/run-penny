@@ -155,6 +155,26 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.29 — 2026-12-23
+
+Somebody who told any tool of your company not to write to them now gets no letter from Penny. You can join the two records of one person, so their vote counts once. And in a company linked to a Business, an agent's first question reaches the owner at once and can be answered without setting up mail.
+
+When a person turns off all email, unsubscribes or reports spam, that now counts for the whole company. A letter that was already waiting is held, and its delivery says when and where the person said stop. Sign-in and verification links still go. An agent reads who said stop with penny.stops.read and brings stops from other tools with penny.stops.take, also for addresses Penny has never seen and for people who came in with an import. A stop said again later counts again. Where Penny sends through RER's mail relay, it passes each stop on within about a minute and asks the relay before each letter. With your own mail account, your agent carries stops between your tools. Only the person can lift a stop.
+
+Somebody who voted in your old tool and later signed in has two records. Under Accounts, Requesters, choose Same person as… to join them. Penny first shows who stays, what moves, whether one of them said stop and which sign-ins end. Posts, votes, comments, companies, notes and addresses move, two votes for one request become one, and a stop of either holds for both. Nobody gains a sign-in or sees the other record's private feedback. The same import file changes nothing afterwards, and erasing the person erases what came from both. An agent can prepare a join with penny.people.join_preview, but nothing happens without your yes. A join cannot be undone, so make a backup first if you are not sure.
+
+You can now erase an address that Penny knows only from a stop. The address goes and the stop still holds. After any erasure, a stop that another tool passes on later does not bring the address back.
+
+In a copy linked to a Business, a call that waits for a yes now tells the agent how to put the question on the owner's Today. Opening Penny from the Business signs the owner in and is enough for that first yes. No mail account is needed.
+
+You can also let your own agent in without a Business. Under Feedback settings, Your own agent, make a key that may only look, or look and work, and give it to the agent. Penny shows it once. A key never publishes, updates a status, asks a customer or joins people. Pause holds every agent, and Stop ends one key at its next call. In a linked copy you can also turn off records coming in under Agents, and turn them on again.
+
+An address erased before Penny passed its stop on is unknown to your other tools, so let a new stop be carried first. After a join, the address of the record that ended signs nobody in. A stop given as today's date without a time counts up to the moment it was passed on.
+
+From 0.2.28, back up the stores and the latest erasure journal, apply migrations 0120 and 0121 in that order, then update the Worker and client together on the same stores. They add five tables and change no request, vote or person. There is no new required configuration. Business questions that were still waiting are closed, so the agent asks them again with a new idempotency_key. To carry stops or prepare a join, an agent of the Business needs the new grants stops:read, stops:write and people:write.
+
+To undo, let any deletion, restore or import finish, save a backup and the latest erasure journal while 0.2.29 is still running, then return to v0.2.28 on the same stores and keep migrations 0120 and 0121. Requests, votes, joined people and email choices stay. Until you update again, v0.2.28 refuses to erase a person or make a backup, your own agents' keys answer 401, and stops from other tools are neither taken nor asked for, so do not send letters from there without checking them yourself. An address that was joined can sign in there as the person who stayed; that ends when you update again. Agents of a Business stop within about 15 minutes, because v0.2.28 refuses to renew the policy it finds, until the policy in the Business changes, for example by Pause and Resume.
+
 ## 0.2.28 — 2026-12-23
 
 A company can now delete a person and load a backup after it has connected an agent. A company that moves in from Canny keeps what its customers pay, its late records and its private remarks as they were. Older requests move in with one approval, and every update mail names the company.

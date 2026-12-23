@@ -487,6 +487,27 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo company stops, joined people and own agent keys
+
+From 0.2.28, back up the stores and the latest erasure journal, apply migrations 0120 and 0121 in that order, then update the Worker and client together on the same stores. They add five tables and change no request, vote or person. There is no new required configuration. Business questions that were still waiting are closed, so the agent asks them again with a new idempotency_key. To carry stops or prepare a join, an agent of the Business needs the new grants stops:read, stops:write and people:write.
+
+Going back to v0.2.28 on the same stores, in this order:
+
+1. Let any deletion, restore or import finish.
+2. Save a backup and the latest erasure journal while 0.2.29 is still running.
+   v0.2.28 refuses to make one while migrations 0120 and 0121 are applied.
+3. Read `penny.stops.read`. v0.2.28 keeps the email choice of everyone in Penny,
+   but takes no stops from other tools and does not ask the relay before a letter.
+4. Serve v0.2.28. Keep migrations 0120 and 0121 in place.
+5. Agents of a Business stop within about 15 minutes, because v0.2.28 refuses to
+   renew the policy it finds. Pause and resume them in the Business, or save its
+   policy again.
+
+Requests, votes and joined people stay; a join is never undone. An address that was
+joined can sign in on v0.2.28 as the person who stayed, and is refused again after
+you update. Your own agents' keys answer 401 there and work again after the update.
+v0.2.28 also refuses to erase a person until then.
+
 ## Undo the move of older requests and agent record erasure
 
 From 0.2.27, back up the stores and the latest erasure journal, apply migration 0119, then update the Worker and client together on the same stores. There is no new grant and no new configuration. AUTH_SECRET must stay the same and have at least 32 characters, or deleting a person whom an agent worked with is refused. An agent that already holds moderation:write can then publish the team's own older requests in bulk, and one with workspace:read can list who asked. Publishing is external, so check that the company policy covers external actions first.
