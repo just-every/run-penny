@@ -655,7 +655,7 @@ least 32 characters; without one the erasure refuses before it starts with
 `agent_records_secret_required`. After a changed `AUTH_SECRET`, Penny no longer
 recognises keys reduced earlier. An approval that names the person is closed.
 
-Erasing a former operator ends the access of the agents they connected, removes
+Erasing a former operator deletes the keys they made for their own agents, ends the access of the agents they connected, removes
 their name from agent records, activity and approvals, and retires their
 references in company policy. The activity itself stays, under the name
 “Erased operator”.

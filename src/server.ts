@@ -97,6 +97,8 @@ async function respond(request: Request, bindings: AppBindings, execution: Execu
     }
     if (isAgentDoorPath(url.pathname)) {
       const agent = await pennyAgentDoor(runtime).handle(request)
+      // This page posts a plain form to /auth/step-up. Under no-referrer a browser sends that form with Origin: null, which sign-in refuses.
+      if (agent && url.pathname === '/agents/keys') agent.headers.set('Referrer-Policy', 'same-origin')
       if (agent) return agent
     }
     const installation = { DB: bindings.DB, AUTH_ORIGIN: createPennyRuntime(bindings, requestContext().configuration).configuration.appOrigin ?? '' }

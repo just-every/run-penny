@@ -20,6 +20,13 @@ export const notTools = [
   { clauses: ['DATA-001','IMP-001','MIG-001'], reason: 'import-door' },
   { clauses: ['OWN-001'], reason: 'installation' },
 ] as const
+/** What the owner's own agent may do with a key from /agents/keys. `work` names only changes that stay inside the
+ * company: publishing, status updates, questions, merges, votes and Help Scout drafts can reach customers or the public
+ * portal, and without a company policy nothing would hold them for a yes. */
+const ownKeys = {
+  look: ['workspace:read', 'evidence:read', 'decisions:read', 'views:read', 'audit:read', 'requests:read'],
+  work: ['evidence:write', 'requests:write', 'triage:write', 'notes:write', 'tags:write', 'cases:write', 'accounts:write', 'decisions:write', 'hierarchy:write', 'views:write'],
+}
 export function pennyAgentDoor(runtime: PennyRuntime) {
   return createAgentDoor({ seed: 'penny', name: 'Penny', specialist: 'feedback-triager', version: '0.2.2', db: runtime.database.binding, origin: runtime.configuration.appOrigin!, trust: pennyTrust(runtime), capabilities, resources,
     instructions: 'A new installation needs a public board from penny.boards.create. Find new board posts with penny.search unreviewed=true and approve each with penny.moderation.decide. Before any public step read wouldEmail in penny.requests.get: it names who would be emailed and who would not. To take a public post down, use penny.moderation.decide with verdict rejected. To ask the customer for a missing detail, use penny.requests.ask. Record email and sales notes with penny.evidence.capture, then link them to the request they support. Join duplicates with penny.requests.merge. penny.search entity=requests sort=votes shows votes, accounts and revenue behind each request. Link evidenceIds to a bet with penny.evidence.update before penny.decisions.commit. When the work is live, use penny.requests.set_status, then read penny.requests.deliveries. penny.requests.askers then names everyone who asked, whether Penny tells them, and whom to write to from your own tool. Use penny.triage.queue for assigned work and penny.cases.list for private cases. With evidence:read and workspace:read, set reportedCharges=true for open cases and queue totals, then trace each case with penny.evidence.by_case. Reports establish no payment, revenue or obligation. Responses in penny.cases.update stay private. For a support ticket, capture the customer’s words with supportCase, link a request and attach the customer with penny.votes.record_proxy. After shipping, penny.replies.list by public slug shows every ticket to answer in its own tool and who has been told. Record each accepted answer with penny.cases.update respond and updateId. For Help Scout, penny.replies.draft prepares or verifies an unsent reply. Edit in Help Scout and use revise to confirm the saved text. To move from another product follow docs/CANNY-MIGRATION.md or docs/USERVOICE-MIGRATION.md: prepare and check the saved files, then the owner applies them on Data. Afterwards publish its public requests with penny.moderation.publish_imported. Penny cannot email imported voters: after each status update read penny.requests.waiting, tell them from the company’s own tool and note who was told.',
@@ -27,7 +34,8 @@ export function pennyAgentDoor(runtime: PennyRuntime) {
       const session = await operatorAuth(runtime).getSession(request)
       if (session) await authenticateOperator(runtime, request)
       return session
-    } }),
+    }, provenNow: request => operatorAuth(runtime).provenWhereMailReaches!(request) }),
+    ownKeys,
     ...doorErasure(runtime.database.binding, runtime.configuration.authSecret),
     localCredentials: request => localCredential(runtime, request), currentScopes: principal => currentScopes(runtime, principal),
     tools: [...billingTools, ...readTools(runtime), ...triageTools, ...requestTools(runtime), ...importTools, ...replyTools(runtime), ...planningTools], notTools: notTools.map(item => ({ clauses: [...item.clauses], reason: item.reason })),

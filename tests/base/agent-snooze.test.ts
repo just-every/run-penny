@@ -1,7 +1,7 @@
 import surface from '../../agent-surface.json'
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, expect, inject, it, vi } from 'vitest'
-import { env, owner, origin, call, mockMail } from './support'
+import { env, owner, origin, call, messages, mockMail } from './support'
 import { good, peer } from './ownership-fixture'
 import { createPennyRuntime } from '@/core/app/runtime'
 import { pennyAgentDoor } from '@/core/features/agent-door'
@@ -40,6 +40,34 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
   expect(await env.DB.prepare('SELECT COUNT(*) n FROM requests').first('n')).toBe(0)
   expect((await call('/api/operator/integrations/keys/' + credential.id, {}, cookie, 'DELETE')).status).toBe(200)
   expect((await call('/mcp', listing, localHeaders)).status).toBe(401)
+
+  // The owner's own agent, before any Business is linked: looking opens no change, working does, and Pause and Stop hold.
+  // A key outlives this session, so an open browser alone makes none: the owner confirms by mail first.
+  expect((await call('/agents/api/keys', { name: 'Unconfirmed', access: 'look', days: 7 }, cookie)).status).toBe(403)
+  expect((await call('/auth/step-up', { action: 'credentials:mint', returnTo: '/agents/keys' }, cookie)).status).toBe(202)
+  const confirmed = await call('/auth/confirm', { token: new URL(messages.at(-1)!.url).searchParams.get('token') }, cookie)
+  expect([confirmed.status, confirmed.headers.get('Location')]).toEqual([303, '/agents/keys'])
+  const ownKey = async (access: 'look' | 'work') => {
+    const made = await call('/agents/api/keys', { name: `My ${access} agent`, access, days: 7 }, cookie)
+    expect(made.status).toBe(201)
+    const { key } = await made.json() as { key: { agent: string; token: string } }
+    return { agent: key.agent, use: (name: string, input: Record<string, unknown>) => call('/mcp', { ...listing, method: 'tools/call', params: { name, arguments: input } }, { ...mcpHeaders, Authorization: `Bearer ${key.token}` }) }
+  }
+  const capturing = () => ({ sourceType: 'free_text', sourceLabel: 'My agent', wording: 'Synthetic words from my agent.', observedAt: new Date().toISOString(), idempotency_key: crypto.randomUUID() })
+  const captured = () => env.DB.prepare('SELECT COUNT(*) n FROM evidence_items').first('n')
+  const looking = await ownKey('look'), working = await ownKey('work')
+  expect((await looking.use('penny.search', { entity: 'requests' })).status).toBe(200)
+  expect((await looking.use('penny.evidence.capture', capturing())).status).toBe(403)
+  expect(await captured()).toBe(0)
+  expect(await (await working.use('penny.evidence.capture', capturing())).json()).toMatchObject({ result: { structuredContent: { id: expect.any(String) } } })
+  expect(await captured()).toBe(1)
+  expect((await call('/agents/api/pause', { paused: true }, cookie)).status).toBe(200)
+  expect(await (await working.use('penny.evidence.capture', capturing())).text()).toContain('agents_paused')
+  expect((await call('/agents/api/pause', { paused: false }, cookie)).status).toBe(200)
+  expect((await call(`/agents/api/agents/${encodeURIComponent(working.agent)}/revoke`, {}, cookie)).status).toBe(200)
+  expect((await working.use('penny.evidence.capture', capturing())).status).toBe(401)
+  expect(await captured()).toBe(1)
+  await env.DB.prepare('DELETE FROM evidence_versions').run(); await env.DB.prepare('DELETE FROM evidence_items').run()
 
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const key = await crypto.subtle.exportKey('jwk', pair.publicKey)

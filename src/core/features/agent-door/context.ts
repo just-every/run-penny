@@ -56,8 +56,9 @@ export async function nativeContext(ctx: ToolContext, write = false) {
   // Fence a policy/consent/Pause change occurring after door classification, in the
   // native service's own transaction, alongside current membership and custody.
   const state = await ctx.db.prepare('SELECT envelope,local_document,local_paused FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_paused: number }>()
-  if (!state || state.local_paused) throw refused('agents_paused')
-  if (state.envelope) {
+  // Without a row nobody has paused agents or saved a policy here: an installation without a Business starts that way.
+  if (state?.local_paused) throw refused('agents_paused')
+  if (state?.envelope) {
     const envelope = JSON.parse(state.envelope)
     if (envelope.paused) throw refused('agents_paused', { paused_by: 'business' })
     if (envelope.exp * 1000 <= ctx.now() || !envelope.document) throw refused('policy_unavailable')
@@ -67,9 +68,10 @@ export async function nativeContext(ctx: ToolContext, write = false) {
     if (!admission || admission.revision !== envelope.revision) throw new ToolRefusal('policy_changed', 'The company policy changed while this call was running. Nothing was changed.')
   }
   guard.sql += ` AND EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND phase='idle')
-    AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS ? AND local_document IS ? AND local_paused=0)
+    AND ${state ? 'EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS ? AND local_document IS ? AND local_paused=0)'
+      : 'NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1)'}
     AND EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND sponsor=? AND revoked=0)`
-  guard.params.push(state.envelope, state.local_document, ctx.agent.id, ctx.person.id)
+  guard.params.push(...state ? [state.envelope, state.local_document] : [], ctx.agent.id, ctx.person.id)
   const attribution = () => [ctx.db.prepare(`INSERT INTO penny_agent_attribution(singleton,agent_id,agent_name,sponsor_native_id,prepared_by,approvers_json,operation_id) VALUES(1,?,?,?,?,?,?)`)
     .bind(ctx.agent.id, ctx.agent.name, ctx.person.id, ctx.actor.label, JSON.stringify(ctx.approvers), ctx.operationId)]
   const guarded = guardedDatabase(ctx.db, guard, attribution)

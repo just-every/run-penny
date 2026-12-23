@@ -37,6 +37,11 @@ export function OperatorSettings() {
         {noTeamMail?<p className="mt-3 text-sm text-penny-muted">Email from this Penny cannot reach other people yet, so an invitation would not arrive. Set up email for your team first.</p>:null}
       </form>
     </div>
+    {operators.some(o=>o.self&&o.installationOwner)?<div className="rounded-xl border border-penny-line bg-penny-card p-5 sm:p-6">
+      <h3 className="font-bold">Your own agent</h3>
+      <p className="mt-1 text-sm text-penny-muted">Make a key for an agent you run, such as Claude Code or Codex, and stop it at any time.</p>
+      <p className="mt-3"><a href="/agents/keys" className="inline-flex min-h-11 items-center text-sm font-semibold text-penny-accent underline underline-offset-4">Let your own agent in</a></p>
+    </div>:null}
     <p role={error?'alert':'status'} className={`text-sm empty:hidden ${error?'text-penny-danger':'text-penny-moss'}`}>{message}</p>
     {resource.kind==='loading'?<p role="status" className="text-penny-muted">Loading operators…</p>:null}
     {resource.kind==='error'?<div role="alert" className="text-sm text-penny-danger">Could not load operators. <button onClick={refresh} className={button}>Try again</button></div>:null}

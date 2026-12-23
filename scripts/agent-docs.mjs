@@ -17,6 +17,19 @@ The current specialist supports internal feedback triage and decision work: find
 
 **A person can be erased and a backup loaded after you have worked here.** Only the owner does either, on the Data page. What Penny keeps of your work then is [described below](#access-and-authority).
 
+## Let your own agent in
+
+You need no Business account for this. Sign in as the owner, open **Feedback settings → Operators → Let your own agent in** (\`/agents/keys\`), name the agent, choose what it may do and how long the key lasts, then give it the key. The page shows the key once, with the lines to paste into Claude Code or Codex. A key outlives the browser session that made it, so where Penny can email you it first asks you to open a mailed link.
+
+| Choice | What the agent may do |
+| --- | --- |
+| Look only | Read requests, evidence, decisions, views and the activity record. A tool that changes anything answers 403. |
+| Look and work | Also capture and review evidence, prepare unpublished requests, assign, note, tag, work private cases and accounts, and keep decisions, hierarchy and views. |
+
+No key publishes, updates a status, asks a customer, merges, records a vote, creates a board or writes a Help Scout draft: those reach customers or the public portal, and without a company policy nothing would hold them for your yes. Use a Business agent for them. **Look and work** changes run under the policy on \`/agents\`; one it asks about waits there for you.
+
+**Pause agents** on \`/agents\` holds every agent, and **Stop** beside a key ends that key at once: its next call answers 401. A key also ends on its date, or when its maker is no longer the owner. Signing out does not end it. A backup carries no keys, so make new ones after a restore.
+
 ## Move feedback in from another product
 
 Requests in a mailbox, on a Trello board or in a sheet have no importer: follow [Move in from support mail, a Trello board and a sheet](INBOX-MIGRATION.md).
