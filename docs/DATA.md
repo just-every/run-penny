@@ -54,6 +54,18 @@ npm run data:journal -- private/latest-journal.json --origin https://your-addres
 
 The files are written readable only by you. The archive holds private evidence: keep it somewhere private and never publish it. The examples keep their files in a `private/` folder inside the project, which Penny's `.gitignore` excludes so `git add -A` cannot pick up a session cookie or an archive. If you choose another place inside the project, ignore it too, or keep these files outside the project. A checksum detects accidental corruption. It does not prove who made the file.
 
+### Take the records to another service
+
+An archive restores into Penny. For anything else, turn an exported `penny.rer` into plain tables:
+
+```bash
+pnpm run feedback:take-out private/penny.rer private/leaving-penny
+```
+
+It reads that one file on your computer and contacts nothing. The new folder holds requests, votes, comments, people, companies, update subscriptions, status updates and private notes as CSV, and the files an earlier import was made from, byte for byte. Each imported row keeps its `old_id` from the old product. A comment or board that customers never saw is marked `private` or `internal`: check those columns before you load a file anywhere public.
+
+Penny keeps the addresses of imported people only in those saved import files. `people.csv` puts them beside each name and says so; they carry no permission to email. Only the people in `update-subscriptions.csv` agreed to updates in Penny, or were carried over with that permission by the owner. Attachments, decisions, roadmaps and release posts stay in the archive.
+
 ## Restore into an empty copy
 
 Restoring never overwrites anything. It needs a separate, empty copy of Penny: a freshly migrated database and an empty file bucket, with its own operator sign-in already working. If anything beyond that sign-in setup exists, restore refuses.
