@@ -143,9 +143,14 @@ async function checkAxe(page, label) {
 }
 
 function trackPage(page, origin) {
-  const errors = [], external = [], failed = [], cancelled = [], authResponses = [], responded = new WeakSet()
+  const errors = [], external = [], failed = [], cancelled = [], authResponses = [], refusedReceipts = [], responded = new WeakSet()
   page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('console', message => {
+    if (message.type() !== 'error') return
+    const receipt = /\/api\/operator\/feedback-import\/jobs\/([^/]+)\/receipt$/.exec(message.location().url)
+    if (receipt && /\b409\b/.test(message.text())) refusedReceipts.push(receipt[1])
+    else errors.push(message.text())
+  })
   page.on('request', request => {
     const url = new URL(request.url())
     if (url.origin !== origin) external.push(url.origin)
@@ -164,7 +169,7 @@ function trackPage(page, origin) {
     const url = new URL(response.url())
     if (response.status() === 401 && response.request().method() === 'GET' && /^\/api\/operator\/feedback-import\/jobs\/[^/]+\/receipt$/.test(url.pathname)) authResponses.push(url.pathname)
   })
-  return { errors, external, failed, cancelled, authResponses }
+  return { errors, external, failed, cancelled, authResponses, refusedReceipts }
 }
 
 async function capture(page, family, label, viewport) {
@@ -225,6 +230,13 @@ async function runJourney(runtime, viewport) {
       await panel().locator('section[aria-label="Move-in receipt"]').waitFor({ state: 'visible' })
     }
 
+    // While the server applies or undoes an import, a receipt read that overlaps a write is refused; the page reads it again when the state moves on.
+    function settleRefusedReceipts(family, phase, jobId) {
+      const refused = trackers.refusedReceipts.splice(0)
+      assert.ok(refused.every(id => id === jobId), `${family}: only the receipt of the import that is ${phase} may be refused`)
+      expectedBoundaryFailures.push(...refused.map(id => ({ family, phase, width: viewport.width, operation: `/api/operator/feedback-import/jobs/${id}/receipt`, method: 'GET', status: 409 })))
+    }
+
     async function pickSavedJob(id) {
       await panel().getByText('Your saved imports', { exact: true }).click()
       await panel().getByRole('button').filter({ hasText: id }).click()
@@ -259,6 +271,7 @@ async function runJourney(runtime, viewport) {
       }
       await panel().getByRole('button', { name: 'Undo unchanged imported effects', exact: true }).waitFor()
       await waitForReceipt()
+      settleRefusedReceipts(family, 'applying', job.id)
       const receiptElement = panel().locator('section[aria-label="Move-in receipt"]')
       const receiptText = await receiptElement.innerText()
       assert.match(receiptText, /Imported\. These records are in Penny\./)
@@ -318,6 +331,7 @@ async function runJourney(runtime, viewport) {
       await waitForReceipt()
       const receiptElement = panel().locator('section[aria-label="Move-in receipt"]')
       assert.match(await receiptElement.innerText(), /Undone\. The imported records are removed\./)
+      settleRefusedReceipts(family, 'undoing', saved.job.id)
       const undone = await counts(runtime, [...businessTables, ...effectTables])
       for (const table of businessTables) assert.equal(undone[table], before[table], `${family}: undo returns ${table} to its prior count`)
       for (const table of effectTables) assert.equal(undone[table], before[table], `${family}: undo leaves ${table} unchanged`)
@@ -560,20 +574,20 @@ async function runJourney(runtime, viewport) {
     await panel().getByRole('button', { name: 'Try again', exact: true }).click()
     await receiptPanel.waitFor({ state: 'visible' })
 
+    const consoleErrorsBeforeExpired = trackers.errors.length // from here on the page's own progress read may meet the ended session
     const signedOut = await page.evaluate(async () => {
       const response = await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       return response.status
     })
     assert.equal(signedOut, 204)
     assert.equal((await page.request.get(runtime.origin + '/api/auth/session')).status(), 401, 'sign-out removes the active operator session')
-    const consoleErrorsBeforeExpired = trackers.errors.length
     const authResponsesBeforeExpired = trackers.authResponses.length
     await refresh.waitFor({ state: 'visible' })
     await refresh.click()
     await panel().getByText('Your operator session has expired.', { exact: true }).waitFor({ state: 'visible' })
     await capture(page, 'uservoice', 'expired-session', viewport)
     const expiredConsoleErrors = trackers.errors.splice(consoleErrorsBeforeExpired)
-    assert.ok(expiredConsoleErrors.every(message => /(?:401|Unauthorized)/i.test(message)), `viewport ${viewport.width}: only the expected expired receipt request may log an auth error`)
+    assert.ok(expiredConsoleErrors.every(message => /(?:401|Unauthorized)/i.test(message)), `viewport ${viewport.width}: only reads after sign-out may log an auth error`)
     const expiredResponses = trackers.authResponses.slice(authResponsesBeforeExpired)
     assert.equal(expiredResponses.length, 1, `viewport ${viewport.width}: the mounted receipt received one real 401 after sign-out`)
     expectedBoundaryFailures.push({ width: viewport.width, status: 401, operation: expiredResponses[0], consoleErrors: expiredConsoleErrors })
@@ -581,6 +595,7 @@ async function runJourney(runtime, viewport) {
     const unexpectedFailed = trackers.failed.filter(row => !row.error.includes('ERR_INTERNET_DISCONNECTED'))
     clientCancellations.push({ width: viewport.width, count: trackers.cancelled.length, requests: trackers.cancelled.map(row => `${row.method} ${new URL(row.url).pathname}`) })
     assert.deepEqual(trackers.errors, [], `viewport ${viewport.width}: unexpected browser errors`)
+    assert.deepEqual(trackers.refusedReceipts, [], `viewport ${viewport.width}: no receipt was refused once its import had finished`)
     assert.deepEqual(trackers.external, [], `viewport ${viewport.width}: requests stayed same-origin`)
     assert.deepEqual(unexpectedFailed, [], `viewport ${viewport.width}: unexpected failed requests`)
     if (runtimeMode === 'base') assert.equal(runtime.outbox.length, 0)
