@@ -94,11 +94,12 @@ Give every input file mode 0600 and keep it out of Git. The manifest has this sh
 
 Paths are relative to the manifest and cannot escape its directory. Each saved
 JSON file contains an array of objects or the corresponding endpoint collection
-(`boards`, `users`, `posts`, `items` for votes/comments, `tags`). Embedded author/voter
+(`boards`, `companies`, `users`, `posts`, `items` for votes/comments, `tags`). Embedded author/voter
 objects are accepted when their ID, name and original creation time are supplied.
 An unresolved identity or relation is refused, never inferred from email/name.
 The supported saved endpoint families are boards/posts/tags v1 and
-users/votes/comments v2. Empty arrays and empty endpoint collections are retained without
+companies/users/votes/comments v2. Companies are optional: they become private accounts,
+linked to the people whose saved user object names them. Empty arrays and empty endpoint collections are retained without
 invented records. Save each page as its own file; a manifest takes up to 400 files.
 When no saved page of a kind is its last one (`hasMore` or `hasNextPage` false), the
 preview shows a partial-history warning; acquire the remaining pages for a complete-history import.

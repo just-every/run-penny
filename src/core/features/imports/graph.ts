@@ -1,6 +1,7 @@
 import { canonicalJson, sha256 } from '../../../../base/modules/import-kit/src/d1/index.ts'
 import type { SourceRecord } from '../../../../base/modules/import-kit/src/types.ts'
 import type { FeedbackSource } from './types'
+import { cannyMembershipRecords } from './canny-companies'
 import { cannyMergeRecords } from './canny-history'
 import { asObject, reference, sourceText, sourceTime } from './mapping-support'
 
@@ -29,6 +30,8 @@ export function feedbackGraph(source: FeedbackSource) {
   }
  }
  const byKind = (kind:string) => new Map(records.filter(r=>r.kind===kind).map(r=>[r.sourceId,r]))
+ const companies = byKind('companies')
+ records.push(...cannyMembershipRecords(users.values(),companies))
  const posts = byKind('posts'), boards = byKind('boards'), tags = byKind('tags'), comments = byKind('comments'), merges = byKind('merges')
  const parents = new Map<string,string>(), unresolved:{kind:string;sourceId:string;field:string;target:string}[]=[]
  const missing=(record:SourceRecord,field:string,target:string)=>{unresolved.push({kind:record.kind,sourceId:record.sourceId,field,target})}
@@ -56,12 +59,12 @@ export function feedbackGraph(source: FeedbackSource) {
   const author=record.kind==='votes'?'voter':'author';if(!users.has(reference(p[author])))missing(record,author,reference(p[author]))
   if(record.kind==='comments'&&p.parentID&&!comments.has(reference(p.parentID)))missing(record,'parentID',reference(p.parentID))
  }
- const rank = (r:SourceRecord) => ({boards:0,users:1,tags:2,statuses:2.5,posts:3,votes:4,comments:5,merges:6}[r.kind]??7)
+ const rank = (r:SourceRecord) => ({boards:0,companies:0.5,users:1,memberships:1.5,tags:2,statuses:2.5,posts:3,votes:4,comments:5,merges:6}[r.kind]??7)
  const depth = (id:string):number => parents.has(id)?1+depth(parents.get(id)!):0
  const existingUsers=new Set(records.filter(r=>r.kind==='users').map(r=>r.sourceId))
  records.push(...[...users.values()].filter(u=>!existingUsers.has(u.sourceId)))
  for(const issue of unresolved)source.diagnostics.push({severity:'error',code:'UNRESOLVED_REFERENCE',message:issue.target,kind:issue.kind,sourceId:issue.sourceId,field:issue.field})
  records.sort((a,b)=>rank(a)-rank(b)||(a.kind==='posts'?depth(a.sourceId)-depth(b.sourceId):0)||a.sourceId.localeCompare(b.sourceId))
  source.records=records
- return {users,posts,boards,tags,comments,merges,parents,root,boardId,unresolved}
+ return {companies,users,posts,boards,tags,comments,merges,parents,root,boardId,unresolved}
 }

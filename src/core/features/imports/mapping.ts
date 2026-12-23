@@ -3,6 +3,7 @@ import type { FeedbackSource, FeedbackStatus, NativeImportValue } from './types'
 import { feedbackGraph } from './graph'
 import { boardPolicyValues } from './board-policy'
 import { asObject, nativeRow, omissionFields, reference, sourceText, sourceTime, stableFeedbackId } from './mapping-support'
+import { companyRow, readsCompanies } from './canny-companies'
 import { cannyVoteImportance } from './vote-importance'
 import { commentBody, mergedSummaryRows, postDetails, postEta } from './canny-gaps'
 
@@ -28,7 +29,11 @@ export function feedbackMapping(source: FeedbackSource, actor: string): ImportMa
    if(p.privateComments!==undefined&&typeof p.privateComments!=='boolean')throw new Error('Board comment visibility is invalid')
    rows.push(nativeRow('boards',{id:target,slug:'import-'+target.toLowerCase(),name:sourceText(p.name,'board name',200),visibility:p.isPrivate?'internal':'public',position:0,...time,...(policy?boardPolicyValues(policy):{})}));used=['id','name','isPrivate','privateComments','created']
   } else if(record.kind==='users') {
-   rows.push(nativeRow('requesters',{id:target,display_name:sourceText(p.name,'historical contributor name',200),...time}));used=['id','name','created']
+   rows.push(nativeRow('requesters',{id:target,display_name:sourceText(p.name,'historical contributor name',200),...time}));used=['id','name','created',...(readsCompanies(record,graph.companies,gaps)?['companies']:[])]
+  } else if(record.kind==='companies') {
+   rows.push(companyRow(target,p,gaps));used=['id','name','monthlySpend','created']
+  } else if(record.kind==='memberships') {
+   rows.push(nativeRow('requester_account_links',{requester_id:id('users',reference(p.user)),account_id:id('companies',reference(p.company)),created_at:created}));used=Object.keys(p)
   } else if(record.kind==='tags') {
    rows.push(nativeRow('tags',{id:target,name:sourceText(p.name,'private tag',200)+' · '+target.slice(-8),...time}));used=['id','name','created']
   } else if(record.kind==='roadmap') {

@@ -9,6 +9,28 @@
     ],
     "keys": ["request_id", "requester_id"]
   },
+  "accounts": {
+    "columns": [
+      { "name": "id", "default": null },
+      { "name": "slug", "default": null },
+      { "name": "name", "default": null },
+      { "name": "internal_owner_id", "default": null },
+      { "name": "revenue_cents", "default": null },
+      { "name": "renewal_date", "default": null },
+      { "name": "health", "default": null },
+      { "name": "created_at", "default": null },
+      { "name": "updated_at", "default": null }
+    ],
+    "keys": ["id"]
+  },
+  "requester_account_links": {
+    "columns": [
+      { "name": "requester_id", "default": null },
+      { "name": "account_id", "default": null },
+      { "name": "created_at", "default": null }
+    ],
+    "keys": ["requester_id", "account_id"]
+  },
   "boards": {
     "columns": [
       {
