@@ -1,7 +1,7 @@
 import surface from '../../agent-surface.json'
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { afterEach, expect, inject, it, vi } from 'vitest'
-import { env, owner, origin, call, messages, mockMail } from './support'
+import { env, owner, origin, call, messages, mockMail, signInMail } from './support'
 import { good, peer } from './ownership-fixture'
 import { createPennyRuntime } from '@/core/app/runtime'
 import { pennyAgentDoor } from '@/core/features/agent-door'
@@ -157,8 +157,14 @@ it('challenges MCP discovery, lists the declared tools and preserves native snoo
     expect(code(await rpc(args(mcp.id, operation, { until }), narrow))).toBe('insufficient_scope')
   }
   expect(await snapshot()).toEqual(beforeRefusals)
+  // The setup link shows only that somebody holds the installation. Such a session pauses agents and decides nothing else.
+  const link = await signInMail(email), signedIn = await call('/auth/confirm', { token: new URL(link.url).searchParams.get('token') })
+  const proven = { Cookie: signedIn.headers.get('Set-Cookie')!.split(';')[0]! }
+  expect((await door.handle(post('/agents/api/pause', { paused: true }, cookie)))?.status).toBe(200)
+  const unproven = await door.handle(post('/agents/api/pause', { paused: false }, cookie))
+  expect([unproven?.status, await unproven?.json()]).toEqual([403, expect.objectContaining({ code: 'person_proof_required' })])
   const personPost = async (path: string, body: unknown) => {
-    const response = await door.handle(post(path, body, cookie))
+    const response = await door.handle(post(path, body, proven))
     expect(response?.status, await response?.clone().text()).toBe(200)
     return response!.json() as Promise<Record<string, any>>
   }

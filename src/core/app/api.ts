@@ -97,7 +97,10 @@ export function createPennyApi(options: PennyAppOptions = {}) {
       // navigation. Only this route can admit it; its signed recipient/scope
       // capability must still validate before any preference mutation.
       const nativeUnsubscribeForm = unsubscribePost && origin === 'null' && fetchSite === 'same-origin'
-      if ((origin && origin !== new URL(context.req.url).origin && !nativeUnsubscribeForm) || fetchSite === 'cross-site') {
+      // The owner's Business opens Penny with a form post from its own origin. Sign-in admits it by a one-time grant bound
+      // to that origin, and gives no session until this origin's own second form.
+      const businessOpen = context.req.method === 'POST' && context.req.path === '/auth/business-open'
+      if (!businessOpen && ((origin && origin !== new URL(context.req.url).origin && !nativeUnsubscribeForm) || fetchSite === 'cross-site')) {
         return unsubscribePost ? preferenceForbidden() : context.json({ error: 'forbidden_origin' }, 403)
       }
     }

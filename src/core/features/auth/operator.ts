@@ -1,5 +1,7 @@
 import { createOperatorAuth, createAuthHandler, type AuthConfig, type OperatorAuth } from '../../../../base/modules/operator-auth/index.mjs'
 import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
+import { businessOpenProof } from '../../../../base/modules/owner-claim/business-open.mjs'
+import { pennyTrust } from '../agent-door/trust'
 import { operatorMailName, brandedOperatorMail } from './operator-mail'
 import type { Hono } from 'hono'
 import type { PennyRuntime } from '@/core/app/runtime'
@@ -34,8 +36,11 @@ export function authConfig(runtime: PennyRuntime, productName: string = branding
   }
 }
 export function operatorAuth(runtime: PennyRuntime): OperatorAuth {
-  const c = runtime.configuration
-  return createOperatorAuth({ db: runtime.database.binding, config: authConfig(runtime, operatorMailName),
+  const c = runtime.configuration, db = runtime.database.binding, trust = pennyTrust(runtime)
+  return createOperatorAuth({ db,
+  // The owner of a linked Business shows who they are by opening Penny from it, which needs no mail.
+  ...(trust ? { businessOpenProof: businessOpenProof({ db, trust }) } : {}),
+  config: authConfig(runtime, operatorMailName),
   mailSender: brandedOperatorMail(runtime, auditedIdentityMail(runtime,'operator_magic_link')), clientIp: request => request.headers.get('CF-Connecting-IP') ?? (['local','test'].includes(c.environment) ? 'local' : ''),
   hooks: operatorMailHooks(runtime),
   // A sign-in link goes out after the answer, so neither the answer nor its timing tells who is an operator.
@@ -88,7 +93,7 @@ export function registerOperatorAuthRoutes(app: Hono<Environment>): void {
   app.all('/auth/*', async c => {
     // Penny has no roles, and review/password entry points are not exposed.
     // The provider routes answer only once the owner has linked an Auth install and enabled it.
-    if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin','/auth/step-up'].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
+    if (!['/auth/session','/auth/confirm','/auth/bootstrap','/auth/magic-link','/auth/signout','/auth/settings/identity','/auth/setup-complete','/auth/owner-signin','/auth/step-up','/auth/business-open'].includes(c.req.path) && !c.req.path.startsWith('/auth/oidc/')) return c.json({error:'not_found'},404)
     // Base's themed auth documents link only rer-theme.css; Penny's mark sizing lives in fonts.css, as on /setup.
     const runtime = c.get('runtime')
     const auth = operatorAuth(runtime)
