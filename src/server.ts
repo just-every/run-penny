@@ -35,27 +35,30 @@ import { seedDemo, withDemoBindings } from './demo'
 const worker = withDemo({
   email: captureEmail,
   async queue(batch: MessageBatch<unknown>, bindings: AppBindings): Promise<void> {
-    if (batch.messages.every(message => isRedactionWork(message.body))) return runRedactionQueue(batch, withDemoBindings(bindings))
-    // Confirmed erasures, restores and saved imports continue here, off the tab.
-    if (batch.messages.every(message => isDataWork(message.body))) return runDataQueue(batch, withDemoBindings(bindings))
-    try { await runNotificationQueue(batch, withDemoBindings(bindings)) } catch (error) {
-      console.error('Penny queued mail failed', JSON.stringify(failureSummary(error)))
-      throw new Error('notification_queue_failed')
+    // Confirmed erasures, restores and saved imports continue as data work here, off the tab.
+    const [run, message, code] = batch.messages.every(message => isRedactionWork(message.body)) ? [runRedactionQueue, 'Penny queued redaction failed', 'redaction_queue_failed'] as const
+      : batch.messages.every(message => isDataWork(message.body)) ? [runDataQueue, 'Penny queued data work failed', 'data_queue_failed'] as const
+        : [runNotificationQueue, 'Penny queued mail failed', 'notification_queue_failed'] as const
+    // The batch is still retried. Its log and error carry no values.
+    try { await run(batch, withDemoBindings(bindings)) } catch (error) {
+      console.error(message, JSON.stringify(failureSummary(error)))
+      throw new Error(code)
     }
   },
   async scheduled(controller: ScheduledController, bindings: AppBindings): Promise<void> {
     const env = withDemoBindings(bindings)
-    let failed = false
+    let failed = false, work = ''
     // Each job runs whatever another one did. The failed invocation stays visible; its log and error carry no values.
-    for (const job of [
-      () => advanceRedactionWork(env),
-      () => runNotificationSchedule(controller, env),
-      () => expireSignInRows(env.DB),
-      () => expireSignInLimits(createPennyRuntime(env)),
-    ]) {
+    for (const [name, job] of [
+      ['redaction', () => advanceRedactionWork(env)],
+      ['notifications', () => runNotificationSchedule(controller, env, step => { work = step })],
+      ['sign_in_rows', () => expireSignInRows(env.DB)],
+      ['sign_in_limits', () => expireSignInLimits(createPennyRuntime(env))],
+    ] as const) {
+      work = name
       try { await job() } catch (error) {
         failed = true
-        console.error('Penny scheduled work failed', JSON.stringify(failureSummary(error)))
+        console.error('Penny scheduled work failed', JSON.stringify({ work, ...failureSummary(error) }))
       }
     }
     if (failed) throw new Error('scheduled_work_failed')

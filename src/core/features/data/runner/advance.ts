@@ -47,7 +47,7 @@ export async function advanceDataWork(bindings: AppBindings, budgetMs = 20_000):
    else if (result === 'busy') later(LEASE_MS / 1000)
   } catch (error) {
    // The claim recorded this failure; after repeated failures the work stops for a person.
-   console.error('Penny data step failed', JSON.stringify(failureSummary(error)))
+   console.error('Penny data step failed', JSON.stringify({ work: row.kind === 'import' ? 'import' : 'operation', ...failureSummary(error) }))
    later(RETRY_SECONDS)
   }
  }

@@ -18,25 +18,28 @@ import {prepareWeekly} from './weekly-schedule'
 import {drainWeekly} from './weekly-delivery'
 import {carryStops} from './stops'
 
-/** The default Worker's scheduled event handler. */
-export async function runNotificationSchedule(_controller:ScheduledController,bindings:AppBindings):Promise<void>{
- const runtime=createPennyRuntime(bindings)
- // A confirmed data operation finishes first: the drains below wait for an idle workspace.
- await advanceDataWork(bindings)
- await carryStops(runtime,_controller.scheduledTime)
- await drainBrowserCaptures(runtime,_controller.scheduledTime)
- await purgeDiscordSources(runtime,_controller.scheduledTime)
- await drainDiscord(runtime,_controller.scheduledTime)
- await drainSurveys(runtime,_controller.scheduledTime)
- await drainHelpScout(runtime,_controller.scheduledTime)
- await drainLearning(runtime,_controller.scheduledTime)
- await drainDecisionReviews(runtime)
- await drainAging(runtime.database.binding)
- await drainScheduledPublications(runtime.database.binding,_controller.scheduledTime)
- await prepareWeekly(runtime,_controller.scheduledTime)
- await drainRequesterMail(runtime,()=>_controller.scheduledTime)
- await drainIntegrations(runtime)
- await drainTrackers(runtime)
+/** The default Worker's scheduled event handler. `starting` hears each step's fixed name before it runs, so a failure can
+ * be logged with the step that failed. A failed step ends this run; the next minute starts again. */
+export async function runNotificationSchedule(_controller:ScheduledController,bindings:AppBindings,starting:(step:string)=>void=()=>{}):Promise<void>{
+ const runtime=createPennyRuntime(bindings),time=_controller.scheduledTime
+ for(const [step,run] of [
+  // A confirmed data operation finishes first: the drains below wait for an idle workspace.
+  ['data_work',()=>advanceDataWork(bindings)],
+  ['mail_stops',()=>carryStops(runtime,time)],
+  ['browser_captures',()=>drainBrowserCaptures(runtime,time)],
+  ['discord_purge',()=>purgeDiscordSources(runtime,time)],
+  ['discord',()=>drainDiscord(runtime,time)],
+  ['surveys',()=>drainSurveys(runtime,time)],
+  ['helpscout',()=>drainHelpScout(runtime,time)],
+  ['learning',()=>drainLearning(runtime,time)],
+  ['decision_reviews',()=>drainDecisionReviews(runtime)],
+  ['triage_reminders',()=>drainAging(runtime.database.binding)],
+  ['scheduled_publications',()=>drainScheduledPublications(runtime.database.binding,time)],
+  ['weekly_summary',()=>prepareWeekly(runtime,time)],
+  ['requester_mail',()=>drainRequesterMail(runtime,()=>time)],
+  ['integrations',()=>drainIntegrations(runtime)],
+  ['trackers',()=>drainTrackers(runtime)],
+ ] as const){starting(step);await run()}
 }
 
 /** Queue and Cron share this order: status digests precede release notes. */
