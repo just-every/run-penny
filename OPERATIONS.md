@@ -487,6 +487,12 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the named work in the log
+
+From 0.2.30, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no change to stored data. If you search the log for the name of an error, search for the line and its work instead.
+
+To undo, serve v0.2.30 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. Agents of a Business keep their access and their limits, before and after, and nobody has to approve them again. The log then no longer names the job that failed, and a page that cannot load can show the store's own error text again.
+
 ## Undo the named parts in /health
 
 From 0.2.29, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no change to stored data. If you watch /health, read needsAttention in a 503 and allow 20 seconds for the answer.

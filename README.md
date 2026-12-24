@@ -38,9 +38,10 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.30](RELEASE.md).
-When its health check fails, `/health` [names the part that needs attention](docs/AGENTS.md#when-health-answers-503).
-From 0.2.29 there is no migration; read [how to undo it](OPERATIONS.md#undo-the-named-parts-in-health).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.31](RELEASE.md).
+When its health check fails, `/health` [names the part that needs attention](docs/AGENTS.md#when-health-answers-503),
+and the log [names the work that failed](docs/AGENTS.md#when-the-log-names-failed-work).
+From 0.2.30 there is no migration; read [how to undo it](OPERATIONS.md#undo-the-named-work-in-the-log).
 Before upgrading from 0.2.28, back up the stores and apply migrations 0120 and 0121. Somebody who
 [said stop](docs/EMAIL.md#a-stop-counts-for-the-whole-company) to any tool of your company gets no letter
 from Penny. You can [join two records of one person](docs/DATA.md#two-records-of-one-person), so their vote

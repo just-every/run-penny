@@ -155,6 +155,22 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.31 — 2026-12-24
+
+When something in Penny fails, its log now says which work needs attention, and a page that cannot load says so in plain words.
+
+The log of the work Penny does every minute names the job that failed, such as surveys, requester_mail or integrations. Queued mail, queued data work and queued redaction each have their own line, and a failed data step says whether it was an import or an operation. The agent guide has a new section, When the log names failed work, that says what each line means and what to do. If a page cannot read its data, a visitor or an operator now reads that the page did not load, that nothing they saved was changed, and how to try again.
+
+The page, the data inside it, the answer to a refused import and the log lines Penny writes for failed work no longer repeat the words of a database, file store or mail provider. They use words Penny knows, or say that the cause is unknown.
+
+Retries, recovery, answers when all is well and the codes for a source file that needs a correction are the same as before.
+
+Penny names the work that failed, not always why. An error it does not know is logged as unclassified. The jobs of the minute run follow each other, so when one fails, those after it wait until it works again.
+
+From 0.2.30, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no change to stored data. If you search the log for the name of an error, search for the line and its work instead.
+
+To undo, serve v0.2.30 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. Agents of a Business keep their access and their limits, before and after, and nobody has to approve them again. The log then no longer names the job that failed, and a page that cannot load can show the store's own error text again.
+
 ## 0.2.30 — 2026-12-24
 
 When Penny's health check fails, it now says which part needs attention: its settings, the database, file storage or the work queue. Your agent can tell you what is affected and what to do, instead of only that something failed.
