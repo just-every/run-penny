@@ -155,6 +155,20 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.30 — 2026-12-24
+
+When Penny's health check fails, it now says which part needs attention: its settings, the database, file storage or the work queue. Your agent can tell you what is affected and what to do, instead of only that something failed.
+
+The site and the API do not use file storage or the queue on every call, so they can work while /health answers 503. The answer now lists every part that failed, also when several fail at once, and says plainly when Penny does not know which part it was. The agent guide has a new section, When /health answers 503, with what each answer means and what to do. A part that does not answer within 5 seconds is reported, and the whole answer comes within 20 seconds, so a stuck store no longer leaves the check without a clear answer. The answer and the log use fixed words only. They never hold an error message, a setting, a resource name or anything about a customer.
+
+A healthy answer is the same as before, a failed one is still a 503, and rer deploy checks a new deployment as before.
+
+Penny sees that a part failed, not why. If the database fails first, the other parts are not asked and the answer says so. An answer that names no part, or a 503 that does not come from Penny, leaves the cause unknown.
+
+From 0.2.29, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no change to stored data. If you watch /health, read needsAttention in a 503 and allow 20 seconds for the answer.
+
+To undo, serve v0.2.29 again on the same stores. Nothing has to be converted or restored, and agents of a Business keep their access. A failed /health then says only that the service is unavailable.
+
 ## 0.2.29 — 2026-12-23
 
 Somebody who told any tool of your company not to write to them now gets no letter from Penny. You can join the two records of one person, so their vote counts once. And in a company linked to a Business, an agent's first question reaches the owner at once and can be answered without setting up mail.

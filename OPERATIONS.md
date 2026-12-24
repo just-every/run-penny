@@ -487,6 +487,12 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the named parts in /health
+
+From 0.2.29, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no change to stored data. If you watch /health, read needsAttention in a 503 and allow 20 seconds for the answer.
+
+To undo, serve v0.2.29 again on the same stores. Nothing has to be converted or restored, and agents of a Business keep their access. A failed /health then says only that the service is unavailable.
+
 ## Undo company stops, joined people and own agent keys
 
 From 0.2.28, back up the stores and the latest erasure journal, apply migrations 0120 and 0121 in that order, then update the Worker and client together on the same stores. They add five tables and change no request, vote or person. There is no new required configuration. Business questions that were still waiting are closed, so the agent asks them again with a new idempotency_key. To carry stops or prepare a join, an agent of the Business needs the new grants stops:read, stops:write and people:write.
