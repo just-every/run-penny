@@ -16,7 +16,18 @@ it('[BASE-SECRET-001] an unexpected storage failure answers the standard error a
  const resource='private_customer_exports_bucket'
  batch.mockRejectedValue(Object.assign(new Error(resource),{name:'PrivateBucketError'}))
  await refused()
- for(const text of [...bodies,...logged])for(const value of [person,secret,resource,'PrivateBucketError'])expect(text).not.toContain(value)
+ batch.mockRestore()
+ // The same store failing under a page and under an import: a page to read, a reason to act on, and nothing of the store.
+ const prepare=env.DB.prepare.bind(env.DB),pages=['/','/signin','/app','/app/decisions'],read=async(path:string,status:number)=>{const response=await call(path,undefined,operator),text=await response.text();expect(response.status,path).toBe(status);return text}
+ for(const message of [resource,resource.toUpperCase(),`D1 refused ${person} for ${secret}`]){
+  const down=vi.spyOn(env.DB,'prepare').mockImplementation(sql=>{if(/penny_mail_identity|ik_jobs/.test(sql))throw Object.assign(new Error(message),{name:'PrivateBucketError'});return prepare(sql)})
+  for(const path of pages){const text=await read(path,500);expect(text).toContain('This page did not load.');bodies.push(text)}
+  const refusal=await read('/api/operator/feedback-import/jobs',409);expect(JSON.parse(refusal).reason).toBe('SOURCE_OR_STORAGE_FAILURE');bodies.push(refusal)
+  down.mockRestore()
+ }
+ expect(logged.join('\n')).toContain('Penny page read failed {"read":"page_frame"')
+ for(const path of pages)expect(await read(path,200)).not.toContain('This page did not load.')
+ for(const text of [...bodies,...logged])for(const value of [person,secret,resource,resource.toUpperCase(),'PrivateBucketError'])expect(text).not.toContain(value)
 })
 
 it('[BASE-OPS-001 BASE-SECRET-001] /health names the part that failed beside a working site and API, says when it does not know, and recovers',async()=>{

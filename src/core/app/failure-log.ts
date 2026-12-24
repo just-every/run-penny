@@ -1,6 +1,7 @@
 import { AuthError } from '../../../base/modules/operator-auth/index.mjs'
 import { SettingsError } from '../../../base/modules/business-settings/types'
 import { EgressError } from '../../../base/modules/egress-service/policy'
+import { ReaderError } from '../../../base/modules/import-kit/src/readers/errors'
 import { OwnerClaimError } from '../../../base/modules/owner-claim/verify.mjs'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { RequesterIdentityError } from '@/core/features/auth/requester'
@@ -8,10 +9,10 @@ import { RequestLifecycleError } from '@/core/features/requests/lifecycle-types'
 import { plainFailureCodes } from './failure-codes'
 
 /** Errors only Penny makes, each with a fixed code of its own. */
-const ownErrors = { NativeError, RequesterIdentityError, RequestLifecycleError, AuthError, SettingsError, EgressError, OwnerClaimError }
+const ownErrors = { NativeError, RequesterIdentityError, RequestLifecycleError, AuthError, SettingsError, EgressError, OwnerClaimError, ReaderError }
 /** Names written for any error that carries them: the language's own, and those of the import, mail and sign-in classes. */
 const knownNames = ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AggregateError', 'AbortError', 'TimeoutError', 'ZodError', 'ConfigurationError',
-  'ImportSizeLimitError', 'CredentialError', 'D1ReversalPolicyConversionError', 'ReaderError', 'DoorError', 'OidcError', 'MailValidationError', 'SendGridSendError', 'ToolRefusal'] as const
+  'ImportSizeLimitError', 'CredentialError', 'D1ReversalPolicyConversionError', 'DoorError', 'OidcError', 'MailValidationError', 'SendGridSendError', 'ToolRefusal'] as const
 
 /** BASE-SECRET-001: a failure log names what failed, never the values involved.
  * A provider's message and error name can hold anything, also a resource name shaped like a code. So both are

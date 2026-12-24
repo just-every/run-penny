@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router'
 import { routeTree } from '../../routeTree.gen'
+import { PageFailure } from './ui/page-failure'
 
 // Search values stay the plain text the address carries, exactly as the server
 // reads them, so "2024" or "1.0" is searched as typed rather than as JSON.
@@ -13,7 +14,7 @@ function stringifySearch(search: Record<string, unknown>): string {
 }
 
 export function getRouter() {
-  return createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true, parseSearch, stringifySearch })
+  return createRouter({ routeTree, defaultPreload: 'intent', defaultErrorComponent: PageFailure, scrollRestoration: true, parseSearch, stringifySearch })
 }
 
 declare module '@tanstack/react-router' {

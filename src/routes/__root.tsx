@@ -2,6 +2,7 @@ import { createRootRoute } from '@tanstack/react-router'
 import { loadRootData } from '@/core/app/loaders'
 import { PennyNotFound } from '@/core/app/root-layout'
 import { PennyRootLayout } from '@/core/app/root-layout'
+import { RootFailure } from '@/core/app/ui/page-failure'
 import { coinFaviconLinks } from '@/core/ui/brand/coin'
 import { fontLinks } from '@/core/ui/brand/font-head'
 import branding from '@/branding.json'
@@ -20,6 +21,7 @@ export const Route = createRootRoute({
     },
   },
   component: PennyRootLayout,
-  head: ({ loaderData }) => ({ links: [...fontLinks, ...coinFaviconLinks], meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: loaderData?.companyName }] }),
+  head: ({ loaderData }) => ({ links: [...fontLinks, ...coinFaviconLinks], meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: loaderData?.companyName ?? branding.name }] }),
   notFoundComponent: PennyNotFound,
+  errorComponent: RootFailure,
 })

@@ -145,6 +145,23 @@ Other answers are not a report about a part:
 
 Penny sees that a part failed, not why. If it lasts more than a few minutes, tell the owner the part, the first and last time you saw it, and \`version\`. Its log holds \`Penny health check failed\` with the same list, and \`Penny health part failed\` says whether that part \`failed\` or \`timed_out\`. Do not deploy, restore, erase or change a setting to clear a 503. After a 200, check once more a minute later.
 
+## When the log names failed work
+
+For whoever can read the Worker's log. Each line below holds fixed words only: no message of a provider, no resource name and nothing about a customer.
+
+| Log line | What failed | What to do |
+| --- | --- | --- |
+| \`Penny scheduled work failed\` | The job named in \`work\`, in the run Penny makes every minute. | Wait two minutes. If the same \`work\` fails again, tell the owner its name. |
+| \`Penny queued mail failed\` | A batch of customer mail. The queue tries it again. | Do not send the messages a second time. |
+| \`Penny queued data work failed\`, \`Penny queued redaction failed\` | A step of an import, an erasure, a restore or a redaction. It is tried again. | Do not start the work a second time. Read its progress on the Data page. |
+| \`Penny data step failed\` | One step of an \`import\` or of an \`operation\`, which is an erasure or a restore. After repeated failures it stops. | Open the Data page. If the work has stopped, the owner resumes it there. |
+| \`Penny page read failed\` | A page could not read its data. \`read\` is \`page_frame\` for the frame around every page, \`public_page\` or \`operator_page\`. The person read "This page did not load." | Open the page again. If it repeats, read \`/health\`. |
+| \`Penny request failed\` | The API call named in \`route\`. | Repeat a write only with the same \`idempotency_key\`. |
+
+In the minute run, \`redaction\`, \`sign_in_rows\` and \`sign_in_limits\` stand alone. The others run in this order, and when one fails, those after it wait until it works: \`data_work\`, \`mail_stops\`, \`browser_captures\`, \`discord_purge\`, \`discord\`, \`surveys\`, \`helpscout\`, \`learning\`, \`decision_reviews\`, \`triage_reminders\`, \`scheduled_publications\`, \`weekly_summary\`, \`requester_mail\`, \`integrations\`, \`trackers\`. So a repeated failure of \`surveys\` also holds customer mail.
+
+\`name\` and \`code\` say what Penny knows about the error. \`Unknown\` and \`unclassified\` mean it does not know it, which is usual when a store or a provider fails. That is not a cause: read \`/health\` next.
+
 ## What a visitor can do
 
 These pages are on this installation’s own address and need no account to read.

@@ -5,7 +5,6 @@ import { requestContext } from './request-context.server'
 import { createPennyRuntime } from './runtime'
 import { hasOperatorSession } from '@/core/features/auth/operator'
 import { operatorNeedsFirstRun } from '@/core/features/auth/first-run'
-import { failureSummary } from './failure-log'
 import { operatorSnapshot } from './operator-snapshot.server'
 
 export type Json = null | boolean | string | number | Json[] | { [key: string]: Json }
@@ -62,16 +61,10 @@ export function publicResources(href: string): Promise<Resources> {
 
 export async function operatorResources(href: string): Promise<Resources> {
   const { bindings, configuration } = requestContext()
-  let operator, setup
-  try {
-    const runtime = createPennyRuntime(bindings, configuration), incoming = getRequest()
-    operator = await hasOperatorSession(runtime, incoming)
-    // Client-side navigation reaches an app route without a document request, so setup is checked here as well.
-    setup = operator && await operatorNeedsFirstRun(incoming, runtime)
-  } catch (error) {
-    console.error('Penny session validation failed', JSON.stringify(failureSummary(error)))
-    throw new Error('Penny could not validate the operator session.')
-  }
+  const runtime = createPennyRuntime(bindings, configuration), incoming = getRequest()
+  const operator = await hasOperatorSession(runtime, incoming)
+  // Client-side navigation reaches an app route without a document request, so setup is checked here as well.
+  const setup = operator && await operatorNeedsFirstRun(incoming, runtime)
   if (!operator) throw redirect({ to: '/signin' })
   if (setup) throw redirect({ href: '/setup', reloadDocument: true })
   const operatorUrl = new URL(href, 'https://document.invalid')

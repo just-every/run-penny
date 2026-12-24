@@ -14,13 +14,7 @@ import { confirmed } from '../data/runner/inline'
 import { importWorkProgress } from '../data/runner/import-status'
 type Environment={Bindings:AppBindings;Variables:{runtime:PennyRuntime}}
 export function registerFeedbackImportRoutes(app:Hono<Environment>):void {
- app.use('/api/operator/feedback-import/*',async(c,next)=>{c.header('Cache-Control','private, no-store');try{await importAuthority(c.get('runtime'),c.req.raw);await next()}catch(error){
-  if(error instanceof FeedbackSourceError)return c.json({error:'feedback_import_refused',reason:error.code,message:error.message,omissions:error.headings},422)
-  if(error instanceof NativeError)throw error
-  await importAuthority(c.get('runtime'),c.req.raw)
-  const code=error&&typeof error==='object'&&'code' in error?String(error.code):error instanceof Error&&/^[A-Z0-9_]+$/.test(error.message)?error.message:'FEEDBACK_SOURCE_INVALID'
-  return c.json({error:'feedback_import_refused',reason:code},409)
- }})
+ app.use('/api/operator/feedback-import/*',async(c,next)=>{c.header('Cache-Control','private, no-store');await importAuthority(c.get('runtime'),c.req.raw);await next()})
  app.get('/api/operator/feedback-import/jobs',async c=>{
   const session=await importAuthority(c.get('runtime'),c.req.raw),guard=importAuthorityPredicate(session)
   const result=await c.env.DB.prepare(`WITH progress AS (SELECT p.stream_id,SUM(j.checkpoint) checkpoint,MIN(j.state='completed') completed,MIN(j.state IN ('undone','rolled_back')) undone FROM ik_d1_stream_pages p JOIN ik_jobs j ON j.id=p.job_id GROUP BY p.stream_id)

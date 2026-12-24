@@ -181,12 +181,18 @@ export function createPennyApi(options: PennyAppOptions = {}) {
       if(error instanceof MutationError)return context.json({error:'integration_mutation_refused',message:error.message},error.status)
       if(error instanceof ZodError)return context.json({error:'validation_failed'},400)
     }
-    if(context.req.path.startsWith('/api/operator/feedback-import/')&&!(error instanceof NativeError))return context.json({error:'feedback_import_refused',reason:/^[A-Z][A-Z0-9_]+$/.test(error.message)?error.message:'SOURCE_OR_STORAGE_FAILURE'},409)
+    const log=()=>console.error('Penny request failed', JSON.stringify({ method: context.req.method, route: matchedRoutes(context).findLast(route => route.method !== 'ALL' && !route.path.endsWith('*'))?.path ?? 'unmatched', ...failureSummary(error) }))
+    if(context.req.path.startsWith('/api/operator/feedback-import/')&&!(error instanceof NativeError)){
+      // A code of Penny's own says what to change in the source. Anything else can be a store's own words: it is logged, not answered.
+      const {code}=failureSummary(error)
+      if(code==='unclassified')log()
+      return context.json({error:'feedback_import_refused',reason:code==='unclassified'?'SOURCE_OR_STORAGE_FAILURE':code},409)
+    }
     if(context.req.path===unsubscribeEndpoint)return preferenceFailure(error)
     if (error instanceof NativeError && error.hint) return context.json({ error: error.code, message: error.hint }, error.status)
     if (error instanceof NativeError || error instanceof RequesterIdentityError || error instanceof RequestLifecycleError) return context.json({ error: error.code }, error.status)
     if(context.req.path.startsWith('/api/integrations/')||context.req.path.startsWith('/api/operator/integrations/'))return context.json({error:'integration_operation_failed'},503)
-    console.error('Penny request failed', JSON.stringify({ method: context.req.method, route: matchedRoutes(context).findLast(route => route.method !== 'ALL' && !route.path.endsWith('*'))?.path ?? 'unmatched', ...failureSummary(error) }))
+    log()
 
     return context.json(
       {
