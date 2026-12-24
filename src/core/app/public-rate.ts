@@ -3,6 +3,8 @@ import {isDeclaredSessionlessPath,isPublicAssetPath} from './public-paths'
 import {ownerMailProofPath} from './mail-proof-path'
 import type {AppBindings} from '@/core/shared/bindings'
 import {digest} from '@/core/features/auth/native-tokens'
+import {partLimitMs,within} from '@/core/features/health/limit'
+import {healthUnavailable,notChecked} from '@/core/features/health/report'
 
 // One shared bucket prevents path, query and method aliases from multiplying the
 // allowance. Existing identity, mail and mutation limits remain independent.
@@ -58,7 +60,7 @@ export async function admitPublicRequest(request:Request,bindings:AppBindings):P
        count=CASE WHEN expires_at<=? THEN 1 ELSE min(count+1,?) END,
        expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END
      RETURNING count,expires_at`
-  const results=await db.batch([
+  const work=db.batch([
    db.prepare('DELETE FROM penny_public_admission WHERE scope=? AND subject_hash IN (SELECT subject_hash FROM penny_public_admission WHERE scope=? AND expires_at<=? LIMIT 128)').bind(scope,scope,now),
    db.prepare(`INSERT INTO penny_public_admission(scope,subject_hash,count,expires_at)
      SELECT ?,?,1,? WHERE EXISTS(SELECT 1 FROM penny_public_admission WHERE scope=? AND subject_hash=?)
@@ -68,6 +70,7 @@ export async function admitPublicRequest(request:Request,bindings:AppBindings):P
      SELECT ?,?,1,? WHERE NOT EXISTS(SELECT 1 FROM penny_public_admission WHERE scope=? AND subject_hash=?)
      ${charge}`).bind(scope,overflow,expires,scope,subject,now,allowance*overflowFactor+1,now),
   ])
+  const results=await(path==='/health'?within(partLimitMs,work):work)
   const own=results[1]?.results[0] as {count:number;expires_at:string}|undefined
   const shared=results[2]?.results[0] as {count:number;expires_at:string}|undefined
   const row=own??shared,limit=own?allowance:allowance*overflowFactor
@@ -75,6 +78,8 @@ export async function admitPublicRequest(request:Request,bindings:AppBindings):P
   admitted.add(request)
   return null
  }catch{
+  // This door reads and writes only the database. Without it nothing limits callers, so /health asks no other part.
+  if(path==='/health')return healthUnavailable(bindings,{...notChecked,database:'unavailable',...(bindings.DB?{}:{settings:'unavailable'})})
   return Response.json({error:'public_admission_unavailable'},{status:503,headers:{'Cache-Control':'no-store'}})
  }
 }

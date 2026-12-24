@@ -14,3 +14,64 @@ it('[BASE-SECRET-001] an unexpected storage failure answers the standard error a
  expect(logged.length).toBeGreaterThan(0)
  for(const text of [body,...logged]){expect(text).not.toContain(person);expect(text).not.toContain(secret)}
 })
+
+it('[BASE-OPS-001 BASE-SECRET-001] /health names the part that failed beside a working site and API, says when it does not know, and recovers',async()=>{
+ const person='private.person@example.test',secret='synthetic-base-auth-secret-for-worker-tests',logged:string[]=[],answers:string[]=[]
+ for(const level of ['error','warn','log','info'] as const)vi.spyOn(console,level).mockImplementation((...args:unknown[])=>{logged.push(args.map(arg=>arg instanceof Error?`${arg.message} ${arg.stack}`:String(arg)).join(' '))})
+ // Every edge fails with a message carrying an address and a secret.
+ const broken=async()=>{throw new Error(`refused ${person} for ${secret}`)}
+ // A provider can also answer with nothing but a resource name, shaped like a code of Penny's own.
+ const resource='private_customer_exports_bucket',named=async()=>{throw Object.assign(new Error(resource),{name:'PrivateBucketError'})}
+ const healthy=async()=>{const response=await call('/health');expect(response.status).toBe(200);expect(await response.json()).toMatchObject({ok:true,status:'ok'})}
+ const failed=async(parts:string[],checks:Record<string,string>)=>{
+  const response=await call('/health'),text=await response.text();answers.push(text)
+  expect(response.status,text).toBe(503);expect(response.headers.get('cache-control')).toBe('no-store')
+  const body=JSON.parse(text);expect(body).toMatchObject({ok:false,status:'unavailable',error:'service_unavailable',needsAttention:parts,checks})
+  expect(Object.keys(body).sort()).toEqual(['checks','deployment','error','message','needsAttention','ok','status','version'])
+  // rer deploy keeps this much of a failed answer.
+  expect(text.slice(0,256)).toContain(JSON.stringify(body.checks))
+ }
+ const beside=async(status:number)=>{for(const path of ['/','/api/public/boards']){const response=await call(path);expect(response.status,path).toBe(status);await response.body?.cancel()}}
+ await healthy()
+
+ // Only /health asks these two, so everything else keeps working.
+ const list=vi.spyOn(env.FILES,'list').mockImplementation(broken)
+ await failed(['files'],{settings:'ok',database:'ok',files:'unavailable',queue:'ok'});await beside(200)
+ const metrics=vi.spyOn(env.JOBS,'metrics').mockImplementation(named)
+ await failed(['files','queue'],{settings:'ok',database:'ok',files:'unavailable',queue:'unavailable'});await beside(200)
+ list.mockRestore()
+ await failed(['queue'],{settings:'ok',database:'ok',files:'ok',queue:'unavailable'});await beside(200)
+ metrics.mockRestore();await healthy()
+
+ // A part that never answers is named too.
+ const stuck=vi.spyOn(env.FILES,'list').mockImplementation(()=>new Promise(()=>{}))
+ await failed(['files'],{settings:'ok',database:'ok',files:'unavailable',queue:'ok'})
+ stuck.mockRestore();await healthy()
+
+ // The database can fail at the door, before any check: no other part is asked while callers cannot be limited.
+ const asked=vi.spyOn(env.FILES,'list'),batch=vi.spyOn(env.DB,'batch').mockImplementation(broken)
+ await failed(['database'],{settings:'not_checked',database:'unavailable',files:'not_checked',queue:'not_checked'});await beside(503)
+ expect(asked).not.toHaveBeenCalled()
+ // A database that never answers at the door is named as well.
+ batch.mockImplementation(()=>new Promise(()=>{}))
+ await failed(['database'],{settings:'not_checked',database:'unavailable',files:'not_checked',queue:'not_checked'})
+ batch.mockRestore();asked.mockRestore();await healthy()
+
+ // The database can also fail in the last read, after its first answer.
+ const prepare=env.DB.prepare.bind(env.DB),late=vi.spyOn(env.DB,'prepare').mockImplementation(sql=>{if(sql.startsWith('SELECT postal_address'))throw new Error(`refused ${person} for ${secret}`);return prepare(sql)})
+ await failed(['database'],{settings:'ok',database:'unavailable',files:'ok',queue:'ok'});await beside(200)
+ late.mockRestore();await healthy()
+
+ const vars=env as unknown as Record<string,unknown>,change=async(name:string,value:unknown,check:()=>Promise<void>)=>{const before=vars[name],had=name in vars;vars[name]=value;try{await check()}finally{if(had)vars[name]=before;else delete vars[name]}}
+ // Settings stop Penny before the checks; a management address stops it after them.
+ await change('WORKSPACE_TIMEZONE',person,()=>failed(['settings'],{settings:'unavailable',database:'not_checked',files:'not_checked',queue:'not_checked'}))
+ await change('RER_MANAGEMENT_ORIGIN',person,()=>failed(['settings'],{settings:'unavailable',database:'not_checked',files:'not_checked',queue:'not_checked'}))
+ await change('FILES',undefined,()=>failed(['settings','files'],{settings:'unavailable',database:'not_checked',files:'unavailable',queue:'not_checked'}))
+ // Something else fails once and every part answers when asked again: Penny does not guess.
+ let left=1
+ await change('RER_VERSION',{get id(){if(left-->0)throw Object.assign(new Error(resource),{name:'PrivateBucketError'});return null}},()=>failed([],{settings:'ok',database:'ok',files:'ok',queue:'ok'}))
+ await healthy()
+
+ expect(logged.join('\n')).toContain('Penny health part failed {"part":"files","reason":"timed_out"}')
+ for(const text of [...answers,...logged]){expect(text).not.toContain(person);expect(text).not.toContain(secret);expect(text).not.toContain(resource);expect(text).not.toContain('PrivateBucketError')}
+})

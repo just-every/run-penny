@@ -28,6 +28,8 @@ import { setupStateResponse } from './base/setup-state'
 import { lobbyResponse } from './base/lobby'
 import { identity } from './identity'
 import { failureSummary } from './core/app/failure-log'
+import { answerLimitMs, within } from './core/features/health/limit'
+import { explainHealthFailure } from './core/features/health/service'
 import { seedDemo, withDemoBindings } from './demo'
 
 const worker = withDemo({
@@ -59,7 +61,9 @@ const worker = withDemo({
     if (failed) throw new Error('scheduled_work_failed')
   },
   async fetch(request: Request, bindings: AppBindings, execution: ExecutionContext): Promise<Response> {
-    try { return await respond(request, bindings, execution) } catch (error) {
+    const health = new URL(request.url).pathname === '/health', answer = respond(request, bindings, execution)
+    try { return await (health ? within(answerLimitMs, answer) : answer) } catch (error) {
+      if (health) return explainHealthFailure(withLocalOrigin(withDemoBindings(bindings)), error)
       console.error('Penny request failed', JSON.stringify({ method: request.method, ...failureSummary(error) }))
       return Response.json({ error: 'service_unavailable', message: 'Penny could not complete the requested operation.' }, { status: 503 })
     }

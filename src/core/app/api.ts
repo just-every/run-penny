@@ -63,6 +63,7 @@ import { registerDependencyRoutes } from '@/core/features/auth/dependencies'
 import { NativeError } from '@/core/features/auth/native-tokens'
 import { registerAuthRoutes } from '@/core/features/auth/routes'
 import { registerHealthRoutes } from '@/core/features/health/routes'
+import { explainHealthFailure } from '@/core/features/health/service'
 import { registerPortalRoutes } from '@/core/features/portal/routes'
 import { registerWorkspaceReadRoutes } from '@/core/features/workspace/routes'
 import { createPennyRuntime, type PennyRuntime } from './runtime'
@@ -172,6 +173,7 @@ export function createPennyApi(options: PennyAppOptions = {}) {
   registerDataRoutes(app)
 
   app.onError((error, context) => {
+    if (context.req.path === '/health') return explainHealthFailure(context.env, error)
     // Native host and origin denials can reach this boundary before a route's guards.
     if (error instanceof AuthError && error.status === 403) return context.json({ error: 'forbidden' }, 403)
     if(context.req.path.startsWith('/api/operator/learning')&&error instanceof ZodError)return context.json({error:'learning_validation_failed'},400)
