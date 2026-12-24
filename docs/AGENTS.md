@@ -112,6 +112,28 @@ Penny counts the unsubscribe link in any letter, turning off all email in **Your
 
 Only the visitor can withdraw a post. That ends it for good and cannot be undone. Its private evidence is then settled as reviewed, so nobody has to check it. The original words stay readable and searchable for your team after a take-down or a withdrawal. If they name a person or hold something that must not be kept, tell the owner. Only a person can erase them. Only a person signed in to Penny can moderate comments, files and edits to public text, answer an appeal, block a customer or erase their data. If wording was copied elsewhere or already emailed, taking the post down does not recall it.
 
+## When /health answers 503
+
+`GET /health` needs no key. It answers 200 with `"ok": true` when Penny could use its database, file storage and work queue just now. The site, the API and `/mcp` do not ask file storage or the queue on every call, so they can work while `/health` answers 503. Read `needsAttention` in the 503 body, and check `/` and `/api/public/boards` beside it. It can name more than one part. A part that takes over 5 seconds counts as not answering, so give the request 20 seconds.
+
+| `needsAttention` | What it means | What to do |
+| --- | --- | --- |
+| `["files"]` | File storage refused or did not answer. Attachments, exports and restores may fail. Pages and requests still work. | Hold uploads, exports and restores. Ask again in a minute. |
+| `["queue"]` | The queue refused or did not answer. Customer mail and long jobs, such as imports and erasures, may wait. | Do not send or start them a second time. Ask again in a minute. |
+| `["database"]` | The database refused or did not answer. Most pages and tools may fail too. | Hold writes. Repeat an uncertain write only with the same `idempotency_key`. Ask again in a minute. |
+| Has `"settings"` | A setting is missing or not valid, or a store named beside it is not connected. Waiting does not repair this. | Tell whoever deployed Penny to run `npm run deploy:health` from that checkout and compare the last change. |
+| `[]` | Penny could not finish, and every part answered when asked again. The cause is unknown. | Ask again in a minute. If it repeats, give the owner the times. |
+
+`checks` gives each part as `ok`, `unavailable` or `not_checked`. Penny can stop early when its settings or its database fail, so `not_checked` says nothing about that part. `version` and `deployment` say which release answered.
+
+Other answers are not a report about a part:
+
+- **503 without `needsAttention`**, another 5xx, or no answer: either Penny is older than this list, or something in front of Penny answered. The cause is unknown. Look at `/` and at the hosting provider's status page. Do not name a part.
+- **429** with `rate_limited`: you asked too often. Wait for `Retry-After`.
+- **404**: this is not the installation's own address.
+
+Penny sees that a part failed, not why. If it lasts more than a few minutes, tell the owner the part, the first and last time you saw it, and `version`. Its log holds `Penny health check failed` with the same list, and `Penny health part failed` says whether that part `failed` or `timed_out`. Do not deploy, restore, erase or change a setting to clear a 503. After a 200, check once more a minute later.
+
 ## What a visitor can do
 
 These pages are on this installation’s own address and need no account to read.

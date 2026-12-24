@@ -134,6 +134,7 @@ It exits with 1 while inputs are missing, which is expected before you have conf
 
 ## If something goes wrong
 
+- **`/health` answers 503.** Its `needsAttention` names the part: `settings`, `database`, `files` or `queue`. The site can still work. [What each answer means and what to do](/docs/agents#when-health-answers-503).
 - **Sign-in says email delivery is unavailable.** The deployment has no complete mail configuration. Public reading still works. On Free or Assisted hosting, add the provider, key and sender, then deploy again. On Managed hosting, check the RER installation’s mail and hosting state; RER supplies the credential.
 - **A command says another store is present and exits 4.** You have a sibling `.penny-local-state-` folder or a `PENNY_LOCAL_STATE` setting. Penny will not read, move or delete it: back it up, move it into `.wrangler/state` yourself if it is the one you want, or remove it, then run the command again.
 - **`dev` or `setup` says the port is held.** Another program owns the saved local port. Stop it, or use `rer dev --stop` if it is a Penny server you started.
