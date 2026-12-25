@@ -48,7 +48,7 @@ While it is held:
 
 Then each check that is due runs once, not once for every time it missed. An uncertain check is not sent again by itself: it pauses, and the owner resumes it after looking at the model provider's bill.
 
-A policy that ran out, or a Penny that was never linked, stops nothing. Reminders, scheduled releases, surveys and mail that people set up follow plain rules without a model, so they go on.
+A policy that ran out stops nothing by itself, but if its last word was a pause, that still holds. A Penny that was never linked works as before. Reminders, scheduled releases, surveys and mail that people set up follow plain rules without a model, so they go on.
 
 ## When a call waits for the owner's yes
 

@@ -165,7 +165,7 @@ Now nothing of that starts while agents are paused or stopped. Work under way is
 
 Feedback is still taken in, and a learning check that is due keeps its place. After Resume it runs once, not once for every time it missed. After a Stop in your Business, which also ends the link, the owner starts Penny's AI again with Let Penny's AI go on in Settings, under AI models and budget.
 
-Reminders, scheduled releases, surveys and mail that people set up do not use a model and go on. A policy that ran out, or a Penny that was never linked to a Business, stops nothing.
+Reminders, scheduled releases, surveys and mail that people set up do not use a model and go on. A policy that ran out stops nothing by itself, and a Penny that was never linked to a Business works as before.
 
 From 0.2.31, back up the stores and update the Worker and client together on the same stores. There is no migration and no new setting. Then open Settings, AI models and budget. If your agents are paused, or your Business once stopped its link to this Penny, a notice there says that Penny's own AI stands still. If you want it to run, resume agents where the notice says, or press Let Penny's AI go on. Open Learning and look for a check marked uncertain: compare it with your model provider's bill before you resume it.
 
