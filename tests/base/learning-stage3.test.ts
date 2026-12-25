@@ -3,6 +3,7 @@ import {mockMail,messages,call as publicCall} from './support'
 import {env} from 'cloudflare:workers'
 import {createPennyRuntime} from '@/core/app/runtime'
 import {drainLearning} from '@/core/features/learning/scheduled'
+import {pennyAgentDoor} from '@/core/features/agent-door'
 import { exportArchive,planErasure,normalize } from '@/core/features/data/archive'
 import { eraseEntity } from '@/core/features/data/operations'
 import {canonical} from '@/core/features/data/archive'
@@ -18,7 +19,12 @@ it('[LEARN-003] scheduled refresh obtains new evidence, deduplicates unchanged w
  await makeDue();await drainLearning(runtime,Date.now()+1000);expect(await env.DB.prepare('SELECT count(*) n FROM learning_artifacts').first('n')).toBe(1);expect(sent.filter(s=>s.startsWith('POST'))).toHaveLength(1)
  await json(call(url+'/control',{action:'pause'},f.cookie));await makeDue();const count=sent.length;await drainLearning(runtime,Date.now()+1000);expect(sent).toHaveLength(count)
  await json(call(url+'/control',{action:'resume'},f.cookie));const original=network.sourceText;network.sourceText=canonical({id:'cancellation',subject:'The assisted handoff worked; the export still lacks a date filter.',occurred_at:'2026-10-02T00:00:00Z',confidence:'observed'})
- await drainLearning(runtime,Date.now()+1000);expect(await env.DB.prepare('SELECT count(*) n FROM learning_artifacts').first('n')).toBe(2)
+ // Pause at /agents stops Penny's own AI too. What is due keeps its state and its time, and is done once after Resume.
+ const agents=async(paused:boolean)=>{const answer=await pennyAgentDoor(runtime).handle(new Request('https://penny.test/agents/api/pause',{method:'POST',headers:{Origin:'https://penny.test',Cookie:f.cookie,'Content-Type':'application/json'},body:JSON.stringify({paused})}));expect(answer?.status).toBe(200)}
+ const kept=()=>env.DB.prepare('SELECT state,next_run_at,last_reason,spent_micros FROM learning_investigations WHERE id=?').bind(f.investigation.id).first(),due=await kept(),idle=sent.length
+ await agents(true);await drainLearning(runtime,Date.now()+1000);await drainLearning(runtime,Date.now()+61000)
+ expect((await json(call(url+'/run',{},f.cookie),409)).error).toBe('ai_stopped');expect(sent).toHaveLength(idle);expect(await kept()).toEqual(due)
+ await agents(false);await drainLearning(runtime,Date.now()+1000);await drainLearning(runtime,Date.now()+61000);expect(sent).toHaveLength(idle+2);expect(await env.DB.prepare('SELECT count(*) n FROM learning_artifacts').first('n')).toBe(2)
  network.sourceText=original;const returned=await json<{unchanged:boolean;artifactId:string}>(call(url+'/run',{},f.cookie));expect(returned.unchanged).toBe(false);expect(returned.artifactId).not.toBe(first);expect(await env.DB.prepare("SELECT count(*) n FROM learning_artifacts WHERE state='current'").first('n')).toBe(1)
  const repeated=await json<{unchanged:boolean;artifactId:string}>(call(url+'/run',{},f.cookie));expect(repeated.unchanged).toBe(true);expect(repeated.artifactId).toBe(returned.artifactId)
  const correction='The workaround failed for the larger account.'
