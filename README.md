@@ -38,7 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.31](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.32](RELEASE.md).
+Pausing or stopping your agents [holds Penny's own AI too](docs/AGENTS.md#pause-and-stop-hold-pennys-own-ai-too).
+From 0.2.31 there is no migration; read [how to undo it](OPERATIONS.md#undo-the-hold-on-pennys-own-ai).
 When its health check fails, `/health` [names the part that needs attention](docs/AGENTS.md#when-health-answers-503),
 and the log [names the work that failed](docs/AGENTS.md#when-the-log-names-failed-work).
 From 0.2.30 there is no migration; read [how to undo it](OPERATIONS.md#undo-the-named-work-in-the-log).

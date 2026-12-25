@@ -155,6 +155,22 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.32 — 2026-12-25
+
+When you pause or stop your agents, Penny's own AI now stops too, and its pages say so.
+
+Before, Pause agents at /agents, a pause in your Business and the Business's Stop held only the agents that call Penny. Penny's own learning checks went on reading sources and calling your AI model on schedule, and Ask Penny and AI drafts still answered. This was so from 0.2.2 through 0.2.31. It concerns you only if you set up an AI model for Penny.
+
+Now nothing of that starts while agents are paused or stopped. Work under way is not saved. If the model was already asked, the check stays uncertain and its reserved cost stays in your budget, as before. Ask Penny, AI drafts and Check now say in one sentence why they do not run and what starts them again. Settings, the Learning page and /agents say it too.
+
+Feedback is still taken in, and a learning check that is due keeps its place. After Resume it runs once, not once for every time it missed. After a Stop in your Business, which also ends the link, the owner starts Penny's AI again with Let Penny's AI go on in Settings, under AI models and budget.
+
+Reminders, scheduled releases, surveys and mail that people set up do not use a model and go on. A policy that ran out, or a Penny that was never linked to a Business, stops nothing.
+
+From 0.2.31, back up the stores and update the Worker and client together on the same stores. There is no migration and no new setting. Then open Settings, AI models and budget. If your agents are paused, or your Business once stopped its link to this Penny, a notice there says that Penny's own AI stands still. If you want it to run, resume agents where the notice says, or press Let Penny's AI go on. Open Learning and look for a check marked uncertain: compare it with your model provider's bill before you resume it.
+
+To undo, serve v0.2.31 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. This brings the fault back: Penny's own AI then runs again while agents are paused or stopped. Before you go back, pause the learning checks one by one on the Learning page, or set the monthly AI budget to 0 in Settings.
+
 ## 0.2.31 — 2026-12-24
 
 When something in Penny fails, its log now says which work needs attention, and a page that cannot load says so in plain words.

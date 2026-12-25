@@ -323,6 +323,8 @@ The optional deployment secret `PENNY_LEARNING` is a JSON string with an optiona
 
 `PENNY_LEARNING_EGRESS` is a deployment-owned enforcing RPC service implementing `send({url,method,headers,body}) -> {status,headers,body}`. It must enforce public DNS/IP at connection time, verified TLS, no redirects, exact GET/POST methods and response limits. Penny validates public destinations and bounds request/response bodies to 512 KiB. The source adapter uses only GET `/api/delegation/v1/evidence?target=<exact target>`; the model adapter uses OpenAI Chat Completions or Anthropic Messages with a strict structured schema. Anthropic receives its supported raw-schema subset, with remaining constraints in descriptions as its API requires; the complete original capability schema and citation checks still validate every response. Ordinary `fetch` and the existing POST-only integration transport are not substitutes for this service. No service or credential is invented when either section/port is absent: the API reports unconfigured and refuses execution. Owner-account configuration and a real account call remain deployment/pilot gates, not effects performed by this change.
 
+While agents are paused at `/agents` or in the Business, or after the Business stopped its link, the handler starts no investigation and leaves due times and state as they are; see [Pause and Stop hold Penny's own AI too](docs/AGENTS.md#pause-and-stop-hold-pennys-own-ai-too).
+
 The minute scheduled handler admits up to ten due investigations, reserves each maximum run cost before acquisition, and stores the event, claim and exact source revisions. An unchanged refresh retains the existing artifact and does not invoke the model. Known unspent reservations are refunded; ambiguous paid calls retain a visible reservation and uncertain receipt. Pause and resume are deliberate recovery controls, never hidden retries. Inspect runs and cost from the investigation detail; a pause invalidates in-flight completion. Scope expiry, unavailable authority, budget exhaustion and a revoked source stop only the affected investigation. Provider 401/403 revocation purges matching installation copies and derived work; a temporary provider outage does not masquerade as revocation. There is no automatic outreach, publication, tracker write or production action.
 
 ### Managed Configure from source
@@ -486,6 +488,12 @@ votes, account and segment and theme dimensions, top requests, rising themes,
 response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
+
+## Undo the hold on Penny's own AI
+
+From 0.2.31, back up the stores and update the Worker and client together on the same stores. There is no migration and no new setting. Then open Settings, AI models and budget. If your agents are paused, or your Business once stopped its link to this Penny, a notice there says that Penny's own AI stands still. If you want it to run, resume agents where the notice says, or press Let Penny's AI go on. Open Learning and look for a check marked uncertain: compare it with your model provider's bill before you resume it.
+
+To undo, serve v0.2.31 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. This brings the fault back: Penny's own AI then runs again while agents are paused or stopped. Before you go back, pause the learning checks one by one on the Learning page, or set the monthly AI budget to 0 in Settings.
 
 ## Undo the named work in the log
 

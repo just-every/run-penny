@@ -17,7 +17,27 @@ You need no Business account for this. Sign in as the owner, open **Feedback set
 
 No key publishes, updates a status, asks a customer, merges, records a vote, creates a board or writes a Help Scout draft: those reach customers or the public portal, and without a company policy nothing would hold them for your yes. Use a Business agent for them. **Look and work** changes run under the policy on `/agents`; one it asks about waits there for you.
 
-**Pause agents** on `/agents` holds every agent, and **Stop** beside a key ends that key at once: its next call answers 401. A key also ends on its date, or when its maker is no longer the owner. Signing out does not end it. A backup carries no keys, so make new ones after a restore.
+**Pause agents** on `/agents` holds every agent and [Penny's own AI](#pause-and-stop-hold-pennys-own-ai-too), and **Stop** beside a key ends that key at once: its next call answers 401. A key also ends on its date, or when its maker is no longer the owner. Signing out does not end it. A backup carries no keys, so make new ones after a restore.
+
+## Pause and Stop hold Penny's own AI too
+
+Penny has AI of its own where the owner set up a model: learning checks that run on a schedule, Ask Penny and AI drafts. **Pause agents** on `/agents`, a pause of the agents in your Business, and the Business's **Stop** all hold it. **Stop** beside one key ends only that key.
+
+While it is held:
+
+- Penny starts no learning check, reads no source for one and calls no model. A check that is due keeps its place, and feedback that would start a check is kept.
+- **Check now**, Ask Penny and AI drafts answer 409 `ai_stopped` with one sentence that says who stopped them and what starts them again. Do not retry until that changes. Settings, under **AI models and budget**, and the Learning page show the same sentence. `GET /api/operator/settings/ai` and `GET /api/operator/learning` carry it as `stopped`.
+- Work under way is not saved. If the model was not asked yet, the check goes back and its reserved cost is freed. If the model was already asked, the check stays uncertain and its reserved cost stays, because Penny cannot know what was charged.
+
+| Who stopped it | What starts it again |
+| --- | --- |
+| Pause on `/agents` | The owner resumes agents there. |
+| A pause in the Business | Resume in the Business. If Penny is paused too, both must resume. |
+| The Business's Stop, which also ends the link | The owner presses **Let Penny's AI go on** in Settings, under **AI models and budget**. The Business cannot do it any more. |
+
+Then each check that is due runs once, not once for every time it missed. An uncertain check is not sent again by itself: it pauses, and the owner resumes it after looking at the model provider's bill.
+
+A policy that ran out, or a Penny that was never linked, stops nothing. Reminders, scheduled releases, surveys and mail that people set up follow plain rules without a model, so they go on.
 
 ## When a call waits for the owner's yes
 
