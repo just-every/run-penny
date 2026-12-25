@@ -1,6 +1,7 @@
 import { isAgentDoorPath } from '../base/modules/agent-door/index.ts'
 import { pennyAgentDoor } from './core/features/agent-door'
 import { pennyBusiness } from './core/features/agent-door/business'
+import { withOwnAiLine } from './core/features/agent-door/own-ai-line'
 import {captureEmail} from './core/features/evidence/email-capture'
 import {advanceRedactionWork,isRedactionWork,runRedactionQueue} from './core/features/redaction/background'
 import { withDemo } from '../base/modules/demo/index.mjs'
@@ -106,7 +107,7 @@ async function respond(request: Request, bindings: AppBindings, execution: Execu
       const agent = await pennyAgentDoor(runtime).handle(request)
       // This page posts a plain form to /auth/step-up. Under no-referrer a browser sends that form with Origin: null, which sign-in refuses.
       if (agent && url.pathname === '/agents/keys') agent.headers.set('Referrer-Policy', 'same-origin')
-      if (agent) return agent
+      if (agent) return url.pathname === '/agents' && request.method === 'GET' ? withOwnAiLine(runtime, agent) : agent
     }
     const installation = { DB: bindings.DB, AUTH_ORIGIN: createPennyRuntime(bindings, requestContext().configuration).configuration.appOrigin ?? '' }
     const state = await setupStateResponse(request, installation)

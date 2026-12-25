@@ -9,6 +9,7 @@ import { LearningCapture } from './learning-capture'
 import { LearningArtifact,DecisionCard } from './learning-artifact'
 import { InvestigationControls } from './learning-detail'
 import { LearningResults } from './learning-results'
+import { AiStoppedNotice } from '../../ai/ui/stopped-notice'
 import { api,learningReason,type LearningHome } from './types'
 import './learning.css'
 export function LearningPage() {
@@ -44,6 +45,7 @@ export function LearningPage() {
  const disconnect=()=>{if(investigation&&source)setTarget({investigationId:investigation.id,id:`learning-source-${source.id}`,kind:'source'})}
  return <div className="penny-learning"><div className="workspace"><LearningHeader investigation={investigation} source={source} artifact={artifact} hasActive={home.investigations.some(i=>i.state==='active')} pending={request.pending} onSaved={retry} onRefresh={refresh} onCorrect={correct} onDisconnect={disconnect} refreshStatus={refreshAttempt===request.attempt?(request.pending?'Refreshing learning…':'Learning refreshed. No model check was run.'):''}/>
 
+ <AiStoppedNotice stopped={home.stopped} canConfigure={home.canConfigure} onSaved={retry} meanwhile="No source is read and no model is called. A check that is due waits here and is done once when it goes on. You can still record feedback, start investigations and decide."/>
  {home.investigations.length>1?<label className="block mt-6"><span id="learning-investigation-label">Investigation</span><select aria-labelledby="learning-investigation-label" className="block w-full p-3" value={investigation?.id} onChange={e=>{void navigate({search:previous=>({...previous,investigation:e.target.value}),resetScroll:false})}}>{home.investigations.map(i=><option key={i.id} value={i.id}>{i.question}</option>)}</select></label>:null}
  <div className="learning-sections"><LearningTabs selected={tab} onSelect={selectTab} needsYou={Boolean(attention)}/>
  <LearningPanel id="results" selected={tab}>

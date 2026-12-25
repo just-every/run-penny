@@ -15,6 +15,7 @@ import {redactionSettings,redactionFence} from '../redaction/settings'
 import {redactLearningValue} from './redaction'
 import {canonical} from '../data/archive'
 import {observationOriginal} from './source-content'
+import {aiStopped} from '../ai/stop'
 export async function createSource(runtime:PennyRuntime,request:Request,input:z.infer<typeof sourceInput>){
  const {db:operatorDb,actor}=await integrationOperator(runtime,request),db=await configurationDatabase(operatorDb),id=crypto.randomUUID()
  const rules=await redactionSettings(db),fence=redactionFence(db,rules.revision)
@@ -61,13 +62,13 @@ function commitmentDto(row:Record<string,unknown>,configured?:ReturnType<typeof 
  return {id:row.id,investigationId:row.investigation_id,createdAt:row.created_at,body,ownerLabel:row.owner_label??'Former operator',citations:shown.citations,contradictions:shown.contradictions,kind:'commitment',invalidated:!!row.invalidation_reason,invalidationReason:row.invalidation_reason}
 }
 export async function overview(runtime:PennyRuntime,request:Request){
- const {db}=await integrationOperator(runtime,request)
+ const {db,session}=await integrationOperator(runtime,request),stopped=await aiStopped(runtime)
  const result=await db.batch<Record<string,unknown>>([db.prepare('SELECT * FROM learning_sources ORDER BY created_at DESC LIMIT 101'),db.prepare("SELECT i.*,COALESCE((SELECT SUM(actual_micros) FROM learning_runs r WHERE r.investigation_id=i.id),0) actual_cost_micros,COALESCE((SELECT SUM(reserved_micros) FROM learning_runs r WHERE r.investigation_id=i.id AND r.state IN('running','uncertain')),0) reserved_cost_micros FROM learning_investigations i ORDER BY i.created_at DESC LIMIT 101"),db.prepare("SELECT * FROM learning_artifacts WHERE state='current' ORDER BY created_at DESC LIMIT 101"),db.prepare('SELECT c.*,o.display_name owner_label,x.reason invalidation_reason FROM learning_commitments c LEFT JOIN operators o ON o.id=c.actor_id LEFT JOIN learning_invalidations x ON x.commitment_id=c.id ORDER BY c.created_at DESC LIMIT 101')])
  if(result.some(r=>r.results.length>100))throw new NativeError('learning_list_limit',413)
  const artifacts=result[2].results,configured=learningConfiguration(runtime).orbit
  const observations=(await db.prepare('SELECT DISTINCT o.* FROM learning_observations o JOIN learning_contributions c ON c.observation_id=o.id WHERE c.artifact_id IN(SELECT value FROM json_each(?))').bind(JSON.stringify(artifacts.map(a=>a.id))).all<Observation>()).results
  const dto=(a:Record<string,unknown>)=>artifactDto(a,observations,configured),needsYou=artifacts.filter(a=>!a.deferred).map(dto)
- return {configuration:configuration(runtime),sources:result[0].results.map(r=>({id:r.id,name:r.name,provider:r.provider,resourceIds:JSON.parse(String(r.resource_ids_json)),useBasis:r.use_basis,state:r.state,createdAt:r.created_at})),investigations:result[1].results.map(investigationDto),results:result[3].results.map(r=>commitmentDto(r,configured)),learning:artifacts.filter(a=>a.deferred).map(dto),needsYou}
+ return {configuration:configuration(runtime),stopped,canConfigure:session.operator.role==='owner',sources:result[0].results.map(r=>({id:r.id,name:r.name,provider:r.provider,resourceIds:JSON.parse(String(r.resource_ids_json)),useBasis:r.use_basis,state:r.state,createdAt:r.created_at})),investigations:result[1].results.map(investigationDto),results:result[3].results.map(r=>commitmentDto(r,configured)),learning:artifacts.filter(a=>a.deferred).map(dto),needsYou}
 }
 
 async function configurationDatabase(db:D1Database){

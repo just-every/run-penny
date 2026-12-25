@@ -6,6 +6,7 @@ import {integrationOperator} from '../integrations/destinations'
 import {privateValues} from './privacy'
 import {modelCall} from './model'
 import {draftContext,type DraftKind} from './draft-context'
+import {whileAiRuns} from './stop'
 export const draftInput=z.object({kind:z.enum(['request','decision','account','comment','inbox']),id:z.string().min(1).max(128)}).strict()
 export const citedOutput=z.object({paragraphs:z.array(z.object({text:z.string().trim().min(1).max(4000),citationIds:z.array(z.string().min(1).max(180)).max(30)}).strict()).min(1).max(6)}).strict()
 export async function publicationFlags(db:D1Database,text:string){const lower=text.toLocaleLowerCase();return [...new Set((await privateValues(db)).filter(v=>lower.includes(v.value.toLocaleLowerCase())).map(v=>v.field))]}
@@ -13,7 +14,9 @@ const instructions=`Draft wording for an operator to review. Never send, execute
 export async function draft(runtime:PennyRuntime,request:Request,input:{kind:DraftKind;id:string}){
  const admitted=await integrationOperator(runtime,request),state=await admitted.db.prepare('SELECT origin,epoch FROM data_state WHERE singleton=1').first<{origin:string;epoch:number}>()
  if(!state)throw new NativeError('data_state_unavailable',409)
- const db=guardedDatabase(admitted.db,{sql:"EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND origin=? AND epoch=? AND phase='idle')",params:[state.origin,state.epoch]})
+ return whileAiRuns(runtime,guardedDatabase(admitted.db,{sql:"EXISTS(SELECT 1 FROM data_state WHERE singleton=1 AND origin=? AND epoch=? AND phase='idle')",params:[state.origin,state.epoch]}),db=>write(runtime,db,input))
+}
+async function write(runtime:PennyRuntime,db:D1Database,input:{kind:DraftKind;id:string}){
  const context=await draftContext(db,input.kind,input.id),task=input.kind==='comment'||input.kind==='inbox'?'reply':'summary'
  const result=await modelCall(runtime,db,task,instructions,{task,selectedId:`${input.kind}:${input.id}`,sources:context.sources.map(({id,text})=>({id,text}))},z.toJSONSchema(citedOutput))
  let parsed:z.infer<typeof citedOutput>

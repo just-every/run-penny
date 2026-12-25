@@ -7,6 +7,7 @@ import {NativeError} from '../auth/native-tokens'
 import {send} from '../learning/configuration'
 import {selected,type Capability} from './configuration'
 import {promptInput} from './privacy'
+import {refuseWhileStopped} from './stop'
 const usage=z.object({input:z.number().int().nonnegative(),output:z.number().int().nonnegative()})
 /** One enforcing RPC path, one reservation, no retry after ambiguous paid work. */
 export async function modelCall(runtime:PennyRuntime,db:D1Database,capability:Capability,instructions:string,input:unknown,schema:Record<string,unknown>,ceiling=Number.MAX_SAFE_INTEGER,onSend=async()=>{},prepaid?:Reservation){
@@ -19,8 +20,8 @@ export async function modelCall(runtime:PennyRuntime,db:D1Database,capability:Ca
  const native=runtime.database.binding,reservation=prepaid??await reserve(db,capability,c.provider,c.id,upper)
  let transmitted=false
  try{
-  // Recheck operator/scope authority immediately before the network edge.
-  await onSend();await db.prepare('SELECT 1').first();transmitted=true
+  // Recheck operator/scope authority, and that nobody stopped Penny's own AI, immediately before the network edge.
+  await refuseWhileStopped(runtime);await onSend();await db.prepare('SELECT 1').first();transmitted=true
   const response=await send(runtime,{url:c.provider==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.anthropic.com/v1/messages',method:'POST',headers:c.provider==='openai'?{Authorization:`Bearer ${c.apiKey}`,'Content-Type':'application/json'}:{'x-api-key':c.apiKey,...(c.workspaceId?{'anthropic-workspace-id':c.workspaceId}:{}),'anthropic-version':'2023-06-01','Content-Type':'application/json'},body})
   if(response.status!==200)throw new NativeError('learning_model_failed',409)
   let raw:Record<string,any>,tokens:z.infer<typeof usage>

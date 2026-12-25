@@ -15,11 +15,16 @@ import {learningRunJournalGuard} from './journal'
 import {learningAudit,systemLearningAudit,type LearningActor} from './audit'
 import {redactionSettings,redactionFence} from '../redaction/settings'
 import {redactLearningValue} from './redaction'
+import {AI_STOPPED,aiStop,whileAiRuns} from '../ai/stop'
 
 /** The event key is supplied by the initiating HTTP event or scheduled window;
  * the durable claim is never retried after an ambiguous paid call. */
 export async function runInvestigation(runtime:PennyRuntime,id:string,eventKey:string,execution:{db:D1Database;actor:LearningActor}){
- const native=runtime.database.binding,{i,s}=await context(execution.db,id)
+ const scope=await context(execution.db,id)
+ return whileAiRuns(runtime,execution.db,db=>check(runtime,scope,eventKey,{...execution,db}))
+}
+async function check(runtime:PennyRuntime,{i,s}:Awaited<ReturnType<typeof context>>,eventKey:string,execution:{db:D1Database;actor:LearningActor}){
+ const native=runtime.database.binding,id=i.id
  await assertScope(native,i,s)
  const state=(await native.prepare('SELECT origin,epoch FROM data_state WHERE singleton=1').first<{origin:string;epoch:number}>())!,guard=scopeGuard(i,s),journal=learningRunJournalGuard(state.origin,state.epoch)
  const db=guardedDatabase(execution.db,{sql:`(${guard.sql}) AND (${journal.sql})`,params:[...guard.params,...journal.params]})
@@ -73,8 +78,18 @@ export async function runInvestigation(runtime:PennyRuntime,id:string,eventKey:s
   ])
   return {runId,artifactId,unchanged:false}
  }catch(error){
-  const reason=error instanceof NativeError?error.code:'learning_output_or_source_invalid'
+  const stopped=await aiStop(runtime),cause=error instanceof NativeError?error.code:'learning_output_or_source_invalid'
+  const byStop=!!stopped&&['integration_authority_changed',AI_STOPPED].includes(cause),reason=byStop?'learning_stopped_under_way':cause
   if(reservation)await failReservation(native,reservation,paid)
+  // Stopped before anything was paid: take the claim back, so the check is due as it was and runs once when AI goes on.
+  if(stopped&&!paid&&reason!=='learning_provider_revoked'){
+   await native.batch([
+    native.prepare("DELETE FROM learning_runs WHERE id=? AND claim=? AND state IN('running','uncertain')").bind(runId,claim),
+    native.prepare('UPDATE learning_investigations SET spent_micros=spent_micros-?,next_run_at=CASE WHEN version=? THEN ? ELSE next_run_at END,last_reason=CASE WHEN version=? THEN ? ELSE last_reason END WHERE id=? AND changes()>0').bind(i.max_run_cost_micros,i.version,i.next_run_at,i.version,i.last_reason,id),
+    systemLearningAudit(native,'learning.run','learning_investigation',id,'learning.run_put_back',{runId},true),
+   ])
+   throw error instanceof NativeError?error:new NativeError(reason,409)
+  }
   // Record uncertainty without retaining model/provider exception strings. A
   // revoke/erase may have removed the run, in which case this writes nothing.
   await native.batch([

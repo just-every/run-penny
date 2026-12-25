@@ -4,12 +4,15 @@ import {operatorMutation} from '../../requests/ui/operator-client'
 import {buttonClass,fieldClass} from '../../auth/client-mutations'
 import {fieldLabelClass} from '@/core/ui/app/classes'
 import {SectionCard} from '@/core/ui/app/SectionCard'
-interface Data {canConfigure:boolean;monthlyBudgetMicros:number;includePrivate:boolean;transport:boolean;report:{month:string;meteredMicros:number;reservedMicros:number;inputTokens:number;outputTokens:number};capabilities:{id:string;label:string;provider:string;model:string}[];catalog:{provider:string;id:string;inputMicrosPerToken:number;outputMicrosPerToken:number}[]}
+import type {AiStopped} from '../stop'
+import {AiStoppedNotice} from './stopped-notice'
+interface Data {canConfigure:boolean;stopped:AiStopped|null;monthlyBudgetMicros:number;includePrivate:boolean;transport:boolean;report:{month:string;meteredMicros:number;reservedMicros:number;inputTokens:number;outputTokens:number};capabilities:{id:string;label:string;provider:string;model:string}[];catalog:{provider:string;id:string;inputMicrosPerToken:number;outputMicrosPerToken:number}[]}
 const dollars=(micros:number)=>(micros/1000000).toFixed(6)
 export function ModelSettings(){
  const [resource,reload]=useOperatorResource<Data>('/api/operator/settings/ai')
  if(resource.kind==='ready'&&(!resource.data.transport||!resource.data.catalog.length))return <SectionCard id="ai-models" icon="form" title="AI models and budget" description="Off until your host adds a model key and a secure outbound connection."/>
  return <SectionCard className="[&_h2]:scroll-mt-24" id="ai-models" icon="form" title="AI models and budget" description="Choose a model for each capability. Claude is the default. Provider keys are controlled by the installation and are never shown or stored here.">
+ {resource.kind==='ready'?<AiStoppedNotice stopped={resource.data.stopped} canConfigure={resource.data.canConfigure} onSaved={reload} meanwhile="No model is called. Your choices and budget below stay as they are, and learning checks that are due are done once when it goes on."/>:null}
  {resource.kind==='ready'?<ModelForm key={JSON.stringify(resource.data)} data={resource.data} reload={reload}/>:<div><p role={resource.kind==='loading'?'status':'alert'}>{resource.kind==='loading'?'Loading AI settings…':'AI settings could not be loaded. Check the installation model configuration.'}</p>{resource.kind!=='loading'?<button className={buttonClass} onClick={reload}>Retry AI settings</button>:null}</div>}
  </SectionCard>
 }
