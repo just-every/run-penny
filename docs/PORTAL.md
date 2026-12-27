@@ -82,13 +82,17 @@ In **Feedback settings → Request statuses**, the owner defines internal status
 
 ## The roadmap and updates
 
+An **ETA** estimates the month or quarter when work may be ready. To check what shipped, look under **Released in**. These links appear on the roadmap card and the item page when an approved item has published updates.
+
+When there are several updates, each link shows a reference below the title. If two titles match, compare the reference with the part of your saved address after `/portal/updates/`. A note can move down the list as newer ones appear. Open the matching note to confirm the date and details.
+
+If you have no saved address or the card opens a request, go to **Updates** to compare dates and descriptions. The page lists published releases newest first. Until you publish one, it says there are no updates yet and shows no placeholder.
+
 In **Feedback settings → Public roadmap**, the owner chooses request statuses or approved roadmap items. New installations start with request statuses; an existing roadmap keeps its approved-item source.
 
 A status roadmap shows published requests from the selected public boards under Under review, Planned, In progress and Shipped. Each card links to its request and shows its board, vote total and optional public ETA. Open, Declined, held and internal-board requests are absent. The owner can hide or rename columns and show all Shipped requests or only the last 30, 90 or 365 days. The page refreshes current status automatically.
 
 With approved roadmap items selected, only explicitly approved customer-safe item wording is shown, with links to mapped requests. A Dropped item leaves that roadmap. Neither source exposes internal target dates, accounts, confidence, reasoning or evidence.
-
-The updates page lists your published releases, newest first. Until you publish one, it says there are no updates yet, and shows no placeholder.
 
 After verifying your email, you can subscribe to all releases from Updates or Your feedback. You can unsubscribe in either place or with the unsubscribe link in any notification. Unsubscribing withdraws that permission and leaves your requests, votes and follows in place.
 

@@ -4006,7 +4006,7 @@
       "executable": false
     },
     "docs/PORTAL.md": {
-      "sha256": "c05927fb0bf56b82c56a51e0d7e48e88ce157040b622b36c3293a50f690102f8",
+      "sha256": "a489d4bd69b470d1e9e45cea5c6e5fad341d5176c55d5b322b015affdfc4019c",
       "executable": false
     },
     "docs/read-spine.md": {
@@ -8330,7 +8330,7 @@
       "executable": false
     },
     "src/core/features/roadmap/ui/public-roadmap-releases.tsx": {
-      "sha256": "0e08c5369312e5b1b789a38a221b0adc5cf62eb5ef9dbf0a34d4a0c3f4abbde9",
+      "sha256": "dd71da7052a61af676201a1f9c7823a2b0225767ae2eb5476f26caefb02e310c",
       "executable": false
     },
     "src/core/features/roadmap/ui/roadmap-actions.tsx": {
