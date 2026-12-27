@@ -84,9 +84,9 @@ In **Feedback settings → Request statuses**, the owner defines internal status
 
 An **ETA** estimates the month or quarter when work may be ready. To check what shipped, look under **Released in**. These links appear on the roadmap card and the item page when an approved item has published updates.
 
-When there are several updates, each link shows a reference below the title. If two titles match, compare the reference with the part of your saved address after `/portal/updates/`. A note can move down the list as newer ones appear. Open the matching note to confirm the date and details.
+Each update link shows its reference below the title. Match it to the reference on your printout or the part of a saved address after `/portal/updates/`. This works even when titles repeat or cards move. Open the matching note to check the date and read the current wording.
 
-If you have no saved address or the card opens a request, go to **Updates** to compare dates and descriptions. The page lists published releases newest first. Until you publish one, it says there are no updates yet and shows no placeholder.
+If you have no reference or the card opens a request, go to **Updates** to compare dates and descriptions. The page lists published releases newest first. Until you publish one, it says there are no updates yet and shows no placeholder.
 
 In **Feedback settings → Public roadmap**, the owner chooses request statuses or approved roadmap items. New installations start with request statuses; an existing roadmap keeps its approved-item source.
 
