@@ -38,7 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.33](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.34](RELEASE.md).
+Undoing a mistaken merge gives each request its own supporting and contradicting evidence back.
+From 0.2.33 there is no migration; read [what stays lost and how to undo it](OPERATIONS.md#undo-the-correction-of-duplicate-groups).
 A current reminder keeps its mark behind any number of newer ones for snoozed or finished work.
 From 0.2.32 there is no migration; read [how to undo it](OPERATIONS.md#undo-the-fix-for-hidden-reminders).
 Pausing or stopping your agents [holds Penny's own AI too](docs/AGENTS.md#pause-and-stop-hold-pennys-own-ai-too).

@@ -155,6 +155,24 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.34 — 2026-12-27
+
+You can now undo one mistaken merge of duplicate requests, and each request gets back its own evidence marked Supports or Contradicts as it was.
+
+Before, Penny forgot those marks. When requests were merged or a merge was undone, every link in the group went back to Supports. The same happened on a request that was never merged, as soon as a customer voted for it or followed it. This was so from the first release through 0.2.33.
+
+Now a merge saves the marks of the request that moves, also in a chain of merges or beside other duplicates. In Moderation, open the request that was kept: Duplicate requests names every request in the group. Open the one that does not belong and look at After unmerging, which shows both groups and their votes. Then choose Unmerge. If somebody changed the group in the meantime, Penny refuses and changes nothing: reload and look again. Votes and follows no longer touch the marks.
+
+Marks that 0.2.33 or earlier already lost do not come back by themselves. For an old merge, Penny finds a mark only if somebody saved it in Review and link evidence before that merge. It flags the old merge, and after you undo it a link with a lost mark usually says Supports until a person corrects it. A request that lost a mark through a vote or follow has no flag at all. Read the original wording in Feedback for the evidence your decisions rest on, and save Supports or Contradicts again where it is wrong.
+
+Reminders keep their mark as in 0.2.33, and Pause and Stop still hold Penny's own AI as in 0.2.32.
+
+From 0.2.33, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. The update changes no saved mark. Then open Moderation, check the merges with a flag, and read Correct a duplicate group in docs/DECISIONS.md before you undo one.
+
+If you come from 0.2.32 or earlier, read the notes of the versions in between too, first of all the 0.2.32 notes on Penny's own AI and paused agents.
+
+To undo, you can serve v0.2.33 again on the same stores. Nothing has to be converted, and reading pages changes nothing. But 0.2.33 loses marks again: each merge, each undone merge, and each vote or follow sets the links of that request, and of its whole group, back to Supports. So first write down for every request that matters which evidence supports and which contradicts it, and keep a backup as the record of the original decisions. Pause your agents, and let nobody merge, undo a merge or change evidence links while 0.2.33 runs. Customers can still vote and follow, so keep that time short. When you are back on 0.2.34, compare with your list and set wrong marks by hand. Penny does not flag marks that 0.2.33 lost in that time, not even on a merge made with 0.2.34. Do not load the backup and do not repeat merges to get the marks back: what was saved since would be lost, and a person erased since could come back. Do not go back further than 0.2.33 without reading its undo notes and those of 0.2.32.
+
 ## 0.2.33 — 2026-12-27
 
 An overdue item assigned to you now keeps its Reminder for you mark, however many newer reminders you have for work that is snoozed or done.

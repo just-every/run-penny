@@ -489,6 +489,16 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the correction of duplicate groups
+
+Marks that 0.2.33 or earlier already lost do not come back by themselves. For an old merge, Penny finds a mark only if somebody saved it in Review and link evidence before that merge. It flags the old merge, and after you undo it a link with a lost mark usually says Supports until a person corrects it. A request that lost a mark through a vote or follow has no flag at all. Read the original wording in Feedback for the evidence your decisions rest on, and save Supports or Contradicts again where it is wrong.
+
+From 0.2.33, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. The update changes no saved mark. Then open Moderation, check the merges with a flag, and read Correct a duplicate group in docs/DECISIONS.md before you undo one.
+
+If you come from 0.2.32 or earlier, read the notes of the versions in between too, first of all the 0.2.32 notes on Penny's own AI and paused agents.
+
+To undo, you can serve v0.2.33 again on the same stores. Nothing has to be converted, and reading pages changes nothing. But 0.2.33 loses marks again: each merge, each undone merge, and each vote or follow sets the links of that request, and of its whole group, back to Supports. So first write down for every request that matters which evidence supports and which contradicts it, and keep a backup as the record of the original decisions. Pause your agents, and let nobody merge, undo a merge or change evidence links while 0.2.33 runs. Customers can still vote and follow, so keep that time short. When you are back on 0.2.34, compare with your list and set wrong marks by hand. Penny does not flag marks that 0.2.33 lost in that time, not even on a merge made with 0.2.34. Do not load the backup and do not repeat merges to get the marks back: what was saved since would be lost, and a person erased since could come back. Do not go back further than 0.2.33 without reading its undo notes and those of 0.2.32.
+
 ## Undo the fix for hidden reminders
 
 From 0.2.32, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. Then open Overview and look at Aging and follow-up: a reminder that was hidden shows its mark at once. Nothing has to be sent again or restored.
