@@ -155,6 +155,22 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.33 — 2026-12-27
+
+An overdue item assigned to you now keeps its Reminder for you mark, however many newer reminders you have for work that is snoozed or done.
+
+Before, Penny read your 200 newest reminders and only then left out those that no longer count. With 200 or more newer ones for snoozed, answered or reassigned work, a current reminder could lose its mark on the Overview page, under Aging and follow-up, and in the list of stale requests. The item itself stayed in the list and in its count. This was so from 0.1.4 through 0.2.32.
+
+Now Penny first picks the reminders that count today and then shows up to 200 of them, newest first. If you have more than 200 current reminders, the oldest have no mark, but every item is still listed. Snoozed feedback stays out until its date, work given to someone else leaves your reminders, and each operator still sees only their own. Reminders stay inside Penny and send no mail.
+
+Pause and Stop still hold Penny's own AI, as in 0.2.32.
+
+From 0.2.32, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. Then open Overview and look at Aging and follow-up: a reminder that was hidden shows its mark at once. Nothing has to be sent again or restored.
+
+If you come from 0.2.31 or earlier, read the 0.2.32 notes too: if your agents are paused, or your Business once stopped its link to this Penny, Penny's own AI stands still after the update until you resume agents or press Let Penny's AI go on in Settings, under AI models and budget. Compare a learning check marked uncertain with your model provider's bill before you resume it.
+
+To undo, serve v0.2.32 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. The fault comes back with it: a current reminder can lose its mark again. Until you update again, go by the items and owner names under Aging and follow-up, or let an agent read the assigned work with penny.triage.queue, not by the marks. Do not go back further than 0.2.32 without reading its undo notes: 0.2.31 lets Penny's own AI run while agents are paused or stopped.
+
 ## 0.2.32 — 2026-12-25
 
 When you pause or stop your agents, Penny's own AI now stops too, and its pages say so.

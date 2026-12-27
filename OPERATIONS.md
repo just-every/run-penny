@@ -489,6 +489,14 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the fix for hidden reminders
+
+From 0.2.32, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. Then open Overview and look at Aging and follow-up: a reminder that was hidden shows its mark at once. Nothing has to be sent again or restored.
+
+If you come from 0.2.31 or earlier, read the 0.2.32 notes too: if your agents are paused, or your Business once stopped its link to this Penny, Penny's own AI stands still after the update until you resume agents or press Let Penny's AI go on in Settings, under AI models and budget. Compare a learning check marked uncertain with your model provider's bill before you resume it.
+
+To undo, serve v0.2.32 again on the same stores. Nothing has to be converted or restored. Do not load the backup for this: what was saved since would be lost, and a person erased since could come back. The fault comes back with it: a current reminder can lose its mark again. Until you update again, go by the items and owner names under Aging and follow-up, or let an agent read the assigned work with penny.triage.queue, not by the marks. Do not go back further than 0.2.32 without reading its undo notes: 0.2.31 lets Penny's own AI run while agents are paused or stopped.
+
 ## Undo the hold on Penny's own AI
 
 From 0.2.31, back up the stores and update the Worker and client together on the same stores. There is no migration and no new setting. Then open Settings, AI models and budget. If your agents are paused, or your Business once stopped its link to this Penny, a notice there says that Penny's own AI stands still. If you want it to run, resume agents where the notice says, or press Let Penny's AI go on. Open Learning and look for a check marked uncertain: compare it with your model provider's bill before you resume it.
