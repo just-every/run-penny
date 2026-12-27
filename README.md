@@ -362,6 +362,8 @@ button there. No session file, copied cookie or command is needed.
 
 ## The decision loop
 
+Returning to decisions someone else committed? [Review a committed decision](docs/DECISIONS.md#review-a-committed-decision) explains how to find due reviews and check what the previous editor recorded.
+
 Taking over a board with a mistaken merge? [Correct a duplicate group](docs/DECISIONS.md#correct-a-duplicate-group) explains which request to open and how to check the result.
 
 An operator works from the first evidence to a published changelog without leaving the app:
@@ -396,9 +398,9 @@ checks and the parts of the contract that remain open.
 | `/docs` and `/docs/:slug` | documentation: the Markdown `docs/site.json` publishes, rendered at build time, in the landing's header, footer and paper style | none |
 | `/signin` | operator sign-in by single-use emailed link | `/api/auth/*` |
 | `/setup` | the owner's first-run setup; sends a signed-out visitor to sign-in and back, and a finished owner to the app | none |
-| `/app/overview` | what needs you: moderation, unreviewed evidence, ready decisions, unpublished status updates, Shipped items without a release | `GET /api/operator/overview` |
+| `/app/overview` | what needs you: moderation, unreviewed evidence, ready and review-due decisions, unpublished status updates, Shipped items without a release | `GET /api/operator/overview` |
 | `/app/feedback` | evidence inbox: record, link and review evidence | `GET`, `POST /api/operator/evidence` and `/:id/links`, `/:id/review` |
-| `/app/decisions` and `/:slug` | decision queue and comparable brief: add bets, link evidence, edit dimensions, commit | `/api/operator/decisions`, `/api/operator/decisions/:id/bets`, `/:id/commit` |
+| `/app/decisions` and `/:slug` | decision queue and comparable brief with bets, linked evidence, dimensions, commitment and review history | `/api/operator/decisions`, `/api/operator/decisions/:id/bets`, `/:id/commit`, `/:id/history`, `/:id/reviews` |
 | `/app/roadmap` | internal roadmap: edit, approve, withdraw and move | `/api/operator/roadmap`, `/api/operator/roadmap/:id/approve`, `/:id/move` |
 | `/app/releases` and `/:slug` | pending status updates, release drafts, publishing and delivery counts | `/api/operator/releases`, `/api/operator/roadmap-updates` |
 | `/app/moderation` | feedback review, follower notification counts and request controls | `/api/operator/moderation`, `/api/operator/requests/:slug/context` |

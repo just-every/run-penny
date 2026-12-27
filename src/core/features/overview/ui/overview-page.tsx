@@ -79,7 +79,10 @@ function AttentionSection({ overview }: { readonly overview: WorkspaceOverviewDt
 
   return (
     <section aria-labelledby="overview-attention">
-      <SectionHeading id="overview-attention" title="Needs you">Take the next action on feedback, decisions and delivery.</SectionHeading>
+      <SectionHeading id="overview-attention" title="Needs you">
+        Take the next action on feedback, decisions and delivery.
+        {reviewDue > 0 ? <> Decision counts open the full queue. <Link to="/app/decisions" search={{ status: 'review_due' }} className={accentLinkClass}>See all due reviews</Link>.</> : null}
+      </SectionHeading>
       <ul className="mt-4 grid min-w-0 list-none gap-4 p-0">
         {overview.counts.moderation > 0 ? <AttentionLink to="/app/moderation" icon="moderation" count={overview.counts.moderation} singular="request awaiting moderation" plural="requests awaiting moderation" /> : null}
         {overview.counts.comments > 0 ? <AttentionLink to="/app/moderation" icon="moderation" count={overview.counts.comments} singular="comment awaiting review" plural="comments awaiting review" /> : null}

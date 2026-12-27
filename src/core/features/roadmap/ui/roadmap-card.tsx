@@ -1,10 +1,11 @@
 import { CustomFieldsEditor } from '@/core/features/settings/ui/custom-fields-editor'
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { RoadmapActions } from './roadmap-actions'
 import type { OperatorRoadmapCard } from '@/core/shared/api/operator'
 import { OperatorCard, OperatorDecisionState, OperatorRoadmapStatus } from '@/core/app/ui/operator-primitives'
 import { Chip } from '@/core/ui/app/Chip'
-import { dataLabelClass, disclosureSummaryClass } from '@/core/ui/app/classes'
+import { dataLabelClass, disclosureSummaryClass, textLinkClass } from '@/core/ui/app/classes'
 import { DataField } from '@/core/ui/app/DataField'
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -28,6 +29,7 @@ export function RoadmapCard({ item, onSaved }: { readonly item: OperatorRoadmapC
           <DataField label="Decision" className="pt-1" valueClassName="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <span className="max-w-full min-w-0 [overflow-wrap:anywhere]">{item.decision.title}</span>
             {item.decisionDisposition === 'declined' ? <Chip tone="muted">Declined</Chip> : <OperatorDecisionState state={item.decision.state} />}
+            <Link to="/app/decisions/$decisionSlug" params={{ decisionSlug: item.decision.slug }} className={`w-full min-w-0 [overflow-wrap:anywhere] ${textLinkClass}`}>Open brief · {item.decision.slug}</Link>
           </DataField>
         ) : null}
       </dl>

@@ -2,7 +2,7 @@
 
 This page is for the person who runs Penny: the operator. It follows one piece of customer feedback from the first note to a published release, using the operator app at `/app`. Invited operators share product access; the installation owner manages installation controls.
 
-The operator app has these sections: Overview, Feedback (your evidence inbox), Moderation, Features, Prioritisation, Decisions, Roadmap, Releases, Accounts, Feedback settings and Data. Start on **Overview**, which lists what needs you: requests to moderate, evidence awaiting review, decisions ready to commit, status updates waiting to be published and shipped items with no release.
+The operator app has these sections: Overview, Feedback (your evidence inbox), Moderation, Features, Prioritisation, Decisions, Roadmap, Releases, Accounts, Feedback settings and Data. Start on **Overview**, which lists what needs you: requests to moderate, evidence awaiting review, decisions ready to commit or due for review, status updates waiting to be published and shipped items with no release.
 
 ## 1. Record evidence
 
@@ -149,7 +149,57 @@ Committing publishes nothing. The roadmap item and its mappings stay private unt
 
 After commitment, a change of rationale or selected bet creates a revision. Earlier rationale, declined bets and evidence snapshots stay readable. Choosing another bet returns the previous bet's roadmap item to Exploring; an approved item loses its approval and gets a private status-update draft in the same transaction.
 
-When the review date passes in the workspace timezone, the decision becomes review due. Calendar dates expire at the end of that workspace day; timestamps need an explicit timezone. Its owner gets one email and one in-app notification; the notification stays until dismissed. This changes no bet or roadmap status. Complete the review with a note and a new review date, or with a revision. A review revision retaining the date completes that schedule; change the date to schedule another reminder. Dismissing the notification alone does not complete the review.
+## Review a committed decision
+
+Taking over a queue? On **Overview**, look under **Needs you**. When a review
+is due, choose **See all due reviews**. The count opens the full queue.
+In **Decisions**, you can also choose **State → review due** and **Apply filters**.
+Use **Clear** to see the other decisions and check every page.
+
+- **Ready** still needs a first commitment. Its review date is a proposal.
+- **Review due** flags a commitment to revisit. The flag leaves the selected
+  bet, internal roadmap and public status unchanged.
+- **Committed** can include a future check or a review that already closed its
+  schedule. Open the brief to tell which. Match the name under the title to the
+  end of the brief link. Two decisions can have the same title.
+
+### Check the day and the record
+
+Penny shows your device’s clock in the workspace timezone when the page
+loads. Reload after a change of day or workspace timezone. A date such as
+12 May runs through all of 12 May in the workspace. A timestamp with a
+timezone expires at its exact instant, even if your device shows another day.
+When the clock goes back, compare the offsets. For example, 01:15 at GMT−4
+comes an hour before 01:15 at GMT−5. If the workspace time is missing,
+confirm it with the owner.
+
+In the brief, check **Commitment record** for the selected bet and the linked
+item’s internal status. Use **Roadmap** to check any public status separately.
+Follow **Open brief** on the item to check that you have the right decision,
+especially if two items share a name.
+
+Choose **See review notes and revisions**. Read what was checked, when and
+why. Match a linked note to its revision number and open the rationale and
+evidence saved with that revision. An earlier date can still be visible after
+a later review.
+
+A review needs a note and one of these two actions.
+
+- **Complete decision review** keeps the commitment and sets a different date.
+- **Revise commitment** records a revision with the note. Keeping the same
+  date completes that schedule without another check. Changing the date
+  starts a new schedule. Both forms take calendar dates. If the brief shows an
+  exact timestamp, entering the same day still replaces that timestamp.
+
+A note alone or dismissing a reminder does not finish a review. An unfinished
+review can take up to an hour to show as due after the date passes. Penny
+queues one email for the owner and shows one in-app reminder. That reminder
+stays until dismissed, even after a review. Check the brief before repeating it.
+
+For the next editor, pass on the brief link, selected bet, roadmap status,
+note and any new date. If history fails to load, use **Try again**. If dates,
+bets or states disagree, reload the brief and confirm the missing facts with
+its owner before recording another review.
 
 ## 4. Approve customer-safe wording and mappings
 

@@ -3942,7 +3942,7 @@
       "executable": false
     },
     "docs/DECISIONS.md": {
-      "sha256": "c40c9e42a751113358c009ef37a3b55574a67d301a4d78c4be7a04a391b4b4b2",
+      "sha256": "9f8099317ae75a8d4063c0c15291113764b62b01374e585619029b73aafc0762",
       "executable": false
     },
     "docs/delivery-preparation.md": {
@@ -4002,7 +4002,7 @@
       "executable": false
     },
     "docs/OVERVIEW.md": {
-      "sha256": "ddc5f7f9cb0d4ea8f574c6fd9255b5b0f426710f65fa74adb255005d940bc8f9",
+      "sha256": "b4dc4413e77c12648d9b1cfbbf793d38965fdea0fe142a3987d750e5938e7749",
       "executable": false
     },
     "docs/PORTAL.md": {
@@ -4702,7 +4702,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "27adefe71352fb1f171d07b6e770e4591af5ddb679f606e11cfe947320c98a29",
+      "sha256": "fa83e0a94602c99770dcce705b53fb2718c74764df5ebfe34301aa01398a3e1a",
       "executable": false
     },
     "release-history/0.2.1.json": {
@@ -6234,7 +6234,7 @@
       "executable": false
     },
     "src/core/features/decisions/ui/decision-brief-page.tsx": {
-      "sha256": "a9ec9ea838440db2e3dc73eba50270307f0dcc1a43815de94096c6b6f1d4375b",
+      "sha256": "5a1adc631864b5a910c58ac2da6791b8e649d31e7e7f9e99ea0cd3895792fbe9",
       "executable": false
     },
     "src/core/features/decisions/ui/decision-brief-route.tsx": {
@@ -6249,16 +6249,32 @@
       "sha256": "fb0875632927e99f341daa3b383702802c1770ab36e11dcd6873ba7432273339",
       "executable": false
     },
+    "src/core/features/decisions/ui/decision-review-history.tsx": {
+      "sha256": "5c17044366b260c4d871cdc4033fec7d755fabd66ea3601c3c06d9a5c4713197",
+      "executable": false
+    },
     "src/core/features/decisions/ui/decision-review.tsx": {
-      "sha256": "c0cb151ccd690632b4a3906b37ca3256c11913a0dd411ffbc939f513984d48e9",
+      "sha256": "979403f251cfa3a7c6939bfa0c9f481e99b41cceabb5acac982d8e1ae5597172",
       "executable": false
     },
     "src/core/features/decisions/ui/decision-row.tsx": {
-      "sha256": "8fc404150884c32381d0180b3297e5850bafd337658117e856732bd414bb994c",
+      "sha256": "0edf83cbcf272b2e3bb76b816254bd75cdbcffabd55612d2b1da3875db43929a",
       "executable": false
     },
     "src/core/features/decisions/ui/decisions-queue-page.tsx": {
-      "sha256": "8aa13372ad563a6132f3aa63bd991545dbcc8957e511f8491f00f30535b7a89c",
+      "sha256": "f7079d91e1fb5be31cc32469957e1d8e11cf4f6ad1238b9c7ee4b6bd768c6187",
+      "executable": false
+    },
+    "src/core/features/decisions/ui/review-calendar.ts": {
+      "sha256": "5f8170a4cdae05e090c8c4f239ba30ac3d3e07188ebe46c33d6cac661fb89325",
+      "executable": false
+    },
+    "src/core/features/decisions/ui/review-date.tsx": {
+      "sha256": "b63ff52b9a8276d332d3515e743cc16c33027c869b884c306a9a3dcb5a6d2df5",
+      "executable": false
+    },
+    "src/core/features/decisions/ui/review-history.ts": {
+      "sha256": "af86718311b0e85e9e3e0fe5507f93d63a73da5d9b480927a02a310b67a4fccb",
       "executable": false
     },
     "src/core/features/decisions/write-service.ts": {
@@ -7554,7 +7570,7 @@
       "executable": false
     },
     "src/core/features/overview/ui/overview-page.tsx": {
-      "sha256": "eeed91a850b057596789e5f0468bca51d33d9f4a9965b7c0b6471760c3c97aaa",
+      "sha256": "36a7bd2cbf78f56b080a9471eabddd410d2ad4046310931d0ea97bb7aa542ee5",
       "executable": false
     },
     "src/core/features/overview/ui/overview-parts.tsx": {
@@ -7562,7 +7578,7 @@
       "executable": false
     },
     "src/core/features/overview/ui/overview-sections.tsx": {
-      "sha256": "63533942eab43ae17fa9b85aa0b743f2ae356f95cfa233ee066c3093bc39942a",
+      "sha256": "efbfee8b22c9d09d77e80cfe1a0531541ffb37b52cb3b390a18516e6cee5e766",
       "executable": false
     },
     "src/core/features/ownership/capture.ts": {
@@ -8322,7 +8338,7 @@
       "executable": false
     },
     "src/core/features/roadmap/ui/roadmap-card.tsx": {
-      "sha256": "e42c4a7a33ada2cc4346537ced6ff846557cf0c889e6072f90354b27eba239bc",
+      "sha256": "efc92e219324521cba1dbab8b5b025935317c1ff1fe2aae730426808e9f88995",
       "executable": false
     },
     "src/core/features/roadmap/ui/roadmap-page.tsx": {

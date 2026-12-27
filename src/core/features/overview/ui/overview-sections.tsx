@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { WorkspaceOverviewDto } from '@/core/features/workspace/overview-dto'
 import { OperatorEmpty } from '@/core/app/ui/operator-resource-state'
-import { formatOperatorDate, sourceLabel } from '@/core/app/ui/operator-format'
+import { sourceLabel } from '@/core/app/ui/operator-format'
+import { useReviewCalendar } from '@/core/features/decisions/ui/review-calendar'
+import { ReviewClock, ReviewDate } from '@/core/features/decisions/ui/review-date'
 import { OperatorCard, OperatorDecisionState, OperatorRoadmapStatus } from '@/core/app/ui/operator-primitives'
 import { textLinkClass } from '@/core/ui/app/classes'
 import { DataField, dataRowClass } from '@/core/ui/app/DataField'
@@ -14,20 +16,26 @@ type Overview = WorkspaceOverviewDto
 const cardTitleClass = 'text-xl leading-[1.15] font-extrabold tracking-[-0.01em] text-penny-ink sm:text-[22px]'
 
 export function DecisionsSection({ decisions }: { readonly decisions: Overview['decisions'] }) {
+  const calendar = useReviewCalendar(decisions.length > 0)
   return (
     <section aria-labelledby="overview-decisions" className="min-w-0">
-      <SectionHeading id="overview-decisions" title="Needs a decision">Keep ready and review-due decisions visible until their next action is recorded.</SectionHeading>
+      <SectionHeading id="overview-decisions" title="Needs a decision">
+        Ready decisions need a first commitment. Review due means it’s time to revisit a selected bet.
+        {decisions.length > 0 ? <> <Link to="/app/decisions" search={{ status: 'committed' }} className={textLinkClass}>Check past and upcoming reviews in Committed</Link>.</> : null}
+      </SectionHeading>
       <div className="mt-4 space-y-4">
-        {decisions.length === 0 ? <OperatorEmpty small title="No decisions need attention."><Link to="/app/decisions" className={textLinkClass}>Create a decision</Link> to compare your options.</OperatorEmpty> : decisions.map((decision) => (
+        {decisions.length > 0 ? <ReviewClock calendar={calendar} /> : null}
+        {decisions.length === 0 ? <OperatorEmpty small title="No ready or review-due decisions in this view."><Link to="/app/decisions" className={textLinkClass}>Open Decisions</Link> to check committed dates or create a decision.</OperatorEmpty> : decisions.map((decision) => (
           <Link key={decision.slug} to="/app/decisions/$decisionSlug" params={{ decisionSlug: decision.slug }} className={cardLinkClass}>
             <OperatorCard className={`p-5 sm:p-6 ${cardHoverClass}`}>
               <div className="flex flex-wrap items-center justify-between gap-3"><OperatorDecisionState state={decision.state} /><span className="text-base text-penny-muted">{decision.owner?.displayName ?? 'No owner'}</span></div>
               <h3 className={`mt-3 ${cardTitleClass}`}>{decision.title}</h3>
+              <p className="mt-1 text-sm break-words text-penny-muted">{decision.slug}</p>
               <dl className={`mt-4 border-t border-penny-line pt-4 ${dataRowClass}`}>
                 <DataField label="Evidence" valueClassName="tabular-nums">{decision.evidenceCount}</DataField>
                 <DataField label="Accounts" valueClassName="tabular-nums">{decision.accountCount}</DataField>
               </dl>
-              <dl className="mt-4"><div className="flex items-center gap-3 text-base text-penny-ink"><dt className="flex items-center gap-3"><IconDisc name="calendar" />Review</dt><dd>{formatOperatorDate(decision.reviewAt)}</dd></div></dl>
+              <dl className="mt-4"><div className="flex flex-wrap items-start gap-3 text-base text-penny-ink"><dt className="flex items-center gap-3"><IconDisc name="calendar" />Review</dt><dd className="min-w-0 break-words"><ReviewDate value={decision.reviewAt} state={decision.state} calendar={calendar} /></dd></div></dl>
             </OperatorCard>
           </Link>
         ))}
@@ -62,6 +70,7 @@ export function RoadmapSection({ items }: { readonly items: Overview['roadmap'] 
             <OperatorCard className={`p-5 sm:p-6 ${cardHoverClass}`}>
               <div className="flex flex-wrap items-center justify-between gap-3"><OperatorRoadmapStatus status={item.status} /><span className="text-base text-penny-muted">{item.owner?.displayName ?? 'No owner'}</span></div>
               <h3 className={`mt-3 ${cardTitleClass}`}>{item.title}</h3>
+              {item.decision ? <p className="mt-1 text-sm break-words text-penny-muted">Decision · {item.decision.slug}</p> : null}
               <p className="mt-2 text-base text-penny-muted">{item.targetWindow ?? 'No target window'}</p>
             </OperatorCard>
           </Link>
