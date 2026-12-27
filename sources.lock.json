@@ -3838,7 +3838,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "965d05ddf317f872d3094112adc71b3a4a91fdd229f7c6c6cb0be56936058104",
+      "sha256": "917f100165841467e3b85afcbb7a1c24b22d2e6b90f11a5a55a5d62c51362a38",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4634,7 +4634,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "9940b490e94a29369afbf820ddcd8c50a2cc6de3c17231752186df4a9e4cad39",
+      "sha256": "470baef1d57a62be3fd1afb220cceedef3c7c0a70e58905f3a6f5921a62f28d3",
       "executable": false
     },
     "OWNER-STEPS.md": {
@@ -4642,7 +4642,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "42cdc1651af08f4e72f87fefb76facf3e765575ff606d01b18b6261d9003fba3",
+      "sha256": "467ce53854dcba8fe6015e7201a2ba6cceb27a50840624dd0e5a9d8ea1b0afeb",
       "executable": false
     },
     "packaging.json": {
@@ -4702,7 +4702,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3fe93c762f1d6ee73b37941892c25353c84cb19c0a25e1d107c45f2942bd0ac2",
+      "sha256": "27adefe71352fb1f171d07b6e770e4591af5ddb679f606e11cfe947320c98a29",
       "executable": false
     },
     "release-history/0.2.1.json": {
@@ -4730,11 +4730,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c9922a8cc3ea5b73caefe072e6e9f0935ad67c5ab0367ca067c7fb6e017313c5",
+      "sha256": "ce78e0b55ee29eddf8b77f1891d31e4eb3fc45798bc1811eb4b5af64264f9f0c",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "63ffa4fb87ccf37027f8be334253aaaf3511f696fead7a9f8777a931a6e11b91",
+      "sha256": "49376de1cb347bce8348e645415bf109f008b351715389cd3535dd09d50371b9",
       "executable": false
     },
     "rer-project.json": {
@@ -5246,7 +5246,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "65a23f3a7b09e91ceba7aa7100120c7e87453d8195693b1dceb876e1212ab4b0",
+      "sha256": "7d16716fc01c0b6e3855ae210721f30758e3a7e9a69decf82984cef12ca9643e",
       "executable": false
     },
     "src/base-mail.ts": {
