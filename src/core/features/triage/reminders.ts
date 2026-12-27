@@ -11,10 +11,19 @@ export async function drainAging(db:D1Database,now=new Date().toISOString()) {
 export async function agingSummary(db:D1Database,actor:string,now=new Date().toISOString()) {
  const [items,reminders,snoozed]=await Promise.all([
   agingItems(db,now),
-  db.prepare('SELECT kind,request_id requestId,evidence_id evidenceId,comment_id commentId,age_origin ageOrigin,age_step ageStep,created_at createdAt FROM penny_triage_reminders WHERE owner_operator_id=? ORDER BY created_at DESC LIMIT 200').bind(actor).all<{kind:AgingItem['kind'];requestId:string|null;evidenceId:string|null;commentId:string|null;ageOrigin:string;ageStep:number;createdAt:string}>(),
+  // Drive the join from live items using the reminder uniqueness index.
+  // Historical rows must not consume any of the 200 current slots.
+  db.prepare(`SELECT a.*,r.created_at createdAt
+   FROM (${agingSql}) a CROSS JOIN penny_triage_reminders r
+    ON r.kind=a.kind
+    AND COALESCE(r.request_id,'')=COALESCE(a.requestId,'')
+    AND COALESCE(r.evidence_id,'')=COALESCE(a.evidenceId,'')
+    AND COALESCE(r.comment_id,'')=COALESCE(a.commentId,'')
+    AND r.owner_operator_id=a.ownerId AND r.age_origin=a.since||':'||a.days AND r.age_step=a.ageStep
+   WHERE a.ownerId=?
+   ORDER BY r.created_at DESC,r.id DESC LIMIT 200`).bind(now,actor).all<AgingItem & {createdAt:string}>(),
   db.prepare(`SELECT z.evidence_id id,z.until_at untilAt,COALESCE((SELECT wording FROM evidence_versions v WHERE v.evidence_id=e.id ORDER BY version_number DESC LIMIT 1),'Evidence') title FROM penny_evidence_snoozes z JOIN evidence_items e ON e.id=z.evidence_id WHERE z.until_at>? AND e.review_state='unreviewed' ORDER BY z.until_at`).bind(now).all<{id:string;untilAt:string;title:string}>(),
  ])
- const key=(item:Pick<AgingItem,'kind'|'requestId'|'evidenceId'|'commentId'>)=>[item.kind,item.requestId,item.evidenceId,item.commentId].join(':')
- return {items,snoozed:snoozed.results,reminders:reminders.results.flatMap(row=>{const item=items.find(item=>key(item)===key(row)&&`${item.since}:${item.days}`===row.ageOrigin&&item.ownerId===actor&&row.ageStep===item.ageStep);return item?[{...item,ageStep:row.ageStep,createdAt:row.createdAt}]:[]}),counts:{inbox:items.filter(i=>i.kind==='inbox').length,comment:items.filter(i=>i.kind==='comment').length,response:items.filter(i=>i.kind==='response').length,stale:items.filter(i=>i.kind==='stale').length}}
+ return {items,snoozed:snoozed.results,reminders:reminders.results,counts:{inbox:items.filter(i=>i.kind==='inbox').length,comment:items.filter(i=>i.kind==='comment').length,response:items.filter(i=>i.kind==='response').length,stale:items.filter(i=>i.kind==='stale').length}}
 }
 export type AgingSummary=Awaited<ReturnType<typeof agingSummary>>
