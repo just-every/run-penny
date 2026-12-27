@@ -160,18 +160,22 @@ Use **Clear** to see the other decisions and check every page.
 - **Review due** flags a commitment to revisit. The flag leaves the selected
   bet, internal roadmap and public status unchanged.
 - **Committed** can include a future check or a review that already closed its
-  schedule. Open the brief to tell which. Match the name under the title to the
-  end of the brief link. Two decisions can have the same title.
+  schedule. Open the brief to tell which and check for conflicting records.
+  Match the name under the title to the end of the brief link. Two decisions
+  can have the same title.
 
 ### Check the day and the record
 
-Penny shows your device’s clock in the workspace timezone when the page
-loads. Reload after a change of day or workspace timezone. A date such as
-12 May runs through all of 12 May in the workspace. A timestamp with a
-timezone expires at its exact instant, even if your device shows another day.
-When the clock goes back, compare the offsets. For example, 01:15 at GMT−4
-comes an hour before 01:15 at GMT−5. If the workspace time is missing,
-confirm it with the owner.
+**Workspace at last load** shows your device’s clock in the workspace
+timezone. Reload to compare again, especially after midnight or a timezone
+change. If the workspace time is missing, confirm it with the owner. The
+clock helps you read a date. Only the recorded state says **Review due**.
+
+A day such as 4 October runs through all of 4 October in the workspace.
+An exact time of 00:00 on 4 October is the start of that day. A saved
+timestamp ends in `Z` (UTC) or an offset such as `-07:00`. It can include
+seconds and up to nine fractional digits. At 00:00:00.123, a review set
+for 00:00:00.123001 in the same timezone is still one microsecond ahead.
 
 In the brief, check **Commitment record** for the selected bet and the linked
 item’s internal status. Use **Roadmap** to check any public status separately.
@@ -180,16 +184,31 @@ especially if two items share a name.
 
 Choose **See review notes and revisions**. Read what was checked, when and
 why. Match a linked note to its revision number and open the rationale and
-evidence saved with that revision. An earlier date can still be visible after
-a later review.
+evidence saved with that revision. Compare **Before** with **On the note**.
+The notes appear together above the revisions. A later revision without
+a note can also change the date. Check **Before this revision** for the
+date in effect just before it, including any change between commitments.
+
+- On a fold-out map, `2031-10-05T00:15:00Z` and
+  `2031-10-04T17:15:00-07:00` are the same instant. Adding seven hours
+  crosses midnight. A change in notation alone cannot tell you whether a
+  review closed or another check was scheduled.
+- On a tracing overlay, a move from 17:15 to 17:30 on the same day at the
+  same offset gives you 15 more minutes. When clocks go back, even matching
+  clock readings can differ. For example, 01:15 at GMT−4 comes an hour
+  before 01:15 at GMT−5.
 
 A review needs a note and one of these two actions.
 
 - **Complete decision review** keeps the commitment and sets a different date.
 - **Revise commitment** records a revision with the note. Keeping the same
-  date completes that schedule without another check. Changing the date
-  starts a new schedule. Both forms take calendar dates. If the brief shows an
-  exact timestamp, entering the same day still replaces that timestamp.
+  calendar day completes that schedule without another check. Changing the
+  day starts a new schedule.
+
+Both forms take calendar days. Saved records can also contain exact times.
+If the brief shows a timestamp, entering its day replaces the exact time.
+If a note shows the same instant without a linked revision, or a link is
+missing, check with the owner before counting the review as complete.
 
 A note alone or dismissing a reminder does not finish a review. An unfinished
 review can take up to an hour to show as due after the date passes. Penny

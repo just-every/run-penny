@@ -1,5 +1,5 @@
 import type { DecisionHistory, DecisionReview, DecisionRevision } from '../history'
-import { reviewDateKind } from './review-calendar'
+import { compareReviewDates, datesAgree, reviewDateKind, type ReviewDateChange } from './review-calendar'
 
 export function savedSelection(revision: DecisionRevision) {
   const named = revision.bets.find(bet => bet.candidateBetId === revision.selectedCandidateBetId)
@@ -15,17 +15,30 @@ type RecordWithDate = DecisionReview | DecisionRevision
 export function reviewHistory({ revisions, reviews }: DecisionHistory) {
   const byId = new Map(revisions.map(revision => [revision.id, revision]))
   const records: RecordWithDate[] = [...revisions]
-  const disputed = new Set<RecordWithDate>()
+  const disputed = new Map<RecordWithDate, string>()
+  const linkedRevisions = new Set<DecisionRevision>()
   const linked = reviews.map(review => {
     const revision = review.decisionRevisionId ? byId.get(review.decisionRevisionId) : undefined
-    if (!revision) records.push(review)
-    if (review.decisionRevisionId && !revision) disputed.add(review)
-    if (revision && review.reviewAt && review.reviewAt !== revision.reviewAt) disputed.add(revision)
-    return { review, revision }
+    const revisionComparison = revision && compareReviewDates(revision.reviewAt, review.reviewAt)
+    if (!revision) {
+      records.push(review)
+      if (review.decisionRevisionId) disputed.set(review, 'The linked revision is missing.')
+    } else {
+      if (revisionComparison === 'unknown') {
+        disputed.set(revision, 'The review date on the note or revision is missing or unclear.')
+      } else if (!datesAgree(revisionComparison)) {
+        disputed.set(revision, 'The review dates on this revision and its notes do not agree.')
+      } else if (linkedRevisions.has(revision) && !disputed.has(revision)) {
+        disputed.set(revision, 'More than one note links to this revision.')
+      }
+      linkedRevisions.add(revision)
+    }
+    return { review, revision, revisionComparison }
   })
 
   const events = records.map(record => ({ record, at: Date.parse(record.createdAt) })).sort((a, b) => a.at - b.at)
-  const ordered = events.every(({ record }) => reviewDateKind(record.createdAt) === 'instant')
+  const ordered = (!revisions.length || revisions.at(-1)?.revisionNumber === 1)
+    && events.every(({ record }) => reviewDateKind(record.createdAt) === 'instant')
     && revisions.every((revision, index) => {
       const newer = revisions[index - 1]
       return !newer || (newer.revisionNumber === revision.revisionNumber + 1 && Date.parse(newer.createdAt) >= Date.parse(revision.createdAt))
@@ -50,25 +63,35 @@ export function reviewHistory({ revisions, reviews }: DecisionHistory) {
   const unchanged = new Set<RecordWithDate>()
   for (let i = events.length - 1; i >= 0; i--) {
     const record = unambiguous(i)
-    if (!record || disputed.has(record) || !record.reviewAt || record.reviewAt !== latest?.reviewAt) break
+    if (!record || disputed.has(record) || !latest || !datesAgree(compareReviewDates(record.reviewAt, latest.reviewAt))) break
     unchanged.add(record)
   }
-  const notes = linked.map(({ review, revision }) => {
+  const notes = linked.map(({ review, revision, revisionComparison }) => {
     const record = revision ?? review
     const before = previous.get(record) ?? null
-    const date = review.reviewAt ?? revision?.reviewAt ?? null
-    return { review, revision, date, before, unchangedSince: unchanged.has(record), problem: reviewProblem(review, revision, date, before) }
+    const change = compareReviewDates(before, review.reviewAt)
+    return {
+      review, revision, revisionComparison, date: review.reviewAt, before, change,
+      unchangedSince: unchanged.has(record), problem: reviewProblem(review, revision, change, disputed.get(record)),
+    }
   })
-  return { latest, notes, ordered }
+  // Revisions without a note can still move the date. Include intervening
+  // dated reviews, and never count a linked note as a second change.
+  const commitments = revisions.map(revision => ({
+    revision, before: linkedRevisions.has(revision) ? undefined : previous.get(revision),
+  }))
+  const tied = events.some(({ at }, index) => at === events[index - 1]?.at)
+  return { latest, notes, commitments, ordered: ordered && !tied }
 }
 
-function reviewProblem(review: DecisionReview, revision: DecisionRevision | undefined, date: string | null, before: string | null) {
+function reviewProblem(review: DecisionReview, revision: DecisionRevision | undefined, change: ReviewDateChange, dispute?: string) {
+  const date = review.reviewAt
   if (!review.note?.trim()) return 'No review note is visible.'
-  if (review.decisionRevisionId && !revision) return 'The linked revision is missing.'
-  if (revision && review.reviewAt && review.reviewAt !== revision.reviewAt) return 'The note and its revision give different dates.'
-  if (revision && !savedSelection(revision).agrees) return 'The selected bet on this revision cannot be confirmed.'
+  if (dispute) return dispute
   if (!revision && !date) return 'This note has no replacement date or linked revision.'
   if (!date || reviewDateKind(date) === 'invalid') return 'The review date cannot be confirmed.'
-  if (!before) return 'The previous date is unclear. Check whether this review set a new date.'
-  if (!revision && date === before) return 'The date is unchanged and no revision is linked.'
+  if (revision && !datesAgree(compareReviewDates(review.createdAt, revision.createdAt))) return 'The note and revision have different or unclear recording times.'
+  if (revision && !savedSelection(revision).agrees) return 'The selected bet on this revision cannot be confirmed.'
+  if (change === 'unknown') return 'The previous date is unclear. Check whether this review set a new date.'
+  if (!revision && datesAgree(change)) return 'This note has no new date and no linked revision.'
 }
