@@ -155,6 +155,24 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.35 — 2026-12-27
+
+When you come back to a decision, Penny now shows whether its review date is a promised day or an exact time, which option was chosen, and which note goes with which commitment.
+
+Before, a promised day such as 7 November 2027 was shown as 7 Nov 2027, 00:00 UTC, as if it were a time. The history gave raw timestamps and left you to work out whether a review had moved the date or closed it. Two decisions with the same title looked the same, and a roadmap item had no link to its decision.
+
+Now a promised day is shown as a day and runs to the end of that day in your workspace timezone. An exact time is shown in UTC and in workspace time with its offset, and as it was saved, so the hour that happens twice when clocks go back stays clear. Commitment and review history says what each note did. If the brief and its history disagree, or part of the record is missing, Penny says so and asks you to check with the owner. Each roadmap item has an Open brief link to its own decision, and the name at the end of a decision's link appears under its title, so two decisions with one title can be told apart.
+
+Penny compares dates with your device's clock when the page loads, so reload after midnight or after a change of timezone. A warning in the history repairs nothing by itself. The review forms take days only: if a decision has an exact time, saving any day replaces that time. Agents and the API get the same dates as before.
+
+Undoing a mistaken merge still gives each request its own Supports and Contradicts marks back, as in 0.2.34.
+
+From 0.2.34, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. The update changes no saved decision, note or date. Then open Overview, choose See all due reviews if it is there, and read Review a committed decision in docs/DECISIONS.md.
+
+If you come from 0.2.33 or earlier, read the notes of the versions in between too, first of all the 0.2.34 notes on evidence marks that were lost in earlier merges, votes and follows.
+
+To undo, serve v0.2.34 again on the same stores. Nothing has to be converted. Decisions, revisions, notes and dates saved on 0.2.35 stay and can be read there. What you lose is the clearer reading: promised days show as 00:00 UTC again, the history no longer explains what a note did or warns about records that disagree, and roadmap items lose their link to the decision. While 0.2.34 runs, read a date shown as 00:00 UTC with care, because it may be a promised day, and open the decision itself before you record a review. Do not go back further than 0.2.34 without reading its undo notes: 0.2.33 loses evidence marks.
+
 ## 0.2.34 — 2026-12-27
 
 You can now undo one mistaken merge of duplicate requests, and each request gets back its own evidence marked Supports or Contradicts as it was.

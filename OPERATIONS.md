@@ -489,6 +489,16 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the clearer decision reviews
+
+Penny compares dates with your device's clock when the page loads, so reload after midnight or after a change of timezone. A warning in the history repairs nothing by itself. The review forms take days only: if a decision has an exact time, saving any day replaces that time. Agents and the API get the same dates as before.
+
+From 0.2.34, back up the stores and update the Worker and client together on the same stores. There is no migration, no new setting and no new grant to approve. The update changes no saved decision, note or date. Then open Overview, choose See all due reviews if it is there, and read Review a committed decision in docs/DECISIONS.md.
+
+If you come from 0.2.33 or earlier, read the notes of the versions in between too, first of all the 0.2.34 notes on evidence marks that were lost in earlier merges, votes and follows.
+
+To undo, serve v0.2.34 again on the same stores. Nothing has to be converted. Decisions, revisions, notes and dates saved on 0.2.35 stay and can be read there. What you lose is the clearer reading: promised days show as 00:00 UTC again, the history no longer explains what a note did or warns about records that disagree, and roadmap items lose their link to the decision. While 0.2.34 runs, read a date shown as 00:00 UTC with care, because it may be a promised day, and open the decision itself before you record a review. Do not go back further than 0.2.34 without reading its undo notes: 0.2.33 loses evidence marks.
+
 ## Undo the correction of duplicate groups
 
 Marks that 0.2.33 or earlier already lost do not come back by themselves. For an old merge, Penny finds a mark only if somebody saved it in Review and link evidence before that merge. It flags the old merge, and after you undo it a link with a lost mark usually says Supports until a person corrects it. A request that lost a mark through a vote or follow has no flag at all. Read the original wording in Feedback for the evidence your decisions rest on, and save Supports or Contradicts again where it is wrong.
