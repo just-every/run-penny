@@ -360,6 +360,8 @@ button there. No session file, copied cookie or command is needed.
 
 ## The decision loop
 
+Taking over a board with a mistaken merge? [Correct a duplicate group](docs/DECISIONS.md#correct-a-duplicate-group) explains which request to open and how to check the result.
+
 An operator works from the first evidence to a published changelog without leaving the app:
 
 1. **Record evidence** on the Evidence page: source, original wording, observed time, and optionally a named speaker and an existing account. Link it to a request or a candidate bet as supporting or contradicting, and mark it reviewed with a reason.

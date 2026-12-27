@@ -4,9 +4,11 @@ import type { DatabaseConnection } from '@/core/platform/database'
 import { MutationError } from '@/core/app/operator-mutations'
 import { counts, emptyCounts, requestDeliverySql, requestVersionCounts, requestVersionDeliverySql, type DeliveryCounts, type RequestVersionDeliveryRow } from '../releases/counts'
 import { requestActions, requestAvailabilitySql, type RequestActions, type RequestAvailabilityRow } from './operator-availability'
-import { requestContextRowsSql, type RequestContextRowName } from './request-context-rows'
+import { requestContextRowsSql, type RequestContextRowName, type RequestMerge, type MergeEvidence } from './request-context-rows'
 
-export type RequestContext = Record<RequestContextRowName, Record<string, unknown>[]> & {
+export type RequestContext = Record<Exclude<RequestContextRowName, 'mergeHistory' | 'mergeEvidence'>, Record<string, unknown>[]> & {
+  mergeHistory: RequestMerge[]
+  mergeEvidence: MergeEvidence[]
   statusDetails: Pick<RequestAvailabilityRow,'status'|'statusSource'|'publicEta'|'internalStatusId'|'internalStatusName'>
   requestId: string
   importanceLabels:readonly string[]
@@ -62,13 +64,14 @@ export async function requestContexts(database: DatabaseConnection, slugs: strin
       statusVersions: [], deliveryCounts: emptyCounts(),
       receipts: [],
       demand:{voteCount:0,evidenceCount:0,accountCount:0},
-      voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [],
+      voters: [], accounts: [], notes: [], comments: [], edits: [], attachments: [], mergeHistory: [], mergeEvidence: [],
       commentEdits: [], appeals: [], uploads: [], votesByAccount: [], tags: [],
     })
   }
   rowQueries.forEach(([name], index) => {
     for (const { contextRequestId, ...row } of results[index + 1].results) {
-      contextsById.get(contextRequestId as string)?.[name].push(row)
+      const rows: Record<string, unknown>[] | undefined = contextsById.get(contextRequestId as string)?.[name]
+      rows?.push(row)
     }
   })
   const versionRows = results[rowQueries.length + 1].results as unknown as RequestVersionDeliveryRow[]

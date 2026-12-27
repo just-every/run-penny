@@ -47,6 +47,8 @@ The visitor can follow what happens on **Your feedback**. It shows their request
 
 As the visitor types a title, Penny suggests similar published requests and names the words that matched. Each suggestion has **Vote** and **Follow** buttons. Choosing one applies the vote or follow and discards the draft, so no new request is created. Matching is plain word overlap. Penny never merges anything by itself, and suggestions only ever come from published requests.
 
+If two requests were grouped by mistake, an operator can [review and reverse the merge in Moderation](/docs/decisions#correct-a-duplicate-group).
+
 ## Votes, following and email
 
 A verified visitor can vote on a request once and can remove the vote. A request can take votes until it is Shipped or Declined.

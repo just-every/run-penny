@@ -104,8 +104,70 @@ it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts
  for(const [file,bytes] of [[approved,sourceBytes],[canonicalFile,targetBytes]] as const){const response=await call(`/api/public/attachments/${file}`);expect(response.status).toBe(200);expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)}
  expect((await call(`/api/public/attachments/${privateFile}`)).status).toBe(404)
  expect(await env.FILES.list()).toEqual(objectsBefore)
+ // REQ-008/009: begin with the survivor, as the merged request has left the queue.
+ expect(context.mergeHistory).toEqual([expect.objectContaining({
+  sourceId,sourceSlug:a,sourceTitle:'Private source',sourceBoard:'Product feedback',
+  targetId,canonicalId:targetId,unmergedAt:null,
+ })])
+ const firstMerge=context.mergeHistory[0].id
+ expect(sourceContext.mergeHistory).toMatchObject([{id:firstMerge,groupVotes:1,restoredVotes:1,remainingVotes:1}])
+ expect(sourceContext.mergeEvidence.map(item=>item.linkedRequests).sort()).toEqual([1,1,2])
+ const page=await call(`/app/moderation?item=${targetId}`,undefined,g.operator)
+ expect(page.status).toBe(200)
+ expect((await page.text()).includes(`href="/app/moderation?item=${sourceId}`)).toBe(true)
+ const report=await call('/api/operator/evidence',{sourceType:'free_text',sourceLabel:'Offline review',wording:'These needs differ.',observedAt:'2026-11-02T10:00:00Z',requestLinks:[{id:targetId,stance:'contradicting'}]},g.operator)
+ expect(report.status).toBe(201)
+ const lateEvidence=(await report.json() as {id:string}).id
+ const links=async(id=lateEvidence)=>await (await call(`/api/operator/evidence/${id}/links`,undefined,g.operator)).json() as {targetId:string;stance:string}[]
+ expect((await call(`/api/operator/discussion/requests/${b}/notes`,{body:'Keep the target observation separate.'},g.operator)).status).toBe(201)
  expect((await call(`/api/operator/requests/${a}/unmerge`,{},g.operator)).status).toBe(200)
+ const restored=await requestMergeCustody()
+ for(const table of ['request_votes','request_follows','request_comments','attachments'])expect(restored[table],table).toEqual(beforeMerge[table])
+ expect(restored.request_evidence_links.filter(row=>row.evidence_id!==lateEvidence)).toEqual(beforeMerge.request_evidence_links)
+ expect(await links()).toMatchObject([{targetId,stance:'contradicting'}])
+ const read=async(slug:string)=>(await (await call(`/api/operator/requests/${slug}/context`,undefined,g.operator)).json()) as RequestContext
+ expect((await read(b)).notes).toMatchObject([{body:'Keep the target observation separate.'}])
+ expect((await read(a)).mergeHistory).toMatchObject([{id:firstMerge,unmergedAt:expect.any(String)}])
  const published=await (await call(`/api/public/requests/${a}`)).text();expect(published).toContain('Held comment');expect(published).toContain('Reviewing this request.');expect(published).not.toContain('Private first-post wording')
+
+ // A second merge carries the pair into a third idea. Review a sibling via the old slug.
+ async function idea(title:string) {
+  const response=await call('/api/operator/requests',{title,description:'Compare these separate needs.',boardSlug:'product'},g.operator)
+  expect(response.status).toBe(201)
+  return await response.json() as {id:string;slug:string}
+ }
+ const c=await idea('Translate captions'),d=await idea('Caption languages')
+ const merge=(source:string,targetSlug:string,reviewedTargetId?:string)=>call(`/api/operator/requests/${source}/merge`,{targetSlug,reviewedTargetId,notifySubscribers:false},g.operator)
+ const undo=(slug:string,mergeId:string,reviewedMergeIds?:string[])=>call(`/api/operator/requests/${slug}/unmerge`,{mergeId,reviewedMergeIds},g.operator)
+ const shared=originalEvidence.find(row=>row.request_id===sourceId)!.evidence_id
+ expect((await call(`/api/operator/evidence/${shared}/links`,{target:'request',targetId:d.id,stance:'contradicting'},g.operator,'PUT')).status).toBe(200)
+ expect((await call(`/api/operator/evidence/${lateEvidence}/links`,{target:'request',targetId:sourceId,stance:'supporting'},g.operator,'PUT')).status).toBe(200)
+ expect((await merge(a,b)).status).toBe(200)
+ expect((await merge(b,c.slug)).status).toBe(200)
+ expect((await undo(a,firstMerge)).status).toBe(409)
+ expect((await merge(d.slug,a,targetId!)).status).toBe(409)
+ const preview=await call(`/api/operator/requests/${d.slug}/merge-preview?targetSlug=${a}&includeTarget=true`,undefined,g.operator)
+ expect(await preview.json()).toMatchObject({target:{id:c.id,slug:c.slug,title:'Translate captions'}})
+ expect((await merge(d.slug,a,c.id)).status).toBe(200)
+ const group=(await read(c.slug)).mergeHistory
+ expect(group.map(edge=>[edge.sourceId,edge.targetId]).sort()).toEqual([[sourceId,targetId],[targetId,c.id],[d.id,c.id]].sort())
+ expect((await read(a)).mergeEvidence).toContainEqual(expect.objectContaining({id:lateEvidence,stance:'supporting'}))
+ const pair=await read(b)
+ expect(pair.mergeEvidence).toContainEqual(expect.objectContaining({id:lateEvidence,stance:'contradicting'}))
+ expect(pair.mergeHistory.filter(row=>row.inRestoredGroup).map(row=>row.sourceId).sort()).toEqual([sourceId,targetId].sort())
+ expect(pair.mergeHistory.find(row=>row.sourceId===targetId)).toMatchObject({groupVotes:1,restoredVotes:1,remainingVotes:0})
+ expect((await read(c.slug)).mergeEvidence).toEqual([])
+ expect(await links()).toMatchObject([{targetId:c.id,stance:'contradicting'}])
+ expect(await links(shared)).toMatchObject([{targetId:c.id,stance:'supporting'}])
+ const edge=group.find(row=>row.sourceId===sourceId)!
+ const reviewed=group.map(row=>row.id)
+ expect((await undo(a,edge.id,reviewed)).status).toBe(200)
+ expect((await undo(a,edge.id)).status).toBe(409)
+ expect((await undo(b,group.find(row=>row.sourceId===targetId)!.id,reviewed)).status).toBe(409)
+ expect((await read(c.slug)).mergeHistory.map(row=>row.sourceId).sort()).toEqual([targetId,d.id].sort())
+ expect((await links()).map(row=>[row.targetId,row.stance]).sort()).toEqual([[sourceId,'supporting'],[c.id,'contradicting']].sort())
+ expect((await links(shared)).map(row=>[row.targetId,row.stance]).sort()).toEqual([[sourceId,'supporting'],[c.id,'contradicting']].sort())
+ expect((await read(b)).notes).toMatchObject([{body:'Keep the target observation separate.'}])
  const actor=await env.DB.prepare('SELECT id FROM operators WHERE email=?').bind('owner@penny.invalid').first<{id:string}>();expect(actor!.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
  expect((await env.DB.prepare('SELECT count(*) AS n FROM operator_sessions').first<{n:number}>())!.n).toBe(0)
 })

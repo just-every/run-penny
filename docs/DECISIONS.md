@@ -33,6 +33,63 @@ One customer counts once, including when they later verify their address and vot
 
 Before a request is public, someone needs to approve it in **Moderation**. That page, and what customers see, is covered in [The public portal](/docs/portal).
 
+## Correct a duplicate group
+
+In **Moderation**, open the request that survived. Under **Duplicate requests**,
+each line names the original request, its board and slug, where it went and
+when. Open the duplicate by title. If you know only its old title, use the
+operator app's **Search** and choose **Requests**. Merged requests leave the
+ordinary Moderation list. Check **Restored group** and **Remaining group**
+before choosing **Unmerge**. Each group starts with the request that will
+survive. The vote counts show how many distinct voters each group would have
+with the votes recorded now.
+
+For example, **Export captions** went into **Preview captions**, then **Preview
+captions** went into **Translate captions**. A fourth request went straight
+into **Translate captions**.
+
+- To separate just exports, open **Export captions** and choose **Unmerge**.
+  Previews and the fourth request stay with translation.
+- To bring the pair back together as a separate group, unmerge **Preview
+  captions** first. **Export captions** comes with it. To separate all three, unmerge
+  **Export captions** too. The fourth request stays with translation either way.
+
+Check **Reversed merges** on the two requests that were joined. Compare
+**Customer demand** and **Supporters** on each surviving card. A person who
+voted for both counts once together and once on each after separation. Adding
+the two totals can double-count people. Original comments, approved
+files, follows and evidence links return with their requests. Internal notes
+stay on the card where they were written. New evidence linked to the surviving
+request stays there too.
+
+Open **Evidence linked directly here** on either card to see its sources.
+The shared count includes only requests in this group linked to the same item.
+Follow a source to **Feedback** and read the original wording before deciding
+whether to link a later observation elsewhere. One item can support one request
+and contradict another. While grouped, the surviving request's own choice
+takes precedence. If only duplicates link the item, Penny uses the choice
+from the first group that brought it and is still attached.
+
+Earlier merges may have lost that distinction. Penny can use an explicit
+choice saved for that request and item before the merge. Where no such record
+survives, the current link alone cannot tell you how the original was marked.
+If Penny flags an earlier merge, check each link after unmerging. In **Review
+and link evidence**, use **Link to request** to save **Supports** or
+**Contradicts** for the correct request. Unmerging leaves the separate planning
+decision and its evidence unchanged.
+
+If the group changed while you were reviewing it, reload and check the current
+links before trying again. Finish the handover with **Add an internal note**
+and **Save note**. For example, “Separated exports because the file needs its
+own captions. Preview captions stayed with translation. Checked the votes and
+left the later language note on translation.”
+
+To group the requests again, copy the **Request slug** on the card to keep.
+On the duplicate, expand **Discussion, status and request controls**, paste it
+into **Canonical request slug** and choose **Review merge**. Check the displayed
+title, board and slug before **Merge duplicate**. An old slug can lead to a
+different request at the end of a chain.
+
 ## Assign follow-up
 
 Every request and evidence item has an optional **Accountable owner**. Select an

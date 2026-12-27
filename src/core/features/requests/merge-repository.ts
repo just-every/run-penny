@@ -6,6 +6,24 @@ import { RequestLifecycleError } from './lifecycle-types'
 
 /** What a caller decided on. The write goes ahead only while all of it is still true. */
 export interface MergeExpectation { revision: string; isPublic: number; recipients: number }
+export interface MergeTarget { id: string; slug: string; title: string; boardName: string }
+interface UnmergeReview { mergeId?: string; reviewedMergeIds?: readonly string[] }
+
+// The contribution rows retain membership. Only a source's own contrary
+// choices need a snapshot when two links collapse into one. Recheck it in
+// the batch so a concurrent edit cannot leave the final audit out of date.
+const sourceContradictions = `(SELECT json_group_array(evidence_id) FROM (
+  SELECT l.evidence_id FROM request_evidence_links l
+  JOIN request_evidence_contributions c ON c.request_id=l.request_id AND c.evidence_id=l.evidence_id
+  WHERE l.request_id=s.id AND l.stance='contradicting' ORDER BY l.evidence_id))`
+
+function mergeConflict(error: unknown): never {
+  // Another editor can change the edge between the read and the atomic batch.
+  if (/request_unmerge_conflict|NOT NULL constraint failed: request_merges\.(source_request_id|target_request_id|updated_at)|UNIQUE constraint failed: request_merges\.source_request_id/.test(String(error))) {
+    throw new RequestLifecycleError(409, 'merge_changed', 'The request group changed. Reload it and review the merge again.')
+  }
+  throw error
+}
 
 export class RequestMergeRepository {
   private readonly connection: DatabaseConnection
@@ -14,11 +32,12 @@ export class RequestMergeRepository {
     this.connection = connection
   }
 
-  async merge(sourceSlug: string, targetSlug: string, operatorId: string, now: string, notifySubscribers=false, expected?: MergeExpectation): Promise<void> {
+  async merge(sourceSlug: string, targetSlug: string, operatorId: string, now: string, notifySubscribers=false, expected?: MergeExpectation, reviewedTargetId?: string): Promise<void> {
     const source = await this.findUnmergedRequest(sourceSlug)
     if (!source) throw new RequestLifecycleError(404, 'source_not_found', 'The duplicate request does not exist.')
     const target = await this.resolveCanonical(targetSlug)
     if (!target) throw new RequestLifecycleError(404, 'target_not_found', 'The canonical request does not exist.')
+    if (reviewedTargetId !== undefined && target.id !== reviewedTargetId) throw new RequestLifecycleError(409, 'merge_changed', 'The destination changed. Review the merge again.')
     if (source.id === target.id) throw new RequestLifecycleError(409, 'merge_cycle', 'A request cannot merge into itself.')
     const visibility=await this.connection.binding.prepare('SELECT COUNT(DISTINCT b.visibility) AS count FROM requests r JOIN boards b ON b.id=r.board_id WHERE r.id IN (?,?)').bind(source.id,target.id).first<{count:number}>()
     if(visibility?.count!==1)throw new RequestLifecycleError(409,'merge_visibility_mismatch','Move requests to boards with the same visibility before merging.')
@@ -26,9 +45,12 @@ export class RequestMergeRepository {
     await this.write(source.id, target.id, expected, [
       this.connection.binding.prepare(`
         INSERT INTO request_merges (id, source_request_id, target_request_id, actor_operator_id, merged_at, unmerged_at, unmerged_by_operator_id, created_at, updated_at)
-        VALUES (?, (SELECT id FROM requests WHERE id=? AND merged_into_request_id IS NULL),
-          (SELECT t.id FROM requests t JOIN boards tb ON tb.id=t.board_id JOIN requests s ON s.id=? JOIN boards sb ON sb.id=s.board_id WHERE t.id=? AND t.merged_into_request_id IS NULL AND tb.visibility=sb.visibility), ?, ?, NULL, NULL, ?, ?)
-      `).bind(mergeId, source.id, source.id, target.id, operatorId, now, now, now),
+        VALUES (?, (SELECT s.id FROM requests s WHERE s.id=? AND s.merged_into_request_id IS NULL AND ${sourceContradictions}=?),
+          (SELECT t.id FROM requests t JOIN boards tb ON tb.id=t.board_id JOIN requests s ON s.id=? JOIN boards sb ON sb.id=s.board_id
+            WHERE t.id=? AND t.merged_into_request_id IS NULL AND tb.visibility=sb.visibility
+            AND t.id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=(SELECT id FROM requests WHERE slug=?))),
+          ?, ?, NULL, NULL, ?, ?)
+      `).bind(mergeId, source.id, source.contradictions, source.id, target.id, targetSlug, operatorId, now, now, now),
       ...captureMergeNotice(this.connection.binding,mergeId,source.id,target.id,notifySubscribers,now),
       this.connection.binding.prepare(`
         INSERT INTO request_merge_evidence_transfers (merge_id, evidence_id, target_was_linked, created_at)
@@ -65,12 +87,15 @@ export class RequestMergeRepository {
       ...activateMergeNoticeStatements(this.connection.binding,now),
       this.connection.binding.prepare(`
         INSERT INTO audit_entries (id, actor_type, actor_id, action, entity_type, entity_id, occurred_at, details_json, created_at, updated_at)
-        VALUES (?, 'operator', ?, 'request.merged', 'request', ?, ?, json_object('canonicalRequestId',?,'notifySubscribers',?,'noticeRecipients',(SELECT COUNT(*) FROM penny_merge_notice_recipients WHERE merge_id=?)), ?, ?)
-      `).bind(createRequestId(), operatorId, source.id, now, target.id,notifySubscribers?1:0,mergeId, now, now),
-    ])
+        VALUES (?, 'operator', ?, 'request.merged', 'request', ?, ?, json_object(
+          'canonicalRequestId',?, 'notifySubscribers',?, 'noticeRecipients',(SELECT COUNT(*) FROM penny_merge_notice_recipients WHERE merge_id=?),
+          'mergeId',?, 'sourceContradictions',json(?)), ?, ?)
+      `).bind(createRequestId(), operatorId, source.id, now, target.id,notifySubscribers?1:0,mergeId, mergeId, source.contradictions, now, now),
+    ]).catch(mergeConflict)
   }
 
-  async unmerge(sourceSlug: string, operatorId: string, now: string, expected?: MergeExpectation): Promise<void> {
+  async unmerge(sourceSlug: string, operatorId: string, now: string, expected?: MergeExpectation, review: UnmergeReview = {}): Promise<void> {
+    const { mergeId, reviewedMergeIds } = review
     const merge = await this.connection.binding.prepare(`
       SELECT merge_row.id AS id, merge_row.source_request_id AS sourceId, merge_row.target_request_id AS targetId
       FROM request_merges merge_row
@@ -78,15 +103,27 @@ export class RequestMergeRepository {
       WHERE source.slug = ? AND merge_row.unmerged_at IS NULL LIMIT 1
     `).bind(sourceSlug).first<{ id: string; sourceId: string; targetId: string }>()
     if (!merge) throw new RequestLifecycleError(409, 'not_merged', 'The request is not actively merged.')
+    if (mergeId !== undefined && merge.id !== mergeId) throw new RequestLifecycleError(409, 'merge_changed', 'This request was merged again. Reload its group before reversing a merge.')
+    const reviewed = reviewedMergeIds && JSON.stringify([...reviewedMergeIds].sort())
     await this.write(merge.sourceId, merge.targetId, expected, [
-      this.connection.binding.prepare(`UPDATE request_merges SET unmerged_at = ?, unmerged_by_operator_id = ?, updated_at = ? WHERE id = ?`).bind(now, operatorId, now, merge.id),
+      // Only the edges in this group determine the split. A changed set must
+      // abort the whole batch (updated_at is required). Notes may still arrive.
+      this.connection.binding.prepare(`
+        UPDATE request_merges SET unmerged_at=?1, unmerged_by_operator_id=?2,
+          updated_at=CASE WHEN ?3 IS NULL OR ?3=(SELECT json_group_array(id) FROM (
+            SELECT m.id FROM request_merges m JOIN request_canonical_roots r ON r.origin_id=m.source_request_id
+            WHERE m.unmerged_at IS NULL AND r.canonical_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=?4)
+            ORDER BY m.id
+          )) THEN ?1 END
+        WHERE id=?5
+      `).bind(now, operatorId, reviewed ?? null, merge.sourceId, merge.id),
       this.connection.binding.prepare(`UPDATE requests SET merged_into_request_id = NULL, merged_at = NULL, updated_at = ? WHERE id = ?`).bind(now, merge.sourceId),
-      ...projectContributions(this.connection, [merge.sourceId, merge.targetId]),
+      ...projectContributions(this.connection, [merge.sourceId, merge.targetId], merge.id),
       this.connection.binding.prepare(`
         INSERT INTO audit_entries (id, actor_type, actor_id, action, entity_type, entity_id, occurred_at, details_json, created_at, updated_at)
         VALUES (?, 'operator', ?, 'request.unmerged', 'request', ?, ?, ?, ?, ?)
       `).bind(createRequestId(), operatorId, merge.sourceId, now, JSON.stringify({ mergeId: merge.id }), now, now),
-    ])
+    ]).catch(mergeConflict)
   }
 
   /** The expectation is checked inside the same transaction as the graph change. */
@@ -108,18 +145,22 @@ export class RequestMergeRepository {
     }
   }
 
-  private async findUnmergedRequest(slug: string): Promise<{ id: string } | null> {
-    return this.connection.binding.prepare(`SELECT id FROM requests WHERE slug = ? AND merged_into_request_id IS NULL LIMIT 1`).bind(slug).first<{ id: string }>()
+  private async findUnmergedRequest(slug: string) {
+    return this.connection.binding.prepare(`SELECT s.id,${sourceContradictions} AS contradictions
+      FROM requests s WHERE s.slug=? AND s.merged_into_request_id IS NULL`).bind(slug).first<{ id: string; contradictions: string }>()
   }
 
-  private async resolveCanonical(slug: string): Promise<{ id: string } | null> {
-    let current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE slug = ? LIMIT 1`).bind(slug).first<{ id: string; mergedIntoRequestId: string | null }>()
+  async resolveCanonical(slug: string): Promise<MergeTarget | null> {
+    const select = `SELECT r.id,r.slug,r.title,b.name AS boardName,r.merged_into_request_id AS parent
+      FROM requests r JOIN boards b ON b.id=r.board_id`
+    type Row = MergeTarget & { parent: string | null }
+    let current = await this.connection.binding.prepare(`${select} WHERE r.slug=?`).bind(slug).first<Row>()
     const seen = new Set<string>()
-    while (current?.mergedIntoRequestId) {
+    while (current?.parent) {
       if (seen.has(current.id)) throw new RequestLifecycleError(409, 'merge_cycle', 'The merge history contains a cycle.')
       seen.add(current.id)
-      current = await this.connection.binding.prepare(`SELECT id, merged_into_request_id AS mergedIntoRequestId FROM requests WHERE id = ? LIMIT 1`).bind(current.mergedIntoRequestId).first<{ id: string; mergedIntoRequestId: string | null }>()
+      current = await this.connection.binding.prepare(`${select} WHERE r.id=?`).bind(current.parent).first<Row>()
     }
-    return current ? { id: current.id } : null
+    return current && { id: current.id, title: current.title, slug: current.slug, boardName: current.boardName }
   }
 }

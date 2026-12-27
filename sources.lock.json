@@ -3942,7 +3942,7 @@
       "executable": false
     },
     "docs/DECISIONS.md": {
-      "sha256": "896e7f3c8640f9db74fc81bfa776fb4a50db70bff0c82dfc6828f59e34fd4755",
+      "sha256": "c40c9e42a751113358c009ef37a3b55574a67d301a4d78c4be7a04a391b4b4b2",
       "executable": false
     },
     "docs/delivery-preparation.md": {
@@ -4006,7 +4006,7 @@
       "executable": false
     },
     "docs/PORTAL.md": {
-      "sha256": "c352fd84a56c51eff60cbc8a636d0b0378ba6b372c81c63c3623d7b3c6d7c1a1",
+      "sha256": "c05927fb0bf56b82c56a51e0d7e48e88ce157040b622b36c3293a50f690102f8",
       "executable": false
     },
     "docs/read-spine.md": {
@@ -4702,7 +4702,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8ec51a5898f41b2ac9512f4b446603d1105c5e210131fb57518d02fece9c7790",
+      "sha256": "3fe93c762f1d6ee73b37941892c25353c84cb19c0a25e1d107c45f2942bd0ac2",
       "executable": false
     },
     "release-history/0.2.1.json": {
@@ -7966,7 +7966,7 @@
       "executable": false
     },
     "src/core/features/requests/contributions.ts": {
-      "sha256": "bd26323ee7c8f277ca2347b8d50d67b2df446cc9e5665b280406d502b8e55c1d",
+      "sha256": "54958b3c31071ccf755acfe975301b9d621f211bd9dd75071b09e087402bd46a",
       "executable": false
     },
     "src/core/features/requests/edit-moderation.ts": {
@@ -8006,7 +8006,7 @@
       "executable": false
     },
     "src/core/features/requests/merge-repository.ts": {
-      "sha256": "a9fc13209aea90e731a422411eaf196185a1066a957f8e1def219aa129b1a665",
+      "sha256": "22bdfdb1e1d072fdb9b441a009d7c174779d95aba60a45243f3282581a73fc9f",
       "executable": false
     },
     "src/core/features/requests/moderation-claim.ts": {
@@ -8046,7 +8046,7 @@
       "executable": false
     },
     "src/core/features/requests/operator-routes.ts": {
-      "sha256": "9a71ed76809de1afe661d9409c21f198f6d1827cf54a5bdb72e5f92f344745af",
+      "sha256": "2a510bc60111e28a8cd68658353ebc75598dd38801b9b49a057ca64abcfd633c",
       "executable": false
     },
     "src/core/features/requests/pending-actions.ts": {
@@ -8094,11 +8094,11 @@
       "executable": false
     },
     "src/core/features/requests/request-context-read.ts": {
-      "sha256": "29d7c495f42b7f5914431f8accec99758297353579b1b407b80adc4d4c59e005",
+      "sha256": "a2992b4e39b2332ea28be37c5d6ae6e7ba4368a57192883ee84e1d3284b0806c",
       "executable": false
     },
     "src/core/features/requests/request-context-rows.ts": {
-      "sha256": "0cc75414b0dcb3d3fa59ca78120b6b401bebbaccd82e9629f6c1d09069ef4de1",
+      "sha256": "a896d5846a2d96669e97642e312e088ba33cdf6a0c62f54efc9b05b38f0c4dad",
       "executable": false
     },
     "src/core/features/requests/service.ts": {
@@ -8153,8 +8153,12 @@
       "sha256": "161912282e609b384795d023f33663e822a548736031c2554452635f2408db63",
       "executable": false
     },
+    "src/core/features/requests/ui/merge-history.tsx": {
+      "sha256": "bccfbc8ec5c8a7416d5b21f378f4e8f6743a5a5f86cc5483ffe50ebc7f06f275",
+      "executable": false
+    },
     "src/core/features/requests/ui/merge-request-form.tsx": {
-      "sha256": "f15e05e8477b28f8206249265be43b3f561f233283bc5a882d0ae6a174f37aad",
+      "sha256": "ffa9d35133e7fe4c58b9ab0c8cdebeaf345a4fc294ecdf6d700f6ef1d5934bb0",
       "executable": false
     },
     "src/core/features/requests/ui/moderation-card.tsx": {
@@ -8170,7 +8174,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/operator-request-controls.tsx": {
-      "sha256": "d93e7d2a8e02ddf0382eae411fd56237c63dbedff61919d8ddb41a21358bef2c",
+      "sha256": "660560005f88d4e7d91bc437724556f27df009350923373ca0b6a013f75f41ed",
       "executable": false
     },
     "src/core/features/requests/ui/proxy-vote-form.tsx": {
@@ -9214,7 +9218,7 @@
       "executable": false
     },
     "tests/base/board.test.ts": {
-      "sha256": "13cf27e1a760c6484fd2c4cf50d4f5eaebc5035c5f62853d5e18ccd5845ff7ad",
+      "sha256": "7bd7b35a8dfc9d044108b7b60eb25844c02906b7ec2b7b502e46b48fc9d721bb",
       "executable": false
     },
     "tests/base/company-first-run.ts": {
