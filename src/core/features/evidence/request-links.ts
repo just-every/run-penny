@@ -43,6 +43,8 @@ export const linkStatements = (db: D1Database, evidenceIds: readonly string[]) =
 type LinkRow = Omit<EvidenceLink, 'own' | 'inheritedFrom'> & { entityId: string; own?: number; inheritedFrom?: string }
 export function evidenceLinks(results: readonly D1Result<unknown>[], evidenceId: string): EvidenceLink[] {
   return results.flatMap(result => result.results as LinkRow[]).filter(row => row.entityId === evidenceId)
-    .map(({ entityId: _, own, inheritedFrom, ...link }) => link.target === 'bet' ? link
-      : { ...link, own: Boolean(own), inheritedFrom: JSON.parse(inheritedFrom ?? '[]') as LinkOrigin[] })
+    .map(({ entityId: _, own, inheritedFrom, ...link }) => {
+      const origins = JSON.parse(inheritedFrom ?? '[]') as LinkOrigin[]
+      return origins.length ? { ...link, own: Boolean(own), inheritedFrom: origins } : link
+    })
 }

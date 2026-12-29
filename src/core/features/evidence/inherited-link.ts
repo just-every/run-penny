@@ -6,9 +6,9 @@ export interface EvidenceLink {
   targetId: string
   label: string
   stance: 'supporting' | 'contradicting'
-  /** Set on request links. False means the link comes only from merged requests. */
-  own?: boolean
+  /** Only on a link that merged requests supply. own says whether this request has a link of its own too. */
   inheritedFrom?: LinkOrigin[]
+  own?: boolean
 }
 
 export function originNames(origins: readonly LinkOrigin[]) {

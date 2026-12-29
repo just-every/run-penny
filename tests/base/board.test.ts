@@ -231,13 +231,13 @@ it('[EVID-003 REQ-008 REQ-009] an unlink either lasts through the next vote or i
   return request
  }
  const png=await publish('Export PNG'),bitmap=await publish('Export bitmap'),svg=await publish('Export SVG')
- type Link={targetId:string;stance:string;own:boolean;inheritedFrom:{title:string}[]}
+ type Link={targetId:string;stance:string;own?:boolean;inheritedFrom?:{title:string}[]}
  const record=async(wording:string,...requestLinks:{id:string;stance:string}[])=>{
   const response=await call('/api/operator/evidence',{sourceType:'interview',wording,observedAt:new Date().toISOString(),requestLinks},g.operator)
   expect(response.status).toBe(201)
   const {id}=await response.json() as {id:string},path=`/api/operator/evidence/${id}/links`
   return {
-   links:async()=>(await (await call(path,undefined,g.operator)).json() as Link[]).map(link=>[ids.get(link.targetId),link.stance,link.own,link.inheritedFrom.map(origin=>origin.title)]),
+   links:async()=>(await (await call(path,undefined,g.operator)).json() as Link[]).map(link=>[ids.get(link.targetId),link.stance,...(link.inheritedFrom?[link.own,link.inheritedFrom.map(origin=>origin.title)]:[])]),
    unlink:(targetId:string)=>call(path,{target:'request',targetId},g.operator,'DELETE'),
   }
  }
@@ -275,7 +275,7 @@ it('[EVID-003 REQ-008 REQ-009] an unlink either lasts through the next vote or i
  await vote(png.slug)
  await vote(svg.slug)
  expect(await inherited.links()).toEqual([])
- expect(await shared.links()).toEqual([['Export PNG','contradicting',true,[]]])
+ expect(await shared.links()).toEqual([['Export PNG','contradicting']])
  expect((await requestMergeCustody()).evidence_versions).toEqual(merged.evidence_versions)
 })
 it('[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves private tags, separate file approval and the per-request attachment total',async()=>{

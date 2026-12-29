@@ -21,7 +21,7 @@ export function EvidenceLinks({ links, action, onSaved }: { links: EvidenceLink[
   // The unlink form gives way to the link that remains. Keep its answer in view.
   const [saved, setSaved] = useState<{ targetId: string; notice?: string }>()
   return links.map(link => {
-    const inherited = link.inheritedFrom?.length ? link.inheritedFrom : null
+    const inherited = link.inheritedFrom
     if (inherited && !link.own) return <InheritedLink key={`${link.target}:${link.targetId}`} link={link} notice={saved?.targetId === link.targetId ? saved.notice : undefined} />
     return <LoopForm key={`${link.target}:${link.targetId}`} title={`${link.label} · ${link.stance}`} action={action} method="DELETE" submit="Unlink"
       onSaved={({ notice }) => { setSaved({ targetId: link.targetId, notice }); onSaved() }} transform={() => ({ target: link.target, targetId: link.targetId })}>
