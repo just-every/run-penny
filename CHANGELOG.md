@@ -155,6 +155,22 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.38 — 2026-12-29
+
+In 0.2.37, a Feedback tab left open while someone merged PNG export into SVG export could say Saved for a correction to PNG. A vote on SVG could move the correction there. Undoing the merge could then lose it even though the audit still showed the edit.
+
+Penny now refuses the entire save if a selected request has been merged into another. This covers recording evidence, changing a link and unlinking. Nothing in that submission changes. For a new recording, clear the outdated suggestion and search again while your wording is still in the form.
+
+For an existing item, reload Feedback and reopen it. Choose SVG only if the evidence is about SVG. To correct PNG, first review the split in Moderation and deliberately unmerge the requests. Reload Feedback, save Supports or Contradicts on PNG and reopen the item to check each request. A choice made directly on SVG stays with SVG through a vote, a split and a restart.
+
+This update leaves earlier records untouched. If a mark looks wrong, ask the owner to inspect a current backup privately. Compare the original wording, merge dates, audit entries and current links. Check later edits and unlinks with the editor. Leave uncertain marks alone. Save only a confirmed correction as a new change and add an internal note. Never infer a repair, replay a merge or rewrite history.
+
+A browser may still follow an older cached redirect after a split. Check the original public address in a fresh profile. Unlink controls can still look alike for a request and a bet with the same title and stance. Use distinct titles.
+
+From 0.2.37, back up current stores and update the Worker and client together. There is no migration or configuration change. Requester status, consent and notification rules are unchanged. Shipped does not confirm email delivery. From earlier versions, read the intervening notes too.
+
+For inspection only, stop writes and schedules, drain active work and block outbound sends. Run the signed v0.2.37 Worker and client together on an isolated copy of the current stores with all later work and the latest erasure journal. Keep writes and sends paused. Do not rewind the database or replay events. The old version can again accept a stale edit and lose it.
+
 ## 0.2.37 — 2026-12-29
 
 If you submitted a duplicate, Your feedback could still say Open after the team shipped the request, and the link could fail. Now the card keeps your title, marks the request Merged and links to the public request the team kept. For example, both people who asked for a CSV export can open the same Shipped update. A separate request to import invoices stays Open.

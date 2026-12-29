@@ -489,6 +489,20 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Evidence corrections after a merge
+
+From 0.2.37, back up current stores and update the Worker and client together. There is no migration or configuration change. Requester status, consent and notification rules are unchanged. Shipped does not confirm email delivery. From earlier versions, read the intervening notes too.
+
+Penny now refuses the entire save if a selected request has been merged into another. This covers recording evidence, changing a link and unlinking. Nothing in that submission changes. For a new recording, clear the outdated suggestion and search again while your wording is still in the form.
+
+For an existing item, reload Feedback and reopen it. Suppose PNG export was merged into SVG export. Choose SVG only if the evidence is about SVG. To correct PNG, first review the split in Moderation and deliberately unmerge the requests. Reload Feedback, save Supports or Contradicts on PNG and reopen the item to check each request. A choice made directly on SVG stays with SVG through a vote, a split and a restart.
+
+This update leaves earlier records untouched. If a mark looks wrong, ask the owner to inspect a current backup privately. Compare the original wording, merge dates, audit entries and current links. Check later edits and unlinks with the editor. Leave uncertain marks alone. Save only a confirmed correction as a new change and add an internal note. Never infer a repair, replay a merge or rewrite history. See [Check a saved evidence correction](docs/DATA.md#check-a-saved-evidence-correction) for the backup fields and [Correct a duplicate group](docs/DECISIONS.md#correct-a-duplicate-group) for the split.
+
+A browser may still follow an older cached redirect after a split. Check the original public address in a fresh profile. Unlink controls can still look alike for a request and a bet with the same title and stance. Use distinct titles.
+
+For inspection only, stop writes and schedules, drain active work and block outbound sends. Run the signed v0.2.37 Worker and client together on an isolated copy of the current stores with all later work and the latest erasure journal. Keep writes and sends paused. Do not rewind the database or replay events. The old version can again accept a stale edit and lose it.
+
 ## Return to the previous requester view
 
 From 0.2.36, back up the current stores and update the Worker and client together. There is no migration, configuration change or change to permissions, scoring, subscriptions or sending. From earlier versions, read the intervening notes too.

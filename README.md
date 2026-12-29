@@ -38,7 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.37](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.38](RELEASE.md).
+If a request was merged while **Feedback** was open, Penny refuses the entire save. Reload the item. To correct the original request, review and undo the merge first.
+From 0.2.37 there is no migration. See [how to check an earlier correction and inspect the previous version](OPERATIONS.md#evidence-corrections-after-a-merge).
 In **Your feedback**, a merged submission links to the current public status and updates for the request the team kept.
 From 0.2.36 there is no migration. Read [how to update and inspect the previous version](OPERATIONS.md#return-to-the-previous-requester-view).
 In Prioritisation, compare votes, distinct voters and the accounts behind support and objections. The scoring formulas are unchanged.
