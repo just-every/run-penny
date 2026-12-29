@@ -155,6 +155,20 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.36 — 2026-12-29
+
+A higher score can hide narrower support. Open Prioritisation and compare the accounts with voters or supporting evidence. For example, Driver reminders can score 14 with support from one depot while Offline map scores 10 with support from three.
+
+Each result separates votes from distinct voters and shows how many accounts supplied supporting and contradicting evidence. One person can vote on several requests in a feature. An account can appear on both sides and still count once in the total. An item marked both ways across requests counts once in all linked evidence. Items without an account add no account.
+
+Scores and sorting are unchanged. In Inputs and weights, Reach and Distinct voters both count people. All linked accounts and All linked evidence still include objections. Read the evidence before choosing what to build.
+
+In the evidence inbox, let the queue and owner controls finish loading before opening Snooze evidence. A click while the card moves can miss the control.
+
+From 0.2.35, back up the stores and update the Worker and client together. Reopen a saved comparison and check its inputs. There is no migration, new setting or change to access. For an older installation, also read the intervening release notes, especially the 0.2.34 limits on evidence lost in earlier merges.
+
+To undo, serve the signed v0.2.35 Worker and client together on the same current stores. Keep later records, including corrected evidence links and saved comparisons. Do not restore an older database. Scores stay the same, but the old totals include objections without showing the split. Check each request’s evidence and voter accounts before treating a total as support.
+
 ## 0.2.35 — 2026-12-27
 
 When you come back to a decision, Penny now shows whether its review date is a promised day or an exact time, which option was chosen, and which note goes with which commitment.

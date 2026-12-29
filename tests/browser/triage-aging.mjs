@@ -72,6 +72,10 @@ try{
    await audit(page,'follow-up-settings',settings)
    await page.goto(origin+`/app/feedback?item=${evidence.id}`)
    const card=page.locator(`#evidence-${evidence.id}`)
+   // Both sections load above Snooze. If either arrives during the click,
+   // the pointer can land on the owner selector instead of the disclosure.
+   await page.getByRole('region',{name:'My queue',exact:true}).waitFor()
+   await card.getByRole('form',{name:'Accountable owner',exact:true}).waitFor()
    await card.getByText('Snooze evidence',{exact:true}).click()
    const tomorrow=new Date(Date.now()+86400000),parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Brisbane',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(tomorrow).replace(' ','T')
    await card.getByLabel('Return to inbox on',{exact:true}).fill(parts)

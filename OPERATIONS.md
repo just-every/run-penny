@@ -489,6 +489,14 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Undo the prioritisation breakdown
+
+From 0.2.35, back up the stores and update the Worker and client together. Reopen a saved comparison and check its inputs. There is no migration, new setting or change to access. For an older installation, also read the intervening release notes, especially the 0.2.34 limits on evidence lost in earlier merges.
+
+Scores and sorting are unchanged. In Inputs and weights, Reach and Distinct voters both count people. All linked accounts and All linked evidence still include objections. Read the evidence before choosing what to build.
+
+To undo, serve the signed v0.2.35 Worker and client together on the same current stores. Keep later records, including corrected evidence links and saved comparisons. Do not restore an older database. Scores stay the same, but the old totals include objections without showing the split. Check each request’s evidence and voter accounts before treating a total as support.
+
 ## Undo the clearer decision reviews
 
 Penny compares dates with your device's clock when the page loads, so reload after midnight or after a change of timezone. A warning in the history repairs nothing by itself. The review forms take days only: if a decision has an exact time, saving any day replaces that time. Agents and the API get the same dates as before.
