@@ -489,6 +489,24 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Unlinks after a merge
+
+From 0.2.38, back up current stores and update the Worker and client together. There is no migration or configuration change. From earlier versions, read the notes for each version in between too.
+
+In 0.2.38, unlinking feedback could say Saved and then not last. Suppose PNG export was merged into SVG export and an interview was linked only to PNG. Unlinking the interview on SVG hid it. The next vote on SVG silently brought the link back, while the audit still ended with the unlink.
+
+Penny now refuses that unlink with a 409 and saves nothing. Feedback says so before you click: there is no Unlink beside such a link, and the page names PNG and links to it in Moderation. The page, the API and the agent tool share this rule.
+
+If SVG has its own link to the same interview, Unlink removes only that one. The answer says that PNG's link remains, and the page shows PNG's Supports or Contradicts choice at once. Any other unlink works as before.
+
+To remove the link that came with PNG, follow the link to Moderation, review the split and unmerge PNG. Reload Feedback and unlink the interview on PNG. You can then merge the two again. Unmerging also returns PNG's votes, comments and other evidence. There is no choice to hide the link on SVG only. See [Unlink evidence that came with a merged request](docs/DECISIONS.md#unlink-evidence-that-came-with-a-merged-request).
+
+The fault has been in the code since v0.0.0, the first release. It was reproduced on 0.2.38. This update does not change links that already came back. The owner can list the unlinks to review in a private backup. The records cannot prove that a link came back, or what the editor meant. Ask the editor. Penny repairs nothing automatically. An unlink made after this update also appears in that list when a merged request still supplies the link. The steps are in [Look for unlinks that did not last](docs/DATA.md#look-for-unlinks-that-did-not-last).
+
+For a merge from before Penny kept each side's mark, the remaining link can show Supports when the original choice is unknown. Moderation flags those merges.
+
+To go back, use the signed v0.2.38 Worker and client together, for inspection only, on a stopped, isolated copy of the current stores. Stop writes and schedules, let active work finish and keep sends paused. Keep all later work and the latest erasure journal. Do not rewind the database or replay events. On 0.2.38 the fault returns: an unlink can say Saved and be undone by the next vote.
+
 ## Evidence corrections after a merge
 
 From 0.2.37, back up current stores and update the Worker and client together. There is no migration or configuration change. Requester status, consent and notification rules are unchanged. Shipped does not confirm email delivery. From earlier versions, read the intervening notes too.
