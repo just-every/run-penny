@@ -90,6 +90,23 @@ into **Canonical request slug** and choose **Review merge**. Check the displayed
 title, board and slug before **Merge duplicate**. An old slug can lead to a
 different request at the end of a chain.
 
+### If the request changed while Feedback was open
+
+While your selected request is merged into another, Penny refuses to change
+or remove its link. Reload **Feedback** and reopen the item. Choose the
+surviving request only if the evidence is about that request. If the requests
+should be separate, review the split in **Moderation**, unmerge them, then
+reload **Feedback** and save the mark on the original. Reopen the item to
+check the result. For a new recording, clear the outdated suggestion and
+search again while your wording is still in the form.
+
+On 0.2.37 an old form could say **Saved** and show two links for the same
+group. A later vote could move the correction to the survivor. Unmerging
+could then restore the old mark on the original, even without a warning on
+the merge. Ask the owner to [check the saved correction in a private
+backup](/docs/data) before changing either mark. The update leaves existing
+links and history untouched.
+
 ## Assign follow-up
 
 Every request and evidence item has an optional **Accountable owner**. Select an

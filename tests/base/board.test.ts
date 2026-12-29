@@ -171,6 +171,54 @@ it('[REQ-003/006/007/008/009/010/015] Base-signed operator moderates first posts
  const actor=await env.DB.prepare('SELECT id FROM operators WHERE email=?').bind('owner@penny.invalid').first<{id:string}>();expect(actor!.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
  expect((await env.DB.prepare('SELECT count(*) AS n FROM operator_sessions').first<{n:number}>())!.n).toBe(0)
 })
+it('[EVID-003 REQ-008 REQ-009] a stale Feedback choice cannot write through a merge and a fresh correction survives voting and separation',async()=>{
+ const g=await graph()
+ async function publish(title:string){
+  const response=await call('/api/operator/requests',{title,description:'Export a diagram.',boardSlug:'product'},g.operator)
+  expect(response.status).toBe(201)
+  const request=await response.json() as {id:string;slug:string}
+  await g.approve(request.slug,title)
+  return request
+ }
+ const png=await publish('Export PNG'),svg=await publish('Export SVG')
+ const input={sourceType:'interview',wording:'We need a vector image.',observedAt:new Date().toISOString()}
+ const created=await call('/api/operator/evidence',{...input,requestLinks:[{id:png.id,stance:'supporting'}]},g.operator)
+ expect(created.status).toBe(201)
+ const {id}=await created.json() as {id:string}
+ const path=`/api/operator/evidence/${id}/links`
+ const links=async()=>{
+  const response=await call(path,undefined,g.operator)
+  expect(response.status).toBe(200)
+  const rows=await response.json() as {targetId:string;stance:string}[]
+  return rows.map(row=>[row.targetId,row.stance]).sort()
+ }
+ const mark=(targetId:string)=>call(path,{target:'request',targetId,stance:'contradicting'},g.operator,'PUT')
+ expect((await call(`/api/operator/requests/${png.slug}/merge`,{targetSlug:svg.slug,notifySubscribers:false},g.operator)).status).toBe(200)
+ const merged=await requestMergeCustody()
+ expect(merged.request_votes).toHaveLength(0)
+ expect(merged.request_evidence_contributions).toMatchObject([{request_id:png.id,evidence_id:id}])
+ expect(await links()).toEqual([[svg.id,'supporting']])
+ const stale=await mark(png.id)
+ expect(stale.status).toBe(409)
+ expect(await stale.json()).toMatchObject({message:expect.any(String)})
+ expect((await call(path,{target:'request',targetId:png.id},g.operator,'DELETE')).status).toBe(409)
+ expect((await call('/api/operator/evidence',{...input,requestLinks:[{id:svg.id},{id:png.id,stance:'contradicting'}]},g.operator)).status).toBe(409)
+ expect(await requestMergeCustody()).toEqual(merged)
+
+ // Deliberately choosing the survivor creates its own link. It must not change PNG's mark.
+ expect((await mark(svg.id)).status).toBe(200)
+ expect((await call(`/api/public/requests/${svg.slug}/vote`,{},g.person)).status).toBe(204)
+ expect(await links()).toEqual([[svg.id,'contradicting']])
+ expect((await call(`/api/operator/requests/${png.slug}/unmerge`,{},g.operator)).status).toBe(200)
+ const split=await requestMergeCustody()
+ expect(split.request_votes).toMatchObject([{request_id:svg.id}])
+ expect(split.evidence_versions).toEqual(merged.evidence_versions)
+ expect(split.request_merges).toMatchObject([{id:merged.request_merges[0].id,unmerged_at:expect.any(String)}])
+ expect(await links()).toEqual([[png.id,'supporting'],[svg.id,'contradicting']].sort())
+ expect((await mark(png.id)).status).toBe(200)
+ expect((await call(`/api/public/requests/${png.slug}/vote`,{},g.person)).status).toBe(204)
+ expect(await links()).toEqual([[png.id,'contradicting'],[svg.id,'contradicting']].sort())
+})
 it('[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves private tags, separate file approval and the per-request attachment total',async()=>{
  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(vi.getRealSystemTime()).setUTCHours(12,0,0,0))
  try{

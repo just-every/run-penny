@@ -3934,7 +3934,7 @@
       "executable": false
     },
     "docs/DATA.md": {
-      "sha256": "49b013e7861cd19f40f110bb9a52598ec940bb640125b6c551df32da304922a8",
+      "sha256": "4edab0a315af06e4b26448370bb5587f08aa963d82703019a424ce878a4d9855",
       "executable": false
     },
     "docs/decision-loop-acceptance.md": {
@@ -3942,7 +3942,7 @@
       "executable": false
     },
     "docs/DECISIONS.md": {
-      "sha256": "927b9c374dcdc458710111a33aba17c64dcfba43a4ddf3cee192295226d2b080",
+      "sha256": "7efddd9dc079976948fbb44f659ff858b899590993e17d64ddd37871bf6edcff",
       "executable": false
     },
     "docs/delivery-preparation.md": {
@@ -6602,7 +6602,7 @@
       "executable": false
     },
     "src/core/features/evidence/write-service.ts": {
-      "sha256": "fafce4a4859fea94cdedaabc233fff48ab20c9f0edb862548dba80bbcb045d23",
+      "sha256": "c5bbc88c3d0cb0094c81053a0c957bd9e3d6613f657135608b6a9852cc306865",
       "executable": false
     },
     "src/core/features/health/limit.ts": {
@@ -9234,7 +9234,7 @@
       "executable": false
     },
     "tests/base/board.test.ts": {
-      "sha256": "7bd7b35a8dfc9d044108b7b60eb25844c02906b7ec2b7b502e46b48fc9d721bb",
+      "sha256": "69e94ef077c4fdf0dc91fd515d6c007d91c0682ca121921c6f64ab7f338a4142",
       "executable": false
     },
     "tests/base/company-first-run.ts": {

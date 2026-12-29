@@ -54,6 +54,33 @@ npm run data:journal -- private/latest-journal.json --origin https://your-addres
 
 The files are written readable only by you. The archive holds private evidence: keep it somewhere private and never publish it. The examples keep their files in a `private/` folder inside the project, which Penny's `.gitignore` excludes so `git add -A` cannot pick up a session cookie or an archive. If you choose another place inside the project, ignore it too, or keep these files outside the project. A checksum detects accidental corruption. It does not prove who made the file.
 
+### Check a saved evidence correction
+
+If a link changed after a vote or an undo, have the owner inspect a current
+JSON backup privately, without restoring it. Use `archive.tables` in **Download
+backup** or `tables` in the JSON file from `data:export`. The audit download
+alone omits the link details.
+
+1. Find the original request by slug in `requests`. In `request_merges`, match
+   its ID to `source_request_id`. Check the destination and each interval from
+   `merged_at` to `unmerged_at` (still merged if empty).
+2. In `audit_entries`, find `evidence.linked` events with `occurred_at` in
+   that interval. Match `entity_id` to the evidence ID (the `item` in the
+   Feedback link from Moderation). In `details_json`, check that `target` is
+   `request` and `targetId` is the original request ID. Read `stance`, then
+   check for later links and unlinks for the same pair. An `evidence.unlinked`
+   event cancels a link. Ignore its stance field.
+3. Compare `request_evidence_contributions` (which requests supplied the item)
+   with `request_evidence_links` (the current marks). While merged, one link on
+   the survivor is normal. After separation, a different mark on the original
+   calls for review. A merge snapshot only describes the moment of the merge.
+4. Confirm the intended choice against the original wording and with the editor.
+   Initial capture, erased details, tied times or later edits can leave it
+   unclear. Leave uncertain links alone. For a confirmed correction, follow
+   [Correct a duplicate group](/docs/decisions), save the mark in **Feedback**
+   and record an internal note. Keep the history and latest erasure journal.
+   Never edit the audit or replay a merge to repair a mark.
+
 ### Take the records to another service
 
 An archive restores into Penny. For anything else, turn an exported `penny.rer` into plain tables:

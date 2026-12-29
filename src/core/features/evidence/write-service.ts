@@ -5,6 +5,10 @@ import { capturedEvidenceOwner, captureOwnerFailure } from '../ownership/capture
 import { createUlid } from '@/core/shared/ulid'
 import { audit,exists,refreshReadiness,validObservedTime } from '../decisions/write-support'
 
+// Only a group's surviving request owns live links. Check inside the batch
+// because a merge can commit between the existence check and the write.
+const unmergedRequestSql = 'SELECT id FROM requests WHERE id=? AND merged_into_request_id IS NULL'
+
 export interface RecordEvidence {
  sourceType:'browser_extension'|'survey'|'discord'|'sales_call'|'support_conversation'|'interview'|'email'|'free_text'
  sourceLabel?:string|null;wording:string;observedAt:string;namedSpeaker?:string|null;accountId?:string|null
@@ -31,14 +35,20 @@ export async function recordEvidence(db:D1Database,input:RecordEvidence,actor:st
   db.prepare(`INSERT INTO evidence_versions(id,evidence_id,version_number,wording,edited_by_operator_id,created_at,updated_at) VALUES(?,?,1,?,?,?,?)`).bind(versionId,id,input.wording,actor,now,now),
   ...(custody?.statements(id,versionId)??[]),
   ...(input.requestLinks??[]).flatMap(link=>[
-   db.prepare('INSERT INTO request_evidence_links(request_id,evidence_id,stance,created_at) VALUES(?,?,?,?)').bind(link.id,id,link.stance,now),
+   // A missing choice fails the required request_id and rolls back the whole capture.
+   db.prepare(`INSERT INTO request_evidence_links(request_id,evidence_id,stance,created_at) VALUES((${unmergedRequestSql}),?,?,?)`).bind(link.id,id,link.stance,now),
    db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?)').bind(link.id,id,now),
   ]),
   ...(input.betLinks??[]).flatMap(link=>[
    db.prepare('INSERT INTO candidate_bet_evidence_links(candidate_bet_id,evidence_id,stance,created_at) VALUES(?,?,?,?)').bind(link.id,id,link.stance,now),refreshReadiness(db,link.id,true),
   ]),
   actor?audit(db,actor,'evidence',id,'evidence.recorded',now):db.prepare("INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,occurred_at,created_at,updated_at) VALUES(?,'system',?,'evidence.recorded','evidence',?,?,?,?)").bind(createUlid(),custody?.systemActor??'email-capture',id,now,now,now),
- ]) } catch(error) { captureOwnerFailure(error) }
+ ]) } catch(error) {
+  if(String(error).includes('NOT NULL constraint failed: request_evidence_links.request_id')){
+   throw new MutationError(409,'A selected request is no longer available. Nothing was recorded. Clear that choice and search again, or unmerge the request in Moderation first.')
+  }
+  captureOwnerFailure(error)
+ }
  return {id,versionId}
 }
 export async function reviewEvidence(db:D1Database,id:string,reviewed:boolean,reason:string|null,actor:string,now:string) {
@@ -50,11 +60,21 @@ export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet
  await Promise.all([exists(db,'evidence_items',id),exists(db,target==='request'?'requests':'candidate_bets',targetId)])
  const table=target==='request'?'request_evidence_links':'candidate_bet_evidence_links',column=target==='request'?'request_id':'candidate_bet_id'
  const statements=[unlink?db.prepare(`DELETE FROM ${table} WHERE ${column}=? AND evidence_id=?`).bind(targetId,id):db.prepare(`INSERT INTO ${table}(${column},evidence_id,stance,created_at) VALUES(?,?,?,?) ON CONFLICT(${column},evidence_id) DO UPDATE SET stance=excluded.stance`).bind(targetId,id,stance,now)]
- if(target==='request')statements.push(unlink?db.prepare('DELETE FROM request_evidence_contributions WHERE request_id=? AND evidence_id=?').bind(targetId,id):db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?) ON CONFLICT DO NOTHING').bind(targetId,id,now))
+ if(target==='request'){
+  // The guard writes no row on success. Its CHECK aborts stale saves and unlinks alike.
+  statements.unshift(db.prepare(`INSERT INTO requester_write_guards(id,permitted)
+   SELECT ?,0 WHERE NOT EXISTS (${unmergedRequestSql})`).bind(createUlid(),targetId))
+  statements.push(unlink?db.prepare('DELETE FROM request_evidence_contributions WHERE request_id=? AND evidence_id=?').bind(targetId,id):db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?) ON CONFLICT DO NOTHING').bind(targetId,id,now))
+ }
  if(target==='bet')statements.push(refreshReadiness(db,targetId,true))
  if(target==='bet')statements.push(db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at) SELECT ?,'operator',?,'decision.evidence_changed','decision',decision_id,json_object('evidenceId',?,'state',(SELECT state FROM decisions WHERE id=decision_id)),?,?,? FROM candidate_bets WHERE id=?`).bind(createUlid(),actor,id,now,now,now,targetId))
  statements.push(audit(db,actor,'evidence',id,unlink?'evidence.unlinked':'evidence.linked',now,{target,targetId,stance}))
- await db.batch(statements)
+ try { await db.batch(statements) } catch(error) {
+  if(target==='request' && String(error).includes('requester_write_admitted')){
+   throw new MutationError(409,'This request was merged. Nothing was saved. Reload Feedback to choose the surviving request. To change the original, unmerge it in Moderation first, then reload Feedback.')
+  }
+  throw error
+ }
 }
 
 /** Name the customer who said it. A different customer already on the excerpt is never replaced. */
