@@ -1,21 +1,48 @@
 import { ownAction, ownRecord } from './joined-records'
 import { voteImportanceSql } from './vote-importance'
 import type { DatabaseConnection } from '@/core/platform/database'
-import type { RequesterReference } from './lifecycle-types'
+import type { PublicMutationResult, PublicRequestStatus, RequestEditInput, RequesterReference } from './lifecycle-types'
 import { publicRequestPredicate } from './publication-predicate'
+import { requestStatusExpression } from './status-sql'
+
+export type OwnRequest = PublicMutationResult & RequestEditInput & {
+  id: string
+  merged: number
+  publicSlug: string | null
+  publicTitle: string | null
+  publicState: PublicRequestStatus | 'unpublished' | 'withdrawn'
+  withdrawnAt: string | null
+  rejectionReason: string | null
+}
+
+// The submission belongs to the author. The public link and status belong to
+// the surviving request, and only appear while both are approved.
+const publishedRequest = `original.moderation_state='approved' AND original.published_at IS NOT NULL
+  AND original.withdrawn_at IS NULL AND ${publicRequestPredicate}`
 
 export async function readRequesterActivity(connection: DatabaseConnection, identity: RequesterReference) {
   const [requests, votes, follows, comments] = await Promise.all([
     connection.binding.prepare(`
-      SELECT id, slug, title, description, proposed_solution AS proposedSolution, impact_statement AS impactStatement,
-        moderation_state AS moderationState, (SELECT status FROM penny_request_status WHERE request_id=requests.id) AS publicState, withdrawn_at AS withdrawnAt,
-        CASE WHEN moderation_state = 'rejected' THEN (
+      SELECT original.id, original.slug, original.title, original.description,
+        original.proposed_solution AS proposedSolution, original.impact_statement AS impactStatement,
+        original.moderation_state AS moderationState, original.withdrawn_at AS withdrawnAt,
+        original.merged_into_request_id IS NOT NULL AS merged,
+        CASE WHEN ${publishedRequest} THEN r.slug END AS publicSlug,
+        CASE WHEN ${publishedRequest} THEN r.public_title END AS publicTitle,
+        CASE WHEN original.withdrawn_at IS NOT NULL THEN 'withdrawn'
+          WHEN ${publishedRequest} THEN ${requestStatusExpression} ELSE 'unpublished' END AS publicState,
+        CASE WHEN original.moderation_state = 'rejected' THEN (
           SELECT event.reason FROM request_moderation_events event
-          WHERE event.subject_type = 'request' AND event.subject_id = requests.id
+          WHERE event.subject_type = 'request' AND event.subject_id = original.id
           ORDER BY event.created_at DESC, event.id DESC LIMIT 1
         ) ELSE NULL END AS rejectionReason
-      FROM requests WHERE author_requester_id = ? AND ${ownRecord('requests.id')} AND EXISTS(SELECT 1 FROM boards WHERE boards.id=requests.board_id AND visibility='public') ORDER BY updated_at DESC, id ASC
-    `).bind(identity.requesterId).all<{ id: string; slug: string; title: string; description: string; proposedSolution: string | null; impactStatement: string | null; moderationState: string; publicState: string; withdrawnAt: string | null; rejectionReason: string | null }>(),
+      FROM requests original JOIN boards board ON board.id=original.board_id AND board.visibility='public'
+      JOIN request_canonical_roots root ON root.origin_id=original.id
+      JOIN requests r ON r.id=root.canonical_id JOIN boards b ON b.id=r.board_id
+      LEFT JOIN requesters author ON author.id=r.author_requester_id
+      WHERE original.author_requester_id=? AND ${ownRecord('original.id')}
+      ORDER BY original.updated_at DESC, original.id ASC
+    `).bind(identity.requesterId).all<OwnRequest>(),
     connection.binding.prepare(`
       SELECT DISTINCT CASE WHEN ${publicRequestPredicate} THEN r.slug ELSE original.slug END AS slug,
         CASE WHEN ${publicRequestPredicate} THEN r.public_title END AS title,

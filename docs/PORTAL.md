@@ -47,7 +47,9 @@ The visitor can follow what happens on **Your feedback**. It shows their request
 
 As the visitor types a title, Penny suggests similar published requests and names the words that matched. Each suggestion has **Vote** and **Follow** buttons. Choosing one applies the vote or follow and discards the draft, so no new request is created. Matching is plain word overlap. Penny never merges anything by itself, and suggestions only ever come from published requests.
 
-If two requests were grouped by mistake, an operator can [review and reverse the merge in Moderation](/docs/decisions#correct-a-duplicate-group).
+When an operator merges two published requests, **Your feedback** keeps the title you submitted. The duplicate is marked **Merged** and shows the current status of the request the team kept. Open its linked title to read the public updates. You can still withdraw your own submission.
+
+If two requests were grouped by mistake, an operator can [review and reverse the merge in Moderation](/docs/decisions#correct-a-duplicate-group). Each request then shows its own status again.
 
 ## Votes, following and email
 

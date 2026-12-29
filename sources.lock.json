@@ -3838,7 +3838,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f7aeb7bb7a8d34f099994d151c7e0d256bd4a82e1e487e9cb61f738ca5621b1a",
+      "sha256": "2beba86dbe5af8e51c185340cc9d171c4db9db1930822ba42183e83a3801803d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4006,7 +4006,7 @@
       "executable": false
     },
     "docs/PORTAL.md": {
-      "sha256": "c05927fb0bf56b82c56a51e0d7e48e88ce157040b622b36c3293a50f690102f8",
+      "sha256": "16025ac938bc6a6b3e398d4c794a1a4d5a497861f91c4b25fa740457428f1069",
       "executable": false
     },
     "docs/read-spine.md": {
@@ -5514,7 +5514,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "df6fa4d6dac1ae3d45d3346b98514e5bb1a55086959d5484200f428fa30f7b5d",
+      "sha256": "9e21457eb8c77638b75d6f879daf7b979b0e6ce5c64b6abfcd440942f49dc733",
       "executable": false
     },
     "src/core/features/accounts/billing.ts": {
@@ -7634,7 +7634,7 @@
       "executable": false
     },
     "src/core/features/portal/routes.ts": {
-      "sha256": "b2fd01675f02abf11a671693561bdce730936b0fe6a030d5297f00ebdb70fadf",
+      "sha256": "83a025c3671f7d4922f51d38fbac0a7b3cae43116387a8f59c12d5c19fbde304",
       "executable": false
     },
     "src/core/features/portal/service.ts": {
@@ -7962,7 +7962,7 @@
       "executable": false
     },
     "src/core/features/requests/activity-repository.ts": {
-      "sha256": "352835c4b54ebb30035dc45e5422a1fdf8b92aad8cf3f1e2ef2ef037ebe826f5",
+      "sha256": "95e558f8df8cab6964a86be5d14d9da08ce6caaaecaeaf82c1877e27f2f4b448",
       "executable": false
     },
     "src/core/features/requests/appeal-review.ts": {
@@ -8222,7 +8222,7 @@
       "executable": false
     },
     "src/core/features/requests/ui/requester-activity-page.tsx": {
-      "sha256": "c8f9a14dc7a0692f6daec75fe0c458f56e4c41764a5aa57d7b20570ec0ad4bb6",
+      "sha256": "dcad66f33ad65e3cf13b205cb1e7cc1f3a2aa84ab8f842990abf8dc6117ebe79",
       "executable": false
     },
     "src/core/features/requests/ui/requester-block-control.tsx": {
@@ -9998,7 +9998,7 @@
       "executable": false
     },
     "tests/browser/requester-activity.mjs": {
-      "sha256": "b60f1de89b09ae2af77be6a11810e4c3bb6786d13544e773dc578607d0a0d5fc",
+      "sha256": "4b60246e12937995e03d8c00394f16d769e84f58110ea6d5aaad771023b7147b",
       "executable": false
     },
     "tests/browser/requester-auth.mjs": {

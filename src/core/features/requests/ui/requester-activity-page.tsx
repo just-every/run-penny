@@ -12,7 +12,15 @@ import { WeeklySummary } from '@/core/features/notifications/ui/weekly-summary'
 import { takeReturnLinkFromAddress } from '@/core/features/portal/ui/customer-sign-in'
 import { ReturnLinkCard } from '@/core/features/portal/ui/return-link'
 import { requesterStorageKey } from '@/core/features/auth/client-mutations'
-interface OwnRequest {id:string;slug:string;title:string;description:string;moderationState:string;publicState:string;withdrawnAt:string|null;rejectionReason:string|null}
+import type { OwnRequest } from '../activity-repository'
+
+function requestLabel(request: OwnRequest) {
+  if (request.withdrawnAt) return 'Withdrawn'
+  if (request.moderationState === 'rejected') return 'Not published'
+  if (request.moderationState === 'awaiting_review') return 'Awaiting review'
+  return request.merged ? 'Merged' : 'Published'
+}
+
 interface OwnComment {id:string;slug:string;body:string;moderationState:string;rejectionReason:string|null}
 interface OwnEdit {id:string;slug:string;title?:string;description?:string;body?:string;moderationState:string;rejectionReason:string|null}
 interface Activity {edits:OwnEdit[];commentEdits:OwnEdit[];requests:OwnRequest[];votes:{slug:string;title:string|null;available:number}[];follows:{slug:string;title:string|null;mutedAt:string|null;available:number}[];comments:OwnComment[];returnLink?:boolean}
@@ -30,8 +38,18 @@ export function RequesterActivityPage() {
     <ReleaseSubscription key={revision}/>
     <WeeklySummary key={revision}/></>}
     <h2 className={`mt-9 ${h2Class}`}>Requests</h2>{activity.requests.length===0?<p className="mt-3 text-penny-muted">You have not submitted feedback yet.</p>:null}
-    {activity.requests.map(r=><PublicCard key={r.id} className="my-4 p-5"><h3 className="font-bold text-penny-ink">{r.title}</h3><p className={`my-2 ${dataLabelClass}`}>{r.withdrawnAt?'Withdrawn':r.moderationState==='approved'?'Published':r.moderationState==='rejected'?'Not published':'Awaiting review'} · {r.publicState.replaceAll('_',' ')}</p>{r.rejectionReason?<p className="text-sm text-penny-ink">Reason: {r.rejectionReason}</p>:null}{r.moderationState==='approved'&&!r.withdrawnAt?<Link to="/portal/feedback/$requestSlug" params={{requestSlug:r.slug}} className={`${textLinkClass} inline-flex min-h-11 items-center text-sm`}>View published feedback</Link>:null}
-      {!r.withdrawnAt?<><details className="group mt-3 border-t border-penny-line pt-1"><summary className={disclosureSummaryClass}>Edit request</summary><form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void act(`/api/public/requests/${r.slug}`,'PATCH',{title:data.get('title'),description:data.get('description')})}}><label className={fieldLabelClass}>Title<input name="title" defaultValue={r.title} className={fieldClass} required/></label><label className={fieldLabelClass}>Description<textarea name="description" defaultValue={r.description} className={fieldClass} required/></label><button className={buttonClass}>Send edit for review</button></form></details><button className={`${textLinkClass} mt-2 inline-flex min-h-11 items-center text-sm`} onClick={()=>void act(`/api/public/requests/${r.slug}/withdraw`,'POST',{})}>Withdraw request</button></>:null}
+    {activity.requests.map(r=><PublicCard key={r.id} className="my-4 break-words p-5">
+      <h3 className="font-bold text-penny-ink">{r.title}</h3>
+      <p className={`my-2 ${dataLabelClass}`}>{requestLabel(r)} · {r.publicState.replaceAll('_',' ')}</p>
+      {r.rejectionReason?<p className="text-sm text-penny-ink">Reason: {r.rejectionReason}</p>:null}
+      {/* A later merge can change this destination. Follow the document redirect on click. */}
+      {r.publicSlug ? <div>
+        <Link to="/portal/feedback/$requestSlug" params={{requestSlug:r.publicSlug}} reloadDocument className={`${textLinkClass} inline-flex min-h-11 items-center text-sm`}>
+          {r.merged ? `View “${r.publicTitle}”` : 'View published feedback'}
+        </Link>
+      </div> : null}
+      {!r.withdrawnAt && !r.merged ? <details className="group mt-3 border-t border-penny-line pt-1"><summary className={disclosureSummaryClass}>Edit request</summary><form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void act(`/api/public/requests/${r.slug}`,'PATCH',{title:data.get('title'),description:data.get('description')})}}><label className={fieldLabelClass}>Title<input name="title" defaultValue={r.title} className={fieldClass} required/></label><label className={fieldLabelClass}>Description<textarea name="description" defaultValue={r.description} className={fieldClass} required/></label><button className={buttonClass}>Send edit for review</button></form></details> : null}
+      {!r.withdrawnAt ? <button className={`${textLinkClass} mt-2 inline-flex min-h-11 items-center text-sm`} onClick={()=>void act(`/api/public/requests/${r.slug}/withdraw`,'POST',{})}>Withdraw request</button> : null}
       {r.moderationState==='rejected'?<Appeal onSend={body=>act(`/api/public/requests/${r.slug}/appeals`,'POST',{subjectType:'request',subjectId:r.id,body})}/>:null}
     </PublicCard>)}
     <h2 className={`mt-9 ${h2Class}`}>Votes</h2>{activity.votes.map(v=><p key={v.slug} className="my-2 flex flex-wrap items-center gap-x-4 break-words text-penny-ink">{v.available?<><a className={`${textLinkClass} inline-flex min-h-11 items-center`} href={`/portal/feedback/${v.slug}`}>{v.title??v.slug}</a> <button className={`${textLinkClass} min-h-11 text-sm`} onClick={()=>void act(`/api/public/requests/${v.slug}/vote`,'DELETE')}>Remove vote</button></>:<>Feedback you voted on is no longer public</>}</p>)}
