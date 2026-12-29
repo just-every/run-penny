@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkDemand} from './prioritisation-demand.mjs'
 import {moderationJourney} from './moderation-runtime.mjs'
 await moderationJourney('prioritisation',async({runtime,origin,operator,json,send,person,pageFor,capture})=>{
  const customer=await person('eli@example.test','Eli Wong'),auth={Authorization:`Bearer ${customer.token}`},requests=[]
@@ -60,4 +61,5 @@ await moderationJourney('prioritisation',async({runtime,origin,operator,json,sen
  await capture(owner,'missing-inputs')
  assert.equal((await fetch(origin+'/api/operator/prioritisation')).status,401)
  for(const path of ['/api/public/requests','/api/public/roadmap','/api/public/releases']){const body=await(await fetch(origin+path)).text();assert.equal(body.includes('Finance priorities'),false);assert.equal(body.includes('"score"'),false)}
+ await checkDemand({runtime,origin,operator,json,pageFor,capture})
 })

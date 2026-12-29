@@ -3942,7 +3942,7 @@
       "executable": false
     },
     "docs/DECISIONS.md": {
-      "sha256": "9f8099317ae75a8d4063c0c15291113764b62b01374e585619029b73aafc0762",
+      "sha256": "927b9c374dcdc458710111a33aba17c64dcfba43a4ddf3cee192295226d2b080",
       "executable": false
     },
     "docs/delivery-preparation.md": {
@@ -7690,15 +7690,15 @@
       "executable": false
     },
     "src/core/features/prioritisation/formulas.ts": {
-      "sha256": "5da61c3f8cdda78c6283409793e41b0ea35c1f29b5221adbac2ee6ce71a90374",
+      "sha256": "d197324187ad0a1ce6389bf6daffbbb1451b94325d22d7b23c05434dfe717048",
       "executable": false
     },
     "src/core/features/prioritisation/labels.ts": {
-      "sha256": "558daf55d402167733ad867d1e127c9c8ad5a634a8e46da1a3779e9c6a61facc",
+      "sha256": "f37434da04a52badb4bbba72e41a84ec3a74abdad66fae3de9d7fad8de37f969",
       "executable": false
     },
     "src/core/features/prioritisation/page.tsx": {
-      "sha256": "dc0d5c23a0bba0cdf12eb41ba975899ed6b7f10a2b7a16fcacfc42702657529e",
+      "sha256": "4e8f09da9d421d3f5fc6227bb44ed12f67472e20d032e4c0c65f12982d2f1a3a",
       "executable": false
     },
     "src/core/features/prioritisation/repository.ts": {
@@ -7710,7 +7710,7 @@
       "executable": false
     },
     "src/core/features/prioritisation/rows.ts": {
-      "sha256": "2973233cbdd4746d6959cb2f603846ce90192a911a9dfdd60824bdfa70f60e99",
+      "sha256": "29ca2028af93db1e2b6fd4d0450b6b468a5cae21de1af179f828074aae217607",
       "executable": false
     },
     "src/core/features/prioritisation/view-editor.tsx": {
@@ -9953,8 +9953,12 @@
       "sha256": "1b37588b82d88a346919e456a4494ad616d53f0b36a923ffbb51ec1a4ae666b7",
       "executable": false
     },
+    "tests/browser/prioritisation-demand.mjs": {
+      "sha256": "2f80d9e9ba50cdb3d3b523e67aa0a69dd8a37fba30dd323d7b97e824be1c2608",
+      "executable": false
+    },
     "tests/browser/prioritisation.mjs": {
-      "sha256": "487d560a208062f1dc7c635fb8b7c902f4bc9053f3c6f86a50d74d4b9701fefb",
+      "sha256": "05313dee43a564cc0ec0d2140af9c016d1cf0a9503d6265822615498a50ca78f",
       "executable": false
     },
     "tests/browser/product-hierarchy.mjs": {

@@ -37,9 +37,21 @@ export type ViewInput = z.infer<typeof viewInput>;
 export interface FormulaRow {
   id: string;
   title: string;
+  /** The existing votes and reach inputs both count distinct voters. */
   votes: number;
+  requestVotes: number;
+  voterAccounts: number;
+  votersWithoutAccount: number;
+  accountsWithVoteOrSupport: number;
   accounts: number;
   evidence: number;
+  evidenceWithoutAccount: number;
+  supportingEvidence: number;
+  supportingEvidenceAccounts: number;
+  supportingWithoutAccount: number;
+  contradictingEvidence: number;
+  contradictingEvidenceAccounts: number;
+  contradictingWithoutAccount: number;
   /** Counts for importance levels 1 through 4, in that order. */
   importance: number[];
 }

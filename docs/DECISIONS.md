@@ -118,6 +118,17 @@ Each feature shows distinct voters, accounts, linked evidence and recorded accou
 
 Open **Prioritisation**, then **Create comparison**. Choose requests or features, a sorting formula, and whether every operator can read it. Only its creator can edit a saved view. Open the saved link to see the same live native counts with your team; private views stay private. A stale edit is refused so it cannot overwrite another change.
 
+To judge breadth, compare the accounts with voters or supporting evidence.
+Three voters at one account count as three voters and one account. A voter can
+be linked to several accounts. A feature counts each voter once, even when
+they vote on several linked requests. You can see the number of votes too.
+
+**All linked accounts** and **All linked evidence** include objections, even
+in a formula. One account can have both support and objections. An item that
+supports one request and contradicts another in the same feature appears
+under both headings. Each account and item counts once in its total. Evidence
+without a recorded account adds no account. Editing its wording adds no item.
+
 RICE uses distinct voters as reach, with your stated impact, confidence percentage and positive effort. Value over effort and segment demand use explicitly entered manual figures; they are not CRM, segment or tracker data. A custom weighted sum can use voters, accounts, evidence and importance levels, plus your manual inputs. Open **Inputs and weights** on each result to inspect every component. A missing required input leaves the row unscored. Adjust inputs or weights in **Edit comparison** and save to re-sort.
 
 Feature importance counts are request-level choices; one person may have a choice on several requests. Boards can use different importance labels, so the view names their ordinal levels. Commercial/segment/date and custom-field columns, scorecards and delivery-sourced estimates are not available yet. A formula never enters a decision or changes a roadmap or public status.
@@ -267,4 +278,4 @@ Under **Roadmap → Edit, approve or move**, approve the public projection first
 
 The owner can enable **Vote importance** on a board in Feedback settings, rename the three default labels or add a fourth. Voters may leave it blank, change it with **Save importance**, or clear it. Request cards show private counts at each level and Not specified; each customer counts once. Public visitors see the vote total.
 
-When recording a proxy vote, select a level only if the customer stated it. Inbox/request controls and the private Zendesk sidebar use the board's saved labels. Export individual votes to retain their importance and source attribution. Revenue by importance, prioritisation views and Productboard importance move-in remain future work.
+When recording a proxy vote, select a level only if the customer stated it. Inbox/request controls and the private Zendesk sidebar use the board's saved labels. Export individual votes to retain their importance and source attribution. You can use importance levels in a saved prioritisation view. Revenue by importance and Productboard importance move-in remain future work.
