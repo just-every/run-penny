@@ -19,13 +19,16 @@ export function mergeStanceSql(origin: string, merge: string, evidence: string) 
       ORDER BY a.occurred_at DESC,a.rowid DESC LIMIT 1))`
 }
 
+function groupScope(roots: readonly string[]) {
+  const canonical = `SELECT canonical_id FROM request_canonical_roots WHERE origin_id IN (${roots.map(() => '?').join(',')})`
+  return { canonical, origins: `SELECT origin_id FROM request_canonical_roots WHERE canonical_id IN (${canonical})` }
+}
+
 /** Direct actions keep their origin across any number/order of merge reversals.
  * Call inside the same D1 batch as the action or graph change. */
 export function projectContributions(database: DatabaseConnection, roots: readonly string[], reversedMergeId?: string): D1PreparedStatement[] {
   const db = database.binding
-  const placeholders = roots.map(() => '?').join(',')
-  const canonical = `SELECT canonical_id FROM request_canonical_roots WHERE origin_id IN (${placeholders})`
-  const origins = `SELECT origin_id FROM request_canonical_roots WHERE canonical_id IN (${canonical})`
+  const { canonical, origins } = groupScope(roots)
   return [
     db.prepare(`DELETE FROM request_votes WHERE request_id IN (${origins})`).bind(...roots),
     db.prepare(`INSERT INTO request_votes(request_id,requester_id,created_at,updated_at)
@@ -41,6 +44,23 @@ export function projectContributions(database: DatabaseConnection, roots: readon
       WHERE r.canonical_id IN (${canonical}) AND (
         NOT EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=c.request_id AND p.requester_id=c.requester_id) OR
         EXISTS(SELECT 1 FROM requester_update_permissions p WHERE p.request_id=c.request_id AND p.requester_id=c.requester_id AND p.revoked_at IS NULL)) GROUP BY r.canonical_id,c.requester_id`).bind(...roots),
+    ...projectEvidenceLinks(db, roots, { reversedMergeId }),
+    db.prepare(`UPDATE request_comments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
+      WHERE origin_request_id IN (${origins})`).bind(...roots),
+    // Private originals stay at their origin. Once transferred, custody follows
+    // reversals even when the file is subsequently rejected.
+    db.prepare(`UPDATE attachments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
+      WHERE (public_state='published' OR request_id!=origin_request_id) AND origin_request_id IN (${origins})`).bind(...roots),
+  ]
+}
+
+/** Rebuild the links shown for a group. Name one evidence item to leave every
+ * other link in the group exactly as it is. */
+export function projectEvidenceLinks(db: D1Database, roots: readonly string[], { reversedMergeId, evidenceId }: { reversedMergeId?: string; evidenceId?: string } = {}): D1PreparedStatement[] {
+  const { canonical, origins } = groupScope(roots)
+  const only = (column: string) => evidenceId === undefined ? '' : `AND ${column}=?`
+  const item = evidenceId === undefined ? [] : [evidenceId]
+  return [
     // Visit each parent before its children and each earlier branch before a
     // later sibling. A shared link keeps the survivor's choice, even if that
     // choice came from a nested duplicate. Splitting removes just one branch.
@@ -57,7 +77,7 @@ export function projectContributions(database: DatabaseConnection, roots: readon
       SELECT r.canonical_id,r.origin_id,r.merge_id,c.evidence_id,
         MIN(c.created_at) OVER (PARTITION BY r.canonical_id,c.evidence_id) AS created_at,
         ROW_NUMBER() OVER (PARTITION BY r.canonical_id,c.evidence_id ORDER BY r.path,r.origin_id) AS priority
-      FROM members r JOIN request_evidence_contributions c ON c.request_id=r.origin_id
+      FROM members r JOIN request_evidence_contributions c ON c.request_id=r.origin_id ${only('c.evidence_id')}
     )
     INSERT INTO request_evidence_links(request_id,evidence_id,created_at,stance)
       SELECT link.canonical_id,link.evidence_id,link.created_at,COALESCE(
@@ -75,16 +95,10 @@ export function projectContributions(database: DatabaseConnection, roots: readon
       WHERE link.priority=1
       ON CONFLICT(request_id,evidence_id) DO UPDATE SET created_at=excluded.created_at,stance=excluded.stance
       WHERE request_evidence_links.created_at<>excluded.created_at OR request_evidence_links.stance<>excluded.stance`)
-      .bind(reversedMergeId ?? null,...roots,...roots),
-    db.prepare(`DELETE FROM request_evidence_links WHERE request_id IN (${origins})
+      .bind(reversedMergeId ?? null,...roots,...item,...roots),
+    db.prepare(`DELETE FROM request_evidence_links WHERE request_id IN (${origins}) ${only('evidence_id')}
       AND NOT EXISTS (SELECT 1 FROM request_evidence_contributions c JOIN request_canonical_roots r ON r.origin_id=c.request_id
-        WHERE r.canonical_id=request_evidence_links.request_id AND c.evidence_id=request_evidence_links.evidence_id)`).bind(...roots),
-    db.prepare(`UPDATE request_comments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
-      WHERE origin_request_id IN (${origins})`).bind(...roots),
-    // Private originals stay at their origin. Once transferred, custody follows
-    // reversals even when the file is subsequently rejected.
-    db.prepare(`UPDATE attachments SET request_id=(SELECT canonical_id FROM request_canonical_roots WHERE origin_id=origin_request_id)
-      WHERE (public_state='published' OR request_id!=origin_request_id) AND origin_request_id IN (${origins})`).bind(...roots),
+        WHERE r.canonical_id=request_evidence_links.request_id AND c.evidence_id=request_evidence_links.evidence_id)`).bind(...roots,...item),
   ]
 }
 

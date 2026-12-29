@@ -81,6 +81,35 @@ alone omits the link details.
    and record an internal note. Keep the history and latest erasure journal.
    Never edit the audit or replay a merge to repair a mark.
 
+### Look for unlinks that did not last
+
+On 0.2.38 and earlier, unlinking evidence from a surviving request could hide a
+link that a merged request had brought. The next vote, follow or merge in that
+group could show it again. Use the same private backup. Nothing here needs a
+restore.
+
+1. In `audit_entries`, find each `evidence.unlinked` event whose `details_json`
+   has `target` set to `request`. Note the evidence ID in `entity_id`, the
+   request in `targetId` and the time in `occurred_at`. Skip it if a later
+   `evidence.linked` event has the same evidence and request.
+2. In `request_merges`, find the requests merged into that request at that
+   time, directly or through another duplicate. Compare `merged_at` and
+   `unmerged_at` with the event.
+3. In `request_evidence_contributions`, look for the same evidence ID on one of
+   those merged requests. If there is a row, that request still supplies the
+   item. If there is none, this fault cannot bring the link back.
+4. Look for the evidence and surviving request in `request_evidence_links`. A
+   row means the link shows now. No row while the requests are still merged
+   means the next change in that group can show it. After separation, look for
+   the link on the original request instead.
+
+These records show where an unlink may not have done what the editor wanted.
+They do not record when a link came back, or whether the editor also meant the
+original request. A deleted item leaves no contribution to check. Ask the
+editor. If the link should go, follow
+[Unlink evidence that came with a merged request](/docs/decisions). Otherwise
+leave it and add an internal note. Never edit these tables.
+
 ### Take the records to another service
 
 An archive restores into Penny. For anything else, turn an exported `penny.rer` into plain tables:

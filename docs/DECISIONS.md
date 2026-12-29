@@ -107,6 +107,26 @@ the merge. Ask the owner to [check the saved correction in a private
 backup](/docs/data) before changing either mark. The update leaves existing
 links and history untouched.
 
+### Unlink evidence that came with a merged request
+
+A merged request keeps the evidence it brought. The surviving request shows
+that link while they stay merged, and **Review and link evidence** names the
+request it comes from. There is no **Unlink** beside such a link. The agent
+tool and the API refuse it as well, and save nothing.
+
+To remove it, open the named request in **Moderation**, review the split and
+unmerge it. Unmerging also returns its votes, comments and other evidence.
+Reload **Feedback** and unlink the item on that request. You can then merge the
+two again without it.
+
+If the surviving request also has its own link to the item, **Unlink** removes
+that one. The link from the merged request remains, with its own **Supports** or
+**Contradicts** choice.
+
+On 0.2.38 and earlier, Penny could say **Saved** and hide such a link until the
+next vote brought it back. Ask the owner to [look for unlinks that did not
+last](/docs/data) in a private backup.
+
 ## Assign follow-up
 
 Every request and evidence item has an optional **Accountable owner**. Select an

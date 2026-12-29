@@ -219,6 +219,65 @@ it('[EVID-003 REQ-008 REQ-009] a stale Feedback choice cannot write through a me
  expect((await call(`/api/public/requests/${png.slug}/vote`,{},g.person)).status).toBe(204)
  expect(await links()).toEqual([[png.id,'contradicting'],[svg.id,'contradicting']].sort())
 })
+it('[EVID-003 REQ-008 REQ-009] an unlink either lasts through the next vote or is refused with the way to remove an inherited link',async()=>{
+ const g=await graph()
+ const ids=new Map<string,string>()
+ async function publish(title:string){
+  const response=await call('/api/operator/requests',{title,description:'Export a diagram.',boardSlug:'product'},g.operator)
+  expect(response.status).toBe(201)
+  const request=await response.json() as {id:string;slug:string}
+  await g.approve(request.slug,title)
+  ids.set(request.id,title)
+  return request
+ }
+ const png=await publish('Export PNG'),bitmap=await publish('Export bitmap'),svg=await publish('Export SVG')
+ type Link={targetId:string;stance:string;own:boolean;inheritedFrom:{title:string}[]}
+ const record=async(wording:string,...requestLinks:{id:string;stance:string}[])=>{
+  const response=await call('/api/operator/evidence',{sourceType:'interview',wording,observedAt:new Date().toISOString(),requestLinks},g.operator)
+  expect(response.status).toBe(201)
+  const {id}=await response.json() as {id:string},path=`/api/operator/evidence/${id}/links`
+  return {
+   links:async()=>(await (await call(path,undefined,g.operator)).json() as Link[]).map(link=>[ids.get(link.targetId),link.stance,link.own,link.inheritedFrom.map(origin=>origin.title)]),
+   unlink:(targetId:string)=>call(path,{target:'request',targetId},g.operator,'DELETE'),
+  }
+ }
+ const inherited=await record('PNG only.',{id:png.id,stance:'supporting'})
+ const shared=await record('Both formats.',{id:png.id,stance:'contradicting'},{id:svg.id,stance:'supporting'})
+ const direct=await record('SVG only.',{id:svg.id,stance:'supporting'})
+ const merge=(source:string,targetSlug:string)=>call(`/api/operator/requests/${source}/merge`,{targetSlug,notifySubscribers:false},g.operator)
+ const vote=async(slug:string)=>expect((await call(`/api/public/requests/${slug}/vote`,{},g.person)).status).toBe(204)
+ // PNG reaches SVG through another duplicate, so the refusal must name PNG itself.
+ expect((await merge(png.slug,bitmap.slug)).status).toBe(200)
+ expect((await merge(bitmap.slug,svg.slug)).status).toBe(200)
+ const audits=async()=>(await env.DB.prepare('SELECT * FROM audit_entries ORDER BY id').all()).results
+ const merged=await requestMergeCustody(),history=await audits()
+ const refusal=await inherited.unlink(svg.id)
+ expect(refusal.status).toBe(409)
+ expect((await refusal.json() as {message:string}).message).toContain('“Export PNG”')
+ expect(await requestMergeCustody()).toEqual(merged)
+ expect(await audits()).toEqual(history)
+
+ expect(await shared.links()).toEqual([['Export SVG','supporting',true,['Export PNG']]])
+ const partial=await shared.unlink(svg.id)
+ expect(partial.status).toBe(200)
+ expect((await partial.json() as {notice:string}).notice).toContain('“Export PNG”')
+ const only=await direct.unlink(svg.id)
+ expect(await only.json()).toEqual({ok:true})
+ const shown=(await requestMergeCustody()).request_evidence_links
+ expect(await inherited.links()).toEqual([['Export SVG','supporting',false,['Export PNG']]])
+ expect(await shared.links()).toEqual([['Export SVG','contradicting',false,['Export PNG']]])
+ expect(await direct.links()).toEqual([])
+ await vote(svg.slug)
+ expect((await requestMergeCustody()).request_evidence_links).toEqual(shown)
+
+ expect((await call(`/api/operator/requests/${png.slug}/unmerge`,{},g.operator)).status).toBe(200)
+ expect((await inherited.unlink(png.id)).status).toBe(200)
+ await vote(png.slug)
+ await vote(svg.slug)
+ expect(await inherited.links()).toEqual([])
+ expect(await shared.links()).toEqual([['Export PNG','contradicting',true,[]]])
+ expect((await requestMergeCustody()).evidence_versions).toEqual(merged.evidence_versions)
+})
 it('[REQ-011/018/019 EVID-009] Base-signed board/tag management preserves private tags, separate file approval and the per-request attachment total',async()=>{
  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(vi.getRealSystemTime()).setUTCHours(12,0,0,0))
  try{

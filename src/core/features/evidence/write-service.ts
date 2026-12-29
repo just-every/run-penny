@@ -3,6 +3,9 @@ import {redactCaptured,redactionFence} from '../redaction/settings'
 import { MutationError } from '@/core/app/operator-mutations'
 import { capturedEvidenceOwner, captureOwnerFailure } from '../ownership/capture'
 import { createUlid } from '@/core/shared/ulid'
+import { projectEvidenceLinks } from '../requests/contributions'
+import { inheritedOrigins,inheritedUnlinkRefused,refuseInheritedUnlink } from './request-links'
+import { refusedUnlinkMessage,remainingLinkMessage,type LinkOrigin } from './inherited-link'
 import { audit,exists,refreshReadiness,validObservedTime } from '../decisions/write-support'
 
 // Only a group's surviving request owns live links. Check inside the batch
@@ -56,7 +59,9 @@ export async function reviewEvidence(db:D1Database,id:string,reviewed:boolean,re
  if(reviewed&&!reason?.trim())throw new MutationError(422,'Review reason is required.')
  await db.batch([db.prepare('UPDATE evidence_items SET review_state=?,review_reason=?,updated_at=? WHERE id=?').bind(reviewed?'reviewed':'unreviewed',reviewed?reason:null,now,id),audit(db,actor,'evidence',id,reviewed?'evidence.reviewed':'evidence.unreviewed',now)])
 }
-export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet',targetId:string,stance:'supporting'|'contradicting',unlink:boolean,actor:string,now:string) {
+/** A notice is returned when an unlink leaves a link from a merged request.
+ * Callers who may not read requests pass nameRequests false. */
+export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet',targetId:string,stance:'supporting'|'contradicting',unlink:boolean,actor:string,now:string,nameRequests=true):Promise<{notice?:string}> {
  await Promise.all([exists(db,'evidence_items',id),exists(db,target==='request'?'requests':'candidate_bets',targetId)])
  const table=target==='request'?'request_evidence_links':'candidate_bet_evidence_links',column=target==='request'?'request_id':'candidate_bet_id'
  const statements=[unlink?db.prepare(`DELETE FROM ${table} WHERE ${column}=? AND evidence_id=?`).bind(targetId,id):db.prepare(`INSERT INTO ${table}(${column},evidence_id,stance,created_at) VALUES(?,?,?,?) ON CONFLICT(${column},evidence_id) DO UPDATE SET stance=excluded.stance`).bind(targetId,id,stance,now)]
@@ -64,12 +69,25 @@ export async function linkEvidence(db:D1Database,id:string,target:'request'|'bet
   // The guard writes no row on success. Its CHECK aborts stale saves and unlinks alike.
   statements.unshift(db.prepare(`INSERT INTO requester_write_guards(id,permitted)
    SELECT ?,0 WHERE NOT EXISTS (${unmergedRequestSql})`).bind(createUlid(),targetId))
-  statements.push(unlink?db.prepare('DELETE FROM request_evidence_contributions WHERE request_id=? AND evidence_id=?').bind(targetId,id):db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?) ON CONFLICT DO NOTHING').bind(targetId,id,now))
+  if(unlink){
+   // Show at once what the next vote would rebuild from the merged requests.
+   statements.splice(1,0,refuseInheritedUnlink(db,targetId,id))
+   statements.push(db.prepare('DELETE FROM request_evidence_contributions WHERE request_id=? AND evidence_id=?').bind(targetId,id),...projectEvidenceLinks(db,[targetId],{evidenceId:id}))
+  } else statements.push(db.prepare('INSERT INTO request_evidence_contributions(request_id,evidence_id,created_at) VALUES(?,?,?) ON CONFLICT DO NOTHING').bind(targetId,id,now))
  }
  if(target==='bet')statements.push(refreshReadiness(db,targetId,true))
  if(target==='bet')statements.push(db.prepare(`INSERT INTO audit_entries(id,actor_type,actor_id,action,entity_type,entity_id,details_json,occurred_at,created_at,updated_at) SELECT ?,'operator',?,'decision.evidence_changed','decision',decision_id,json_object('evidenceId',?,'state',(SELECT state FROM decisions WHERE id=decision_id)),?,?,? FROM candidate_bets WHERE id=?`).bind(createUlid(),actor,id,now,now,now,targetId))
  statements.push(audit(db,actor,'evidence',id,unlink?'evidence.unlinked':'evidence.linked',now,{target,targetId,stance}))
- try { await db.batch(statements) } catch(error) {
+ if(target==='request'&&unlink)statements.push(inheritedOrigins(db,targetId,id))
+ try {
+  const results=await db.batch(statements)
+  const remaining=target==='request'&&unlink?results.at(-1)!.results as LinkOrigin[]:[]
+  return remaining.length?{notice:remainingLinkMessage(remaining,nameRequests)}:{}
+ } catch(error) {
+  if(inheritedUnlinkRefused(error)){
+   const origins=nameRequests?(await inheritedOrigins(db,targetId,id).all<LinkOrigin>()).results:undefined
+   throw new MutationError(409,refusedUnlinkMessage(origins))
+  }
   if(target==='request' && String(error).includes('requester_write_admitted')){
    throw new MutationError(409,'This request was merged. Nothing was saved. Reload Feedback to choose the surviving request. To change the original, unmerge it in Moderation first, then reload Feedback.')
   }

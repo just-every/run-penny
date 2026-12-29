@@ -62,10 +62,10 @@ export const triageTools = [
     target: async ({ id }, { db }) => ({ kind: 'evidence', id: (await evidenceRecord(db, id)).id }),
     revision: async ({ id }, { db }) => (await evidenceRecord(db, id)).revision,
     summary: async (input, { db }) => ({ target: { id: input.id, name: (await evidenceRecord(db, input.id)).sourceLabel ?? 'Evidence' }, items: [input.operation, input.until ?? '', input.wording ?? input.reason ?? '', input.targetId ?? input.ownerOperatorId ?? '', ...(input.operation === 'account' ? [input.previousAccountId ?? 'Unassigned', input.accountId ?? ''] : [])] }),
-    run: async (input, { db, actor }) => {
+    run: async (input, { db, actor }, context) => {
       const { id: identifier, operation } = input
       if (operation === 'review' || operation === 'unreview') await reviewEvidence(db, identifier, operation === 'review', input.reason ?? null, actor, now())
-      if (operation === 'link' || operation === 'unlink') { if (!input.target || !input.targetId) throw refused('invalid_arguments'); await linkEvidence(db, identifier, input.target, input.targetId, input.stance ?? 'supporting', operation === 'unlink', actor, now()) }
+      if (operation === 'link' || operation === 'unlink') { if (!input.target || !input.targetId) throw refused('invalid_arguments'); return { id: identifier, ok: true, ...await linkEvidence(db, identifier, input.target, input.targetId, input.stance ?? 'supporting', operation === 'unlink', actor, now(), context.scopes.includes('workspace:read')) } }
       if (operation === 'wording') { if (!input.wording || !input.expectedVersionId) throw refused('invalid_arguments'); return editEvidenceWording(db, identifier, input.wording, input.expectedVersionId, actor, now()) }
       if (operation === 'snooze' || operation === 'unsnooze') { if (operation === 'snooze' && !input.until) throw refused('invalid_arguments'); await snoozeEvidence(db, identifier, operation === 'snooze' ? input.until! : null, actor, now()) }
       if (operation === 'account') {
