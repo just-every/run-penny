@@ -38,7 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.36](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.37](RELEASE.md).
+In **Your feedback**, a merged submission links to the current public status and updates for the request the team kept.
+From 0.2.36 there is no migration. Read [how to update and inspect the previous version](OPERATIONS.md#return-to-the-previous-requester-view).
 In Prioritisation, compare votes, distinct voters and the accounts behind support and objections. The scoring formulas are unchanged.
 From 0.2.35 there is no migration. Read [how to update and go back](OPERATIONS.md#undo-the-prioritisation-breakdown).
 A decision shows whether its review date is a promised day or an exact time, and what each review note did.

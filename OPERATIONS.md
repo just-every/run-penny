@@ -489,6 +489,14 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Return to the previous requester view
+
+From 0.2.36, back up the current stores and update the Worker and client together. There is no migration, configuration change or change to permissions, scoring, subscriptions or sending. From earlier versions, read the intervening notes too.
+
+After you undo a merge, each public request has its own status and link again. Penny asks browsers not to store new redirects. A browser may still follow a redirect saved before this update. If an old link opens the wrong request, check the original public address in a fresh browser profile.
+
+For isolated inspection only, pause writes and schedules, block outbound delivery and run the signed v0.2.36 Worker and client together on a copy of the latest stores. Keep all later records and the current erasure journal. Do not restore an older database. On 0.2.36 the duplicate can again say Open after shipment and its link can fail. Check the surviving request and its public history.
+
 ## Undo the prioritisation breakdown
 
 From 0.2.35, back up the stores and update the Worker and client together. Reopen a saved comparison and check its inputs. There is no migration, new setting or change to access. For an older installation, also read the intervening release notes, especially the 0.2.34 limits on evidence lost in earlier merges.

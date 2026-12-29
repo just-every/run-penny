@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- **Your feedback** now marks a merged submission and links to the surviving public request with its current status. Previously the duplicate could still say Open after shipping and its link could fail to load. New redirects also let browsers pick up a reversed merge on the next visit. No migration or configuration change is needed.
 - Deploy with mail off. `MAIL_PROVIDER=none` (rer's mail-off route, accepted only because the installer now declares `mailOffSignIn: 'rer signin'`) needs no sender or key: `rer deploy --dry-run` passes without one, every notification, release and decision-review send fails as `mail_off`, and operator and requester email-link sign-in stay unavailable. The owner signs in with `rer signin`, which writes a one-time grant into `oa_owner_signins`; migration 0111 adds that table (Base's own file, recorded in `base-copies.json`; no data change) and the `/auth/owner-signin` route is mounted. Moves the pinned rer from 0.2.94 to 0.2.113 (mail-off needs 0.2.105 or later): the agent door and Business settings copies move to Base c2efb501 (migrations 0112 relay, retired references and relay privacy; 0113 `bs_retired`; `/api/rer/agent-decisions` is routed to the door), the portability migration replay uses rer's `appliedMigrations`, and four tests that pinned fixed November dates now use the current date, because sessions they created expired against the real clock.
 - Landing `sd-penny-c-f107`: merged current main `e4e52cc` into published candidate `1a239ac` without rewriting candidate history. Preserved both changelog histories, all 445 contract table rows and main’s changed clause rows; regenerated contract documents and the source lock. Validation: production build, typecheck, generated-contract and agent-doc checks, source-lock and Base-source checks; saved native owner segments, operator erasure and remote portability passed (3 files, 14 tests). Migration 0110 remains above main’s 0109 and needs no renumbering; no additional reconfiguration is required. Publication checks and exact-head Verify remain the guarded landing worker’s gates.
 
@@ -155,6 +154,20 @@
 - Redaction settings keep custom-pattern drafts when leaving the page, show save feedback beside the edited field, and offer a fresh preview for stale plans. Recoverable runs resume their saved cursor; the preview lists matching places first and groups unchanged text.
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
+
+## 0.2.37 — 2026-12-29
+
+If you submitted a duplicate, Your feedback could still say Open after the team shipped the request, and the link could fail. Now the card keeps your title, marks the request Merged and links to the public request the team kept. For example, both people who asked for a CSV export can open the same Shipped update. A separate request to import invoices stays Open.
+
+Check Overview → Loop health → Shipped requests notified for delivery. The two export voters count toward one shipped request. Shipped alone does not confirm that either person received an email.
+
+After you undo a merge, each public request has its own status and link again. Penny asks browsers not to store new redirects. A browser may still follow a redirect saved before this update. If an old link opens the wrong request, check the original public address in a fresh browser profile.
+
+In Feedback, the Unlink controls for a request and a bet can look identical when their title and stance match. Use distinct titles to tell them apart.
+
+From 0.2.36, back up the current stores and update the Worker and client together. There is no migration, configuration change or change to permissions, scoring, subscriptions or sending. From earlier versions, read the intervening notes too.
+
+For isolated inspection only, pause writes and schedules, block outbound delivery and run the signed v0.2.36 Worker and client together on a copy of the latest stores. Keep all later records and the current erasure journal. Do not restore an older database. On 0.2.36 the duplicate can again say Open after shipment and its link can fail. Check the surviving request and its public history.
 
 ## 0.2.36 — 2026-12-29
 
