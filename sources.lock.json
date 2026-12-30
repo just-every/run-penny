@@ -5722,7 +5722,7 @@
       "executable": false
     },
     "src/core/features/ai/stop.ts": {
-      "sha256": "9100fa0549929d83cabe3b70a30b2a73f63c5de9fad983aea0c7beb9ee97d431",
+      "sha256": "7e5dea10aefafa1370f30378395043aa51586818dd37dcfc1750e711f7b931f3",
       "executable": false
     },
     "src/core/features/ai/ui/ask-panel.tsx": {

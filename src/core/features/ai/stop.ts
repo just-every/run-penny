@@ -14,8 +14,9 @@ const goneOn={entity:'ai',id:'own',action:'ai.continued'}
 /** One SQL expression: what stops Penny's own AI now, or NULL. A policy that ran out or never came stops nothing, and neither
  * does one of another installation. After a detaching Stop its last pause no longer counts, and the owner's later word ends it. */
 async function stopSql(runtime:PennyRuntime):Promise<AuthorityGuard>{
- const env=runtime.bindings,found=(await runtime.database.binding.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN('agent_door_state','bs_settings')").all<{name:string}>()).results.map(row=>row.name)
- const door=found.includes('agent_door_state'),business=found.includes('bs_settings')
+ // The minute job asks this. A read of sqlite_schema costs a row for every table, index and trigger; this one costs none.
+ const env=runtime.bindings,found=await runtime.database.binding.prepare("SELECT EXISTS(SELECT 1 FROM pragma_table_info('agent_door_state')) door,EXISTS(SELECT 1 FROM pragma_table_info('bs_settings')) business").first<{door:number;business:number}>()
+ const door=!!found?.door,business=!!found?.business
  return {sql:`(SELECT CASE WHEN detached AND NOT ended THEN 'detached' WHEN here AND there AND NOT detached THEN 'both' WHEN here THEN 'here' WHEN there AND NOT detached THEN 'business' END FROM (SELECT
   ${door?'EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused<>0)':'0'} here,
   ${door?"EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.paused')=1 AND json_extract(envelope,'$.iss')=? AND json_extract(envelope,'$.sub')=?)":'0'} there,
