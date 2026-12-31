@@ -155,6 +155,20 @@
 - AI-008 remains partial: saved Canny/UserVoice imports and Orbit/native learning now redact captured text before storage. Rules-on imports retain whole-file digests instead of unredacted originals; learning keeps source-revision and marked-content digests separately. Rules-off bytes, replay, undo, receipts, archive and erasure custody retain their existing paths.
 - Migration 0095 adds owner-accountable redaction previews and bounded Queue/Cron reapplication with per-place counts, stale-plan refusal, irreversible confirmation, resumable progress and count-only audits. Editable evidence and copied request fields no longer stop at 200 versions. Preserved/fingerprinted places are explicitly blocked for DATA-003 erasure/copy resolution or an owner ruling; model detection and CAP-008 transcripts remain open.
 
+## 0.2.40 — 2026-12-31
+
+Penny reads fewer database rows while idle. Each minute, it checks whether its AI may run. It now looks up two tables by name instead of scanning the entire database schema. Pause and Stop still apply. A failed queue check still makes /health return 503.
+
+From 0.2.39, back up current stores and update the Worker and client together. No migration or configuration change is needed. From earlier versions, read the intervening release notes too.
+
+**Existing limits**
+
+- If you recorded votes for the same person on two requests that later merged, the voter CSV can omit the second reason. Open Supporters on the merged request to see both sources.
+- Dismissing a reminder hides it even when the decision review is still due. In Overview, choose See all due reviews.
+- To unlink evidence that came from a merged request, review the split in Moderation and unmerge first. Reload Feedback and unlink it on the original request. The split also returns votes, comments and other evidence.
+
+For inspection only, stop writes and schedules, let active work finish and keep sends paused. Use the signed v0.2.39 Worker and client together on a stopped, isolated copy of the current stores. Keep later work and the latest erasure journal. Never rewind data or replay events. The older minute check scans the schema again.
+
 ## 0.2.39 — 2026-12-29
 
 In 0.2.38, unlinking feedback could say Saved and then not last. Suppose PNG export was merged into SVG export and an interview was linked only to PNG. Unlinking the interview on SVG hid it. The next vote on SVG silently brought the link back, while the audit still ended with the unlink.

@@ -489,6 +489,20 @@ response and resolution percentiles with snooze exclusion, original-thread
 response timing, and scheduled email and Slack delivery remain open. Existing
 provider and release holds remain unchanged.
 
+## Minute checks in 0.2.40
+
+Penny reads fewer database rows while idle. Each minute, it checks whether its AI may run. It now looks up two tables by name instead of scanning the entire database schema. Pause and Stop still apply. A failed queue check still makes /health return 503.
+
+From 0.2.39, back up current stores and update the Worker and client together. No migration or configuration change is needed. From earlier versions, read the intervening release notes too.
+
+**Existing limits**
+
+- If you recorded votes for the same person on two requests that later merged, the voter CSV can omit the second reason. Open Supporters on the merged request to see both sources.
+- Dismissing a reminder hides it even when the decision review is still due. In Overview, choose See all due reviews.
+- To unlink evidence that came from a merged request, review the split in Moderation and unmerge first. Reload Feedback and unlink it on the original request. The split also returns votes, comments and other evidence.
+
+For inspection only, stop writes and schedules, let active work finish and keep sends paused. Use the signed v0.2.39 Worker and client together on a stopped, isolated copy of the current stores. Keep later work and the latest erasure journal. Never rewind data or replay events. The older minute check scans the schema again.
+
 ## Unlinks after a merge
 
 From 0.2.38, back up current stores and update the Worker and client together. There is no migration or configuration change. From earlier versions, read the notes for each version in between too.

@@ -38,9 +38,9 @@ updates and release notes. The requester board and the operator decision loop,
 with maintained Base operator authentication, RER-provided Managed mail and
 selectable SendGrid or Resend mail for Free and Assisted hosting, are implemented.
 The public source repository is
-[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.39](RELEASE.md).
+[just-every/run-penny](https://github.com/just-every/run-penny). This checkout describes [Penny 0.2.40](RELEASE.md).
 If a link in **Feedback** comes from a merged request, Penny refuses to unlink it on the surviving request and links to the one to unmerge.
-From 0.2.38 there is no migration. See [how to check earlier unlinks and inspect the previous version](OPERATIONS.md#unlinks-after-a-merge).
+From 0.2.39, update the Worker and client together. The minute check reads fewer rows while idle. See [upgrade and return instructions](OPERATIONS.md#minute-checks-in-0240) and [how to check earlier unlinks](OPERATIONS.md#unlinks-after-a-merge).
 If a request was merged while **Feedback** was open, Penny refuses the entire save. Reload the item. To correct the original request, review and undo the merge first.
 From 0.2.37 there is no migration. See [how to check an earlier correction and inspect the previous version](OPERATIONS.md#evidence-corrections-after-a-merge).
 In **Your feedback**, a merged submission links to the current public status and updates for the request the team kept.
